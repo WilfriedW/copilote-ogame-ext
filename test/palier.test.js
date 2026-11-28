@@ -258,6 +258,39 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, SOIR }) => {
     }
   });
 
+  /* ISS-154, suite : le cas relevé chez Wilfried. Robots 10 coûte 204 800 de
+     métal, le Hangar M 4 de la colonie n'en loge que 140 000 : la priorité
+     fait un pas de côté par le Hangar M 5, et le convoi ne partait pas tant
+     que le pas n'était pas la cible elle-même. Le hangar se monte en
+     quelques minutes, le convoi en met plus à arriver : il part pendant. */
+  const hangarCourt = s => {
+    Object.assign(s.planets[1].b, { robot: 9, smetal: 4 });
+    s.planets[1].stock = { m: 33000, c: 900000, d: 400000, at: JOUR };
+  };
+
+  t('ISS-154 : un détour par le hangar n\'empêche pas le convoi de la cible', () => {
+    const g = charge(JOUR, hangarCourt);
+    const s0 = g.simulateDay().sessions[0], l = versColonie(s0);
+    assert.equal(l.length, 1, 'un convoi vers la colonie : ' + l.map(a => a.what).join(' | '));
+    assert.match(l[0].why, /Usine de robots 9 → 10/);
+    // Le hangar suivant loge 255 000 : le convoi complète Robots 10 au lieu de
+    // s'arrêter au plafond du Hangar M 4.
+    assert.ok(l[0].res[0] + 33000 >= 204800 - 5000, 'de quoi payer Robots 10 : ' + l[0].res);
+    assert.ok(l[0].res[0] + 33000 < g.production(g.S.planets[1]).cap[0] * 2, 'pas plus que le hangar suivant');
+  });
+
+  t('ISS-154 : une flotte de la source en vol ailleurs ne retient pas le convoi', () => {
+    /* Chez Wilfried, cinq planètes avaient des chasseurs en Stationner : le
+       mouvement marquait chacune « rapatriement déjà parti », et aucune ne
+       livrait plus la priorité. Ce qui vole vers la destination se retire
+       déjà du besoin ; un vol ailleurs ne dit rien du convoi. */
+    const g = charge(JOUR, hangarCourt, s => {
+      s.moves = [{ mission: 4, ret: false, origin: '1:142:8', dest: '1:150:8', arrival: JOUR / 1000 + 1200, cargo: [0, 0, 0], ships: { lf: 50 } }];
+    });
+    const l = versColonie(g.simulateDay().sessions[0]);
+    assert.equal(l.length, 1, 'un convoi vers la colonie : ' + l.map(a => a.what).join(' | '));
+  });
+
   t('ENH-70 : le réglage de livraison est dans Profil et plan du jour', () => {
     const g = charge(JOUR);
     const h = g.VIEWS.settings();
