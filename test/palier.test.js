@@ -211,6 +211,53 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, SOIR }) => {
     assert.match(h, /Transport depuis Planète mère/);
   });
 
+  /* ---------- ISS-154 : chaque priorité a son convoi ---------- */
+
+  /* La cible du joueur sur la colonie passe en seconde : la mère porte la
+     sienne, posée avant. La tête seule recevait, et la colonie n'avait rien,
+     alors que la mère a de quoi payer Robots 10 en un vol. */
+  const secondeCible = s => {
+    s.planets[1].b.robot = 9;
+    s.prio = [{ kind: 'b', pid: 'mere', k: 'robot', lvl: 12 }, { kind: 'b', pid: 'colo', k: 'robot', lvl: 10 }];
+  };
+
+  t('ISS-154 : une priorité posée en second reçoit aussi son convoi', () => {
+    const g = charge(JOUR, secondeCible);
+    const l = versColonie(g.simulateDay().sessions[0]);
+    assert.equal(l.length, 1, 'un convoi vers la colonie : ' + l.map(a => a.what).join(' | '));
+    assert.match(l[0].why, /Usine de robots 9 → 10/);
+  });
+
+  t('ISS-154 : la carte de livraison d\'une priorité passe en tête des cartes', () => {
+    const g = charge(JOUR, secondeCible);
+    const acts = g.simulateDay().sessions[0].acts;
+    assert.ok(acts.length > 1, 'd\'autres cartes à côté : ' + acts.map(a => a.what).join(' | '));
+    assert.equal(acts[0].kind, 'transfer', 'la première carte : ' + acts[0].what);
+    assert.equal(acts[0].dest, '1:142:6');
+  });
+
+  t('ISS-154 : une planète ne reçoit pas et n\'envoie pas de palier dans la même session', () => {
+    /* Chacune a ce qui manque à l'autre : la mère du métal, la colonie du
+       cristal et du deutérium. Sans la règle, deux convois partaient l'un
+       vers l'autre à la même connexion. Des emplacements en nombre : sans
+       eux, c'est le manque de place qui retiendrait le second convoi. */
+    const g = charge(JOUR, s => {
+      s.planets[1].b.robot = 9; s.planets[1].b.solar = 20; s.planets[0].b.smetal = 13;
+      s.planets[1].stock = { m: 0, c: 400000, d: 400000, at: JOUR }; s.planets[1].ships = { lc: 60 };
+      s.planets[0].stock = { m: 3000000, c: 0, d: 0, at: JOUR };
+      s.syncAt = JOUR; s.slots = { fleet: [0, 10], at: JOUR };
+      s.prio = [{ kind: 'b', pid: 'mere', k: 'robot', lvl: 8 }, { kind: 'b', pid: 'colo', k: 'robot', lvl: 10 }];
+    });
+    const ou = c => g.S.planets.findIndex(x => x.coords === c);
+    const ss = g.simulateDay().sessions;
+    assert.ok(ss[0].acts.some(a => a.kind === 'transfer'), 'la fixture fait bien voler quelque chose');
+    for (const [i, se] of ss.entries()) {
+      const vols = se.acts.filter(a => a.kind === 'transfer').map(a => [a.p, ou(a.dest)]);
+      for (const [de, vers] of vols)
+        assert.ok(!vols.some(([d2, v2]) => d2 === vers && v2 === de), `session ${i} : ${vols.map(v => v.join('→')).join(' et ')}`);
+    }
+  });
+
   t('ENH-70 : le réglage de livraison est dans Profil et plan du jour', () => {
     const g = charge(JOUR);
     const h = g.VIEWS.settings();
