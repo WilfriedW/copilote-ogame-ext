@@ -15,7 +15,9 @@ Deux joueurs la développent, chacun avec ses sessions Claude Code.
   bannissement : en cas de doute, on ne le fait pas.
   Une seule exception, voulue par Wilfried (ENH-145) : la page Flotte ouverte
   par une carte de transport reçoit ses quantités de ressources dans ses
-  champs ; l'envoi reste un clic du joueur (détail dans `.claude/rules/content-js.md`).
+  champs ; ISS-164 y ajoute le menu « Temps d'expédition » d'une expédition
+  préparée, réglé puis relu par le jeu. L'envoi reste un clic du joueur
+  (détail dans `.claude/rules/content-js.md`).
 - **Aucun appel réseau vers un tiers.** Seule l'API publique d'OGame
   (`serverData.xml`, `players.xml`, `universe.xml`, `highscore.xml`) est lue.
 - **Aucune dépendance, aucun outil de compilation** : JavaScript brut, modules ES.

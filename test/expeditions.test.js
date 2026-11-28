@@ -303,6 +303,15 @@ module.exports = ({ t, assert, app, lu, JOUR, SOIR, flotteDExpedition }) => {
     assert.match(url, /am\d+=\d+/, 'et les vaisseaux : ' + url);
   });
 
+  t('Préparer porte la durée visée, que la page Flotte fera relire au jeu (ISS-164)', () => {
+    const g = app(FLOTTE, JOUR);
+    const h = lu(g.expoHtml().html);
+    const url = h.match(/data-prep="([^"]+)"/)[1];
+    const vise = h.match(/exploration visée (\d+) h/);
+    assert.ok(vise, h.slice(0, 600));
+    assert.match(url, new RegExp('[?&]cpexpo=' + vise[1] + '(&|$)'), url);
+  });
+
   t("le bloc ne lance rien : il dit que l'envoi reste au joueur", () => {
     const g = app(FLOTTE, JOUR);
     const h = lu(g.expoHtml().html);
