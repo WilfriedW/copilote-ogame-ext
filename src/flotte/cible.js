@@ -341,9 +341,19 @@ export function reequilibreCartes(now, r){
     return noyauManque || (t.soute.cible > 0 && t.soute.actuelle < t.soute.cible * seuil);
   });
   if(!loin.length) return [];
-  const moves = suggestMoves(S.planets.map(p => ({id: p.id, plus: loin.includes(p) ? r.par[p.id].gap.plus : {}, moins: r.par[p.id].gap.moins})));
+  /* La cible compte la flotte en vol là où elle se posera ; un départ, lui,
+     ne peut prendre que ce qui est à quai (ISS-148). Le reste partira au
+     retour : on le compte pour le dire sur la carte. */
+  const gaps = quai => S.planets.map(p => {
+    const t = r.par[p.id], aq = aQuai(p);
+    const moins = quai ? fcNet(Object.fromEntries(Object.entries(t.gap.moins).map(([k, n]) => [k, Math.min(n, aq[k] || 0)]))) : t.gap.moins;
+    return {id: p.id, plus: loin.includes(p) ? t.gap.plus : {}, moins};
+  });
+  const moves = suggestMoves(gaps(true));
+  const sansQuai = new Map(suggestMoves(gaps(false)).map(mv => [mv.de + '>' + mv.vers, mv.ships]));
   const out = [];
   for(const mv of moves){
+    const enVol = fcMoins(sansQuai.get(mv.de + '>' + mv.vers) || {}, mv.ships);
     const src = parId(mv.de), dst = parId(mv.vers); if(!src || !dst) continue;
     const fl = flight(src.coords, dst.coords, mv.ships, 100); if(!fl) continue;
     /* Les ressources utiles à l'arrivée : le deutérium qui manquerait à la
@@ -367,6 +377,7 @@ export function reequilibreCartes(now, r){
       how: ['<b>Stationner</b> : les vaisseaux restent sur la planète cible. En Transport, ils reviendraient à leur départ et l\'écart resterait.',
         `${dur(fl.secs)} de vol à 100 %, ${fmt(fl.fuel)} deutérium.`,
         charge[2] > 0 ? `Emporte ${fmt(charge[2])} deutérium : il manque à ${esc(planetRef(dst))} pour partir ce soir.` : 'Rien d\'utile à emporter : la planète cible a ce qu\'il lui faut pour partir ce soir.',
+        ...(Object.keys(enVol).length ? [`${shipList(enVol)} de plus sont en vol : ils partiront à leur retour sur ${esc(planetRef(src))}.`] : []),
         'Le détail de la cible est dans Outils › Flotte.']});
   }
   return out;
