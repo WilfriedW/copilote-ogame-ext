@@ -344,10 +344,20 @@ export function reequilibreCartes(now, r){
   /* La cible compte la flotte en vol là où elle se posera ; un départ, lui,
      ne peut prendre que ce qui est à quai (ISS-148). Le reste partira au
      retour : on le compte pour le dire sur la carte. */
+  /* Une carte ne porte que ce qui règle son déclencheur (ISS-169) : le kit de
+     base qui manque, les transporteurs d'une soute trop faible. Le combat de la
+     cible ne vaut pas un vol : il reste un repère dans Outils › Flotte. */
+  const utile = p => {
+    const t = r.par[p.id], a = t.actuel || {}, o = {};
+    if(!loin.includes(p)) return o;
+    for(const k of ['pr', 'pf', r.gros]) if(k && t.noyau.ships[k]) o[k] = Math.min(t.gap.plus[k] || 0, Math.max(0, t.noyau.ships[k] - (a[k] || 0)));
+    if(t.soute.cible > 0 && t.soute.actuelle < t.soute.cible * seuil) for(const k of FC_SOUTE) o[k] = t.gap.plus[k] || 0;
+    return fcNet(o);
+  };
   const gaps = quai => S.planets.map(p => {
     const t = r.par[p.id], aq = aQuai(p);
     const moins = quai ? fcNet(Object.fromEntries(Object.entries(t.gap.moins).map(([k, n]) => [k, Math.min(n, aq[k] || 0)]))) : t.gap.moins;
-    return {id: p.id, plus: loin.includes(p) ? t.gap.plus : {}, moins};
+    return {id: p.id, plus: utile(p), moins};
   });
   const moves = suggestMoves(gaps(true));
   const sansQuai = new Map(suggestMoves(gaps(false)).map(mv => [mv.de + '>' + mv.vers, mv.ships]));
