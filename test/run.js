@@ -10533,6 +10533,7 @@ function chargeWorker() {
 const fs = require('fs'), path = require('path');
 
 require('./securite.test')({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeWorker });
+require('./meteo-navigation.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 
 /* ---------- la météo de l'empire ---------- */
 
