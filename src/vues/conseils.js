@@ -16,6 +16,7 @@ import { SURPLUS_REGLES } from '../plan/surplus.js';
 import {
   NIVEAUX, NIVEAU_SEV, SEV_NIVEAU, DOMAINES, rangNiveau, constatsVus, ignKey
 } from '../regles/moteur.js';
+import { actGo, goUrl, goAttr } from '../jeu/liens.js';
 import { SEV_LABEL } from './carte-action.js';
 import { fold } from './navigation.js';
 
@@ -42,18 +43,30 @@ function planeteOuverte(){
   const ps = S.planets || [];
   return ps.find(p => S.cur != null && p.gid != null && String(p.gid) === String(S.cur)) || ps[0] || null;
 }
+/* La carte mène là où se fait ce qu'elle conseille : la page du chantier que
+   le moteur a retenu, sur sa planète, sinon la planète elle-même. Un lien
+   suivi au clic du joueur, comme toute carte du plan (ENH-126). */
+function conseilGo(l, p){
+  const pi = p ? S.planets.indexOf(p) : -1;
+  return (l.chantier && actGo(l.chantier)) || (pi >= 0 ? goUrl('overview', pi) : null);
+}
 function conseilHtml(l, avecPlanete){
   const p = planetById(l.pid);
   const st = p ? stockNow(p) : null;
-  const cout = l.cost ? ` ${costHtml(l.cost)} <span class="note">${st && l.cost.every((x, j) => x <= st[j]) ? 'payable maintenant' : 'pas encore payable'}</span>` : '';
+  /* Le prix affiché est celui de ce qu'il faut lancer : le constat quand il
+     en porte un, sinon le chantier retenu. */
+  const prix = l.cost || (l.chantier && l.chantier.cost);
+  const cout = prix ? ` ${costHtml(prix)} <span class="note">${st && prix.every((x, j) => x <= st[j]) ? 'payable maintenant' : 'pas encore payable'}</span>` : '';
   const quand = l.vars && l.vars.attente ? ` <span class="note">ressources réunies vers ${esc(l.vars.attente)}</span>` : '';
+  const quoi = l.chantier && l.action && !l.action.includes(l.chantier.what) ? ` : ${l.chantier.what}` : '';
   const tete = [l.domaine ? DOMAINES[l.domaine] || l.domaine : '', avecPlanete && p && S.planets.length > 1 ? p.name : ''].filter(Boolean).join(' · ');
-  return `<li><span class="pill ${l.sev}">${SEV_LABEL[l.sev] || ''}</span><span class="what">${tete ? `<span class="note">${esc(tete)}</span> ` : ''}${esc(l.what)}${l.statut === 'a_valider' ? ' <span class="pill info">à valider</span>' : ''}</span>`
-    + `<span class="why">${esc(l.why)}${l.action ? `<br>→ <b>${esc(l.action)}</b>${cout}${quand}` : quand}`
+  /* Plus de lien « source » : il menait presque toujours au même article du
+     wiki, et la carte dit déjà quoi faire et où. */
+  return `<li${goAttr(conseilGo(l, p))}><span class="pill ${l.sev}">${SEV_LABEL[l.sev] || ''}</span><span class="what">${tete ? `<span class="note">${esc(tete)}</span> ` : ''}${esc(l.what)}${l.statut === 'a_valider' ? ' <span class="pill info">à valider</span>' : ''}</span>`
+    + `<span class="why">${esc(l.why)}${l.action ? `<br>→ <b>${esc(l.action + quoi)}</b>${cout}${quand}` : quand}`
     /* « Scanner » ouvre la page à relire, d'un clic du joueur, comme toutes les
        cartes : le copilote ne navigue jamais seul. */
     + `${l.vars && l.vars.url ? ` <button class="btn sm" data-prep="${esc(l.vars.url)}">Scanner</button>` : ''}`
-    + `${l.source ? ` <a href="${esc(l.source)}" target="_blank" rel="noopener">source</a>` : ''}`
     + `${l.regle ? ` <button class="btn sm ghost" data-ign="${esc(ignKey(l))}" title="Masqué jusqu'à ce que la situation change, ou 24 h">Ignorer</button>` : ''}</span></li>`;
 }
 /**

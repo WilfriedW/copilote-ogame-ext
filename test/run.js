@@ -10613,6 +10613,59 @@ t('météo : la carte Alertes porte un bouton Ignorer sur un constat', () => {
   assert.ok(/data-ign="INST_QUEUE_EMPTY\|colo\|/.test(html), 'Ignorer porte la clé du constat');
 });
 
+/* ENH-126 : une carte du bloc Conseils nomme le chantier que le moteur retient
+   et mène à sa page, sur sa planète. */
+const conseilColo = () => {
+  const s = fixtureState();
+  s.planets.forEach(p => { p.stock.at = SOIR; });
+  CALME(s);
+  s.timers = s.timers.filter(t => t.id !== 'b2');
+  s.host = 's1.ogame.gameforge.com';
+  s.planets.forEach((p, i) => { p.gid = 33650000 + i; });
+  return loadApp(s, SOIR, METEO_WANT.concat(['chantierConseille', 'conseilsHtml', 'simulateDay']));
+};
+const ligneDe = (html, re) => (lu(html).match(/<li[^>]*>(?:(?!<\/li>)[\s\S])*<\/li>/g) || []).find(l => re.test(l)) || '';
+
+t('ENH-126 : le constat retient le chantier que les ressources financent le plus tôt', () => {
+  const g = conseilColo();
+  const c = { repond: { kinds: ['b'] } };
+  const ws = [
+    { kind: 'b', k: 'metal', what: 'Mine de métal 9', eta: Infinity, p: 1 },
+    { kind: 'b', k: 'crystal', what: 'Mine de cristal 4', eta: 7200, p: 1 },
+    { kind: 't', k: 'energy', what: 'Énergie 3', eta: 60, p: 1 },
+    { kind: 'b', k: 'deut', what: 'Synthétiseur 2', eta: 1800, p: 0 },
+    { kind: 'b', k: 'solar', what: 'Centrale 6', eta: 3600, p: 1 },
+    { kind: 'b', k: 'robot', what: 'Robots 2', eta: 3600, p: 1 }
+  ];
+  assert.equal(g.chantierConseille(c, ws, 1).what, 'Centrale 6', 'le plus tôt, sur la planète, du bon genre ; à égalité, l\'ordre du plan');
+  assert.equal(g.chantierConseille(c, ws.slice(0, 1), 1).what, 'Mine de métal 9', 'faute de mieux, une attente sans heure');
+  assert.equal(g.chantierConseille(c, ws.slice(2, 4), 1), undefined, 'rien qui réponde');
+});
+
+t('ENH-126 : la carte File de construction vide nomme le chantier et mène à sa page', () => {
+  const g = conseilColo();
+  const plan = g.simulateDay();
+  const c = plan.constats.find(x => x.regle === 'INST_QUEUE_EMPTY' && x.pid === 'colo');
+  assert.ok(c && c.chantier, 'le moteur garde le chantier retenu');
+  assert.equal(c.chantier.what, 'Mine de cristal 4');
+  const html = g.conseilsHtml(plan);
+  const l = ligneDe(html, /File de construction vide/);
+  assert.ok(/Lancer le premier chantier conseillé : Mine de cristal 4/.test(l), l);
+  const gid = g.S.planets.find(p => p.id === 'colo').gid;
+  assert.ok(l.includes(`data-go="https://s1.ogame.gameforge.com/game/index.php?page=ingame&component=supplies&cp=${gid}"`), l);
+});
+
+t('ENH-126 : sans chantier, la carte ouvre la planète ; plus aucun lien source', () => {
+  const g = conseilColo();
+  const plan = g.simulateDay();
+  plan.constats.forEach(x => { delete x.chantier; });
+  const html = g.conseilsHtml(plan);
+  const l = ligneDe(html, /File de construction vide/);
+  const gid = g.S.planets.find(p => p.id === 'colo').gid;
+  assert.ok(l.includes(`component=overview&cp=${gid}"`), l);
+  assert.ok(!/>source</.test(html) && !/fandom/.test(html), 'le lien source a disparu');
+});
+
 t('météo : une attaque entrante fait Tempête sur la planète et sur l\'empire', () => {
   const g = meteo(s => { s.moves = [{ mission: 1, ret: false, arrival: SOIR / 1000 + 3600, origin: '2:10:5', dest: '1:142:6' }]; });
   const el = g.meteoElements();
@@ -11717,6 +11770,7 @@ t('ENH-54 : un seul style de volet, déclaré une seule fois', () => {
   const nus = (src.match(/<details(?![^>]*class="[^"]*\b(?:card|volet|defpick|how|aide)\b)[^>]*\$\{fold/g) || []);
   assert.deepEqual(nus, [], 'volets sans style : ' + nus.join(' '));
 });
+
 
 if (failures.length) {
   for (const [name, e] of failures) console.error('ÉCHEC  ' + name + '\n       ' + e.message);
