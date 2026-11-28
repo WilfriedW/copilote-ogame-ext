@@ -30,7 +30,7 @@ import {
 import { LF_MODE, lfMode } from './place-formes-de-vie.js';
 import { rankUpgrades, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
-  HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille
+  HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, convoiSeuils
 } from '../regles/moteur.js';
 import { KITS, colShipAt, colSentNow, colBuilt, maxPlanets, coloTarget, coloFleet } from '../colonisation/colonisation.js';
 import { COL_SHIP_COST, SHIP_COST, shipReqOk, shipTime } from '../flotte/coques.js';
@@ -47,7 +47,7 @@ import {
   expoFind, expoFleet, EXPO_READ_TTL, expoInFlight, expoCap,
   astroForExpo, expoWanted, expoTgt, expoSys, expoDuree, expoScore
 } from '../flotte/expeditions.js';
-import { shipStats, flight, shipList, shipCourt, mouvements, fleetSlots } from '../flotte/vaisseaux.js';
+import { shipStats, flight, shipList, shipCourt, mouvements, fleetSlots, parseC } from '../flotte/vaisseaux.js';
 import { lfCandidates, lfSuspendu } from '../formes-de-vie/formes-de-vie.js';
 import { timerLabel } from '../minuteurs/minuteurs.js';
 import { poseHeure, isNight } from './nuit.js';
@@ -1275,20 +1275,43 @@ export function simulateDay(){
         const dst = destOf(q);
         if(libres-garde<=0) break;
         if(!dst || q===dst || (q.transferAt||0)>Tm || servies.has(dst)) continue;
-        const pr = production(q), want = [0,0,0];
-        /* Les objectifs servis sont nommés : sans eux la carte annonçait un
-           tonnage sans dire à quoi il allait. */
-        const pour = [];
+        /* ISS-137 : deux raisons de faire partir une ressource, tenues à
+           part pour que chacune ne parte que pour ce qui la concerne. Le
+           besoin de la destination (ses objectifs, ou le secours d'une
+           planète bridée) ; et le vidage d'un hangar qui déborde ici. Mêlées,
+           une source pleine de deutérium l'envoyait à l'autre bout de
+           l'univers vers une planète qui n'en manquait pas, sous le motif de
+           l'objectif. */
+        const pr = production(q), besoin = [0,0,0], pourRes = [[],[],[]];
         for(const g of goals) if(g.p===dst){
-          let utile = false;
-          g.cost.forEach((x,j)=>{ const d = x-dst.st[j]; if(d>0) utile = true; want[j]=Math.max(want[j], d); });
-          if(utile) pour.push(g.label);
+          g.cost.forEach((x,j)=>{ const d = x-dst.st[j]; if(d>0){ besoin[j]=Math.max(besoin[j], d); pourRes[j].push(g.label); } });
         }
         /* Le manque d'une planète bridée est un besoin comme un objectif : sans
            lui ici, la destination changeait et rien ne partait. */
         const secours = bridees.includes(dst);
-        if(secours) manqueDe.get(dst).forEach((x,j)=>want[j]=Math.max(want[j], x));
-        pr.cap.forEach((cap,j)=>{ if(q.st[j] > cap*.7) want[j] = Math.max(want[j], q.st[j]-cap*.3); });
+        if(secours) manqueDe.get(dst).forEach((x,j)=>besoin[j]=Math.max(besoin[j], x));
+        /* Le vidage suit les seuils de « Stockage plein » et « bientôt plein » :
+           le hangar est au seuil, ou y sera avant l'horizon de la règle. Il
+           ramène la source sous `vise`, et assez bas pour tenir l'horizon. Il
+           ne rejoint ce convoi que si la destination manque de la ressource,
+           ou, dans la même galaxie, si elle garde la place de la loger ; sinon
+           les ressources en trop (#44) s'en chargent : dépenser sur place,
+           ou la planète la plus proche qui en a besoin. */
+        const seuilP = regleParam('RES_STORAGE_FULL', 'seuil', .98), viseP = regleParam('RES_STORAGE_FULL', 'vise', .9);
+        const capD0 = production(dst).cap, seuils = convoiSeuils();
+        const memeGal = (parseC(q.coords)||[])[0] === (parseC(dst.coords)||[])[0];
+        const rate = [pr.m, pr.c, pr.d], vidage = [0,0,0], pleinA = ['','',''];
+        pr.cap.forEach((cap,j)=>{
+          const h = horizonPlein(q, j)/3600, r = Math.max(0, rate[j]||0);
+          if(!(cap > 0) || !(q.st[j] >= cap*seuilP || (r > 0 && (cap-q.st[j])/r <= h))) return;
+          const v = Math.max(0, q.st[j] - Math.max(0, Math.min(cap*viseP, cap - r*h)));
+          if(besoin[j] > 0) vidage[j] = v;
+          else if(memeGal) vidage[j] = Math.max(0, Math.min(v, Math.floor(capD0[j]*seuils.place - dst.st[j])));
+          if(vidage[j] > 0) pleinA[j] = q.st[j] >= cap*seuilP ? `${q.st[j] >= cap ? 'plein' : 'presque plein'} (${Math.round(q.st[j]/cap*100)} %)`
+            : `plein vers ${formatTime(Tm + (cap-q.st[j])/r*3600e3)}`;
+        });
+        const want = besoin.map((b,j)=>Math.max(b, vidage[j]));
+        const pour = [...new Set(pourRes.flat())];
         /* Ce que la planète garde : son prochain chantier, et ce qu'elle met
            elle-même de côté. `pickBuildings` est appelé ici sans les objectifs,
            donc il ignore l'épargne — un rapatriement vidait la réserve de la
@@ -1297,7 +1320,7 @@ export function simulateDay(){
         const keep = (()=>{ const c = pickBuildings(q, {T:Tm, iv, goals:[]})[0]; return c ? levelCost(B[c.k],c.lvl) : [0,0,0]; })()
           .map((x,j)=>x+mise[j]);
         const amt = want.map((w,j)=>Math.max(0, Math.min(w, q.st[j]-keep[j])));
-        const sum = amt[0]+amt[1]+amt[2]; if(sum < 5000) continue;
+        const sum = amt[0]+amt[1]+amt[2]; if(sum < surplusMin()) continue;
         const own = (q.ships.lc||0)+(q.ships.sc||0) > 0, src = own ? q : hubP, lcC = shipStats('lc').cargoEff, scC = shipStats('sc').cargoEff;
         if(refused(cardKey('transfer', (real.planets[src.i]||{}).id, (own?dst:q).coords))) continue;
         let left = sum; const lc = Math.min(src.ships.lc||0, Math.ceil(left/lcC)); left -= lc*lcC; const sc = left>0 ? Math.min(src.ships.sc||0, Math.ceil(left/scC)) : 0;
@@ -1309,6 +1332,13 @@ export function simulateDay(){
         const flOut = own ? null : flight(src.coords, q.coords, ships, 100);
         if(!own && !flOut) continue;
         const cap = lc*lcC + sc*scC, k = Math.min(1, cap/sum), sent = amt.map(x=>Math.floor(x*k));
+        /* Un convoi doit valoir le vol : assez de cargaison, et un carburant
+           qui n'en mange pas une part trop grosse. Sinon il prend un
+           emplacement de flotte et l'attention du joueur pour presque rien.
+           Le secours d'une planète bridée passe outre : elle perd de la
+           production à chaque heure. */
+        const valeur = mse(...sent), carbu = fl.fuel + (flOut ? flOut.fuel : 0);
+        if(!secours && (valeur < seuils.min || carbu > seuils.carburant*valeur)) continue;
         // Un Transporter revient toujours à son point de départ, donc un trajet
         // de plus que l'aller chargé — et après un Stationner ce point de départ
         // est la colonie : les vaisseaux y restent, la principale ne les revoit pas.
@@ -1330,13 +1360,17 @@ export function simulateDay(){
         const capD = production(dst).cap, trop = [0,1,2].filter(j=>sent[j]>0 && dst.st[j]+sent[j] > capD[j]);
         const alt = trop.length ? P.find(x=>x!==dst && x!==q && x.coords && [0,1,2].every(j=>!(sent[j]>0) || x.st[j]+sent[j] <= production(x).cap[j]*.95)) : null;
         const avert = trop.length ? ' ' + debordeTexte(planetRef(dst), trop) + (alt ? ` Autre cible avec la place : ${planetRef(alt)}.` : '') : '';
-        /* Trois raisons possibles d'un rapatriement, dans l'ordre où elles
-           priment : le secours d'une planète à l'arrêt, un objectif qui épargne
-           à destination, et sinon des hangars qui se remplissent ici. L'une des
-           trois est vraie, sans quoi `want` serait vide et rien ne partirait. */
-        const motif = (secours ? `${planetRef(dst)} tourne au ralenti faute d'énergie et n'a pas de quoi payer sa centrale.`
-          : pour.length ? `${planetRef(dst)} épargne pour ${pour.join(' et ')} et n'y arrive pas seule.`
-          : `Les hangars de ${planetRef(q)} se remplissent : ces ressources travaillent mieux sur ${planetRef(dst)}.`) + ' ';
+        /* Un motif par ressource, dans l'ordre où elles priment : le secours
+           d'une planète à l'arrêt, un objectif qui épargne à destination, et
+           sinon le hangar qui déborde ici. Les ressources qui partent pour la
+           même raison se disent ensemble. */
+        const raisonDe = j => besoin[j] > 0 && secours && manqueDe.get(dst)[j] > 0 ? `${planetRef(dst)} tourne au ralenti faute d'énergie et n'a pas de quoi payer sa centrale`
+          : besoin[j] > 0 && pourRes[j].length ? `pour ${[...new Set(pourRes[j])].join(' et ')} sur ${planetRef(dst)}`
+          : `${j === 2 ? 'réservoir' : 'hangar'} de ${planetRef(q)} ${pleinA[j]}`;
+        const groupes = [];
+        [0,1,2].filter(j=>sent[j]>0).forEach(j=>{ const r = raisonDe(j), g = groupes.find(x=>x.r===r); if(g) g.js.push(j); else groupes.push({r, js:[j]}); });
+        const liste = js => js.map(j=>NOM_RES[j]).join(', ').replace(/, ([^,]*)$/, ' et $1');
+        const motif = groupes.map(g=>`${majus(liste(g.js))} : ${g.r}.`).join(' ') + ' ';
         acts.push(own
           ? {q:'Flotte · '+planetRef(q), what:`Rapatrier vers ${planetRef(dst)} : ${charge}`,
              why:`${motif}${shipList(ships)} déjà sur place · mission Transporter · arrivée vers ${formatTime(arrive)}${avert}`,

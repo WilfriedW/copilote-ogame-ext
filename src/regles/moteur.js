@@ -214,6 +214,18 @@ export function ignorerHeures(){
   return v > 0 ? v : f > 0 ? f : 24;
 }
 const ignMs = () => ignorerHeures() * 3600e3;
+/* ISS-137 : ce qu'un rapatriement doit valoir pour être proposé. Les
+   Réglages d'abord, sinon `rapatriement` de rules.json, sinon 500 000 en
+   équivalent métal et un carburant d'au plus 5 % de la cargaison. `place` est
+   ce que la destination peut remplir de ses hangars avec un vidage qu'elle
+   n'a pas demandé. */
+export function convoiSeuils(){
+  const f = REGLES.rapatriement && typeof REGLES.rapatriement === 'object' ? REGLES.rapatriement : {}, s = S.settings || {};
+  const lit = (v, d, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= 0 && +v <= max ? +v : d;
+  return {min:lit(s.convoiMin, lit(f.convoiMin, 500000, 1e12), 1e12),
+    carburant:lit(s.convoiCarburant, lit(f.carburantMax, .05, 1), 1),
+    place:lit(f.placeMax, .95, 1)};
+}
 export function ignores(){ return S.daily && S.daily.ign && typeof S.daily.ign === 'object' ? S.daily.ign : {}; }
 function ignore(c){ if(!c) return; S.daily.ign = Object.assign({}, ignores(), {[ignKey(c)]: Date.now()}); }
 function estIgnore(c){ const t = ignores()[ignKey(c)]; return Number.isFinite(t) && Date.now() - t < ignMs(); }

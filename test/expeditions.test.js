@@ -755,10 +755,13 @@ module.exports = ({ t, assert, app, lu, JOUR, SOIR, flotteDExpedition }) => {
 
   t('un rapatriement porte sa destination et sa charge', () => {
     const g = app(s => {
+      s.settings.convoiMin = 0; // ISS-137 : un petit convoi de début de partie
       const c = s.planets[1];
       c.b = Object.assign({}, c.b, { metal: 14, crystal: 12, solar: 18, shipyard: 2 });
       c.ships = { lc: 10 };
       c.stock = { m: 90000, c: 60000, d: 9000, at: JOUR };
+      // ISS-137 : la mère a la place de loger le vidage de la colonie
+      s.planets[0].stock = { m: 20000, c: 20000, d: 5000, at: JOUR };
     }, JOUR);
     const r = g.simulateDay().sessions[0].acts.find(a => a.kind === 'transfer' && a.res);
     assert.ok(r, 'un rapatriement chargé est proposé');

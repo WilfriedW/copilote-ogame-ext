@@ -22,7 +22,7 @@ import { hhmmDe, heureTxt, nightLen } from '../plan/nuit.js';
 import { timeMode, srvOffSec, LOCAL_TZ, formatTime } from '../core/temps.js';
 import { FOCUS } from '../plan/priorites.js';
 import { planPoseParLeStyle, classeEcart, profilLigne, profilFocusHtml } from '../plan/profil.js';
-import { REGLES_PAR_ID, NIVEAU_SEV, DOMAINES, regle, ignorerHeures } from '../regles/moteur.js';
+import { REGLES_PAR_ID, NIVEAU_SEV, DOMAINES, regle, ignorerHeures, convoiSeuils } from '../regles/moteur.js';
 import { REGLES_ERR } from '../regles/fichier.js';
 import { secu } from '../securite/securite.js';
 import { actsVus, profilCard } from './aujourdhui.js';
@@ -74,6 +74,7 @@ function reglesCard(){
   return `<details class="card"${fold('regles', false)}><summary data-fold="regles">Règles du moteur <span class="note">${ids.filter(id => regle(id).on).length} sur ${ids.length} actives</span></summary>
     <p class="note mt-2">Ce que le copilote surveille sur chaque planète, et ce que le plan en fait.</p>
     <label class="note row gap-1 mt-2">« Ignorer » met une carte de côté pendant <input type="number" step="1" min="1" data-ign-h value="${esc(ignorerHeures())}" class="court"> h</label>
+    <label class="note row gap-1 mt-2">Un rapatriement part s'il porte au moins <input type="number" step="50000" min="0" data-convoi-min value="${esc(convoiSeuils().min)}"> en équivalent métal, et brûle au plus <input type="number" step="1" min="0" max="100" data-convoi-carbu value="${esc(Math.round(convoiSeuils().carburant * 1000) / 10)}" class="court"> % de sa valeur en carburant</label>
     ${aide('regles', '<p class="note">Décocher une règle l\'éteint : sa carte ne sort plus, et elle ne compte plus sur l\'icône. Les seuils se changent ici ; le reste vit dans <code>rules.json</code>.</p>')}
     ${groupes}</details>`;
 }
