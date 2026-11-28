@@ -1,0 +1,59 @@
+# Publie la release GitHub d'une version dès qu'elle arrive sur main.
+# Les sessions Claude du cloud n'ont aucun outil pour créer une release : sans
+# ce workflow, chaque version attendait qu'un humain la publie à la main, et
+# certaines (2.25.0, 2.26.0) sont restées sans release.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [manifest.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Deux fusions rapprochées ne doivent pas publier deux fois la même version.
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # pack.sh écrit l'historique des versions (dist/versions.tsv) depuis
+          # git log : un clone superficiel le rendrait vide.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Version du manifeste
+        id: v
+        run: echo "version=$(node -p 'require("./manifest.json").version')" >> "$GITHUB_OUTPUT"
+      - name: Déjà publiée ?
+        id: deja
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.v.outputs.version }}" > /dev/null 2>&1; then
+            echo "oui=1" >> "$GITHUB_OUTPUT"
+            echo "La release v${{ steps.v.outputs.version }} existe déjà : rien à faire."
+          fi
+      # On ne publie pas un paquet que les vérifications refusent.
+      - if: steps.deja.outputs.oui != '1'
+        run: node test/run.js
+      - if: steps.deja.outputs.oui != '1'
+        run: ./pack.sh
+      - name: Publier
+        if: steps.deja.outputs.oui != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          NOTES="docs/releases/v$V.md"
+          if [ -f "$NOTES" ]; then
+            gh release create "v$V" copilote-ogame.zip --target "$GITHUB_SHA" --title "Copilote OGame $V" --notes-file "$NOTES"
+          else
+            gh release create "v$V" copilote-ogame.zip --target "$GITHUB_SHA" --title "Copilote OGame $V" --generate-notes
+          fi
