@@ -37,7 +37,7 @@ import { COL_SHIP_COST, SHIP_COST, shipReqOk, shipTime } from '../flotte/coques.
 import { S, sample } from '../core/etat.js';
 import { fmt, num, planetRef, majus } from '../core/format.js';
 import {
-  B, B_SHORT, T, levelCost, rangeCost, storageLevelFor, SAT_COST,
+  B, B_SHORT, T, levelCost, rangeCost, storageLevelFor, storageCap, SAT_COST,
   satEnergy
 } from '../core/formules.js';
 import { ecoSpeed, hyperCargoPct, buildTime } from '../core/serveur.js';
@@ -830,7 +830,7 @@ export function simulateDay(){
     const fin = m.arrival*1000; if(fin <= now) continue;
     const depart = m.ret ? m.dest : m.origin;
     const i = S.planets.findIndex(p => p.coords === depart);
-    if(i >= 0 && P[i]) P[i].transferAt = Math.max(P[i].transferAt||0, fin);
+    if(i >= 0 && P[i]){ P[i].transferAt = Math.max(P[i].transferAt||0, fin); P[i].volJeu = P[i].transferAt; }
   }
   /* Le chiffre que le jeu affiche lui-même — « Expéditions 2/2 » — complète ce
      que les minuteurs et les mouvements ont donné. Eux connaissent l'heure de
@@ -1091,8 +1091,14 @@ export function simulateDay(){
              dernière connexion avant la nuit, le niveau suivant seulement :
              un palier entier resterait des heures à quai, exposé. */
           const veut = livraisonMode(S.day), avantNuit = veut === 'palier' && isNight(Tm + iv*3600e3);
-          const pal = pas.k === but.k ? palierDe(pp.b[but.k], pp.bq > Tm && pp.bqKey === but.k, but.k, but.lvl, avantNuit ? 'niveau' : veut) : null;
-          g.palier = pal ? Object.assign(pal, {id:`${pr.pid}:${but.k}:${but.lvl}`, avantNuit, etat}) : null;
+          /* ISS-154 : un pas de côté par le hangar qui logera la cible ne la
+             reporte pas. Le hangar se monte en minutes, un convoi met plus à
+             arriver : il part pendant, et se chiffre sur la place du hangar
+             d'après. Attendre la fin du hangar laissait la priorité sans
+             carte de livraison, quand la bannière du jeu en proposait une. */
+          const sk = ['smetal','scrystal','sdeut'], jh = pas.k !== but.k && but.kind === 'b' ? sk.indexOf(pas.k) : -1;
+          const pal = pas.k === but.k || jh >= 0 ? palierDe(pp.b[but.k], pp.bq > Tm && pp.bqKey === but.k, but.k, but.lvl, avantNuit ? 'niveau' : veut) : null;
+          g.palier = pal ? Object.assign(pal, {id:`${pr.pid}:${but.k}:${but.lvl}`, avantNuit, etat, hangar: jh >= 0 ? {j:jh, cap:storageCap(pas.lvl)} : null}) : null;
           if(pal && (pp.liv||[]).length) sim.paliers.add(g.palier.id);
           /* Une échéance dit « quand on pense pouvoir payer », et `setGoal` ne
              la calcule qu'à la première pose. Une priorité vit des jours : la
@@ -1212,7 +1218,12 @@ export function simulateDay(){
           const estime = somme(pal.cost.map((x,j)=>Math.max(0, x-libreD[j]-enRoute[j])));
           const cands = [];
           for(const q of P){
-            if(q===dst || !q.coords || (q.transferAt||0)>Tm || recoit.has(q)) continue;
+            /* Un vol lu dans le jeu (`volJeu`) ne retient pas la source : ce
+               qu'il porte vers la destination est déjà dans `enRoute`, et un
+               Stationner de chasseurs ailleurs ne dit rien de ses
+               transporteurs à quai (ISS-154). Seul un convoi que ce plan a
+               lui-même fait partir l'occupe. */
+            if(q===dst || !q.coords || ((q.transferAt||0)>Tm && q.transferAt !== q.volJeu) || recoit.has(q)) continue;
             if(refused(cardKey('transfer', (real.planets[q.i]||{}).id, dst.coords))) continue;
             /* Ce que la source garde : le même `keep` que les rapatriements,
                son prochain chantier et ses propres réserves. */
@@ -1225,8 +1236,9 @@ export function simulateDay(){
           }
           const avecSoute = cands.filter(c=>c.soute>0);
           const heures = avecSoute.length ? Math.min(...avecSoute.map(c=>c.secs))/3600 : 0;
-          const prD = production(dst);
-          const {besoin, plafond} = besoinPalier(pal.cost, libreD, enRoute, [prD.m,prD.c,prD.d], heures, livraisonMode(S.day) === 'palier' ? placePalier(prD.cap) : null);
+          const prD = production(dst), capD = prD.cap.slice();
+          if(pal.hangar) capD[pal.hangar.j] = Math.max(capD[pal.hangar.j], pal.hangar.cap);
+          const {besoin, plafond} = besoinPalier(pal.cost, libreD, enRoute, [prD.m,prD.c,prD.d], heures, livraisonMode(S.day) === 'palier' ? placePalier(capD) : null);
           /* Servie même sans convoi à poser quand ce qui est en route couvre le
              palier : la boucle par source enverrait le pas une seconde fois. */
           if(somme(besoin) < surplusMin()){ if(somme(enRoute) > 0) servies.add(dst); continue; }
