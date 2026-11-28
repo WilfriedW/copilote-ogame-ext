@@ -6392,6 +6392,8 @@ const POSE = (k, lvl, hors) => s => { s.ui.pose = {k, lvl, hors: hors || {}}; };
 
 require('./plan.test')({ t, assert, app, lu, SOIR, prioLabo, prePlasma, POSE });
 require('./palier.test')({ t, assert, loadApp, fixtureState, JOUR, SOIR });
+/* ---------- hangars : un seul délai avant le plafond (ISS-135) ---------- */
+require('./hangars.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./itineraire.test')({ t, assert, loadApp, fixtureState, JOUR, lu });
 require('./empire-planetes.test')({ t, assert, app, lu, SOIR });
 require('./en-tete.test')({ t, assert, loadApp, fixtureState, SOIR, lu });

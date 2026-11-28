@@ -39,7 +39,7 @@ const REGLES_SECOURS = {};
 [
   {id:'RES_STORAGE_FULL', nom:'Stockage plein', domaine:'ressources', cat:'stock', niveau:'critique', condition:'storageRatio', parametres:{seuil:0.98, avertir:0.9, recurrence:3}, effet:'pousser',
     message:'{Ressource} au plafond{sur} : {pertes} perdus',
-    raison:'{excedent}. La production de {ressource} est arrêtée tant que le stock ne redescend pas. {depense}',
+    raison:'{excedent}. {arret} {depense}',
     action:'{quoi}', source:'https://ogame.fandom.com/wiki/Buildings', statut:'valide'},
   {id:'RES_STORAGE_SOON', nom:'Stockage bientôt plein', domaine:'ressources', cat:'stock', niveau:'important', condition:'storageEta', parametres:{heures:8}, effet:'pousser',
     message:'{Ressource} au plafond dans {dans}{sur}',

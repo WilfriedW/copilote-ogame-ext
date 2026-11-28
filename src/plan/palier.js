@@ -9,6 +9,7 @@
 import { B, rangeCost } from '../core/formules.js';
 import { expoRes, expoFleet } from '../flotte/expeditions.js';
 import { shipStats } from '../flotte/vaisseaux.js';
+import { regleParam } from '../regles/moteur.js';
 
 /** Les deux façons de livrer une cible, au choix du joueur (Réglages › Profil et plan du jour). */
 export const LIVRAISON = {palier:'Le palier entier, jusqu\'au niveau visé', niveau:'Le niveau suivant seulement'};
@@ -129,3 +130,16 @@ export function soutePour(libres, amount){
 }
 /** Le moins qu'un transfert vaille : sous ce tonnage, le vol coûte plus d'attention qu'il ne rend. */
 export var SURPLUS_MIN = 5000;
+
+/**
+ * La place qu'un convoi de palier peut remplir dans les hangars de la
+ * destination : juste sous le seuil de « Stockage plein ». Rempli jusqu'à la
+ * capacité, le convoi que le plan conseille faisait sonner « bientôt plein »
+ * sur sa propre livraison (ISS-135).
+ * @param {number[]} cap capacité des hangars
+ * @returns {number[]}
+ */
+export function placePalier(cap){
+  const seuil = regleParam('RES_STORAGE_FULL', 'seuil', .98);
+  return cap.map(c => Math.max(0, Math.floor(c * seuil) - 1));
+}
