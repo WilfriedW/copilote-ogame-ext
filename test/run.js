@@ -4056,6 +4056,8 @@ t('la carte Alertes affiche ce que le moteur produit', () => {
   const g = app(s => {
     Object.assign(s.planets[0].b, { metal: 20, solar: 1, smetal: 0 });
     s.planets[0].stock = { m: 9e9, c: 0, d: 0, at: SOIR };
+    // ISS-166 : un critique que le plan ne sert ni n'attend, pour que les conseils en aient un
+    s.planets[1].cases = { max: 163, pris: 163 };
   });
   g.REFRESH.today();
   const html = g.html().tdAlerts || '', sp = g.html().tdSurplus || '';
@@ -10809,7 +10811,8 @@ t('météo : une alerte ignorée ne dégrade plus la météo', () => {
 });
 
 t('météo : la carte Alertes porte un bouton Ignorer sur un constat', () => {
-  const g = meteo(s => { s.timers = s.timers.filter(t => t.id !== 'b2'); });
+  // ISS-166 : la colonie pleine, sa file vide n'a aucune ligne d'attente qui lui réponde
+  const g = meteo(s => { s.timers = s.timers.filter(t => t.id !== 'b2'); s.planets[1].cases = { max: 163, pris: 163 }; });
   g.REFRESH.today();
   const html = lu(g.el('tdAlerts').innerHTML);
   assert.ok(/File de construction vide/.test(html), html.slice(0, 300));
@@ -10825,7 +10828,7 @@ const conseilColo = () => {
   s.timers = s.timers.filter(t => t.id !== 'b2');
   s.host = 's1.ogame.gameforge.com';
   s.planets.forEach((p, i) => { p.gid = 33650000 + i; });
-  return loadApp(s, SOIR, METEO_WANT.concat(['chantierConseille', 'conseilsHtml', 'simulateDay']));
+  return loadApp(s, SOIR, METEO_WANT.concat(['chantierConseille', 'conseilsHtml', 'simulateDay', 'meteoDestination']));
 };
 const ligneDe = (html, re) => (lu(html).match(/<li[^>]*>(?:(?!<\/li>)[\s\S])*<\/li>/g) || []).find(l => re.test(l)) || '';
 
@@ -10845,17 +10848,51 @@ t('ENH-126 : le constat retient le chantier que les ressources financent le plus
   assert.equal(g.chantierConseille(c, ws.slice(2, 4), 1), undefined, 'rien qui réponde');
 });
 
-t('ENH-126 : la carte File de construction vide nomme le chantier et mène à sa page', () => {
+/* ISS-166 remplace ENH-126 : le chantier retenu attend ses ressources, la
+   carte invitait à le « Lancer » sur une page où rien n'était payable.
+   Maintenant › En attente le dit déjà ; le bloc des conseils se tait. */
+t('ISS-166 : une file vide qui attend ses ressources quitte les conseils', () => {
   const g = conseilColo();
   const plan = g.simulateDay();
   const c = plan.constats.find(x => x.regle === 'INST_QUEUE_EMPTY' && x.pid === 'colo');
   assert.ok(c && c.chantier, 'le moteur garde le chantier retenu');
   assert.equal(c.chantier.what, 'Mine de cristal 4');
+  assert.ok(plan.sessions[0].waits.some(w => w.what === 'Mine de cristal 4'), 'et Maintenant › En attente le montre');
   const html = g.conseilsHtml(plan);
-  const l = ligneDe(html, /File de construction vide/);
-  assert.ok(/Lancer le premier chantier conseillé : Mine de cristal 4/.test(l), l);
-  const gid = g.S.planets.find(p => p.id === 'colo').gid;
-  assert.ok(l.includes(`data-go="https://s1.ogame.gameforge.com/game/index.php?page=ingame&component=supplies&cp=${gid}"`), l);
+  assert.equal(ligneDe(html, /File de construction vide/), '', html.slice(0, 300));
+  assert.ok(!/premier chantier conseillé|Choisis toi-même un chantier/.test(html));
+});
+
+t('ISS-166 : le badge ne compte pas une file vide qui attend ses ressources', () => {
+  const s = fixtureState();
+  s.planets.forEach(p => { p.stock.at = SOIR; });
+  CALME(s);
+  s.timers = s.timers.filter(t => t.id !== 'b2');
+  const g = loadApp(s, SOIR, ['S', 'render', 'publieCritiques', 'constats', 'simulateDay'], null, true);
+  g.render();
+  const crit = g.constats().filter(c => c.niveau === 'critique');
+  assert.ok(crit.some(c => c.regle === 'INST_QUEUE_EMPTY' && c.pid === 'colo'), 'préalable : la file vide est critique');
+  assert.equal(g.stored().critiques.n, crit.length - 1, 'le dernier plan la sait en attente');
+  g.publieCritiques();
+  assert.equal(g.stored().critiques.n, crit.length - 1, 'et la publication sans plan s\'en souvient');
+});
+
+t('ISS-166 : la météo d\'une file vide en attente mène à Maintenant', () => {
+  const g = conseilColo();
+  const plan = g.simulateDay();
+  const el = [{ pid: 'colo', dom: 'act', niveau: 'critique', regle: 'INST_QUEUE_EMPTY' }];
+  assert.deepEqual(g.meteoDestination(el, 'colo', 'act', plan), { vue: 'today', carte: 'maintenant' });
+});
+
+t('ISS-166 : « Voir tout » ne répète pas les lignes de tête', () => {
+  const g = conseilColo();
+  const plan = g.simulateDay();
+  plan.constats.forEach(x => { delete x.chantier; });
+  g.S.cur = String(g.S.planets.find(p => p.id === 'colo').gid);
+  const html = g.conseilsHtml(plan);
+  const cle = /data-ign="INST_QUEUE_EMPTY\|\d+\|[^"]*"/;
+  assert.ok(cle.test(html.split('<details class="volet"')[0]), 'en tête');
+  assert.equal((html.match(new RegExp(cle.source, 'g')) || []).length, 1, 'une seule fois');
 });
 
 t('ENH-126 : sans chantier, la carte ouvre la planète ; plus aucun lien source', () => {
@@ -10953,7 +10990,8 @@ t('météo : une ligne par planète, dans l\'ordre du jeu, en-têtes abrégés',
 });
 
 t('météo : un clic sur une planète filtre les cartes, la croix retire le filtre', () => {
-  const g = meteo(s => { s.timers = []; });
+  // ISS-166 : planètes pleines, leurs files vides restent des alertes
+  const g = meteo(s => { s.timers = []; s.planets.forEach(p => { p.cases = { max: 163, pris: 163 }; }); });
   g.REFRESH.today();
   assert.ok(/Planète mère/.test(lu(g.el('tdAlerts').innerHTML)) && /Colonie/.test(lu(g.el('tdAlerts').innerHTML)), 'sans filtre, les deux');
   g.click('meteo', { closest: sel => sel === '[data-meteo-p]' ? { dataset: { meteoP: 'colo' } } : null });

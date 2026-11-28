@@ -238,7 +238,8 @@ function meteoDestination(elems, pid, dom, plan){
   const e = l[0];
   if(e.regle && SURPLUS_REGLES.includes(e.regle)) return {vue:'today', carte:'surplus'};
   const c = e.regle && ((plan && plan.constats) || []).find(x => x.pid === pid && x.regle === e.regle);
-  return {vue:'today', carte: c && c.servi ? 'maintenant' : 'alertes'};
+  /* Un constat qui attend ses ressources se lit dans Maintenant › En attente (ISS-166). */
+  return {vue:'today', carte: c && (c.servi || c.chantier) ? 'maintenant' : 'alertes'};
 }
 /** Le clic sur une pastille : y aller, ou dire qu'il n'y a rien à y faire. */
 function meteoVa(pid, dom){

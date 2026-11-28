@@ -16,7 +16,7 @@ import { SURPLUS_REGLES } from '../plan/surplus.js';
 import {
   NIVEAUX, NIVEAU_SEV, SEV_NIVEAU, DOMAINES, rangNiveau, constatsVus, ignKey, statutPill
 } from '../regles/moteur.js';
-import { actGo, goUrl, goAttr } from '../jeu/liens.js';
+import { goUrl, goAttr } from '../jeu/liens.js';
 import { SEV_LABEL } from './carte-action.js';
 import { fold } from './navigation.js';
 
@@ -30,7 +30,10 @@ import { fold } from './navigation.js';
 export function conseilLignes(plan){
   /* Les débordements ont leur carte, Ressources en trop, qui dit la perte et
      les solutions : les répéter ici ferait deux listes des mêmes choses. */
-  const cs = constatsVus(plan.constats || []).filter(c => !c.servi && !SURPLUS_REGLES.includes(c.regle));
+  /* ISS-166 : un constat auquel répond une ligne « En attente de ressources »
+     (`chantier`) n'a rien à lancer : Maintenant dit déjà quoi et pour quand,
+     et l'inviter ici à « Lancer » menait à une page où rien n'est payable. */
+  const cs = constatsVus(plan.constats || []).filter(c => !c.servi && !c.chantier && !SURPLUS_REGLES.includes(c.regle));
   const autres = (plan.alerts || []).filter(a => !a.regle).map(a => ({
     niveau:SEV_NIVEAU[a.sev] || 'conseil', sev:a.sev, what:a.what, why:a.why, pid:a.pid, domaine:'', cat:'', rang:Infinity}));
   const pi = new Map((S.planets || []).map((p, i) => [p.id, i]));
@@ -43,27 +46,22 @@ function planeteOuverte(){
   const ps = S.planets || [];
   return ps.find(p => S.cur != null && p.gid != null && String(p.gid) === String(S.cur)) || ps[0] || null;
 }
-/* La carte mène là où se fait ce qu'elle conseille : la page du chantier que
-   le moteur a retenu, sur sa planète, sinon la planète elle-même. Un lien
-   suivi au clic du joueur, comme toute carte du plan (ENH-126). */
+/* La carte mène à la planète du constat : un lien suivi au clic du joueur,
+   comme toute carte du plan. */
 function conseilGo(l, p){
   const pi = p ? S.planets.indexOf(p) : -1;
-  return (l.chantier && actGo(l.chantier)) || (pi >= 0 ? goUrl('overview', pi) : null);
+  return pi >= 0 ? goUrl('overview', pi) : null;
 }
 function conseilHtml(l, avecPlanete){
   const p = planetById(l.pid);
   const st = p ? stockNow(p) : null;
-  /* Le prix affiché est celui de ce qu'il faut lancer : le constat quand il
-     en porte un, sinon le chantier retenu. */
-  const prix = l.cost || (l.chantier && l.chantier.cost);
+  const prix = l.cost;
   const cout = prix ? ` ${costHtml(prix)} <span class="note">${st && prix.every((x, j) => x <= st[j]) ? 'payable maintenant' : 'pas encore payable'}</span>` : '';
-  const quand = l.vars && l.vars.attente ? ` <span class="note">ressources réunies vers ${esc(l.vars.attente)}</span>` : '';
-  const quoi = l.chantier && l.action && !l.action.includes(l.chantier.what) ? ` : ${l.chantier.what}` : '';
   const tete = [l.domaine ? DOMAINES[l.domaine] || l.domaine : '', avecPlanete && p && S.planets.length > 1 ? p.name : ''].filter(Boolean).join(' · ');
   /* Plus de lien « source » : il menait presque toujours au même article du
      wiki, et la carte dit déjà quoi faire et où. */
   return `<li${goAttr(conseilGo(l, p))}><span class="pill ${l.sev}">${SEV_LABEL[l.sev] || ''}</span><span class="what">${tete ? `<span class="note">${esc(tete)}</span> ` : ''}${esc(l.what)}${statutPill(l.statut)}</span>`
-    + `<span class="why">${esc(l.why)}${l.action ? `<br>→ <b>${esc(l.action + quoi)}</b>${cout}${quand}` : quand}`
+    + `<span class="why">${esc(l.why)}${l.action ? `<br>→ <b>${esc(l.action)}</b>${cout}` : ''}`
     /* « Scanner » ouvre la page à relire, d'un clic du joueur, comme toutes les
        cartes : le copilote ne navigue jamais seul. */
     + `${l.vars && l.vars.url ? ` <button class="btn sm" data-prep="${esc(l.vars.url)}">Scanner</button>` : ''}`
@@ -85,7 +83,9 @@ export function conseilsHtml(plan){
      de force, sans toucher au choix enregistré : passé, le volet revient comme
      le joueur l'avait laissé. */
   const critique = l.some(x => x.sev === 'bad' && !tete.includes(x));
-  const tri = l.filter(x => (!f.domaine || x.domaine === f.domaine) && (!f.niveau || x.niveau === f.niveau)
+  /* « Voir tout » montre le reste : les lignes de tête y revenaient en double. */
+  const autres = l.filter(x => !tete.includes(x));
+  const tri = autres.filter(x => (!f.domaine || x.domaine === f.domaine) && (!f.niveau || x.niveau === f.niveau)
     && (!f.planete || x.pid === f.planete) && (!f.manque || x.regle === 'FDV_DATA_MISSING'));
   const sel = (k, vide, opts) => `<select data-cf="${k}" class="w-auto"><option value="">${esc(vide)}</option>${opts.map(([v, n]) => `<option value="${esc(v)}" ${f[k] === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
   const filtres = `<div class="row gap-2 m-0 mt-2 mb-2">`
@@ -97,7 +97,8 @@ export function conseilsHtml(plan){
   return `<details class="card"${fold('alertes', true, l.some(x => x.sev === 'bad'))}><summary data-fold="alertes">Conseils${cur && S.planets.length > 1 ? ` <span class="note">${esc(cur.name)}</span>` : ''}${tete.length ? ` <span class="note">(${tete.length})</span>` : ''}</summary>`
     + (tete.length ? `<ul class="advice">${tete.map(x => conseilHtml(x, false)).join('')}</ul>`
       : `<p class="note">Rien à signaler${cur ? ` sur ${esc(cur.name)}` : ''}.</p>`)
-    + `<details class="volet"${fold('conseils', false, critique)}><summary class="note" data-fold="conseils">Voir tout (${l.length})</summary>${filtres}`
-    + (tri.length ? `<ul class="advice">${tri.map(x => conseilHtml(x, true)).join('')}</ul>` : '<p class="note">Aucun conseil pour ces filtres.</p>')
-    + `</details></details>`;
+    + (autres.length ? `<details class="volet"${fold('conseils', false, critique)}><summary class="note" data-fold="conseils">Voir tout (${autres.length})</summary>${filtres}`
+      + (tri.length ? `<ul class="advice">${tri.map(x => conseilHtml(x, true)).join('')}</ul>` : '<p class="note">Aucun conseil pour ces filtres.</p>')
+      + `</details>` : '')
+    + `</details>`;
 }

@@ -1683,8 +1683,9 @@ export function simulateDay(){
        payée, et ses chiffres ne tomberaient plus. */
     /* Un constat que la première connexion sert a trouvé sa réponse : la carte
        prend son niveau, et le constat ne se répète pas dans le bloc des
-       conseils. Sans carte, il garde l'heure de la ligne d'attente qui lui
-       répond — « ressources réunies vers 14 h 10 » vaut mieux qu'un rouge muet. */
+       conseils. Sans carte, il retient la ligne d'attente qui lui répond :
+       Maintenant › En attente la montre déjà, et le bloc des conseils se tait
+       (ISS-166). */
     const s0 = sessions[0];
     if(s0) for(const c of cs){
       const i = P.findIndex(x => x.id === c.pid);
@@ -1695,11 +1696,7 @@ export function simulateDay(){
         continue;
       }
       const w = chantierConseille(c, s0.waits, i);
-      if(w){
-        c.vars.attenteQuoi = w.what; if(isFinite(w.eta)) c.vars.attente = formatTime(now + w.eta*1000);
-        /* De quoi nommer le chantier sur la carte et ouvrir sa page (ENH-126). */
-        c.chantier = {kind:w.kind, k:w.k, id:w.id, p:w.p, what:w.what, cost:w.cost};
-      }
+      if(w) c.chantier = {kind:w.kind, k:w.k, id:w.id, p:w.p, what:w.what, cost:w.cost};
     }
     /* Le niveau se lit sur la carte, il ne la déplace pas : l'ordre des cartes
        d'une connexion dit déjà ce que le joueur a réglé — « recherche avant les

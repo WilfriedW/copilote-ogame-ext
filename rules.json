@@ -16,8 +16,8 @@
       "effet": "marquer",
       "parametres": {},
       "message": "File de construction vide{sur}",
-      "raison": "Une file vide, c'est du temps de chantier perdu : le plan propose la suite.",
-      "action": "Lancer le premier chantier conseillé",
+      "raison": "Une file vide, c'est du temps de chantier perdu, et le plan n'a aucun bâtiment à y mettre.",
+      "action": "Choisis toi-même un chantier, ou pose une priorité",
       "source": "https://ogame.fandom.com/wiki/Buildings",
       "statut": "valide",
       "actif_par_defaut": true
@@ -32,8 +32,8 @@
       "effet": "marquer",
       "parametres": {},
       "message": "Aucune recherche en cours",
-      "raison": "Le labo à l'arrêt ne rattrape pas son temps : le plan propose la prochaine recherche.",
-      "action": "Lancer la prochaine recherche conseillée",
+      "raison": "Le labo à l'arrêt ne rattrape pas son temps, et le plan n'a aucune recherche à y mettre.",
+      "action": "Choisis toi-même une recherche, ou pose une priorité",
       "source": "https://ogame.fandom.com/wiki/Research",
       "statut": "valide",
       "actif_par_defaut": true

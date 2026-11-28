@@ -258,9 +258,14 @@ export function ignClean(){
 /* Le compte des critiques, pour l'icône. Le service worker compose le badge :
    le panneau ne fait que dire ce qu'il voit, et quand. */
 let _critPub = null;
+/* ISS-166 : les constats qui attendent leurs ressources, retenus du dernier
+   plan. Appelée sans plan (constats bruts), la publication les compterait
+   sinon, et le badge remonterait à chaque relevé. */
+let _attentes = new Set();
 export function publieCritiques(cs){
   if(!IS_EXT) return;
-  const n = constatsVus(cs).filter(c => c.niveau === 'critique').length;
+  if(cs) _attentes = new Set(cs.filter(c => c.chantier).map(ignKey));
+  const n = constatsVus(cs).filter(c => c.niveau === 'critique' && !_attentes.has(ignKey(c))).length;
   if(_critPub && _critPub.n === n && Date.now() - _critPub.at < 5 * 60e3) return;
   _critPub = {n, at:Date.now()};
   try{ chrome.storage.local.set({critiques:_critPub}); }catch(e){}

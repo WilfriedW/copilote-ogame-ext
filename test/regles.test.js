@@ -235,14 +235,16 @@ module.exports = ({ t, assert, app, appRegles, loadApp, fixtureState, lu, SOIR, 
   });
 
   t('une ligne sans réponse du plan dit son niveau, son domaine, et peut s\'ignorer', () => {
-    const g = app(s => { s.planets[1].stock = { m: 0, c: 0, d: 0, at: SOIR }; }); g.REFRESH.today();
+    /* ISS-166 : une file vide à laquelle une ligne d'attente répond se tait ;
+       plus une case libre, le plan n'a rien à proposer et le constat reste. */
+    const g = app(s => { s.planets[1].stock = { m: 0, c: 0, d: 0, at: SOIR }; s.planets[1].cases = { max: 163, pris: 163 }; }); g.REFRESH.today();
     const h = lu(g.el('tdAlerts').innerHTML);
     assert.match(h, /Critique/); assert.match(h, /Installations/);
     assert.match(h, /data-ign="INST_QUEUE_EMPTY\|colo\|0"/);
   });
 
   t('le filtre Données manquantes ne garde que FDV_DATA_MISSING', () => {
-    const g = app(s => { s.ui.cf = { manque: true }; s.planets[1].stock = { m: 0, c: 0, d: 0, at: SOIR }; });
+    const g = app(s => { s.ui.cf = { manque: true }; s.planets[1].stock = { m: 0, c: 0, d: 0, at: SOIR }; s.planets[1].cases = { max: 163, pris: 163 }; });
     g.REFRESH.today();
     // ENH-75 : la carte Conseils est elle-même un volet, « Voir tout » est le second
     assert.match(lu(g.el('tdAlerts').innerHTML).split('<details')[2], /Aucun conseil pour ces filtres/);
