@@ -20,8 +20,9 @@ import { routeHtml } from './itineraire.js';
    Les coordonnées sont découpées comme les trois champs du jeu. */
 export function copyChips(a){
   const out = [];
-  // Ce que le lien fait remplir par le jeu n'a pas à être retapé ; les
-  // ressources, elles, restent à saisir à la main.
+  // Ce que le lien fait remplir par le jeu n'a pas à être retapé. Les
+  // ressources, la page Flotte les pose elle-même (ENH-145) ; leurs
+  // pastilles restent pour le cas où le jeu aurait changé ses champs.
   if(!fleetUrl(a)){
     for(const [k,n] of Object.entries((a && a.ships) || {})) if(n>0) out.push([SHIPS[k] ? SHIPS[k].n : SHIP_PLURAL[k] || k, String(n)]);
     const c = a && a.dest ? parseC(a.dest) : null;

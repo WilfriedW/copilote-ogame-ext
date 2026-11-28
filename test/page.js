@@ -91,13 +91,14 @@ function el(tag, attrs = {}) {
  * @param {boolean} opts.menuLf le menu du jeu offre les pages de forme de vie (univers qui en a)
  * @param {string} opts.heuresMode le mode des heures choisi au panneau ('server' ou 'local'), absent par défaut
  * @param {object[]} opts.msgsJeu messages de la messagerie : `{ id, titre, date, texte }`, la date en heure serveur
+ * @param {object} opts.chargeFlotte les champs de ressources de la page Flotte : `{ visibles, valeurs }` ; absent, la page n'en a pas
  * @returns {object} { html, eta, dataset }
  */
 function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], details = true,
   search = '?page=ingame&component=research', tiles = [], vieuxStyle = null, intruse = false,
   casesIntruses = false, planetList = true, menuMuet = false, champsFlotte = false,
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
-  prodHref = null, menuLf = false, heuresMode, msgsJeu = [] }) {
+  prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null }) {
   const html = el('html');
   const head = el('head');
   const body = el('body');
@@ -290,6 +291,23 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
     technologydetails_wrapper: illustration, notificationbarcomponent: barreNotif,
     technologies: casesIntruses ? fausses : (tuiles.length ? cases : null) };
   if (det) byId.technologydetails = det;
+  /* Les trois champs de ressources de la page Flotte, relevés sur la vraie
+     page : ils sont dans le document dès le chargement, masqués tant que le
+     joueur n'a pas atteint leur étape. `offsetParent` vaut null tant qu'un
+     élément est masqué, comme dans un navigateur. Chaque champ garde les
+     événements reçus : c'est par eux que le jeu apprend qu'il a changé. */
+  const champsCharge = {};
+  if (chargeFlotte) {
+    ['metal', 'crystal', 'deuterium'].forEach((id, j) => {
+      const c = el('input', { id });
+      c.value = String((chargeFlotte.valeurs || [])[j] ?? '');
+      c.offsetParent = chargeFlotte.visibles ? milieu : null;
+      c.recus = [];
+      c.dispatchEvent = ev => { c.recus.push(ev.type); return true; };
+      champsCharge[id] = c;
+      byId[id] = c;
+    });
+  }
 
   // Sélecteurs exacts employés par content.js, et ce que la vraie page y répond.
   /* La bande se pose au-dessus des tuiles quand la page en a, sinon en bas de
@@ -580,6 +598,12 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
     },
     /** Une secousse de la page, comme en produit le jeu. */
     secousse: () => secousse && secousse(),
+    /** Les champs de ressources de la page Flotte : valeur et événements reçus. */
+    charge: () => Object.fromEntries(Object.entries(champsCharge).map(([k, c]) => [k, { valeur: c.value, recus: c.recus.slice() }])),
+    /** Le joueur passe à l'étape des ressources : le jeu démasque les champs, et la page bouge. */
+    etapeRessources: () => { Object.values(champsCharge).forEach(c => { c.offsetParent = milieu; }); secousse && secousse(); },
+    /** Le joueur tape dans un champ de ressource. */
+    tape: (id, v) => { champsCharge[id].value = String(v); },
     /** Le jeu charge le panneau de détail d'une case, après la page. */
     detailArrive: (id, montants) => {
       if (!det) throw new Error('cette page de test n\'a pas de panneau de détail');

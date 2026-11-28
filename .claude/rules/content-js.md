@@ -9,6 +9,9 @@ paths:
 # Code qui tourne dans la page du jeu
 
 - Lire le DOM du jeu, ne jamais déclencher d'événement (`click`, `submit`, `dispatchEvent`), ne jamais remplir un champ du jeu.
+  **Seule exception** (ENH-145, choisie par Wilfried le 2026-11-28) : sur `fleetdispatch`, quand le lien du Copilote porte
+  `cpcharge`, `poseCharge` écrit une fois les trois champs de ressources (`#metal`, `#crystal`, `#deuterium`) et leur
+  envoie `input` et `change`. Jamais de clic, jamais d'envoi, aucun autre champ. Ne pas l'étendre sans nouvelle décision.
 - Seules écritures permises : les marquages et masquages déjà prévus (classes, éléments ajoutés par le Copilote, préfixés).
 - Aucune requête `fetch`/XHR vers le serveur du jeu au nom du joueur.
 - La page ne modifie pas l'état du panneau : elle **demande** dans le stockage (ex. `prioAsk`), le panneau reste le seul écrivain.
