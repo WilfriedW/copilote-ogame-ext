@@ -11610,6 +11610,19 @@ t('flotte cible : une flotte en vol se compte là où elle se posera', () => {
   assert.equal(g.flotteCible(MIDI).par.gasp.actuel.lc, 125);
 });
 
+t('rééquilibrer : une carte n\'envoie que ce qui règle son déclencheur, jamais le combat (ISS-169)', () => {
+  const g = fc();
+  const r = g.flotteCible(MIDI);
+  const utiles = ['pr', 'pf', r.gros, 'lc', 'sc'].filter(Boolean);
+  const cartes = g.reequilibreCartes(MIDI, r);
+  assert.ok(cartes.length, 'le scénario a des cartes');
+  for (const m of cartes) assert.deepEqual(Object.keys(m.ships).filter(k => !utiles.includes(k)), [], m.what);
+  for (const m of cartes) for (const k of ['pr', 'pf', r.gros].filter(Boolean)) assert.ok((m.ships[k] || 0) <= 1, 'le kit de base, pas plus : ' + m.what);
+  /* Soute et kit de base partout en ordre, seul le combat est inégal : pas de carte. */
+  const combat = fc(s => { s.planets.forEach(p => { p.ships.lc = 5000; p.ships.pr = 2; p.ships.rp = 2; }); s.planets[0].ships.hf = 300; });
+  assert.equal(combat.reequilibreCartes(MIDI).length, 0, 'des chasseurs lourds en trop ne font pas sortir de carte');
+});
+
 t('rééquilibrer : ne demande que les vaisseaux à quai, signale ceux en vol (ISS-148)', () => {
   /* Poutinia : 287 GT au total, dont 267 au retour d'expédition ; 20 à quai. */
   const retour = s => { s.planets[0].ships.lc = 20; s.moves = [{ mission: 15, ret: true, origin: '1:142:8', dest: '1:142:16', arrival: (MIDI + 3600e3) / 1000, ships: { lc: 267 } }]; };
