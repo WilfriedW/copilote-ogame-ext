@@ -235,6 +235,16 @@ details:not(.defpick)>summary{cursor:pointer;list-style:none;display:flex;align-
 details:not(.defpick)>summary::-webkit-details-marker{display:none}
 details:not(.defpick)>summary::after{content:"+";flex:0 0 auto;font:500 var(--fs-lg)/1 var(--f-mono);color:var(--muted)}
 details:not(.defpick)[open]>summary::after{content:"–"}
+/* ENH-128 : un seul modèle d'en-tête. En `space-between`, le titre glissait
+   au centre dès que le résumé n'avait que le marqueur et « + » pour voisins.
+   Ici le titre reste collé au marqueur, la première info (compteur, note,
+   pastille) prend la marge et emmène les suivantes à droite, et « + / – »
+   va au bout seul quand il n'y a rien à montrer. Les lignes de planète sont
+   des colonnes de tableau, pas des titres : elles gardent leur rangement. */
+details:not(.defpick):not(.aide)>summary:not(.plsum){justify-content:flex-start}
+details:not(.defpick):not(.aide)>summary:not(.plsum)>:is(.note,.cpt,.pill){margin-left:auto}
+details:not(.defpick):not(.aide)>summary:not(.plsum)>:is(.note,.cpt,.pill)~:is(.note,.cpt,.pill){margin-left:0}
+details:not(.defpick):not(.aide)>summary:not(.plsum):not(:has(>:is(.note,.cpt,.pill)))::after{margin-left:auto}
 details.card>summary{font-family:var(--f-display);font-weight:600;font-size:var(--fs-lg);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 details.card>summary .note{text-transform:none;letter-spacing:0;font-family:var(--f-body);font-weight:400}
 details.volet>summary,details.card.ligne>summary{font-family:var(--f-display);font-size:var(--fs-md);font-weight:600;color:var(--fg);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-sm);padding:var(--sp-2) var(--sp-3)}
@@ -254,7 +264,6 @@ details.card.ligne:not([open]){gap:0;padding:0;border:0;background:transparent}
 details.card.ligne>summary.plsum{font-size:var(--fs-base);gap:var(--sp-2);text-transform:none;letter-spacing:0}
 summary.plsum .mono{margin-left:auto;color:var(--muted);font-size:var(--fs-sm)}
 summary.plsum .st-warn{color:var(--warn)} summary.plsum .st-bad{color:var(--bad);font-weight:600}
-summary.posesum{justify-content:flex-start} summary.posesum>.note{margin-left:auto}
 /* Le niveau visé est le seul champ de la ligne où le joueur tape : il porte
    l'accent, le niveau relevé d'à côté reste muet. */
 .lv input.prio{border-color:var(--accent)}
