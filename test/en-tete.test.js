@@ -201,6 +201,18 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.ok(!/mt-pop" hidden/.test(g.el('meteo').innerHTML), 'un clic dedans le laisse ouvert');
   });
 
+  t('ISS-124 : le clic qui ouvre la météo ne la referme pas en remontant au document', () => {
+    const g = charge();
+    /* Le bouton cliqué, tel que le voit l'écoute de document : renderMeteo l'a
+       déjà remplacé, il n'est plus dans la page et n'a plus d'ancêtre #meteo. */
+    const tog = { isConnected: false, closest: sel => sel === '[data-meteo-tog]' ? {} : null };
+    g.click('meteo', tog);
+    g.meteoDehors(tog);
+    assert.ok(!/mt-pop" hidden/.test(g.el('meteo').innerHTML), 'toujours ouvert après la remontée du clic');
+    g.meteoDehors({ isConnected: true, closest: () => null });
+    assert.ok(/mt-pop" hidden/.test(g.el('meteo').innerHTML), 'un vrai clic en dehors le ferme encore');
+  });
+
   t('ENH-77 : choisir une planète dans le panneau filtre et le referme', () => {
     const g = charge();
     g.meteoOuvre();
