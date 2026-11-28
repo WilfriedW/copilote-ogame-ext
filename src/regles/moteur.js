@@ -186,6 +186,23 @@ export function repondA(c, a, i){
     && (!r.lfq || lfQueue(a.id) === r.lfq) && (!r.ids || r.ids.includes(a.id));
 }
 
+/**
+ * Le chantier que le plan propose en réponse à un constat qu'aucune carte ne
+ * sert : parmi les lignes d'attente qui lui répondent, celle que les
+ * ressources financent le plus tôt (ENH-126). La première trouvée pouvait
+ * attendre une priorité lointaine quand un autre chantier, utile aussi, se
+ * paie dans l'heure. À délai égal, l'ordre du plan départage.
+ * @param {object} c le constat
+ * @param {object[]} ws les lignes d'attente de la connexion
+ * @param {number} i l'indice de la planète du constat
+ * @returns {object|undefined} la ligne retenue
+ */
+export function chantierConseille(c, ws, i){
+  let best;
+  for(const w of ws || []) if(repondA(c, w, i) && (!best || +w.eta < +best.eta)) best = w;
+  return best;
+}
+
 /* ---------- les règles du moteur : évaluateurs ---------- */
 export const HANGARS = [['Hangar de métal', 'smetal'], ['Hangar de cristal', 'scrystal'], ['Réservoir de deutérium', 'sdeut']];
 const IGN_MS = 24 * 3600e3;

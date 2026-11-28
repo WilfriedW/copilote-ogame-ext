@@ -30,7 +30,7 @@ import {
 import { LF_MODE, lfMode } from './place-formes-de-vie.js';
 import { rankUpgrades, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
-  HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA
+  HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille
 } from '../regles/moteur.js';
 import { KITS, colShipAt, colSentNow, colBuilt, maxPlanets, coloTarget, coloFleet } from '../colonisation/colonisation.js';
 import { COL_SHIP_COST, SHIP_COST, shipReqOk, shipTime } from '../flotte/coques.js';
@@ -1622,8 +1622,12 @@ export function simulateDay(){
         if(rangNiveau(c.niveau) < rangNiveau(a.niveau)){ a.niveau = c.niveau; a.regle = c.regle; }
         continue;
       }
-      const w = s0.waits.find(x => repondA(c, x, i));
-      if(w){ c.vars.attenteQuoi = w.what; if(isFinite(w.eta)) c.vars.attente = formatTime(now + w.eta*1000); }
+      const w = chantierConseille(c, s0.waits, i);
+      if(w){
+        c.vars.attenteQuoi = w.what; if(isFinite(w.eta)) c.vars.attente = formatTime(now + w.eta*1000);
+        /* De quoi nommer le chantier sur la carte et ouvrir sa page (ENH-126). */
+        c.chantier = {kind:w.kind, k:w.k, id:w.id, p:w.p, what:w.what, cost:w.cost};
+      }
     }
     /* Le niveau se lit sur la carte, il ne la déplace pas : l'ordre des cartes
        d'une connexion dit déjà ce que le joueur a réglé — « recherche avant les

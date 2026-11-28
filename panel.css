@@ -271,10 +271,10 @@ summary.posesum{justify-content:flex-start} summary.posesum>.note{margin-left:au
 .acts li.busy{background:transparent;border:1px solid var(--line)}
 .acts li.task{border-left:3px solid var(--accent)}
 /* Carte cliquable : elle ouvre la page du jeu correspondante. */
-.acts li[data-go]{cursor:pointer}
+.acts li[data-go],.advice li[data-go]{cursor:pointer}
 .acts .w .go{text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
 .acts .w .go:hover{color:var(--accent);text-decoration-style:solid}
-.acts li[data-go]:hover{outline:1px solid var(--accent)}
+.acts li[data-go]:hover,.advice li[data-go]:hover{outline:1px solid var(--accent)}
 .acts li[data-go] button{cursor:pointer}
 /* Pastille de planète : couleur stable par rang, pour repérer d'un coup d'œil
    où agir. --pc est posé en ligne par planetTag(). */
