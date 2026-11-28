@@ -16,15 +16,15 @@ import { B, B_SHORT, T, levelCost } from '../core/formules.js';
 import { hyperCargoPct } from '../core/serveur.js';
 import {
   fileDe, enCours, fileBat, mineEnRetard, signe, naniteRetard,
-  robotsOuNanites, laboEnRetard, labOkPour, profilVise
+  robotsOuNanites, laboEnRetard, labOkPour, profilVise, robotsEnRetard
 } from '../economie/chantiers.js';
-import { production, stockNow, upLabel } from '../economie/production.js';
+import { production, stockNow, upLabel, bridage } from '../economie/production.js';
 import { planeteRecherche, labPlanet, reqOk } from '../economie/centre.js';
-import { rechercheEnCours, nextResearch, casesBasses } from './journee.js';
+import { rechercheEnCours, nextResearch, casesBasses, casesLibres } from './journee.js';
 import { energyOptions, energyLine } from './missions.js';
 import { prios } from './priorites.js';
 import { rankUpgrades } from './vocations.js';
-import { EVAL, HANGARS } from '../regles/moteur.js';
+import { EVAL, HANGARS, regleActive } from '../regles/moteur.js';
 import { aSoi } from '../regles/fichier.js';
 /* L'option satellites est respectée par energyOptions : un satellite écarté
    ne sort pas comme la solution, il se dit à part dans planetAlerts. */
@@ -94,6 +94,48 @@ EVAL.fieldsFree = p => {
   return [{valeur:l, cost:manque.length ? null : levelCost(B.terra, (p.b.terra || 0) + 1), repond:{kinds:['b'], ks:['terra']},
     vars:{libres:l, pris:p.cases.pris, max:p.cases.max, niveau:p.b.terra || 0,
       terra:manque.length ? `Le Terraformeur en ajouterait, mais il demande ${manque.join(', ')}.` : 'Le Terraformeur en ajoute à chaque niveau.'}}];
+};
+EVAL.robotsTarget = p => {
+  const r = robotsEnRetard(p); if(!r) return [];
+  return [{valeur:`${r.niveau}:${r.cible}`, cost:levelCost(B.robot, r.niveau + 1), repond:{kinds:['b'], ks:['robot']}, vars:r}];
+};
+/* Les trois alertes que planetAlerts écrivait à la main (ENH-136) : on ne
+   pouvait ni les éteindre ni les voir dans Règles du moteur. Leurs textes
+   restent ceux d'avant, mot pour mot ; `sev` garde la couleur de chaque cas,
+   que le niveau de la règle ne distingue pas (0 case : rouge, 1 case : orange). */
+/* Chaque niveau de bâtiment occupe un emplacement, et le Terraformeur est un
+   bâtiment comme un autre : il lui en faut un de libre pour être posé. Le
+   classement par amortissement ne compte pas les emplacements — il proposait
+   donc le dernier sans un mot, et le joueur ne l'apprenait que dans la fenêtre
+   du jeu, au moment de lancer. */
+EVAL.fieldsFull = p => {
+  const libres = casesLibres(p);
+  if(libres === 0) return [{valeur:0, vars:{sev:'bad', titre:'Plus un emplacement libre',
+    detail:`${p.cases.max} emplacements, tous pris. Le jeu refuse toute construction ici, Terraformeur compris. Démolis un bâtiment que tu ne sers pas — un hangar surdimensionné, le Dépôt de ravitaillement — pour en rendre un.`}}];
+  if(libres === 1) return [{valeur:1, vars:{sev:'warn', titre:'Un seul emplacement libre',
+    detail:`${p.cases.pris} sur ${p.cases.max}. La prochaine construction prend le dernier, et plus rien ne se posera ensuite. Le Terraformeur en agrandit la planète, mais il lui faut cet emplacement-là pour être construit : garde-le-lui si tu le vises.`}}];
+  return [];
+};
+/* Le jeu dit son énergie libre mines bridées ; le moteur les compte à 100 %.
+   La marge est donc ce qui resterait une fois le bridage levé. */
+EVAL.minesThrottled = p => {
+  const br = bridage(p); if(!br) return [];
+  const pr = production(p), marge = Math.round(pr.eBal - br.extra);
+  if(marge >= 0) return [{valeur:'remonter', vars:{sev:'good', titre:'Remonter les mines à 100 %',
+    detail:`Tu les as bridées à ${br.min} %. L'énergie suffit de nouveau : il en resterait ${marge} de libre une fois les mines remontées.`}}];
+  if(pr.factor >= 1) return [{valeur:'bridees', vars:{sev:'warn', titre:`Mines bridées à ${br.min} %`,
+    detail:`Il manque ${-marge} d'énergie pour les remonter à 100 %. Monte la centrale solaire, je te dirai quand les remonter.`}}];
+  return [];
+};
+/* Une option écartée ne se dit que si elle aurait été la moins chère : sinon
+   l'avertissement ferait regretter un réglage qui ne changeait rien. Elle ne
+   parle que quand l'énergie manque et que la règle d'énergie est allumée. */
+EVAL.energyOptionSkipped = p => {
+  if(!(production(p).factor < 1) || !regleActive('RES_ENERGY_NEGATIVE')) return [];
+  const opts = energyOptions(p), best = opts.filter(o => o.prete)[0];
+  return opts.filter(o => !o.prete && (!best || o.perPoint < best.perPoint)).map(o => ({valeur:o.kind, vars:{sev:'warn',
+    titre:o.kind === 'sats' ? 'Satellites écartés' : 'Fusion écartée',
+    detail:`${energyLine(o)} : moins cher par point d'énergie que ${best ? best.label.toLowerCase() : 'la centrale'}, mais ${o.pourquoiPas}.${o.kind === 'sats' ? ' Un satellite part en débris au premier raid, et l\'énergie retombe avec lui.' : ''}`}}));
 };
 EVAL.labNetworkGap = p => {
   if(rechercheEnCours()) return [];

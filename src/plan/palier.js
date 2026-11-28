@@ -128,8 +128,13 @@ export function soutePour(libres, amount){
   }
   return ships;
 }
-/** Le moins qu'un transfert vaille : sous ce tonnage, le vol coûte plus d'attention qu'il ne rend. */
-export var SURPLUS_MIN = 5000;
+/**
+ * Le moins qu'un transfert vaille : sous ce tonnage, le vol coûte plus
+ * d'attention qu'il ne rend. Réglable depuis ENH-136
+ * (`RES_STORAGE_FULL.transfertMin`).
+ * @returns {number}
+ */
+export function surplusMin(){ return regleParam('RES_STORAGE_FULL', 'transfertMin', 5000); }
 
 /**
  * La place qu'un convoi de palier peut remplir dans les hangars de la

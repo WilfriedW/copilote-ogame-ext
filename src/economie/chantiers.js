@@ -40,6 +40,16 @@ function cibleMines(p){
 /* La mine en retard sur la cible. Une bande de tolérance, des deux côtés, évite
    que la planète oscille d'une mine à l'autre à chaque session : d'un seul
    côté, le métal repartait dès un niveau sous la cible (ISS-135). */
+/**
+ * Les robots sous leur cible (INST_ROBOTS_TARGET) : la moitié de la plus haute
+ * mine, plafonnée. Les deux nombres vivent dans rules.json, plus dans le plan.
+ * @returns {{niveau:number, cible:number}|null}
+ */
+export function robotsEnRetard(p){
+  const div = regleParam('INST_ROBOTS_TARGET', 'diviseur', 2);
+  const cible = Math.min(regleParam('INST_ROBOTS_TARGET', 'plafond', 10), Math.floor(Math.max(p.b.metal, p.b.crystal) / (div > 0 ? div : 2)));
+  return p.b.robot < cible ? {niveau:p.b.robot || 0, cible} : null;
+}
 export function mineEnRetard(p){
   const r = cibleMines(p); if(!r) return null;
   const tol = regleParam('RES_MINE_BALANCE', 'tolerance', 1);

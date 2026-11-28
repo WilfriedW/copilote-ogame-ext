@@ -33,7 +33,8 @@ export function pertesParHeure(p, k, pr){
    début, fin — fin vide tant qu'il dure. Sept jours glissants : c'est ce qui
    dit si le hangar est trop petit pour de bon, ou si une livraison ponctuelle
    l'a rempli une fois. `var` : un rendu peut passer avant cette ligne. */
-var SURPLUS_GARDE_MS = 7 * 864e5;
+/* La fenêtre où l'on compte les débordements : RES_STORAGE_FULL.fenetreJours (ENH-136). */
+const surplusGardeMs = () => regleParam('RES_STORAGE_FULL', 'fenetreJours', 7) * 864e5;
 var SURPLUS_LOG = (() => {
   const v = typeof window !== 'undefined' ? window.__surplusLog : null;
   return Array.isArray(v) ? v.filter(e => e && typeof e.pid === 'string' && [0, 1, 2].includes(e.k) && Number.isFinite(e.d)) : [];
@@ -57,7 +58,7 @@ export function surplusNote(now){
       else if(!plein && ouvert){ ouvert.f = now; change = true; }
     }
   }
-  const garde = SURPLUS_LOG.filter(e => (e.f == null ? now : e.f) >= now - SURPLUS_GARDE_MS && planetById(e.pid));
+  const garde = SURPLUS_LOG.filter(e => (e.f == null ? now : e.f) >= now - surplusGardeMs() && planetById(e.pid));
   if(garde.length !== SURPLUS_LOG.length){ SURPLUS_LOG = garde; change = true; }
   if(change && typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local)
     try{ const r = chrome.storage.local.set({surplusLog: SURPLUS_LOG.map(e => Object.assign({}, e))}); if(r && r.catch) r.catch(e => console.error('Copilote : historique des débordements non enregistré', e)); }
@@ -67,7 +68,7 @@ export function surplusNote(now){
 /** Combien de fois cette ressource a débordé sur cette planète en sept jours, celui en cours compris. */
 export function surplusCompte(pid, k, now){
   now = now == null ? Date.now() : now;
-  return SURPLUS_LOG.filter(e => e.pid === pid && e.k === k && (e.f == null ? now : e.f) >= now - SURPLUS_GARDE_MS).length;
+  return SURPLUS_LOG.filter(e => e.pid === pid && e.k === k && (e.f == null ? now : e.f) >= now - surplusGardeMs()).length;
 }
 /**
  * Le hangar, en dernier recours : seulement si la ressource a débordé au
