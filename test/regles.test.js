@@ -15,7 +15,7 @@ module.exports = ({ t, assert, app, appRegles, loadApp, fixtureState, lu, SOIR, 
       assert.ok(['ressources', 'installations', 'recherche', 'formes_de_vie'].includes(r.domaine), r.id + ' : domaine');
       assert.ok(['critique', 'important', 'conseil'].includes(r.niveau), r.id + ' : niveau');
       assert.ok(['pousser', 'marquer', 'suspendre', 'signaler'].includes(r.effet), r.id + ' : effet');
-      assert.ok(['valide', 'a_valider'].includes(r.statut), r.id + ' : statut');
+      assert.ok(['valide', 'a_valider', 'heuristique'].includes(r.statut), r.id + ' : statut');
       assert.ok(r.domaine === 'formes_de_vie' ? !r.cat : g.PROFILS.cats[r.cat], r.id + ' : cat');
       assert.equal(typeof g.EVAL[r.condition], 'function', r.id + ' : un évaluateur pour ' + r.condition);
       assert.ok(r.message && r.raison && r.nom, r.id + ' : ses textes');
@@ -355,4 +355,36 @@ module.exports = ({ t, assert, app, appRegles, loadApp, fixtureState, lu, SOIR, 
     assert.ok(ms < 50, ms.toFixed(1) + ' ms');
   });
 
+
+  /* ---------- ENH-138 : « réglage du copilote » ---------- */
+  const CHOIX = ['RES_MINE_BALANCE', 'RECH_PLASMA_MINER', 'RECH_HYPERSPACE_CARGO', 'FDV_BASE_FIRST', 'INST_ROBOTS_TARGET'];
+
+  t('ENH-138 : les règles de choix sont des réglages du copilote, et plus aucune n\'attend de validation', () => {
+    const g = app();
+    for (const id of CHOIX) assert.equal(g.regle(id).statut, 'heuristique', id);
+    assert.deepEqual(g.REGLES.regles.filter(r => r.statut === 'a_valider').map(r => r.id), []);
+  });
+
+  t('ENH-138 : le réseau de labos est validé, avec sa source', () => {
+    const r = app().regle('INST_LAB_NETWORK');
+    assert.equal(r.statut, 'valide');
+    assert.match(r.source, /Intergalactic_Research_Network/);
+  });
+
+  t('ENH-138 : Réglages dit « réglage du copilote », avec son infobulle, et plus « à valider »', () => {
+    const h = app().reglesCard();
+    const ligne = h.split('<li>').find(x => x.includes('data-rg-on="RES_MINE_BALANCE"'));
+    assert.match(ligne, /<span class="pill" title="un choix de jeu, pas une règle du jeu : règle-le à ton goût">réglage du copilote<\/span>/);
+    assert.ok(!/à valider/.test(h), 'plus aucune mention « à valider »');
+  });
+
+  t('ENH-138 : une carte Conseils d\'une règle de choix porte la même pastille', () => {
+    const g = app();
+    assert.equal(g.statutPill('heuristique'), ' <span class="pill" title="un choix de jeu, pas une règle du jeu : règle-le à ton goût">réglage du copilote</span>');
+    assert.equal(g.statutPill('a_valider'), ' <span class="pill info" title="ses valeurs restent à recouper avec une source">à valider</span>');
+    assert.equal(g.statutPill('valide'), '');
+    assert.equal(g.statutPill('toString'), '', 'une clé héritée ne passe pas');
+    const h = g.conseilHtml({ sev: 'info', what: 'Plasma 8', why: 'pour un mineur', statut: 'heuristique', vars: {} }, false);
+    assert.ok(h.includes('Plasma 8' + g.statutPill('heuristique')), h);
+  });
 };

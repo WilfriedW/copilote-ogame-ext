@@ -166,7 +166,7 @@
       "plan": "Cible métal − cristal : {cible}, actuel : {actuel}{pourquoi}",
       "action": "{mine} {niveau+1}",
       "source": "https://ogame.fandom.com/wiki/Buildings",
-      "statut": "a_valider",
+      "statut": "heuristique",
       "actif_par_defaut": true
     },
     {
@@ -233,7 +233,7 @@
       "plan": "Accélère toutes les constructions",
       "action": "Usine de robots {niveau+1}",
       "source": "https://ogame.fandom.com/wiki/Robotics_Factory",
-      "statut": "a_valider",
+      "statut": "heuristique",
       "actif_par_defaut": true
     },
     {
@@ -266,7 +266,7 @@
       "plan": "Laboratoire {niveau} pour {centre} au centre : avec le Réseau, ce labo compte dans la vitesse de tes recherches",
       "action": "Laboratoire de recherche {niveau+1}",
       "source": "https://ogame.fandom.com/wiki/Intergalactic_Research_Network",
-      "statut": "a_valider",
+      "statut": "valide",
       "actif_par_defaut": true
     },
     {
@@ -316,7 +316,7 @@
       "raison": "Profil {style} : le Plasma augmente la production de métal, de cristal et de deutérium de toutes tes planètes.",
       "action": "Technologie Plasma {niveau+1}",
       "source": "https://ogame.fandom.com/wiki/Plasma_Technology",
-      "statut": "a_valider",
+      "statut": "heuristique",
       "actif_par_defaut": true
     },
     {
@@ -335,7 +335,7 @@
       "raison": "Tu joues les expéditions : chaque niveau ajoute {pct} % de soute à tes vaisseaux.",
       "action": "Technologie Hyperespace {niveau+1}",
       "source": "https://ogame.fandom.com/wiki/Hyperspace_Technology",
-      "statut": "a_valider",
+      "statut": "heuristique",
       "actif_par_defaut": true
     },
     {
@@ -412,7 +412,7 @@
       "raison": "L'habitat et la nourriture portent la population dont les bâtiments avancés ont besoin : la base avant eux.",
       "action": "Monter {base}",
       "source": "https://ogame.fandom.com/wiki/Lifeforms",
-      "statut": "a_valider",
+      "statut": "heuristique",
       "actif_par_defaut": true
     }
   ],
