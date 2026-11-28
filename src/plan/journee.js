@@ -87,6 +87,18 @@ export function casesLibres(p){
    désaturer un stock. Les hangars eux-mêmes sont écartés : c'est eux qu'on
    contourne. */
 const PUITS = ['lab', 'robot', 'shipyard', 'nanite'];
+/**
+ * Le chantier spatial ne produit rien pendant l'amélioration de l'Usine de
+ * nanites ou du Chantier spatial : le jeu refuse défense, satellites et
+ * vaisseaux. Sans ce test, le plan proposait « 50 artilleries à ions » sur une
+ * planète dont les nanites montaient (ISS-140).
+ * @param {object} p planète de la simulation (`bq`, `bqKey`)
+ * @param {number} T instant de la session
+ * @returns {boolean}
+ */
+export function chantierBloque(p, T){
+  return p.bq > T && (p.bqKey === 'nanite' || p.bqKey === 'shipyard');
+}
 /** Une recherche tourne-t-elle en ce moment ? Le jeu n'en permet qu'une. */
 export function rechercheEnCours(){
   return (S.timers || []).some(t => t.kind === 't' && !t.done && t.end > Date.now());
@@ -1102,7 +1114,7 @@ export function simulateDay(){
       // rien retenir : sans ce ménage la réserve survivrait à sa cible.
       for(const g of goals.slice()) if(g.key.startsWith('prio:') && !prioClefs.has(g.key)) dropGoal(g.key);
       tryResearch('pre');
-      if(wantColony && !sim.colShip && sim.tech.impulse>=3 && dep.b.shipyard>=4 && dep.sq<=Tm && !(dep.bq>Tm && dep.bqKey==='shipyard')){
+      if(wantColony && !sim.colShip && sim.tech.impulse>=3 && dep.b.shipyard>=4 && dep.sq<=Tm && !chantierBloque(dep, Tm)){
         const c = COL_SHIP_COST, key='ship:col', mine = goals.find(g=>g.key===key);
         if(can(dep,c,reserveOf(dep,Tm,mine))){ pay(dep,c); dropGoal(key); const d=(c[0]+c[1])/(2500*(1+dep.b.shipyard)*Math.pow(2,dep.b.nanite)*ecoSpeed())*3600, fin=Tm+d*1000; dep.sq=fin; sim.colShip=true; sim.colReady=fin; acts.push({q:'Chantier spatial · '+planetRef(dep), what:'1 Vaisseau de colonisation', why:'Sans lui, pas de planète de plus : il porte la colonie choisie dans Outils › Colonie.', cost:c, dur:d, end:fin, kind:'ship', p:dep.i}); }
         else {
@@ -1362,7 +1374,7 @@ export function simulateDay(){
         acts.push({q:'Flotte · '+planetRef(p), what:'Expédition : '+shipList(f.ships), why:`Ramène des ressources, parfois des vaisseaux, pour ${fmt(fuel)} deut de carburant · vers ${tgt}, retour vers ${formatTime(ret)} · soute ${fmt(f.cargo)} pour ${fmt(f.cap)} max`, cost:c, dur:total, end:ret, kind:'expo', ships:out, p:p.i, dest:tgt, mission:15});
       }
       for(const p of P){
-        if(p.b.shipyard<1 || p.sq>Tm) continue;
+        if(p.b.shipyard<1 || p.sq>Tm || chantierBloque(p, Tm)) continue;
         /* Un lot sorti du chantier sans être relu : on ne sait plus combien de
            satellites tournent, donc on n'en propose pas d'autres. */
         if(p.flou) continue;
@@ -1473,7 +1485,14 @@ export function simulateDay(){
            nombre. Proposer ici reviendrait à compter sur une flotte et une
            défense d'avant le lot — c'est ce qui faisait revenir « 10 grands
            transporteurs » à chaque plan. */
-        if(p.b.shipyard>=1 && p.sq<=Tm && !p.flou){
+        if(p.b.shipyard>=1 && p.sq<=Tm && !p.flou && chantierBloque(p, Tm)){
+          /* La défense attendue se reporte à la fin de l'amélioration : la
+             session suivante la propose, et l'attente dit pourquoi d'ici là. */
+          const props = defPropositions(p);
+          if(props && props.ordre.length)
+            waits.push({q:'Défense · '+planetRef(p), what:'Défense', why:`Chantier bloqué par ${p.bqKey === 'nanite' ? "l'Usine de nanites" : 'le Chantier spatial'} jusqu'à ${formatTime(p.bq)}`, eta:p.bq, kind:'def', p:p.i});
+        }
+        else if(p.b.shipyard>=1 && p.sq<=Tm && !p.flou){
           const total = k=>P.reduce((a,q)=>a+(q.ships[k]||0),0) + (sim.away[k]||0);
           const pr = P.reduce((a,q)=>{ const r=production(q); return a+mse(r.m,r.c,r.d); },0);
           const cap = expoFind(total('pf')>0);
@@ -1566,7 +1585,7 @@ export function simulateDay(){
          recherche, ni forme de vie — part en packs du modèle. En dernier, pour
          ne jamais passer devant ce qui fait grandir l'empire. */
       for(const p of surplusApres){
-        if(p.sq>Tm) continue;
+        if(p.sq>Tm || chantierBloque(p, Tm)) continue;
         const servies = [0,1,2].map(j=>acts.some(a=>a.p===p.i && a.kind!=='def' && a.kind!=='shipbuild' && a.cost && a.cost[j]>0));
         const s = defSurplus(p, {st:p.st, res:reserveOf(p,Tm).map((x,j)=>x+softRes(p)[j]), servies});
         if(!s) continue;
