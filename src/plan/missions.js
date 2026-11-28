@@ -40,6 +40,7 @@ import {
   cargoGaps, secu, prochaineHeure
 } from '../securite/securite.js';
 import { save } from '../synchro/synchro.js';
+import { routeHtml } from '../vues/itineraire.js';
 import { occupied } from '../univers/univers.js';
 /**
  * Les sources d'énergie posables sur cette planète, chiffrées, de la moins
@@ -346,9 +347,14 @@ export function dailyMissions(){
     const tard = arrive > nightAt + 3600e3;
     const escalade = rappelAt - fl.secs*1000 - 3600e3;
     const sev = tard ? 'warn' : (now >= escalade ? 'bad' : 'info');
-    out.push({id:'cargo-split:'+g.p.id, q:'Sécurité', every:12, sev,
+    /* Un envoi de vaisseaux se lit comme toutes les cartes Flotte (ENH-150) :
+       d'où, vers où, quoi, quand. La rubrique `q` reste Sécurité, parce que
+       c'est elle que lisent le mode nuit, le profil (`abri`) et la clé des
+       cartes refusées ; seul le libellé affiché change. */
+    out.push({id:'cargo-split:'+g.p.id, q:'Sécurité', rubrique:'Flotte', every:12, sev, tags:[planetRef(g.p)],
       ...(sev === 'info' ? {sol:`À faire avant ${formatTime(escalade)} (vol de ${dur(fl.secs)}, rappel à ${formatTime(rappelAt)})`} : {}),
       what:`Ramène ${shipList(ships)} de ${planetRef(don.p)} vers ${planetRef(g.p)}`,
+      whatHtml:'Ramener la soute · Stationner' + routeHtml({src:don.p, dest:g.p.coords, ships, dur:fl.secs, end:arrive}),
       ships, dest:g.p.coords, mission:4, p:S.planets.indexOf(don.p),
       why:`${planetRef(g.p)} garde ${fmt(g.load)} de ressources et ${g.cargo ? `seulement ${fmt(g.cargo)} de soute au sol` : 'aucun transporteur'} : ce soir, il n'y a rien pour les mettre à l'abri. ${fmt(don.dispo)} de soute libre dorment sur ${planetRef(don.p)}.`,
       /* taskHtml pose `how` tel quel dans innerHTML — c'est ce qui fait rendre
@@ -396,9 +402,13 @@ export function dailyMissions(){
          la carte de la planète concernée, avec l'endroit où la soute dort. */
       const manque = r.load - porte, trou = manque > 0 ? trous.find(x=>x.p === r.from) : null;
       const don = trou && trou.ailleurs[0];
-      return {id: tete ? 'night' : 'night:' + r.from.id, q:'Sécurité', at:S.day.night ? now : nightAt,
+      /* La vitesse va dans le titre : c'est la seule chose que le lien ne
+         prépare pas, et elle change d'un soir à l'autre. */
+      return {id: tete ? 'night' : 'night:' + r.from.id, q:'Sécurité', rubrique:'Flotte', at:S.day.night ? now : nightAt,
         every:24, sev:'warn', tags:[planetRef(r.from)],
         what:`${quand} : envoie ${shipList(r.ships)} de ${planetRef(r.from)} en mission ${FS_MISSION_N[r.mission]} vers ${r.dest}`,
+        whatHtml:`${esc(quand)} · ${esc(FS_MISSION_N[r.mission])} à ${r.pct} %` + routeHtml({src:r.from, dest:r.dest, ships:r.ships,
+          res:partAbri(st, porte, r.fuel), dur:(r.arrive - now)/1000, end:r.arrive, retour:r.back}),
         ships:r.ships, dest:r.dest, p:S.planets.indexOf(r.from), mission:FS_MISSION[r.mission],
         /* Les trois nombres à taper dans le formulaire de chargement, en
            pastilles copiables : c'est la seule chose que le lien ne prépare

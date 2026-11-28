@@ -6151,6 +6151,66 @@ t('après l\'heure du rappel, c\'est le rappel de ce soir qui compte, pas celui 
   assert.equal(m.sev, 'bad', 'la carte doit rester critique : ' + m.sev);
 });
 
+/* ---------- ENH-150 : un mouvement de flotte se lit comme une carte Flotte ---------- */
+/* Le vécu : « SÉCURITÉ · Ramène 3 grands transporteurs de D 90 13 vers M 79 8 »
+   sans itinéraire, juste au-dessus des cartes « FLOTTE · Rééquilibrer » qui
+   disent d'où, vers où, quoi et quand. Deux formats pour le même geste. */
+
+/** La carte telle qu'elle s'affiche dans Aujourd'hui › Maintenant. */
+const carteRendue = (g, id) => {
+  g.REFRESH.today();
+  const h = g.html().tdNow || '';
+  const i = h.indexOf(`data-done="${id}"`);
+  assert.ok(i >= 0, 'la carte ' + id + ' n\'est pas rendue');
+  return h.slice(h.lastIndexOf('<li class="task"', i), h.indexOf('</details></li>', i));
+};
+
+t('ENH-150 : « Ramène… » est une carte Flotte, avec son itinéraire', () => {
+  const g = nue();
+  const m = g.dailyMissions().find(x => /^cargo-split/.test(x.id));
+  assert.equal(m.rubrique, 'Flotte', 'la rubrique affichée');
+  assert.ok(/^Ramener la soute · Stationner<div class="route">/.test(m.whatHtml), 'l\'itinéraire des cartes de flotte (ENH-83) : ' + m.whatHtml);
+  assert.match(m.whatHtml, /Colonie/, 'le départ est nommé');
+  assert.match(m.whatHtml, /1:142:8/, 'l\'arrivée a ses coordonnées : ' + m.whatHtml);
+  assert.match(m.whatHtml, /Vol \d+m \d+s · arrivée \d\d:\d\d/, 'vol et arrivée : ' + m.whatHtml);
+  assert.match(m.whatHtml, /class="vx"/, 'les vaisseaux');
+  const h = carteRendue(g, m.id);
+  assert.match(h, /<div class="q">Flotte/, 'le libellé affiché est Flotte : ' + h.slice(0, 200));
+  assert.ok(!/<div class="q">Sécurité/.test(h), 'plus de Sécurité sur la carte');
+  assert.match(h, /class="route"/, 'l\'itinéraire est rendu');
+});
+
+t('ENH-150 : « Ramène… » garde son échéance, son rappel et sa logique', () => {
+  const g = ramene(AH(13));
+  const m = carteRamene(g);
+  assert.match(m.sol, /^À faire avant \d\d:\d\d .*rappel à 22:00/, m.sol);
+  assert.match(carteRendue(g, m.id), /rappel à 22:00/, 'l\'échéance reste sous l\'itinéraire');
+  assert.equal(m.q, 'Sécurité', 'la rubrique logique reste : mode nuit et profil la gardent');
+  assert.equal(g.catMission(m), 'abri');
+});
+
+t('ENH-150 : une mise à l\'abri par planète est une carte Flotte, arrivée et retour', () => {
+  const g = app(s => { loin(s); s.planets[0].ships = { lc: 30, sc: 6 }; });
+  const fs = g.fleetsavePlan(SOIR);
+  const n = g.dailyMissions().find(m => m.id === 'night');
+  assert.equal(n.rubrique, 'Flotte');
+  assert.ok(new RegExp('^Avant la nuit \\([^)]*\\) · (Transport|Expédition) à ' + fs.pct + ' %<div class="route">').test(n.whatHtml), n.whatHtml);
+  assert.match(n.whatHtml, new RegExp(fs.dest.replace(/:/g, ':')), 'la destination : ' + n.whatHtml);
+  assert.match(n.whatHtml, /arrivée [^<]*\d\d:\d\d · retour [^<]*\d\d:\d\d/, 'arrivée et retour : ' + n.whatHtml);
+  assert.match(n.sol, /^au sol : /, 'le stock au sol reste');
+  const h = carteRendue(g, 'night');
+  assert.match(h, /<div class="q">Flotte/, h.slice(0, 200));
+  assert.match(h, /au sol : /);
+  assert.equal(g.catMission(n), 'abri');
+});
+
+t('ENH-150 : la mise à l\'abri sans envoi chiffré reste en Sécurité', () => {
+  const g = app(s => { s.planets.forEach(p => { p.ships = {}; }); });
+  const n = g.dailyMissions().find(m => m.id === 'night');
+  assert.ok(n, 'la carte générale du soir sort');
+  assert.ok(!n.rubrique && !n.whatHtml, 'un conseil général n\'est pas un mouvement : ' + n.what);
+});
+
 /* ---------- une planète, une identité ---------- */
 
 t('un état en rangs se convertit au chargement, et la conversion rejouée ne change rien', () => {
