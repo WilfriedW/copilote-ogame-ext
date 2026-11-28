@@ -1991,6 +1991,30 @@ width:auto !important;max-width:none !important;background-image:none !important
     chargeEtat = 'posee';
   }
 
+  /* ISS-164 — deuxième écriture permise, choisie par le joueur le 2026-11-28.
+     Sur une page Flotte ouverte par un lien qui porte la mission Expédition,
+     le jeu affiche une durée dans son menu mais garde 0 dans son état, et
+     refuse l'envoi tant que le joueur n'a pas changé ce menu. On fait ce que
+     faisait le joueur : régler le menu sur la durée visée, si le menu l'offre,
+     puis envoyer `change`, que le jeu écoute pour relire la durée. Une fois,
+     sur le menu visible, et sur ce seul menu. Aucun clic, aucun envoi. */
+  const MENU_EXPO = 'expeditiontime';
+  let dureeEtat = '-';
+  function poseDureeExpo() {
+    if (dureeEtat !== '-' && dureeEtat !== 'attend') return;
+    if (pageCourante() !== 'fleetdispatch') return;
+    const q = new URLSearchParams(location.search);
+    const brut = q.get('cpexpo');
+    if (brut == null || q.get('mission') !== '15') return;
+    if (!/^\d+$/.test(brut)) { dureeEtat = 'illisible'; return; }
+    const menu = document.getElementById(MENU_EXPO);
+    if (!menu || menu.offsetParent === null) { dureeEtat = 'attend'; return; }
+    const h = String(+brut);
+    if (+h > 0 && Array.from(menu.options || []).some(o => o.value === h)) menu.value = h;
+    menu.dispatchEvent(new Event('change', { bubbles: true }));
+    dureeEtat = 'posee';
+  }
+
   /* Pourquoi la ligne de livraison se tait, en un mot, pour le témoin d'état.
      Un silence sans raison affichée se diagnostique en devinant, et deviner
      a déjà coûté deux allers-retours. */
@@ -2547,6 +2571,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
     }
     paintEta();
     try { poseCharge(); } catch (e) { chargeEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
+    try { poseDureeExpo(); } catch (e) { dureeEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     /* Le témoin se lit après : une anomalie de la page ne doit pas emporter le
        seul moyen de savoir ce qui s'est passé. */
     try { peintBande(); bandeErr = ''; } catch (e) { bandeErr = String((e && e.message) || e).slice(0, 60); }
@@ -2565,6 +2590,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       'livraison=' + livNote,
       // la charge d'un transport : `attend` tant que ses champs sont masqués
       'charge=' + chargeEtat,
+      'expo=' + dureeEtat,
       /* Une barre absente a trois causes : la tournée n'est pas publiée (le
          panneau n'a pas été ouvert sur Aujourd'hui depuis la mise à jour),
          aucune tuile n'est ouverte, ou moins de deux planètes connaissent son
@@ -2863,10 +2889,11 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
      que l'observateur voie, et le battement de cinq secondes laissait le
      joueur devant des cases vides. Tant que la charge attend, on regarde
      plus souvent, puis on cesse. */
-  if (chargeEtat === 'attend') {
+  if (chargeEtat === 'attend' || dureeEtat === 'attend') {
     const veille = setInterval(() => {
-      if (!vivant || chargeEtat !== 'attend') { clearInterval(veille); return; }
+      if (!vivant || (chargeEtat !== 'attend' && dureeEtat !== 'attend')) { clearInterval(veille); return; }
       try { poseCharge(); } catch (e) { chargeEtat = 'erreur'; }
+      try { poseDureeExpo(); } catch (e) { dureeEtat = 'erreur'; }
     }, 400);
   }
 })();

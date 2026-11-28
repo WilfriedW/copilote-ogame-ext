@@ -1086,6 +1086,44 @@ t('sans charge dans le lien, ou hors de la page Flotte, aucun champ n\'est touch
   assert.deepEqual(Object.values(tordu.charge()).map(c => c.valeur), ['', '', ''], 'une charge illisible ne s\'écrit pas');
 });
 
+/* ---------- ISS-164 : la durée d'une expédition préparée ---------- */
+
+const FLOTTE_EXPO = '?page=ingame&component=fleetdispatch&cp=33601&galaxy=1&system=92&position=16&type=1&mission=15&am210=1&am203=50&cpexpo=2';
+
+t('une expédition préparée pose sa durée et prévient le jeu, une fois l\'étape affichée', () => {
+  // Le menu affiche 1 mais le jeu garde 0 tant qu'aucun `change` ne lui dit
+  // de le relire : c'est ce 0 qui faisait refuser l'envoi.
+  const r = runPage({ search: FLOTTE_EXPO, dureeExpo: { visible: false, valeur: '1' } });
+  assert.deepEqual(r.expo().recus, [], 'masqué : on attend');
+  assert.ok(/expo=attend/.test(r.dataset.copilote), r.dataset.copilote);
+  r.etapeRessources();
+  assert.equal(r.expo().valeur, '2', 'la durée visée par le plan');
+  assert.deepEqual(r.expo().recus, ['change'], 'un change qui remonte, rien de plus');
+  assert.ok(/expo=posee/.test(r.dataset.copilote), r.dataset.copilote);
+  r.secousse();
+  assert.deepEqual(r.expo().recus, ['change'], 'une seule fois');
+});
+
+t('une durée que le menu n\'offre pas laisse la valeur affichée, mais le jeu la relit', () => {
+  const r = runPage({ search: FLOTTE_EXPO.replace('cpexpo=2', 'cpexpo=9'), dureeExpo: { visible: true, valeur: '1' } });
+  assert.equal(r.expo().valeur, '1');
+  assert.deepEqual(r.expo().recus, ['change']);
+  const zero = runPage({ search: FLOTTE_EXPO.replace('cpexpo=2', 'cpexpo=0'), dureeExpo: { visible: true, valeur: '3' } });
+  assert.equal(zero.expo().valeur, '3', 'zéro : rien de visé, on garde ce qui est affiché');
+  assert.deepEqual(zero.expo().recus, ['change']);
+});
+
+t('sans cpexpo, hors expédition ou hors de la page Flotte, le menu n\'est pas touché', () => {
+  const sans = runPage({ search: FLOTTE_EXPO.replace(/&cpexpo=[^&]*/, ''), dureeExpo: { visible: true } });
+  assert.deepEqual(sans.expo(), { valeur: '1', recus: [] });
+  const transport = runPage({ search: FLOTTE_EXPO.replace('mission=15', 'mission=3'), dureeExpo: { visible: true } });
+  assert.deepEqual(transport.expo(), { valeur: '1', recus: [] });
+  const ailleurs = runPage({ search: '?page=ingame&component=galaxy&mission=15&cpexpo=2', dureeExpo: { visible: true } });
+  assert.deepEqual(ailleurs.expo(), { valeur: '1', recus: [] });
+  const tordu = runPage({ search: FLOTTE_EXPO.replace('cpexpo=2', 'cpexpo=2<b>'), dureeExpo: { visible: true } });
+  assert.deepEqual(tordu.expo(), { valeur: '1', recus: [] });
+});
+
 t('le témoin dit où en est la charge', () => {
   const r = runPage({ search: FLOTTE_CHARGEE, chargeFlotte: { visibles: false } });
   assert.ok(/charge=attend/.test(r.dataset.copilote), r.dataset.copilote);
@@ -2622,6 +2660,16 @@ t('une expédition ouvre la page de flotte déjà préparée par le jeu', () => 
   assert.ok(/[?&]mission=15(&|$)/.test(u), 'en expédition : ' + u);
   assert.ok(/[?&]am202=21(&|$)/.test(u) && /[?&]am210=1(&|$)/.test(u),
     'avec les vaisseaux comptés : ' + u);
+});
+
+t('un lien d\'expédition demande à la page de faire relire la durée au jeu (ISS-164)', () => {
+  const g = app(relie);
+  const vise = g.actGo({ kind: 'expo', p: 1, dest: '1:79:16', mission: 15, ships: { sc: 21 }, heures: 3 });
+  assert.ok(/[?&]cpexpo=3(&|$)/.test(vise), vise);
+  const plan = g.actGo({ kind: 'expo', p: 1, dest: '1:79:16', mission: 15, ships: { sc: 21 } });
+  assert.ok(/[?&]cpexpo=0(&|$)/.test(plan), 'sans durée visée, relire ce qui est affiché : ' + plan);
+  const transport = g.actGo({ kind: 'transfer', p: 1, dest: '1:79:16', mission: 3, ships: { sc: 21 }, heures: 3 });
+  assert.ok(!/cpexpo/.test(transport), transport);
 });
 
 t('un rapatriement part en Transporter, un vol à vide en Stationner', () => {

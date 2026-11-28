@@ -92,13 +92,14 @@ function el(tag, attrs = {}) {
  * @param {string} opts.heuresMode le mode des heures choisi au panneau ('server' ou 'local'), absent par défaut
  * @param {object[]} opts.msgsJeu messages de la messagerie : `{ id, titre, date, texte }`, la date en heure serveur
  * @param {object} opts.chargeFlotte les champs de ressources de la page Flotte : `{ visibles, valeurs }` ; absent, la page n'en a pas
+ * @param {object} opts.dureeExpo le menu « Temps d'expédition » de la page Flotte : `{ visible, valeur, options }` ; absent, la page n'en a pas
  * @returns {object} { html, eta, dataset }
  */
 function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], details = true,
   search = '?page=ingame&component=research', tiles = [], vieuxStyle = null, intruse = false,
   casesIntruses = false, planetList = true, menuMuet = false, champsFlotte = false,
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
-  prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null }) {
+  prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null }) {
   const html = el('html');
   const head = el('head');
   const body = el('body');
@@ -309,6 +310,21 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
     });
   }
 
+  /* Le menu de durée d'expédition, à l'étape du briefing comme les champs de
+     ressources : présent dès le chargement, masqué avant. Ses options sont
+     des heures. Il garde les événements reçus, c'est par `change` que le jeu
+     relit la durée (ISS-164). */
+  let menuExpo = null;
+  if (dureeExpo) {
+    menuExpo = el('select', { id: 'expeditiontime' });
+    menuExpo.value = String(dureeExpo.valeur ?? '1');
+    menuExpo.options = (dureeExpo.options || [1, 2, 3, 4]).map(h => ({ value: String(h) }));
+    menuExpo.offsetParent = dureeExpo.visible ? milieu : null;
+    menuExpo.recus = [];
+    menuExpo.dispatchEvent = ev => { menuExpo.recus.push(ev.type + (ev.bubbles ? '' : ' sans remontée')); return true; };
+    byId.expeditiontime = menuExpo;
+  }
+
   // Sélecteurs exacts employés par content.js, et ce que la vraie page y répond.
   /* La bande se pose au-dessus des tuiles quand la page en a, sinon en bas de
      la colonne : on la cherche aux deux endroits. */
@@ -435,7 +451,7 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
     window: {},
     location: { search, pathname: '/game/index.php', href: 'https://s1-fr.ogame.gameforge.com/game/index.php' + search },
     MutationObserver: class { constructor(cb) { secousse = cb; } observe() {} },
-    Event: class { constructor(type) { this.type = type; } },
+    Event: class { constructor(type, o) { this.type = type; this.bubbles = !!(o && o.bubbles); } },
     setTimeout: fn => { fn(); return 0; },
     setInterval: () => 0,
     // le jeu peint ses entrées payantes en jaune ; ici rien n'est peint
@@ -601,7 +617,11 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
     /** Les champs de ressources de la page Flotte : valeur et événements reçus. */
     charge: () => Object.fromEntries(Object.entries(champsCharge).map(([k, c]) => [k, { valeur: c.value, recus: c.recus.slice() }])),
     /** Le joueur passe à l'étape des ressources : le jeu démasque les champs, et la page bouge. */
-    etapeRessources: () => { Object.values(champsCharge).forEach(c => { c.offsetParent = milieu; }); secousse && secousse(); },
+    etapeRessources: () => { Object.values(champsCharge).forEach(c => { c.offsetParent = milieu; }); if (menuExpo) menuExpo.offsetParent = milieu; secousse && secousse(); },
+    /** Le menu de durée d'expédition : valeur affichée et événements reçus. */
+    expo: () => ({ valeur: menuExpo.value, recus: menuExpo.recus.slice() }),
+    /** Le joueur choisit lui-même une durée. */
+    choisitDuree: h => { menuExpo.value = String(h); },
     /** Le joueur tape dans un champ de ressource. */
     tape: (id, v) => { champsCharge[id].value = String(v); },
     /** Le jeu charge le panneau de détail d'une case, après la page. */

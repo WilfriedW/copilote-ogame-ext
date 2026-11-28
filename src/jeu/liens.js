@@ -58,6 +58,11 @@ export function fleetUrl(a){
   for(const [k,n] of Object.entries(a.ships||{})) if(n>0 && SHIP_ID[k]) q.push('am'+SHIP_ID[k]+'='+n);
   const charge = chargeParam(a.res);
   if(charge) q.push(charge);
+  /* ISS-164 : arrivé par un lien qui porte déjà la mission Expédition, le jeu
+     affiche une durée dans son menu mais en garde 0 en mémoire, et refuse
+     l'envoi. `cpexpo` demande à la page de lui faire relire ce menu, réglé
+     sur la durée visée quand le plan en a une (0 : garder l'affichée). */
+  if(+a.mission === 15) q.push('cpexpo=' + Math.max(0, Math.round(+a.heures || 0)));
   return `https://${S.host}/game/index.php?${q.join('&')}`;
 }
 export function actGo(a){

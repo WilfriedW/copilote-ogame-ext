@@ -247,15 +247,13 @@ function securiteHtml(acts){
  * Galaxie du jeu fait elle-même avec ses propres liens. L'envoi reste un clic
  * du joueur : le copilote ne clique jamais à sa place.
  *
- * La durée d'exploration, elle, s'annonce comme ce que le plan VISE, et non
- * comme un champ que le lien aurait rempli. Les champs existent bien sur la
- * page de flotte — `expeditiontime`, `holdingtime` — mais sur une page ouverte
- * par un lien qui porte déjà la mission, l'état interne du jeu garde une durée
- * à zéro pendant que le menu affiche 1, et c'est lui qui part dans la requête.
- * Promettre un réglage qui n'a pas pris, c'est faire envoyer une expédition
- * d'une heure quand le joueur en voulait quatre — ou pire, lui faire cliquer
- * sur un envoi que le jeu refuse. La forme exacte du lien est l'affaire de
- * `fleetUrl` : ce bloc l'appelle et héritera de sa correction.
+ * La durée d'exploration, elle, s'annonce comme ce que le plan VISE. Sur une
+ * page ouverte par un lien qui porte déjà la mission, l'état interne du jeu
+ * garde une durée à zéro pendant que le menu affiche 1, et c'est lui qui part
+ * dans la requête : le jeu refusait l'envoi (ISS-164). Le lien transmet donc
+ * la durée visée (`cpexpo`) et la page Flotte la pose dans le menu, puis fait
+ * relire le jeu. Ce réglage n'a pas été vu prendre en jeu : le texte invite à
+ * vérifier la durée avant d'envoyer.
  * @returns {{sum:string, html:string}} le résumé du titre replié, et le corps
  */
 function expoHtml(){
@@ -276,7 +274,7 @@ function expoHtml(){
   if(e.lancables > 0 && !props.length) parts.push('<p class="note">Aucune planète ne peut composer une expédition : il faut au moins un transporteur au sol, hors réserve.</p>');
 
   const ligne = x => {
-    const url = fleetUrl({dest:x.tgt, mission:FS_MISSION.expedition, ships:x.f.ships, p:x.i});
+    const url = fleetUrl({dest:x.tgt, mission:FS_MISSION.expedition, ships:x.f.ships, p:x.i, heures:x.heures});
     /* « Lancé » pose le minuteur du retour et débite le carburant, comme le
        faisait la carte du plan. C'est la seule façon pour le panneau de savoir
        qu'un emplacement vient d'être pris quand le joueur n'ouvre pas la page
@@ -306,7 +304,7 @@ function expoHtml(){
   /* La durée, le fret et la réserve se règlent ailleurs : le dire ici évite
      de chercher, et rappelle que ces chiffres sont des réglages, pas des lois
      du jeu. */
-  parts.push(`<p class="note">L'envoi reste à toi : Préparer ouvre le formulaire du jeu avec la planète, les vaisseaux, la destination et la mission, et <b>la durée d'exploration est à choisir dans le jeu</b>. Plafond de points calé sur le n°1 de l'univers (${esc(EXPO_LABELS[top1Tier()])}) : <b>${fmt(expoPts())}</b>. Facteur de fret ${fmt(num(S.settings.expoFret, EXPO_FRET))} ressources par point, réserve de ${fmt(expoRes(null))} grands transporteurs par planète, durée par défaut ${Math.max(1, Math.round(num(S.settings.expoHold,1)))} h — tout cela se change dans <b>Outils › Flotte</b>.</p>`);
+  parts.push(`<p class="note">L'envoi reste à toi : Préparer ouvre le formulaire du jeu avec la planète, les vaisseaux, la destination et la mission, et <b>la durée d'exploration est à choisir dans le jeu</b> : la durée visée y est posée, vérifie-la avant d'envoyer. Plafond de points calé sur le n°1 de l'univers (${esc(EXPO_LABELS[top1Tier()])}) : <b>${fmt(expoPts())}</b>. Facteur de fret ${fmt(num(S.settings.expoFret, EXPO_FRET))} ressources par point, réserve de ${fmt(expoRes(null))} grands transporteurs par planète, durée par défaut ${Math.max(1, Math.round(num(S.settings.expoHold,1)))} h — tout cela se change dans <b>Outils › Flotte</b>.</p>`);
   const sum = `${e.pris}/${e.max} · ${etat}`;
   return {sum, html: parts.join(''), n: props.length};
 }
