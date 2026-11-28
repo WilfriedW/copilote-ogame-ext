@@ -11788,6 +11788,48 @@ t('ISS-157 : les solutions de Ressources en trop ne sont plus en grille', () => 
   assert.ok(css.includes('.advice.surplus-sol>li{display:block}'), 'la grille de .advice li s\'applique encore aux solutions');
 });
 
+/* ENH-160 : une entrée de Ressources en trop dit quoi faire, et le détail
+   passe au survol. Les paragraphes d'explication empilés cachaient l'action. */
+const sansTitres = h => lu(h).replace(/ title="[^"]*"/g, '');
+const ENTREE_SANS_SOLUTION = s => { s.planets[0].stock.c = 1e9; };
+
+t('ENH-160 : une dépense sur place a son bouton Ouvrir vers la page du jeu, l\'explication au survol', () => {
+  const g = appSurplus(s => { RELEVE(s); Object.assign(s.planets[1].b, { lab: 4, scrystal: 2 }); s.planets[1].stock = { m: 2e5, c: 4e5, d: 2e5, at: SOIR }; });
+  const plan = planDe([{ kind: 't', k: 'energy', what: 'Technologie Énergie 4', cost: [0, 800 * 8, 400 * 8], p: 0, miss: [0, 0, 0] }]);
+  const d = g.solutionsSurplus(g.S.planets[1], 1, plan)[0];
+  assert.equal(d.type, 'depense');
+  plan.constats = g.constats();
+  const h = lu(g.surplusHtml(plan).html), i = h.indexOf('<b>Dépenser sur place</b>');
+  assert.ok(i >= 0, h.slice(0, 600));
+  const li = h.slice(h.lastIndexOf('<li', i), h.indexOf('</li>', i));
+  assert.match(li, /<button class="btn sm"[^>]* data-prep="https:\/\/s1-fr\.ogame\.gameforge\.com\/game\/index\.php\?page=ingame&component=research&cp=102"[^>]*>Ouvrir<\/button>/, 'Ouvrir mène à la page du jeu de la bonne planète : ' + li);
+  assert.ok(!/déjà dans ton plan/.test(sansTitres(li)), 'l\'explication n\'est plus affichée : ' + li);
+  assert.match(li, /title="[^"]*déjà dans ton plan/, 'elle reste au survol');
+});
+
+t('ENH-160 : sans solution, une ligne courte, le détail du hangar au survol', () => {
+  const g = appSurplus(ENTREE_SANS_SOLUTION);
+  const plan = planDe([]); plan.constats = g.constats();
+  assert.ok(g.surplusListe(plan).some(x => x.k === 1 && !x.solutions.length), 'le cristal n\'a aucune solution');
+  const h = lu(g.surplusHtml(plan).html);
+  assert.match(h, /Cristal au plafond sur Planète mère/);
+  const vu = sansTitres(h);
+  assert.ok(!/Rien d'utile à financer|débordements en 7 jours/.test(vu), 'plus de paragraphe : ' + vu);
+  assert.match(vu, /Rien à faire maintenant/);
+  assert.match(h, /title="[^"]*débordements en 7 jours/, 'la règle du hangar reste au survol');
+  assert.ok(!/Dans l'ordre/.test(vu), 'l\'en-tête tient en une ligne courte');
+});
+
+t('ENH-160 : le Préparer d\'un transfert pré-remplit les ressources, sans paragraphe sous le bouton', () => {
+  const g = appSurplus(s => { RELEVE(s); VERS_COLONIE(s); });
+  const t0 = g.transfertVersBesoin(g.S.planets[0], 1, ATTENTE_COLONIE(1e5));
+  const h = lu(g.transportHtml(t0));
+  assert.match(h, /data-prep="[^"]*&cpcharge=0-100000-0"/, 'les ressources voyagent dans le lien (ENH-145) : ' + h);
+  const vu = sansTitres(h);
+  assert.ok(!/Préparer ouvre le formulaire|Ressources et vitesse à régler|Kit d'expédition/.test(vu), 'les notes passent au survol : ' + vu);
+  assert.match(vu, /Pour Mine de cristal 4\./, 'la raison en quelques mots : ' + vu);
+});
+
 /* ENH-54, étape 2 : Réglages en sous-onglets, renvois cliquables. */
 const appReglages = (mode, modifier) => {
   const s = fixtureState();
