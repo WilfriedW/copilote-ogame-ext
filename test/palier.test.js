@@ -291,6 +291,18 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, SOIR }) => {
     assert.equal(l.length, 1, 'un convoi vers la colonie : ' + l.map(a => a.what).join(' | '));
   });
 
+  t('ISS-154 : la carte du hangar dit qu\'elle loge le métal qui arrive', () => {
+    /* « Tu as mis Robots 10 en priorité » sous Hangar M 5, juste après avoir
+       envoyé le métal, se lisait comme un doublon de la livraison. */
+    const g = charge(JOUR, hangarCourt);
+    // Le hangar sort quand la colonie a fini ses centrales : à la session où il
+    // passe, le convoi est en vol.
+    const acts = g.simulateDay().sessions.flatMap(se => se.acts);
+    const h = acts.find(a => a.kind === 'b' && a.k === 'smetal' && a.p === 1);
+    assert.ok(h, 'la carte du hangar : ' + acts.map(a => a.what).join(' | '));
+    assert.match(h.why, /^Pour loger le métal livré vers \d\d:\d\d : Robots 10 en demande 205 k, le hangar actuel n'en loge que 140 k. Tu as mis Robots 10 en priorité.$/);
+  });
+
   t('ENH-70 : le réglage de livraison est dans Profil et plan du jour', () => {
     const g = charge(JOUR);
     const h = g.VIEWS.settings();

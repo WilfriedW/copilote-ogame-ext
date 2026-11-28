@@ -1509,6 +1509,14 @@ export function simulateDay(){
            tout, et pour aussi longtemps que l'épargne dure. C'est à quoi sert
            `libre`. Ce que la réserve retient, ce sont les mines du classement. */
         const ch = cands.find(x=>can(p, levelCost(B[x.k],x.lvl), x.libre ? reserveOf(p,Tm,gPrio) : res));
+        /* ISS-154 : le hangar d'un détour, une fois le palier parti, se lisait
+           comme un doublon de la livraison. Il dit d'abord pour quoi il est là :
+           loger ce qui arrive. */
+        const ph = ch && ch.prio && gPrio && gPrio.palier && gPrio.palier.hangar;
+        if(ph && ch.k === ['smetal','scrystal','sdeut'][ph.j] && sim.paliers.has(gPrio.palier.id)){
+          const pal = gPrio.palier, l = (p.liv||[]).filter(x=>(x.cargo||[])[ph.j] > 0).sort((a,b)=>a.at-b.at)[0];
+          ch.why = `Pour loger le ${NOM_RES[ph.j]} livré${l ? ` vers ${formatTime(l.at)}` : ''} : ${B_SHORT[pal.k]} ${pal.a} en demande ${fmt(pal.cost[ph.j])}, le hangar actuel n'en loge que ${fmt(production(p).cap[ph.j])}. ${whyLead(ch.why)}`.trim();
+        }
         if(ch){ const c=levelCost(B[ch.k],ch.lvl); pay(p,c); const d=buildTime(ch.k,ch.lvl,p), k=ch.k, L=ch.lvl, fin=Tm+d*1000; p.bq=fin; p.bqKey=k; sim.ev.push({at:fin, fn:()=>{ p.b[k]=Math.max(p.b[k],L); }}); acts.push({q:'Bâtiment · '+planetRef(p), what:`${B[k].n} ${L}`, why:ch.why, cost:c, dur:d, end:fin, kind:'b', k, lvl:L, p:p.i}); }
         else { const w=cands.map(x=>({x, eta:wait(p,levelCost(B[x.k],x.lvl))})).sort((a,b)=>a.eta-b.eta)[0];
           // `held` dira un jour « retenu : tu épargnes pour Labo 10 », et un
