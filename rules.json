@@ -2,6 +2,9 @@
   "version": 1,
   "ignorerHeures": 24,
   "rapatriement": {"convoiMin": 500000, "carburantMax": 0.05, "placeMax": 0.95},
+  "lfPlafonds": {"11201": {"niveau": 1, "portee": "compte", "source": "https://forum.origin.ogame.gameforge.com/forum/thread/153-lifeforms-faq/"}},
+  "lfUtiles": [],
+  "lfCoutProche": 1.25,
   "regles": [
     {
       "id": "INST_QUEUE_EMPTY",
@@ -412,6 +415,36 @@
       "raison": "L'habitat et la nourriture portent la population dont les bâtiments avancés ont besoin : la base avant eux.",
       "action": "Monter {base}",
       "source": "https://ogame.fandom.com/wiki/Lifeforms",
+      "statut": "heuristique",
+      "actif_par_defaut": true
+    },
+    {
+      "id": "FDV_OVER_CAP",
+      "nom": "Case de forme de vie au-delà de son plafond",
+      "domaine": "formes_de_vie",
+      "niveau": "conseil",
+      "condition": "lfOverCap",
+      "effet": "signaler",
+      "parametres": {},
+      "message": "{nom} {niveau} : au-delà du niveau {plafond}, aucun effet{sur}",
+      "raison": "Le niveau {plafond}{ou} suffit : les niveaux suivants ne rapportent rien. Le copilote ne la propose plus.",
+      "action": "Ne plus la monter",
+      "source": "https://forum.origin.ogame.gameforge.com/forum/thread/153-lifeforms-faq/",
+      "statut": "valide",
+      "actif_par_defaut": true
+    },
+    {
+      "id": "FDV_DISCOVERY_REMINDER",
+      "nom": "Rappel des découvertes",
+      "domaine": "formes_de_vie",
+      "niveau": "conseil",
+      "condition": "lfDiscovery",
+      "effet": "signaler",
+      "parametres": {},
+      "message": "Lancer les missions de découverte",
+      "raison": "Les découvertes font monter le niveau de la race : tous les 10 niveaux, +1 % sur toutes les recherches de formes de vie, jusqu'au niveau 100.",
+      "action": "Les lancer depuis la vue Galaxie",
+      "source": "https://forum.origin.ogame.gameforge.com/forum/thread/153-lifeforms-faq/",
       "statut": "heuristique",
       "actif_par_defaut": true
     }

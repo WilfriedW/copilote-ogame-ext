@@ -23,7 +23,7 @@ import { goUrl } from '../jeu/liens.js';
 import { priosLf, prioPalier } from '../plan/priorites.js';
 import { FOCUS_VAISSEAU } from '../economie/centre.js';
 import { REGLES_PAR_ID, EVAL, regle, regleActive, regleTexte } from '../regles/moteur.js';
-import { REGLES } from '../regles/fichier.js';
+import { REGLES, aSoi } from '../regles/fichier.js';
 
 /**
  * Le prix relevé vaut-il encore ? Il a été lu pour un niveau précis ; dès que
@@ -181,6 +181,29 @@ export function lfCost(v, niveau){
 }
 
 const LF_RES_NOM = ['métal', 'cristal', 'deutérium'];
+/* ENH-143 : ce que rules.json dit des cases qui ne servent plus. Une case au
+   plafond n'est plus proposée : le niveau suivant ne rapporte rien. Portée
+   « compte » : il suffit qu'une planète l'atteigne (Ambassadeurs
+   intergalactiques, niveau 1 sur une seule planète, d'après la FAQ Lifeforms). */
+function lfPlafondDef(id){
+  const t = REGLES.lfPlafonds, x = t && typeof t === 'object' && aSoi(t, String(id)) ? t[String(id)] : null;
+  return x && Number.isFinite(+x.niveau) && +x.niveau >= 0 ? {niveau:+x.niveau, portee:x.portee === 'compte' ? 'compte' : 'planete'} : null;
+}
+const lfNiv = (p, id) => +(((p && p.lf) || {})[id] || {}).lvl || 0;
+/** Le plafond de la case `id` sur `p`, et s'il est atteint ; null sans plafond. */
+export function lfPlafond(p, id){
+  const d = lfPlafondDef(id); if(!d) return null;
+  const n = d.portee === 'compte' ? Math.max(lfNiv(p, id), ...S.planets.map(x => lfNiv(x, id))) : lfNiv(p, id);
+  return {niveau:d.niveau, portee:d.portee, atteint:n >= d.niveau};
+}
+/* Une case sans effet de production que rules.json rend proposable quand même. */
+const lfUtile = id => Array.isArray(REGLES.lfUtiles) && REGLES.lfUtiles.map(Number).includes(+id);
+/* Les cases productives se rangent par tranches de prix comptées depuis la
+   moins chère : la première tranche va jusqu'à `lfCoutProche` fois son prix.
+   Dans une tranche, la moins montée passe devant. Des tranches plutôt qu'une
+   comparaison deux à deux, pour que le tri reste un ordre. */
+const lfTranche = (c, min) => { const r = +REGLES.lfCoutProche > 1 ? +REGLES.lfCoutProche : 1.25, v = mse(...c.cost);
+  return v > 0 && min > 0 ? Math.floor(Math.log(v / min) / Math.log(r) + 1e-9) : 0; };
 /**
  * Cases de forme de vie proposables sur une planète : celles qui augmentent une
  * production d'abord, la moins chère ensuite.
@@ -195,18 +218,31 @@ const LF_RES_NOM = ['métal', 'cristal', 'deutérium'];
  * @returns {object[]} candidats triés
  */
 export function lfCandidates(p, queue){
+  const voulues = new Set(priosLf().filter(x => x.pid === p.id).map(x => +x.k));
+  const pousses = new Set(lfPousses(p, queue).flatMap(pz => pz.ids.map(Number)));
   const libres = Object.entries(p.lf || {}).filter(([id,v]) => lfQueue(id) === queue && !lfBloquee(v));
-  const out = libres.flatMap(([id,v]) => {
+  const chiffrees = libres.flatMap(([id,v]) => {
     const next = (v.lvl||0) + 1, c = lfCost(v, next);
     if(!c || !(v.secs > 0)) return [];
     return [{id:+id, cost:c.cost, src:c.src, at:c.at, secs:v.secs, next,
       eff: [0,1,2].includes(v.eff) ? v.eff : null,
       nom: lfNomConnu(p, id) || 'Forme de vie'}];
+  });
   /* Une case qui produit passe devant, quel que soit son prix : son gain porte
      sur toutes les planètes et dure toute la partie, quand une case qui ne
      produit rien ne rembourse jamais. Le prix ne départage plus qu'à effet
-     égal. */
-  }).sort((a,b)=>(a.eff===null)-(b.eff===null) || mse(...a.cost)-mse(...b.cost) || (a.src==='lu' ? 0 : 1)-(b.src==='lu' ? 0 : 1));
+     égal. ENH-143 : à prix proche, la case productive la moins montée
+     d'abord : ses niveaux coûtent moins, et le bonus s'additionne pareil. */
+  const minProd = Math.min(...chiffrees.filter(c => c.eff !== null).map(c => mse(...c.cost)));
+  const out = chiffrees.sort((a,b)=>(a.eff===null)-(b.eff===null) || (a.eff!==null && b.eff!==null ? lfTranche(a, minProd)-lfTranche(b, minProd) || a.next-b.next : 0)
+    || mse(...a.cost)-mse(...b.cost) || (a.src==='lu' ? 0 : 1)-(b.src==='lu' ? 0 : 1))
+  /* ENH-143 : ne monter que ce qui sert. Une case au plafond ne rapporte plus
+     rien, et une case sans effet de production ne passe que si une règle la
+     pousse (la population qui bloque, la base sous son palier), si rules.json
+     la dit utile, ou si le joueur l'a mise en priorité. Avant, le prix seul
+     choisissait entre elles : des Ambassadeurs au niveau 9, un Secteur
+     résidentiel sans rien à débloquer. */
+    .filter(c => voulues.has(c.id) || (!(lfPlafond(p, c.id) || {}).atteint && (c.eff !== null || pousses.has(c.id) || lfUtile(c.id))));
   const n = out.length, u = libres.length - n;
   const reste = (u ? ` ${u} case${u>1?'s':''} pas encore chiffrée${u>1?'s':''}, non comparée${u>1?'s':''} : ouvre-${u>1?'les':'la'} dans le jeu.` : '');
   const moinsChere = `La moins chère des ${n} case${n>1?'s':''} chiffrée${n>1?'s':''} de cette file.`;
@@ -301,6 +337,8 @@ EVAL.lfQueueEmpty = (p, prm, r) => {
   if(!ids.some(id => lfQueue(id) === 'lfbuilding') || lfManques(p).length) return [];
   const l = fileDe(p, t => t.kind === 'x' && t.queue === r.file);
   if(l.some(enCours)) return [];
+  /* ENH-143 : rien d'utile à y mettre, rien à signaler. */
+  if(!lfCandidates(p, r.file).length) return [];
   return [{valeur:l.reduce((m, t) => Math.max(m, +t.end || 0), 0), repond:{kinds:['lf'], lfq:r.file}, vars:{}}];
 };
 /* Les cases que la population bloque : le jeu ne dit pas si c'est la
@@ -325,6 +363,28 @@ EVAL.lifeformBase = p => {
   const sous = !lfManques(p).length && baseEnRetard(p); if(!sous) return [];
   return [{valeur:sous.map(id => `${id}:${+(p.lf[id] || {}).lvl || 0}`).join(','), repond:{kinds:['lf'], ids:sous},
     vars:{base:sous.map(id => `${lfNom(p, id)} ${+(p.lf[id] || {}).lvl || 0}`).join(' et ')}}];
+};
+/* ENH-143 : une case qu'on monte au-delà de son plafond. Elle reste au-delà
+   pour toujours, un niveau ne baissant pas : le constat ne sort que pendant
+   qu'elle monte, au moment où il sert encore. */
+EVAL.lfOverCap = p => {
+  if(lfManques(p).length) return [];
+  const out = [];
+  for(const id of lfIds(p)){
+    const pl = lfPlafond(p, id);
+    if(!pl || !pl.atteint || !fileDe(p, t => t.kind === 'x' && +t.techId === +id).some(enCours)) continue;
+    out.push({valeur:id, vars:{nom:lfNom(p, id), niveau:lfNiv(p, id), plafond:pl.niveau,
+      ou:pl.portee === 'compte' ? ' sur une seule planète du compte' : ''}});
+  }
+  return out;
+};
+/* ENH-143 : le niveau de la race monte avec les découvertes, et ajoute 1 % à
+   toutes les recherches de formes de vie tous les 10 niveaux. Le copilote ne
+   lit pas ce niveau : un rappel simple, sur la première planète qui a une race,
+   que « Ignorer » met de côté pour la journée. */
+EVAL.lfDiscovery = p => {
+  const premiere = S.planets.find(x => raceDe(x).race);
+  return premiere && premiere.id === p.id ? [{valeur:0, vars:{}}] : [];
 };
 /* Les cases que les règles de forme de vie mettent en tête de la file des
    bâtiments, dans l'ordre : la population bloquée d'abord, la base ensuite. */

@@ -28,7 +28,23 @@ function app(modifier, now, api, ext, prioAsk, rules) {
   // le stock avance tout seul depuis sa date : on le cale sur l'instant du test
   s.planets.forEach(p => { p.stock.at = now == null ? SOIR : now; });
   if (modifier) modifier(s);
+  if (rules === undefined && reglesAvant143) rules = reglesAvant143;
   return loadApp(s, now == null ? SOIR : now, ['fleetsavePlan', 'dailyMissions', 'missionDone', 'S', 'shipList', 'flight', 'REFRESH', 'simulateDay', 'planetRef', 'qHtml', 'actGo', 'goUrl', 'lfSecs', 'lfRes', 'lfQueue', 'lfState', 'lfBloquee', 'casesTuile', 'casesLibres', 'planHints', 'prioHints', 'gameSkin', 'header', 'etaSecs', 'hms', 'copyChips', 'missionGo', 'nextResearch', 'techPayback', 'maxPlanets', 'finishTimer', 'planetAlerts', 'depensesPayables', 'storageCap', 'storageLevelFor', 'crawlerMax', 'crawlerBonus', 'levelCost', 'rangeCost', 'mse', 'T', 'POS_BONUS_M', 'expoCap', 'expoInFlight', 'goNote', 'actHtml', 'waitFor', 'raidPlan', 'production', 'rankUpgrades', 'colonyPayback', 'coloFleet', 'parseProdPanel', 'prodOf', 'bridage', 'applyGame', 'lfCost', 'lfCandidates', 'speciesOf', 'speciesOfPlanet', 'foundLifeforms', 'bestLifeform', 'lfPourPos', 'lfRaisonPos', 'lfConseilPlanete', 'satEnergy', 'satsOk', 'energyOptions', 'lfSettingsHtml', 'lfMerge', 'lfEffect', 'dayValue', 'computeDefenseGap', 'resolveActiveModel', 'defSurplus', 'defPropositions', 'defPlancherDe', 'defEnFile', 'defMixList', 'cargoGaps', 'cargoCap', 'pickCargo', 'planetById', 'forgetPlanet', 'migratePlanetIds', 'tourData', 'B', 'B_SHORT', 'terrainRates', 'vocations', 'besoinEmpire', 'mineWhy', 'centreIndex', 'centrePlanet', 'centreWhy', 'labLevel', 'labPlanet', 'labEffectif', 'researchTime', 'reqOk', 'galaxyUrl', 'cargoHomeIndex', 'VIEWS', 'coloFrom', 'raidTargets', 'parseReport', 'applyReport', 'prios', 'prioOf', 'prioClean', 'prioStep', 'prioBloque', 'prioAvant', 'prioRien', 'pickBuildings', 'prioHtml', 'prioPose', 'prioRetire', 'prioDevant', 'prioLvl', 'priosLf', 'prioDrain', 'prioDemandes', 'esc', 'poseK', 'poseLignes', 'posePartout', 'poseRetireTout', 'poseBloc', 'poseCoche', 'prioPalier', 'prioCible', 'lfPosePaliers', 'lfPopNourriture', 'LF_PALIER', 'syncOut', 'syncApply', 'releveAge', 'releveEtapes', 'lfRelance', 'RELEVE_NUIT', 'FRAIS_MS', 'scanEtat', 'lfChiffree', 'lfMetEnCommun', 'chantierFlou', 'chantierARelire', 'view', 'bind', 'appliqueSauvegarde', 'SHIPS', 'DEF', 'SHIP_COST', 'COL_SHIP_COST', 'luneTir', 'luneVaisseaux', 'luneFacture', 'luneDefense', 'luneFlotteAuSol', 'wakeTime', 'nightLen', 'absenceJour', 'dayValue', 'modeNuit', 'finDeNuit', 'fmt', 'fmtLigne', 'luneMorts', 'gidDe', 'DEF_MODELES', 'DEF_PALIERS', 'DEF_RATIO', 'defPlan', 'defModele', 'formatRecipe', 'packCost', 'packText', 'defModeleCarte', 'defUniteTitre', 'defRecetteHtml', 'defCarte', 'defModeleK', 'defRatio', 'defAncre', 'defPalierDe', 'defPrereq', 'sainEtat', 'syncOut', 'render', 'plusRecente', 'versionCard', 'whyLead', 'whyParts', 'PROFILS', 'profilCard', 'profilBloc', 'profilLigne', 'profilFocusHtml', 'poidsCat', 'catActe', 'catMission', 'classeSuggeree', 'classeVoulue', 'classeEcart', 'profilConnu', 'styleRepose', 'focusInerte', 'planPoseParLeStyle', 'expoFleet', 'expoPoints', 'expoPts', 'expoFret', 'expoRes', 'expoTgt', 'expoSys', 'expoScore', 'expoVus', 'expoVols', 'expoDuree', 'expoCandidats', 'expoPropose', 'expoEtat', 'expoHtml', 'expoSain', 'expoWanted', 'fleetUrl', 'top1Tier', 'EXPO_XP', 'EXPO_PTS', 'EXPO_MARGE', 'EXPO_DUREES', 'coordLink', 'expoAuSol', 'actsVus', 'colonneData', 'cardKey', 'actKey', 'noLabel', 'noListe', 'applyLimit', 'cartesMax', 'cartesGlobal', 'cartesPropre', 'cartesSain', 'cartesVal', 'listeCartes', 'cartesMenu', 'affichageCard', 'LISTES', 'missionKey', 'UI', 'uiOuvert', 'uiNote', 'uiVu', 'uiPurge', 'uiReset', 'uiEcrit', 'fold', 'garderVue', 'carteDetails', 'REGLES', 'REGLES_ERR', 'EVAL', 'regle', 'regleSaine', 'reglePose', 'regleActive', 'gabarit', 'constats', 'constatsDe', 'SEV_LABEL', 'ignore', 'ignKey', 'constatsVus', 'ignClean', 'conseilsHtml', 'reglesCard', 'planeteOuverte', 'cibleMines', 'mineEnRetard', 'naniteRetard', 'laboEnRetard', 'rechercheAilleurs', 'reglesRecherche', 'regOffHtml', 'raceDe', 'baseDe', 'lfNom', 'lfNomConnu', 'lfManques', 'rescanner', 'lfNomsRetiens', 'raceRows', 'alerteNeuve', 'ongletAffiche', 'expoJournal', 'expoMessages', 'expoStats', 'expoFretPropose', 'expoEvtDe', 'expoCalibHtml', 'expoStatsHtml', 'expoConnue', 'expoValeur', 'metalEq', 'DOMAINES', 'statutPill', 'conseilHtml'], api, ext, prioAsk, rules);
+}
+/* ENH-143 : le copilote ne propose plus une case de forme de vie sans effet connu, ni
+   une case au-delà de son plafond. Ces tests, écrits avant, prennent l'habitat, la
+   nourriture ou les Ambassadeurs comme cases quelconques : ils tournent avec toutes
+   les cases déclarées utiles et sans plafond, pour garder ce qu'ils vérifient. */
+let reglesAvant143 = null;
+function avant143(fn) {
+  return () => {
+    const r = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'rules.json'), 'utf8'));
+    r.lfUtiles = Object.values(r.lifeforms).flatMap(race => ['buildings', 'research']
+      .flatMap(k => Object.keys(race[k] || {}))).map(Number);
+    r.lfPlafonds = {};
+    reglesAvant143 = r;
+    try { fn(); } finally { reglesAvant143 = null; }
+  };
 }
 /** L'application avec un rules.json donné — null pour un fichier illisible. */
 const appRegles = (rules, modifier, ext) => app(modifier, null, null, ext, null, rules);
@@ -2396,7 +2412,7 @@ t('les cartes rendues portent leur lien', () => {
 const avecFiles = timers => app(s => { s.syncAt = SOIR; s.timers = timers; }, SOIR, null, true);
 const mission = (g, id) => g.dailyMissions().find(m => m.id === id);
 
-t('le rel\u00e9v\u00e9 n\'est r\u00e9clam\u00e9 que pour les plan\u00e8tes jamais vues', () => {
+t('le rel\u00e9v\u00e9 n\'est r\u00e9clam\u00e9 que pour les plan\u00e8tes jamais vues', avant143(() => {
   // la mère est relevée, prix compris ; la colonie n'a jamais été ouverte
   const g = app(s => {
     s.syncAt = SOIR;
@@ -2406,9 +2422,9 @@ t('le rel\u00e9v\u00e9 n\'est r\u00e9clam\u00e9 que pour les plan\u00e8tes jamai
   const m = g.dailyMissions().find(x => x.id === 'lfb');
   assert.ok(m, 'la colonie reste à relever');
   assert.deepEqual(m.tags, ['Colonie'], 'et elle seule : ' + JSON.stringify(m.tags));
-});
+}));
 
-t('une fois tout relev\u00e9, plus aucune carte de forme de vie', () => {
+t('une fois tout relev\u00e9, plus aucune carte de forme de vie', avant143(() => {
   const vue = { 11101: { lvl: 24, state: 'ok', next: 25, cost: [13911, 3974, 0], secs: 1834 },
     11201: { lvl: 1, state: 'ok', next: 2, cost: [5000, 5000, 0], secs: 900 } };
   const g = app(s => {
@@ -2418,7 +2434,7 @@ t('une fois tout relev\u00e9, plus aucune carte de forme de vie', () => {
   // le plan s'en charge d\u00e9sormais : le rappel n'a plus de raison d'\u00eatre
   assert.ok(!g.dailyMissions().some(x => x.id === 'lfb' || x.id === 'lfr'),
     'le plan a pris le relais');
-});
+}));
 
 t('l\'étiquette met la planète en pastille colorée', () => {
   const g = app();
@@ -4755,7 +4771,7 @@ t('une lecture de la liste n\'hérite ni du prix ni de l\'état de la lecture pr
   assert.equal(v.secs, 60);
 });
 
-t('la carte dit combien de cases elle compare et combien elle ne sait pas chiffrer', () => {
+t('la carte dit combien de cases elle compare et combien elle ne sait pas chiffrer', avant143(() => {
   const g = vieSur({
     11101: { lvl: 2, state: 'ok', secs: 60, seen: DEUX_VUS },
     11102: { lvl: 0, state: 'ok' },
@@ -4767,17 +4783,17 @@ t('la carte dit combien de cases elle compare et combien elle ne sait pas chiffr
   assert.ok(/2 cases pas encore chiffrées/.test(a.why) && /ouvre-les/.test(a.why), 'les deux inconnues, la verrouillée non : ' + a.why);
   const tout = premierLf(vieSur({ 11101: CASE_OK }));
   assert.ok(!/pas encore chiffr/.test(tout.why), 'rien à signaler quand tout est chiffré : ' + tout.why);
-});
+}));
 
-t('la durée d\'une estimation est dite estimée, et l\'attente porte sa provenance', () => {
+t('la durée d\'une estimation est dite estimée, et l\'attente porte sa provenance', avant143(() => {
   const g = vieSur({ 11101: { lvl: 2, state: 'ok', secs: 60, seen: DEUX_VUS } });
   assert.ok(/durée estimés/.test(g.actHtml(premierLf(g), false)), 'durée');
   const h = vieSur({ 11101: { lvl: 2, state: 'short', secs: 60, seen: { 1: [1e6, 0, 0], 2: [2e6, 0, 0] } } });
   const w = h.simulateDay().sessions[0].waits.find(x => /Secteur résidentiel/.test(x.what));
   assert.equal(w.src, 'estimé');
-});
+}));
 
-t('un prix lu porte l\'heure de sa lecture', () => {
+t('un prix lu porte l\'heure de sa lecture', avant143(() => {
   const g = avecGid();
   ouvre(g, 11101, 3, [1440, 720, 0], 60);
   g.applyGame({ planets: { 33009: { lf: { 11101: { lvl: 2, state: 'ok' } } } }, timers: [], moves: [] });
@@ -4786,7 +4802,7 @@ t('un prix lu porte l\'heure de sa lecture', () => {
   assert.equal(a.at, g.S.planets[0].lf[11101].seenAt[3]);
   assert.ok(a.at > 0);
   assert.ok(/[Pp]rix lu à/.test(g.actHtml(a, false)));
-});
+}));
 
 /* Le ⓘ vit sur la ligne du type, son texte sous la carte : si les deux cessent
    de porter le même identifiant, le bouton n'ouvre plus rien et rien ne crie. */
@@ -4827,14 +4843,14 @@ t('la raison s\'arrête à la première phrase', () => {
   assert.equal(g0.whyLead(''), '');
 });
 
-t('le prix qu\'on vient d\'ouvrir porte aussi son heure de lecture', () => {
+t('le prix qu\'on vient d\'ouvrir porte aussi son heure de lecture', avant143(() => {
   const g = avecGid();
   ouvre(g, 11101, 5, [1000, 500, 0], 60);
   const c = g.lfCandidates(g.S.planets[0], 'lfbuilding')[0];
   assert.equal(c.src, 'lu');
   assert.equal(c.at, g.S.planets[0].lf[11101].seenAt[5]);
   assert.ok(c.at > 0);
-});
+}));
 
 t('la mémoire des heures suit celle des prix', () => {
   const g = avecGid();
@@ -4843,35 +4859,35 @@ t('la mémoire des heures suit celle des prix', () => {
   assert.deepEqual(Object.keys(v.seenAt), Object.keys(v.seen));
 });
 
-t('une case estimée entre dans le plan, avec sa provenance', () => {
+t('une case estimée entre dans le plan, avec sa provenance', avant143(() => {
   const a = premierLf(vieSur({ 11101: { lvl: 2, state: 'ok', secs: 60, seen: DEUX_VUS } }));
   assert.ok(a, 'proposée sans que son prix ait été lu à ce niveau');
   assert.equal(a.src, 'estimé');
   assert.equal(a.lvl, 3);
   assert.ok(Math.abs(a.cost[0] - 1440) <= 1, 'au prix estimé : ' + a.cost[0]);
-});
+}));
 
-t('une carte qui repose sur une estimation le dit à l\'écran', () => {
+t('une carte qui repose sur une estimation le dit à l\'écran', avant143(() => {
   const g = vieSur({ 11101: { lvl: 2, state: 'ok', secs: 60, seen: DEUX_VUS } });
   const a = premierLf(g);
   assert.ok(/estim/i.test(g.actHtml(a, false)), 'estimation signalée');
   const lue = premierLf(vieSur({ 11101: CASE_OK }));
   assert.equal(lue.src, 'lu');
   assert.ok(!/estim/i.test(g.actHtml(lue, false)), 'un prix lu ne se dit pas estimé');
-});
+}));
 
-t('une estimation en attente le dit aussi', () => {
+t('une estimation en attente le dit aussi', avant143(() => {
   const g = vieSur({ 11101: { lvl: 2, state: 'short', secs: 60, seen: { 1: [1e6, 0, 0], 2: [2e6, 0, 0] } } });
   const w = g.simulateDay().sessions[0].waits.find(x => /Secteur résidentiel/.test(x.what));
   assert.ok(w && /estim/i.test(w.what), 'attente estimée : ' + (w && w.what));
-});
+}));
 
 t('une case estimée sans durée connue n\'est pas proposée', () => {
   const g = vieSur({ 11101: { lvl: 2, state: 'ok', seen: DEUX_VUS } });
   assert.ok(!premierLf(g), 'on ne simule pas un chantier de durée nulle');
 });
 
-t('la case qu\'on vient d\'ouvrir ne verrouille plus le classement', () => {
+t('la case qu\'on vient d\'ouvrir ne verrouille plus le classement', avant143(() => {
   const g = app(s => {
     s.planets[0].lf = {
       11101: { lvl: 4, state: 'ok', next: 5, cost: [5000, 2000, 0], secs: 60, seen: { 5: [5000, 2000, 0] } },
@@ -4881,7 +4897,7 @@ t('la case qu\'on vient d\'ouvrir ne verrouille plus le classement', () => {
   const c = g.lfCandidates(g.S.planets[0], 'lfbuilding');
   assert.deepEqual(c.map(x => x.id), [11102, 11101], 'la moins chère passe devant, ouverte ou non');
   assert.deepEqual(c.map(x => x.src), ['estimé', 'lu']);
-});
+}));
 
 /* ---------- une priorité de forme de vie prend la tête de sa file ---------- */
 
@@ -4921,7 +4937,7 @@ t('deux priorités dans la même file : la première posée agit', () => {
   assert.equal(l.filter(c => /priorité/i.test(c.why)).length, 1, 'une seule se dit choisie');
 });
 
-t('une case priorisée pas encore chiffrée ne prend pas la tête', () => {
+t('une case priorisée pas encore chiffrée ne prend pas la tête', avant143(() => {
   const g = app(s => { s.planets[0].lf = {
     11101: {lvl:1, state:'ok'},                                  // ni prix ni durée
     11102: lfCase(1, [1000, 0, 0]) }; });
@@ -4930,9 +4946,9 @@ t('une case priorisée pas encore chiffrée ne prend pas la tête', () => {
   assert.equal(l.length, 1, 'une case sans prix n\'est pas un candidat, priorisée ou non');
   assert.equal(l[0].id, 11102);
   assert.ok(!/priorité/i.test(l[0].why), 'et la suivante ne se prétend pas choisie');
-});
+}));
 
-t('une case priorisée verrouillée ne prend pas la tête', () => {
+t('une case priorisée verrouillée ne prend pas la tête', avant143(() => {
   const g = app(s => { s.planets[0].lf = {
     11101: lfCase(0, [1000, 0, 0], {state:'locked'}),
     11102: lfCase(1, [1000, 0, 0]) }; });
@@ -4940,9 +4956,9 @@ t('une case priorisée verrouillée ne prend pas la tête', () => {
   const l = g.lfCandidates(g.S.planets[0], 'lfbuilding');
   assert.equal(l.length, 1);
   assert.equal(l[0].id, 11102);
-});
+}));
 
-t('une priorité dans l\'autre file ne dérange pas celle-ci', () => {
+t('une priorité dans l\'autre file ne dérange pas celle-ci', avant143(() => {
   const g = app(s => { s.planets[0].lf = {
     11101: lfCase(1, [1000, 0, 0]),
     11102: lfCase(1, [500, 0, 0]),
@@ -4952,18 +4968,18 @@ t('une priorité dans l\'autre file ne dérange pas celle-ci', () => {
   assert.equal(l[0].id, 11102, 'le prix tranche encore');
   assert.ok(!l.some(c => /priorité/i.test(c.why)), 'aucune ne se dit choisie');
   assert.equal(g.lfCandidates(g.S.planets[0], 'lfresearch')[0].id, 11201);
-});
+}));
 
-t('la priorité d\'une autre planète ne déplace rien ici', () => {
+t('la priorité d\'une autre planète ne déplace rien ici', avant143(() => {
   const g = app(s => {
     s.planets[0].lf = {11101: lfCase(1, [9500, 0, 0]), 11102: lfCase(1, [1000, 0, 0])};
     s.planets[1].lf = {11101: lfCase(1, [50000, 0, 0])}; });
   g.S.prio = [{kind:'lf', pid:g.S.planets[1].id, k:11101, lvl:2}];
   assert.equal(g.lfCandidates(g.S.planets[0], 'lfbuilding')[0].id, 11102);
   assert.equal(g.lfCandidates(g.S.planets[1], 'lfbuilding')[0].id, 11101, 'et elle agit chez elle');
-});
+}));
 
-t('les mines ne ralentissent pas pour une case priorisée en attente', () => {
+t('les mines ne ralentissent pas pour une case priorisée en attente', avant143(() => {
   /* Sans priorité, la case bon marché part en premier ; avec, la chère attend
      en tête dès la première session et pose sa réserve molle. Cette réserve n'entre pas dans le
      chemin des bâtiments : le plan des bâtiments est le même dans les deux cas.
@@ -4994,7 +5010,7 @@ t('les mines ne ralentissent pas pour une case priorisée en attente', () => {
   const ref = bat(sans).slice(0, fin);
   assert.ok(ref.flat().length > 0, 'le plan de référence pose des bâtiments');
   assert.deepEqual(bat(avec).slice(0, fin), ref, 'les mêmes bâtiments, aux mêmes sessions');
-});
+}));
 
 /* Relevé sur le panneau de détail du jeu, case Technique de catalyse. */
 const CATALYSE = 'Chaque avancée de la technique de catalyse augmente la production '
@@ -5011,7 +5027,7 @@ t('la phrase d\'effet du jeu dit quelle production la case augmente', () => {
   assert.equal(g.lfEffect(''), null);
 });
 
-t('une case qui produit passe devant une case muette moins chère', () => {
+t('une case qui produit passe devant une case muette moins chère', avant143(() => {
   const g = app(s => {
     s.planets[0].lf = {
       11201: { lvl: 0, state: 'ok', next: 1, cost: [100, 50, 0], secs: 60 },
@@ -5023,7 +5039,7 @@ t('une case qui produit passe devant une case muette moins chère', () => {
     'celle qui augmente une production d\'abord, malgré son prix');
   assert.ok(/production de deutérium/.test(c[0].why), c[0].why);
   assert.ok(/moins chère/.test(c[1].why), c[1].why);
-});
+}));
 
 t('entre deux cases qui produisent, le prix départage à nouveau', () => {
   const g = app(s => {
@@ -5044,7 +5060,7 @@ t('l\'effet lu une fois survit à une relecture de la liste', () => {
   assert.equal(g.lfMerge(detail, { ...liste, eff: 9 }).eff, 2, 'un rang hors bornes est refusé');
 });
 
-t('à prix égal, une option lue passe devant une option estimée', () => {
+t('à prix égal, une option lue passe devant une option estimée', avant143(() => {
   const g = app(s => {
     s.planets[0].lf = {
       11101: { lvl: 2, state: 'ok', secs: 90, seen: { 1: [1000, 500, 0], 2: [1000, 500, 0] } },
@@ -5053,23 +5069,23 @@ t('à prix égal, une option lue passe devant une option estimée', () => {
   }, SOIR);
   const c = g.lfCandidates(g.S.planets[0], 'lfbuilding');
   assert.deepEqual(c.map(x => x.src), ['lu', 'estimé']);
-});
+}));
 
-t('une case dont on sait estimer le prix ne fait plus redemander d\'en ouvrir une', () => {
+t('une case dont on sait estimer le prix ne fait plus redemander d\'en ouvrir une', avant143(() => {
   const g = app(s => {
     s.syncAt = SOIR;
     s.planets.forEach(p => { p.lf = { 11101: { lvl: 2, state: 'ok', secs: 60, seen: DEUX_VUS } }; });
   }, SOIR, null, true);
   assert.ok(!g.dailyMissions().some(m => m.id === 'lfb'), 'plus de carte « clique une case »');
-});
+}));
 
-t('après une montée simulée, la même case reste estimable au niveau suivant', () => {
+t('après une montée simulée, la même case reste estimable au niveau suivant', avant143(() => {
   const g = vieSur({ 11101: { lvl: 2, state: 'ok', secs: 60, seen: DEUX_VUS } });
   const acts = g.simulateDay().sessions.flatMap(s => s.acts).filter(a => a.kind === 'lf');
   assert.ok(acts.length >= 2, 'plusieurs niveaux de suite : ' + acts.length);
   assert.deepEqual(acts.slice(0, 2).map(a => a.lvl), [3, 4]);
   assert.ok(acts[1].cost[0] > acts[0].cost[0], 'le prix suit la courbe');
-});
+}));
 
 t('la durée vue sert quand la liste n\'en porte pas, jamais contre une durée lue', () => {
   const g = avecGid();
@@ -11373,7 +11389,8 @@ t('une planète de plus possible : constat, et en économie pure il dit pourquoi
   assert.ok(!plein.constats().some(x => x.regle === 'RECH_ASTRO_COLONY'));
 });
 
-require('./formes-de-vie.test')({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_OK, vieSur, premierLf });
+require('./formes-de-vie.test')({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_OK, vieSur, premierLf, avant143 });
+require('./formes-de-vie-utiles.test')({ t, assert, app, appRegles, SOIR });
 
 /* ---------- cartes en onglets : la bascule sur alerte critique ---------- */
 const presentes = l => l.map(([cardId, critiques]) => ({c: {cardId}, r: critiques ? {critiques} : null}));
