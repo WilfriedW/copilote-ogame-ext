@@ -86,6 +86,22 @@ export function hangarSiJustifie(p, k){
   return {type:'hangar', what:`${name} ${lvl}`, k:bk, lvl, cost:levelCost(B[bk], lvl), duree,
     pourquoi:bloque ? `${upLabel(best)} coûte plus que la capacité actuelle` : `${n} débordements de ${NOM_RES[k]} en 7 jours`};
 }
+/**
+ * Le délai, en secondes, sous lequel un hangar est « bientôt plein ». Un seul
+ * calcul, lu par la carte RES_STORAGE_SOON, par le plan et par le surplus de
+ * défense (ISS-135) : la carte et le plan visaient deux délais, et changer
+ * « heures » déplaçait l'une sans l'autre. `heures` est le plancher réglable ;
+ * au-dessus, deux connexions, ou une connexion plus la montée du hangar, pour
+ * qu'il sorte avant le plafond.
+ * @param {object} p planète
+ * @param {number} k ressource (0 métal, 1 cristal, 2 deutérium)
+ * @returns {number}
+ */
+export function horizonPlein(p, k){
+  const iv = Math.max(15, +(S.day && S.day.interval) || 90) / 60, bk = HANGARS[k][1];
+  const mont = buildTime(bk, (p.b[bk] || 0) + 1, p) / 3600;
+  return Math.max(regleParam('RES_STORAGE_SOON', 'heures', 8), 2 * iv, iv + mont) * 3600;
+}
 /** « À l'arrivée, Erablis dépassera sa capacité en cristal : la mine s'arrêtera. » */
 export function debordeTexte(nom, js){
   if(!js || !js.length) return '';

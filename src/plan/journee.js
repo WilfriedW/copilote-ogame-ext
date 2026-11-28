@@ -42,7 +42,7 @@ import {
 } from '../core/formules.js';
 import { ecoSpeed, hyperCargoPct, buildTime } from '../core/serveur.js';
 import { dur, formatTime } from '../core/temps.js';
-import { hangarSiJustifie, debordeTexte } from '../economie/debordements.js';
+import { hangarSiJustifie, debordeTexte, horizonPlein } from '../economie/debordements.js';
 import {
   expoFind, expoFleet, EXPO_READ_TTL, expoInFlight, expoCap,
   astroForExpo, expoWanted, expoTgt, expoSys, expoDuree, expoScore
@@ -53,7 +53,7 @@ import { timerLabel } from '../minuteurs/minuteurs.js';
 import { poseHeure, isNight } from './nuit.js';
 import { prios, prioOf, prioDevant, FOCUS, FOCUS_FLOTTE } from './priorites.js';
 import { poidsCat, catActe } from './profil.js';
-import { palierDe, besoinPalier, choisirSources, livraisonMode, LIVRAISON, flotteLibre, soutePour, SURPLUS_MIN } from './palier.js';
+import { palierDe, besoinPalier, placePalier, choisirSources, livraisonMode, LIVRAISON, flotteLibre, soutePour, SURPLUS_MIN } from './palier.js';
 import { planetAlerts } from '../../app.js';
 
 
@@ -695,7 +695,7 @@ function pickBuildings(p, ctx){
        hangar une fois ne justifie pas des heures de chantier et des millions
        de métal. Le reste du temps, la carte Ressources en trop dit où dépenser
        ou envoyer l'excédent. */
-    const mont = buildTime(sk[j], (p.b[sk[j]]||0)+1, p), lead = Math.max(iv*2, iv + mont/3600);
+    const mont = buildTime(sk[j], (p.b[sk[j]]||0)+1, p), lead = horizonPlein(p, j)/3600;
     if(bientotOn && p.st[j]+rates[j]*lead >= pr.cap[j]*plafond && hangarSiJustifie(p, j)) add(sk[j], `Hangar plein dans moins de ${dur(lead*3600)}, et il met ${dur(mont)} à sortir`, true);
   }
   /* La priorité du joueur passe ici : derrière les deux secours — une mine au
@@ -1207,7 +1207,7 @@ export function simulateDay(){
           const avecSoute = cands.filter(c=>c.soute>0);
           const heures = avecSoute.length ? Math.min(...avecSoute.map(c=>c.secs))/3600 : 0;
           const prD = production(dst);
-          const {besoin, plafond} = besoinPalier(pal.cost, libreD, enRoute, [prD.m,prD.c,prD.d], heures, livraisonMode(S.day) === 'palier' ? prD.cap : null);
+          const {besoin, plafond} = besoinPalier(pal.cost, libreD, enRoute, [prD.m,prD.c,prD.d], heures, livraisonMode(S.day) === 'palier' ? placePalier(prD.cap) : null);
           /* Servie même sans convoi à poser quand ce qui est en route couvre le
              palier : la boucle par source enverrait le pas une seconde fois. */
           if(somme(besoin) < SURPLUS_MIN){ if(somme(enRoute) > 0) servies.add(dst); continue; }
@@ -1834,7 +1834,7 @@ export function defSurplus(p, o = {}){
   if(!recette.length) return null;
   const pr = production(p), st = o.st || stockNow(p), res = o.res || [0,0,0], servies = o.servies || [];
   const rates = [pr.m, pr.c, pr.d];
-  const seuil = regleParam('RES_STORAGE_FULL', 'seuil', .98), heures = regleParam('RES_STORAGE_SOON', 'heures', 8);
+  const seuil = regleParam('RES_STORAGE_FULL', 'seuil', .98);
   /* Active sur la planète : allumée dans les réglages, et pas coupée ici. */
   const actif = id => regleActive(id) && !(p.regOff || {})[id];
   const pleinOn = actif('RES_STORAGE_FULL'), bientotOn = actif('RES_STORAGE_SOON');
@@ -1845,8 +1845,7 @@ export function defSurplus(p, o = {}){
     const plein = pleinOn && st[j] >= cap * seuil;
     let bientot = false;
     if(!plein && bientotOn && rates[j] > 0){
-      const bk = HANGARS[j][1];
-      bientot = (cap - st[j]) / rates[j] < Math.max(heures, buildTime(bk, num(p.b[bk], 0) + 1, p) / 3600);
+      bientot = (cap - st[j]) / rates[j] * 3600 < horizonPlein(p, j);
     }
     const exces = st[j] - cap * DEF_SURPLUS_VISE;
     if((plein || bientot) && exces > 0) cands.push({j, plein, exces, taux:st[j] / cap});

@@ -16,7 +16,7 @@ import { buildTime } from '../core/serveur.js';
 import { dur, formatTime } from '../core/temps.js';
 import { DEF, defsOf, defPropositions } from '../defense/defense.js';
 import { labOkPour } from '../economie/chantiers.js';
-import { pertesParHeure, hangarSiJustifie } from '../economie/debordements.js';
+import { pertesParHeure, hangarSiJustifie, horizonPlein } from '../economie/debordements.js';
 import { production, mse, NOM_RES, stockNow } from '../economie/production.js';
 import { labPlanet } from '../economie/centre.js';
 import { expoRes, expoFleet } from '../flotte/expeditions.js';
@@ -41,6 +41,7 @@ EVAL.storageRatio = (p, prm) => {
     out.push({valeur:k, cost:sol && sol.cost ? sol.cost : null,
       repond:sol && sol.type === 'hangar' ? {kinds:['b'], ks:[bk]} : {kinds:['b']},
       vars:Object.assign(surplusVars(p, k, st, pr), {hangar:name, niveau:p.b[bk], montee:dur(buildTime(bk, p.b[bk] + 1, p)),
+        arret:arretPhrase(k, st[k], pr.cap[k], [pr.m, pr.c, pr.d][k]),
         quoi:sol ? sol.what : 'Un transport', depense:solutionPhrase(sol, k)})});
   }
   return out;
@@ -57,7 +58,7 @@ EVAL.storageEta = (p, prm) => {
     if(st[k] >= pr.cap[k] * plein) continue;
     const [name, bk] = HANGARS[k], mont = buildTime(bk, p.b[bk] + 1, p);
     let dans = rates[k] > 0 ? (pr.cap[k] - st[k]) / rates[k] * 3600 : Infinity, cause = '';
-    if(!(dans < Math.max(prm.heures, mont / 3600) * 3600)) dans = Infinity;
+    if(!(dans < horizonPlein(p, k))) dans = Infinity;
     const l = livs.find(x => x.cargo[k] > 0 && projectResources(p, x.at)[k] >= pr.cap[k] * plein);
     if(l && (l.at - now) / 1000 < dans){
       dans = (l.at - now) / 1000;
@@ -68,7 +69,9 @@ EVAL.storageEta = (p, prm) => {
     if(!isFinite(dans)) continue;
     const sol = solutionsSurplus(p, k, null)[0] || null;
     out.push({valeur:k, cost:sol && sol.cost ? sol.cost : null,
-      repond:sol && sol.type === 'hangar' ? {kinds:['b'], ks:[bk]} : null,
+      /* Une dépense répond comme pour « plein » : sans elle, la carte Conseils
+         ne nommait aucun chantier alors qu'elle en proposait un (ISS-135). */
+      repond:sol && sol.type === 'hangar' ? {kinds:['b'], ks:[bk]} : sol && sol.type === 'depense' ? {kinds:['b']} : null,
       vars:Object.assign(surplusVars(p, k, st, pr), {hangar:name, niveau:p.b[bk], dans:dur(dans), montee:dur(mont), cause,
         quoi:sol ? sol.what : 'Un transport', depense:solutionPhrase(sol, k), secs:dans})});
   }
@@ -79,6 +82,12 @@ function surplusVars(p, k, st, pr){
   const l = pertesParHeure(p, k, pr), e = st[k] - pr.cap[k];
   return {ressource:NOM_RES[k], Ressource:majus(NOM_RES[k]), pertes:`${fmtK(l.res)} ${NOM_RES[k]}/h`,
     excedent:e > 0 ? `${fmt(e)} au-dessus de la capacité (${fmt(pr.cap[k])})` : `${Math.floor(st[k] / pr.cap[k] * 100)} % de la capacité (${fmt(pr.cap[k])})`};
+}
+/* La règle sort dès le seuil (98 %), mais entre le seuil et la capacité la
+   mine tourne encore : dire « arrêtée » plus tôt était faux (ISS-135). */
+function arretPhrase(k, st, cap, rate){
+  if(st >= cap) return `La production de ${NOM_RES[k]} est arrêtée tant que le stock ne redescend pas.`;
+  return `La production de ${NOM_RES[k]} s'arrêtera au plafond${rate > 0 ? `, dans ${dur((cap - st) / rate * 3600)}` : ''}.`;
 }
 /** La première solution en une phrase, pour le texte de la règle. */
 function solutionPhrase(s, k){

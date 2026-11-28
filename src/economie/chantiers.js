@@ -37,11 +37,13 @@ function cibleMines(p){
   if(adj == null) return null;
   return {cible:+mb.byStyle[st] + adj, actuel:(p.b.metal || 0) - (p.b.crystal || 0), position:c[2]};
 }
-/* La mine en retard sur la cible. Une tolérance d'un niveau au-dessus évite que
-   la planète oscille d'une mine à l'autre à chaque session. */
+/* La mine en retard sur la cible. Une bande de tolérance, des deux côtés, évite
+   que la planète oscille d'une mine à l'autre à chaque session : d'un seul
+   côté, le métal repartait dès un niveau sous la cible (ISS-135). */
 export function mineEnRetard(p){
   const r = cibleMines(p); if(!r) return null;
-  const k = r.actuel < r.cible ? 'metal' : r.actuel > r.cible + regleParam('RES_MINE_BALANCE', 'tolerance', 1) ? 'crystal' : null;
+  const tol = regleParam('RES_MINE_BALANCE', 'tolerance', 1);
+  const k = r.actuel < r.cible - tol ? 'metal' : r.actuel > r.cible + tol ? 'crystal' : null;
   return k ? Object.assign({k}, r) : null;
 }
 export const signe = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
