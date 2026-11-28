@@ -37,18 +37,20 @@ REGLES.regles.forEach((r, i) => { if(r && typeof r.id === 'string' && !aSoi(REGL
    vérifie qu'elles disent la même chose que rules.json. */
 const REGLES_SECOURS = {};
 [
-  {id:'RES_STORAGE_FULL', nom:'Stockage plein', domaine:'ressources', cat:'stock', niveau:'critique', condition:'storageRatio', parametres:{seuil:0.98, avertir:0.9, recurrence:3}, effet:'pousser',
+  {id:'RES_STORAGE_FULL', nom:'Stockage plein', domaine:'ressources', cat:'stock', niveau:'critique', condition:'storageRatio', parametres:{seuil:0.98, avertir:0.9, recurrence:3, fenetreJours:7, vise:0.9, transfertMin:5000}, effet:'pousser',
     message:'{Ressource} au plafond{sur} : {pertes} perdus',
     raison:'{excedent}. {arret} {depense}',
     action:'{quoi}', source:'https://ogame.fandom.com/wiki/Buildings', statut:'valide'},
-  {id:'RES_STORAGE_SOON', nom:'Stockage bientôt plein', domaine:'ressources', cat:'stock', niveau:'important', condition:'storageEta', parametres:{heures:8}, effet:'pousser',
+  {id:'RES_STORAGE_SOON', nom:'Stockage bientôt plein', domaine:'ressources', cat:'stock', niveau:'important', condition:'storageEta', parametres:{heures:8, horizonLivraisons:24}, effet:'pousser',
     message:'{Ressource} au plafond dans {dans}{sur}',
     raison:'{cause}Au plafond, la production de {ressource} s\'arrête : {pertes} perdus. {depense}',
     action:'{quoi}', source:'https://ogame.fandom.com/wiki/Buildings', statut:'valide'},
   {id:'RES_ENERGY_NEGATIVE', nom:'Énergie négative', domaine:'ressources', cat:'mines', niveau:'critique', condition:'energyBalance', parametres:{}, effet:'pousser',
     message:'Rétablir l\'énergie{sur}',
-    raison:'Tes mines tournent à {pct} %. {options}',
+    raison:'Tes mines tournent à {pct} %. {options}', plan:'Énergie négative : tes mines tournent au ralenti',
     action:'{quoi}', source:'https://ogame.fandom.com/wiki/Buildings', statut:'valide'},
+  {id:'INST_FIELDS_FULL', nom:'Plus de case libre', domaine:'installations', cat:'infra', niveau:'critique', condition:'fieldsFull', parametres:{}, effet:'signaler',
+    message:'{titre}{sur}', raison:'{detail}', action:'', source:'https://ogame.fandom.com/wiki/Terraformer', statut:'valide'},
 ].forEach((r, i) => { if(!aSoi(REGLES_PAR_ID, r.id)) REGLES_SECOURS[r.id] = Object.assign({actif_par_defaut:true}, r,{rang:REGLES.regles.length + i}); });
 /** La définition d'une règle : le fichier, sinon le repli, sinon null. */
 const regleDef = id => aSoi(REGLES_PAR_ID, id) ? REGLES_PAR_ID[id] : aSoi(REGLES_SECOURS, id) ? REGLES_SECOURS[id] : null;
@@ -205,10 +207,16 @@ export function chantierConseille(c, ws, i){
 
 /* ---------- les règles du moteur : évaluateurs ---------- */
 export const HANGARS = [['Hangar de métal', 'smetal'], ['Hangar de cristal', 'scrystal'], ['Réservoir de deutérium', 'sdeut']];
-const IGN_MS = 24 * 3600e3;
+/* Combien de temps « Ignorer » met un constat de côté : le réglage du joueur,
+   sinon `ignorerHeures` de rules.json, sinon 24 h (ENH-136). */
+export function ignorerHeures(){
+  const v = +(S.settings && S.settings.ignorerHeures), f = +REGLES.ignorerHeures;
+  return v > 0 ? v : f > 0 ? f : 24;
+}
+const ignMs = () => ignorerHeures() * 3600e3;
 export function ignores(){ return S.daily && S.daily.ign && typeof S.daily.ign === 'object' ? S.daily.ign : {}; }
 function ignore(c){ if(!c) return; S.daily.ign = Object.assign({}, ignores(), {[ignKey(c)]: Date.now()}); }
-function estIgnore(c){ const t = ignores()[ignKey(c)]; return Number.isFinite(t) && Date.now() - t < IGN_MS; }
+function estIgnore(c){ const t = ignores()[ignKey(c)]; return Number.isFinite(t) && Date.now() - t < ignMs(); }
 /** Les constats que le joueur n'a pas mis de côté. Ignorer ne change rien au
     plan : un constat ignoré pousse et suspend comme avant. */
 export function constatsVus(cs){ return (cs || constats()).filter(c => !estIgnore(c)); }
@@ -219,7 +227,7 @@ export function constatsVus(cs){ return (cs || constats()).filter(c => !estIgnor
 export function ignClean(){
   if(!IS_EXT || S.sample || !S.daily || !S.daily.ign) return;
   const vivantes = new Set(constats().map(ignKey)), avant = S.daily.ign, apres = {};
-  for(const k of Object.keys(avant)) if(vivantes.has(k) && Number.isFinite(avant[k]) && Date.now() - avant[k] < IGN_MS) apres[k] = avant[k];
+  for(const k of Object.keys(avant)) if(vivantes.has(k) && Number.isFinite(avant[k]) && Date.now() - avant[k] < ignMs()) apres[k] = avant[k];
   if(Object.keys(apres).length !== Object.keys(avant).length){ S.daily.ign = apres; save(); }
 }
 /* Le compte des critiques, pour l'icône. Le service worker compose le badge :

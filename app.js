@@ -109,35 +109,15 @@ function refresh(){ garderVue(()=>{ if(!enScan()){ (REFRESH[tab]||(()=>{}))(); c
 /* ---------- les alertes d'une planète ---------- */
 
 function planetAlerts(p){
-  const out = [], pr = production(p);
-  const where = S.planets.length>1 ? ` sur ${p.name}` : '';
-  const deRegle = id => constatsDe(p, id).map(c => ({sev:NIVEAU_SEV[c.niveau], what:c.what, why:c.why, regle:c.regle, valeur:c.valeur, domaine:c.domaine, c}));
+  const out = [];
+  /* `sev` d'un constat garde la couleur de son cas quand la règle en a
+     plusieurs (une case libre ou aucune), que son niveau ne distingue pas. */
+  const deRegle = id => constatsDe(p, id).map(c => ({sev:(c.vars && c.vars.sev) || NIVEAU_SEV[c.niveau], what:c.what, why:c.why, regle:c.regle, valeur:c.valeur, domaine:c.domaine, c}));
   out.push(...deRegle('RES_ENERGY_NEGATIVE'));
-  if(pr.factor<1 && regleActive('RES_ENERGY_NEGATIVE')){
-    const opts = energyOptions(p), ok = opts.filter(o=>o.prete), best = ok[0];
-    /* Une option écartée ne se dit que si elle aurait été la moins chère :
-       sinon l'avertissement ferait regretter un réglage qui ne changeait rien. */
-    for(const o of opts)
-      if(!o.prete && (!best || o.perPoint < best.perPoint))
-        out.push({sev:'warn', domaine:'ressources', what:`${o.kind==='sats' ? 'Satellites écartés' : 'Fusion écartée'}${where}`,
-          why:`${energyLine(o)} : moins cher par point d'énergie que ${best ? best.label.toLowerCase() : 'la centrale'}, mais ${o.pourquoiPas}.${o.kind==='sats' ? ' Un satellite part en débris au premier raid, et l\'énergie retombe avec lui.' : ''}`});
-  }
-  /* Le jeu dit son énergie libre mines bridées ; le moteur les compte à 100 %.
-     La marge est donc ce qui resterait une fois le bridage levé. */
-  const br = bridage(p);
-  if(br){
-    const marge = Math.round(pr.eBal - br.extra);
-    if(marge >= 0) out.push({sev:'good', domaine:'ressources', what:`Remonter les mines à 100 %${where}`, why:`Tu les as bridées à ${br.min} %. L'énergie suffit de nouveau : il en resterait ${marge} de libre une fois les mines remontées.`});
-    else if(pr.factor>=1) out.push({sev:'warn', domaine:'ressources', what:`Mines bridées à ${br.min} %${where}`, why:`Il manque ${-marge} d'énergie pour les remonter à 100 %. Monte la centrale solaire, je te dirai quand les remonter.`});
-  }
-  /* Chaque niveau de bâtiment occupe un emplacement, et le Terraformeur est un
-     bâtiment comme un autre : il lui en faut un de libre pour être posé. Le
-     classement par amortissement ne compte pas les emplacements — il proposait
-     donc le dernier sans un mot, et le joueur ne l'apprenait que dans la fenêtre
-     du jeu, au moment de lancer. */
-  const libres = casesLibres(p);
-  if(libres === 0) out.push({sev:'bad', domaine:'installations', what:`Plus un emplacement libre${where}`, why:`${p.cases.max} emplacements, tous pris. Le jeu refuse toute construction ici, Terraformeur compris. Démolis un bâtiment que tu ne sers pas — un hangar surdimensionné, le Dépôt de ravitaillement — pour en rendre un.`});
-  else if(libres === 1) out.push({sev:'warn', domaine:'installations', what:`Un seul emplacement libre${where}`, why:`${p.cases.pris} sur ${p.cases.max}. La prochaine construction prend le dernier, et plus rien ne se posera ensuite. Le Terraformeur en agrandit la planète, mais il lui faut cet emplacement-là pour être construit : garde-le-lui si tu le vises.`});
+  /* Les options d'énergie écartées, le bridage, les emplacements : trois règles
+     du moteur depuis ENH-136 (RES_ENERGY_OPTION_SKIPPED, RES_MINES_THROTTLED,
+     INST_FIELDS_FULL), qu'on peut éteindre dans Règles du moteur. */
+  out.push(...deRegle('RES_ENERGY_OPTION_SKIPPED'), ...deRegle('RES_MINES_THROTTLED'), ...deRegle('INST_FIELDS_FULL'));
   /* Le hangar, plein ou bientôt : deux règles du moteur (RES_STORAGE_FULL,
      RES_STORAGE_SOON). Au plafond, le hangar arrive trop tard — il met des
      heures à sortir — et ce qui relance la production est le plus gros
@@ -254,6 +234,8 @@ function sainEtat(){
     : def.settings.defPerso;
   if(S.settings.defPlancher != null && !DEF_PLANCHERS.includes(num(S.settings.defPlancher, -1))) S.settings.defPlancher = null;
   if(!DEF_DUREES.includes(num(S.settings.defDuree, -1))) S.settings.defDuree = def.settings.defDuree;
+  // Un nombre d'heures, ou rien : le fichier des règles décide alors (ENH-136).
+  if(S.settings.ignorerHeures != null && !(num(S.settings.ignorerHeures, 0) > 0 && num(S.settings.ignorerHeures, 0) <= 24 * 30)) delete S.settings.ignorerHeures;
   for(const q of S.planets || []){
     if(q.defModele != null && !(q.defModele in DEF_MODELES)) delete q.defModele;
     if(q.defPalier != null && q.defPalier !== 'fill' && !DEF_PALIERS.includes(num(q.defPalier, -1))) delete q.defPalier;

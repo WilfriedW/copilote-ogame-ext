@@ -21,7 +21,7 @@ import {
   labLevel, researchTime, reqOk
 } from '../economie/centre.js';
 import {
-  addBuilt, mineEnRetard, signe, naniteRetard, robotsOuNanites, laboEnRetard,
+  addBuilt, mineEnRetard, signe, naniteRetard, robotsOuNanites, laboEnRetard, robotsEnRetard,
   labOkPour, reglesRecherche
 } from '../economie/chantiers.js';
 import {
@@ -53,7 +53,7 @@ import { timerLabel } from '../minuteurs/minuteurs.js';
 import { poseHeure, isNight } from './nuit.js';
 import { prios, prioOf, prioDevant, FOCUS, FOCUS_FLOTTE } from './priorites.js';
 import { poidsCat, catActe } from './profil.js';
-import { palierDe, besoinPalier, placePalier, choisirSources, livraisonMode, LIVRAISON, flotteLibre, soutePour, SURPLUS_MIN } from './palier.js';
+import { palierDe, besoinPalier, placePalier, choisirSources, livraisonMode, LIVRAISON, flotteLibre, soutePour, surplusMin } from './palier.js';
 import { planetAlerts } from '../../app.js';
 
 
@@ -669,7 +669,7 @@ function pickBuildings(p, ctx){
   const add = (k, why, libre)=>{ if(!out.some(o=>o.k===k) && !refused(cardKey('b', p.id, k))) out.push({k, lvl:p.b[k]+1, why, libre:!!libre}); };
   const ranked = rankUpgrades(p).filter(u=>u.payback<Infinity && B[u.key]);
   const satsSoon = p.satPending && p.satPending > ctx.T;
-  if(pr.factor<1 && !satsSoon && regleActive('RES_ENERGY_NEGATIVE')) add('solar', 'Énergie négative : tes mines tournent au ralenti', true);
+  if(pr.factor<1 && !satsSoon && regleActive('RES_ENERGY_NEGATIVE')) add('solar', regleTexte('RES_ENERGY_NEGATIVE', 'plan', 'Énergie négative : tes mines tournent au ralenti'), true);
   const plafond = regleParam('RES_STORAGE_FULL', 'seuil', .98), plafondOn = regleActive('RES_STORAGE_FULL'), bientotOn = regleActive('RES_STORAGE_SOON');
   /* Deux régimes, deux gestes. Avant la saturation, le hangar — mais assez tôt
      pour être MONTÉ avant le plafond : son propre temps de construction fait
@@ -754,15 +754,16 @@ function pickBuildings(p, ctx){
     add('terra', `Plus que ${casesBasses(p)} cases libres : le Terraformeur en ajoute`);
   const nr8 = regleActive('INST_NANITES_LAGGING') && naniteRetard(p);
   if(nr8 && borne(levelCost(B.nanite, nr8.n + 1), regleParam('INST_NANITES_LAGGING', 'facteurCout', 5)))
-    add('nanite', `Nanites ${nr8.n} ici, ${nr8.max} ailleurs : chaque niveau divise par deux le temps des chantiers de la planète`);
+    add('nanite', regleTexte('INST_NANITES_LAGGING', 'plan', 'Nanites {n} ici, {max} ailleurs : chaque niveau divise par deux le temps des chantiers de la planète', nr8));
   const lr = regleActive('INST_LAB_NETWORK') && !ctx.researchRunning && laboEnRetard(p);
-  if(lr && borne(levelCost(B.lab, lr.niveau + 1), 3))
-    add('lab', `Laboratoire ${lr.niveau} pour ${lr.centre} au centre : avec le Réseau, ce labo compte dans la vitesse de tes recherches`);
+  if(lr && borne(levelCost(B.lab, lr.niveau + 1), regleParam('INST_LAB_NETWORK', 'facteurCout', 3)))
+    add('lab', regleTexte('INST_LAB_NETWORK', 'plan', 'Laboratoire {niveau} pour {centre} au centre : avec le Réseau, ce labo compte dans la vitesse de tes recherches', lr));
   const eq = regleActive('RES_MINE_BALANCE') && mineEnRetard(p);
   if(eq && !(ranked.find(u => u.key === eq.k) || {}).extraSolar && borne(levelCost(B[eq.k], p.b[eq.k] + 1), regleParam('RES_MINE_BALANCE', 'facteurCout', 2)))
-    add(eq.k, `Cible métal − cristal : ${signe(eq.cible)}, actuel : ${signe(eq.actuel)}${mineWhy(p, eq.k)}`);
-  const robotTarget = Math.min(10, Math.floor(Math.max(p.b.metal,p.b.crystal)/2));
-  if(p.b.robot < robotTarget && best){ const rc = levelCost(B.robot,p.b.robot+1); if(mse(...rc) <= 3*mse(...best.cost)) add('robot', 'Accélère toutes les constructions'); }
+    add(eq.k, regleTexte('RES_MINE_BALANCE', 'plan', 'Cible métal − cristal : {cible}, actuel : {actuel}{pourquoi}', {cible:signe(eq.cible), actuel:signe(eq.actuel), pourquoi:mineWhy(p, eq.k)}));
+  const rb = regleActive('INST_ROBOTS_TARGET') && robotsEnRetard(p);
+  if(rb && borne(levelCost(B.robot, p.b.robot + 1), regleParam('INST_ROBOTS_TARGET', 'facteurCout', 3)))
+    add('robot', regleTexte('INST_ROBOTS_TARGET', 'plan', 'Accélère toutes les constructions', rb));
   for(const u of ranked.slice(0,2)){
     if(u.extraSolar && satsSoon) add(u.key, `Meilleur rendement, énergie fournie par les satellites`);
     else if(u.extraSolar) add('solar', regleTexte('RES_ENERGY_NEXT_MINE', 'raison', 'Énergie pour {mine}', {mine:`${B_SHORT[u.key]} ${u.lvl}`}));
@@ -1222,12 +1223,12 @@ export function simulateDay(){
           const {besoin, plafond} = besoinPalier(pal.cost, libreD, enRoute, [prD.m,prD.c,prD.d], heures, livraisonMode(S.day) === 'palier' ? placePalier(prD.cap) : null);
           /* Servie même sans convoi à poser quand ce qui est en route couvre le
              palier : la boucle par source enverrait le pas une seconde fois. */
-          if(somme(besoin) < SURPLUS_MIN){ if(somme(enRoute) > 0) servies.add(dst); continue; }
+          if(somme(besoin) < surplusMin()){ if(somme(enRoute) > 0) servies.add(dst); continue; }
           const valeur = x=>mse(...x);
-          const picks = choisirSources(besoin, avecSoute, valeur).filter(x=>somme(x.charge) >= SURPLUS_MIN);
+          const picks = choisirSources(besoin, avecSoute, valeur).filter(x=>somme(x.charge) >= surplusMin());
           const attente = why => { waits.push({q:'Flotte · '+planetRef(dst), what:`Transport pour ${B_SHORT[pal.k]} ${pal.a}`, why, eta:Infinity, miss:besoin, kind:'transfer', p:dst.i}); pal.etat.convoi = why; };
           if(!picks.length){
-            if(choisirSources(besoin, cands.map(c=>Object.assign({}, c, {soute:Infinity, dist:0})), valeur).some(x=>somme(x.charge) >= SURPLUS_MIN))
+            if(choisirSources(besoin, cands.map(c=>Object.assign({}, c, {soute:Infinity, dist:0})), valeur).some(x=>somme(x.charge) >= surplusMin()))
               attente(`Transport pour ${B_SHORT[pal.k]} ${pal.a} prêt, mais aucun transporteur libre sur les planètes qui ont les ressources : ni kit d'expédition, ni réserve de GT ne partent.`);
             continue;
           }
@@ -1258,7 +1259,7 @@ export function simulateDay(){
             const reste = besoin.map((x,j)=>Math.max(0, x-livre[j]));
             const avis = (pal.avantNuit ? ` La nuit approche : seul le niveau suivant part, pour ne pas laisser tout le palier à quai sur ${planetRef(dst)} pendant la nuit.` : '')
               + (plafond.length ? ` Le palier dépasse ce que les hangars de ${planetRef(dst)} logent en ${plafond.map(j=>noms[j]).join(' et ')} : la livraison s'arrête à leur capacité, le reste suivra.` : '')
-              + (dernier && somme(reste) >= SURPLUS_MIN ? ` Il restera ${fmt(reste[0])} M, ${fmt(reste[1])} C, ${fmt(reste[2])} D à réunir par la production de ${planetRef(dst)}.` : '');
+              + (dernier && somme(reste) >= surplusMin() ? ` Il restera ${fmt(reste[0])} M, ${fmt(reste[1])} C, ${fmt(reste[2])} D à réunir par la production de ${planetRef(dst)}.` : '');
             acts.push({q:'Flotte · '+planetRef(q), what:`Transporter ${fmt(sent[0])} M, ${fmt(sent[1])} C, ${fmt(sent[2])} D vers ${planetRef(dst)}`,
               why:`De quoi monter ${cible}${pal.a < pal.vise ? `, vers ta cible ${pal.vise}` : ''}. ${shipList(ships)} · mission Transporter · arrivée vers ${formatTime(arrive)}.${avis}`,
               dur:fl.secs, end:arrive, kind:'transfer', ships, p:q.i, dest:dst.coords, res:sent, mission:3, titre:'Livrer le palier · Transporter'});
@@ -1823,7 +1824,6 @@ export function casesBasses(p){
 }
 /* Le niveau sous lequel un surplus est résorbé : assez bas pour que le plafond
    ne revienne pas à la tournée suivante, assez haut pour ne pas vider le stock. */
-const DEF_SURPLUS_VISE = 0.9;
 /**
  * Le palier tenu, la défense ne monte plus que pour ne pas perdre de
  * production. Une ressource au plafond (règle RES_STORAGE_FULL) ou qui va
@@ -1866,7 +1866,7 @@ export function defSurplus(p, o = {}){
     if(!plein && bientotOn && rates[j] > 0){
       bientot = (cap - st[j]) / rates[j] * 3600 < horizonPlein(p, j);
     }
-    const exces = st[j] - cap * DEF_SURPLUS_VISE;
+    const exces = st[j] - cap * regleParam('RES_STORAGE_FULL', 'vise', 0.9);
     if((plein || bientot) && exces > 0) cands.push({j, plein, exces, taux:st[j] / cap});
   }
   cands.sort((a, b)=>(b.plein - a.plein) || (b.taux - a.taux));
