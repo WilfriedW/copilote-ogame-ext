@@ -60,9 +60,16 @@ function reglesCard(){
       + `${r.verrou ? `<br><span class="note">Toujours active : ${esc(r.pourquoi_verrou || 'la simulation en a besoin.')}</span>` : ''}</span></label>`
       + `${champs ? `<span class="row gap-2">${champs}</span>` : ''}</li>`;
   };
+  /* Un volet par domaine (ENH-133) : à plat, vingt règles sous de petits titres
+     gris ne montraient pas où finissait « Ressources » et où commençait
+     « Installations ». Fermés par défaut, pour n'ouvrir que ce qu'on règle ; le
+     compteur et les « à valider » restent lisibles volet fermé. */
   const groupes = Object.entries(DOMAINES).map(([d, n]) => {
     const l = ids.filter(id => REGLES_PAR_ID[id].domaine === d);
-    return l.length ? `<h3 class="note mt-2 mb-1">${esc(n)}</h3><ul class="list">${l.map(ligne).join('')}</ul>` : '';
+    if(!l.length) return '';
+    const av = l.filter(id => regle(id).statut === 'a_valider').length;
+    return `<details class="volet"${fold('regles:' + d, false)}><summary data-fold="regles:${d}"><span>${esc(n)}</span> <span class="note">${l.filter(id => regle(id).on).length} sur ${l.length} actives${av ? ` · <span class="pill info">${av} à valider</span>` : ''}</span></summary>`
+      + `<ul class="list">${l.map(ligne).join('')}</ul></details>`;
   }).join('');
   return `<details class="card"${fold('regles', false)}><summary data-fold="regles">Règles du moteur <span class="note">${ids.filter(id => regle(id).on).length} sur ${ids.length} actives</span></summary>
     <p class="note mt-2">Ce que le copilote surveille sur chaque planète, et ce que le plan en fait.</p>
