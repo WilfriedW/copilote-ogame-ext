@@ -77,6 +77,9 @@ quand les tests échouent ou que la cible est `main`.
 - **Version** : `APP_VERSION` (`app.js`) et `"version"` (`manifest.json`) montés
   ensemble, **une seule fois, au dernier commit de la PR**, après rebase sur `main`.
   Correctif : patch. Amélioration : mineure.
+- **Release** : publiée seule par `.github/workflows/release.yml` quand la version
+  arrive sur `main`. Ses notes viennent de `docs/releases/v<version>.md`, à écrire
+  dans la PR qui monte la version ; sans ce fichier, GitHub génère les notes.
 - **Doute ou contradiction** entre l'issue et le code : s'arrêter et demander,
   plutôt que choisir seul.
 
