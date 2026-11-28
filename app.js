@@ -34,7 +34,7 @@ import { VIEWS_AUJOURDHUI, REFRESH_AUJOURDHUI } from './src/vues/aujourdhui.js';
 import { whyParts, majRebours } from './src/vues/carte-action.js';
 import { VIEWS_DEFENSE } from './src/vues/defense.js';
 import { VIEWS_EMPIRE, REFRESH_EMPIRE } from './src/vues/empire.js';
-import { bind, brancheEcoutes } from './src/vues/evenements.js';
+import { bind, brancheEcoutes, allerVers } from './src/vues/evenements.js';
 import {
   view, tab, UI, uiPurge, uiEcrit, fold, cardMode, VUES_ONGLETS, cartesSection,
   cartesSync, carteEnHaut, cardLue, lierRenvois, setCardMode, cartesSain,
@@ -49,7 +49,7 @@ import { litVersions } from './src/vues/version.js';
 import './src/plan/constats.js';
 import { fondReleve } from './src/jeu/releve.js';
 
-const APP_VERSION = '2.27.0';
+const APP_VERSION = '2.27.1';
 
 
 
@@ -374,11 +374,13 @@ setInterval(majRebours, 1000);
 /* Les deux lectures de version se font une fois, à l'ouverture du panneau. */
 litVersions();
 
+/* allerVers passe par ici pour la météo (ISS-132) : l'importer des vues ferait
+   un cycle défense → météo → événements → défense. */
 /* Ce que les modules sortis d'app.js lui empruntent encore. Rien de plus :
    un nom ajouté ici sans module qui l'importe est un oubli. */
 export {
   sainEtat, on,
   render, 
   planetAlerts, VIEWS, REFRESH, toast, refresh, msg, appliqueSauvegarde,
-  publieLePlan, APP_VERSION
+  publieLePlan, APP_VERSION, allerVers
 };

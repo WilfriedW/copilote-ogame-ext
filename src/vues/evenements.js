@@ -282,6 +282,10 @@ export function allerVers(cible){
     else if(CARTES[t] && CARTES[t].some(c=>c.cardId===sous)){ cardTabs[t] = sous; delete cardForce[t]; carteRetiens(); }
   }
   allerOnglet(t);
+  /* Le renvoi est le choix du joueur : une alerte critique jamais vue qui a
+     basculé pendant ce dessin ne le recouvre pas (ISS-132). Elle compte
+     désormais comme vue, et son onglet la signale par son compteur. */
+  if(sous && cardForce[t] && cardForce[t] !== sous){ delete cardForce[t]; cartesSync(); }
   if(typeof window !== 'undefined' && typeof window.scrollTo === 'function') window.scrollTo(0, 0);
 }
 /** Les écoutes posées une fois, au démarrage : un second appel les doublerait. */

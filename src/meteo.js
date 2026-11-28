@@ -23,7 +23,10 @@ import { formatTime } from './core/temps.js';
 import { DEF, DEF_ABR, defPlan } from './defense/defense.js';
 import { poidsCat } from './plan/profil.js';
 import { SEV_NIVEAU, constatsVus } from './regles/moteur.js';
-import { render, planetAlerts } from '../app.js';
+import { simulateDay } from './plan/journee.js';
+import { SURPLUS_REGLES } from './plan/surplus.js';
+import { tab } from './vues/navigation.js';
+import { render, planetAlerts, toast, allerVers } from '../app.js';
 
 /** Les quatre domaines, dans l'ordre des colonnes. */
 const METEO_DOM = [
@@ -125,7 +128,7 @@ function meteoElements(){
   try{
     for(const c of constatsVus()){
       const dom = METEO_DE_REGLE[c.domaine];
-      if(dom) out.push({pid:c.pid, dom, niveau:c.niveau, txt:meteoCourt(c.what, c.vars && c.vars.sur)});
+      if(dom) out.push({pid:c.pid, dom, niveau:c.niveau, regle:c.regle, txt:meteoCourt(c.what, c.vars && c.vars.sur)});
     }
   }catch(e){ meteoErreur('constats', e); }
   // 2. Les alertes qui ne viennent pas d'une règle (emplacements, bridage…).
@@ -175,10 +178,18 @@ function meteoErreur(quoi, e){ if(_meteoErr.has(quoi)) return; _meteoErr.add(quo
 
 /* ---------- le filtre par planète ----------
    Un état de session : il ne s'écrit nulle part, et un rechargement du panneau
-   le retire. Il ne change rien dans le jeu — aucune navigation. */
-let filterPlanet = null;
-/** La planète filtrée, si elle existe encore. */
-export function meteoFiltre(){ const p = filterPlanet && planetById(filterPlanet); if(filterPlanet && !p) filterPlanet = null; return p || null; }
+   le retire. Il ne change rien dans le jeu. Il ne vaut que
+   pour la page où il a été posé (ISS-132) : gardé d'un onglet à l'autre, il
+   vidait des pages qui ne parlent pas de planètes, Réglages compris, sans que
+   le joueur sache pourquoi. */
+let meteoChoix = null;   // {pid, vue}
+/** La planète filtrée, si elle existe encore et si l'on est sur sa page. */
+export function meteoFiltre(){
+  if(!meteoChoix) return null;
+  const p = planetById(meteoChoix.pid);
+  if(!p || meteoChoix.vue !== tab){ meteoChoix = null; return null; }
+  return p;
+}
 /**
  * Vrai si l'élément du panneau (carte, attente, alerte, mission) concerne la
  * planète filtrée, ou s'il n'y a pas de filtre. Un élément qui ne dit pas sa
@@ -204,6 +215,49 @@ export function carteSur(x, p){
   return false;
 }
 
+/* ---------- où mène une pastille (ISS-132) ----------
+   Une pastille colorée mène là où se lit ce qu'il faut faire, pas seulement à
+   un filtre sur la page où l'on se trouve. La cause la plus grave du domaine
+   décide de la carte, comme le panneau la range : un constat que le plan sert
+   a sa carte dans Maintenant, un stockage plein dans Ressources en trop, le
+   reste dans Alertes. */
+const METEO_RANG = {critique:0, important:1};
+/**
+ * La page et la carte d'Aujourd'hui où se lit la cause la plus grave du
+ * domaine, ou null si la pastille est verte.
+ * @param {Array} elems les éléments de meteoElements
+ * @param {Object} plan le plan du jour (simulateDay), pour savoir ce qu'il sert
+ * @returns {{vue:string, carte?:string}|null}
+ */
+function meteoDestination(elems, pid, dom, plan){
+  const l = (elems || []).filter(e => e.pid === pid && e.dom === dom && e.niveau in METEO_RANG)
+    .sort((a, b) => METEO_RANG[a.niveau] - METEO_RANG[b.niveau]);
+  if(!l.length) return null;
+  if(dom === 'def') return {vue:'defense'};
+  if(dom === 'sec') return {vue:'today', carte:'attaque'};
+  const e = l[0];
+  if(e.regle && SURPLUS_REGLES.includes(e.regle)) return {vue:'today', carte:'surplus'};
+  const c = e.regle && ((plan && plan.constats) || []).find(x => x.pid === pid && x.regle === e.regle);
+  return {vue:'today', carte: c && c.servi ? 'maintenant' : 'alertes'};
+}
+/** Le clic sur une pastille : y aller, ou dire qu'il n'y a rien à y faire. */
+function meteoVa(pid, dom){
+  const p = planetById(pid), d = METEO_DOM.find(x => x.k === dom);
+  if(!p || !d) return;
+  let el = [];
+  try{ el = meteoElements(); }catch(e){ meteoErreur('calcul', e); }
+  /* Le plan ne se calcule que pour une pastille colorée : il dit seulement
+     quelle carte répond, et une verte n'a nulle part où aller. */
+  const dest = domainColor(el, pid, dom) === 'good' ? null : meteoDestination(el, pid, dom, simulateDay());
+  if(!dest){ toast(`${planetRef(p)} · ${d.n} : rien à faire ici.`); return; }
+  meteoChoix = {pid, vue:dest.vue};
+  meteoOuvert = false;
+  allerVers(dest.carte ? `${dest.vue}:${dest.carte}` : dest.vue);
+  /* Cartes empilées : la carte est quelque part plus bas, on l'amène sous les yeux. */
+  const w = dest.carte && document.querySelector && document.querySelector(`.carte[data-carte="${dest.carte}"]`);
+  if(w && w.scrollIntoView) w.scrollIntoView({block:'start'});
+}
+
 /* ---------- le dessin ---------- */
 const METEO_CLS = {good:'mt-good', warn:'mt-warn', bad:'mt-bad'};
 function meteoHtml(elems){
@@ -212,10 +266,10 @@ function meteoHtml(elems){
      couvrirait les cartes que le joueur vient lire (ENH-77). */
   const ouvert = meteoOuvert;
   const ligne = p => {
-    const r = planetWeather(elems, p.id), causes = meteoCauses(elems, p.id), f = filterPlanet === p.id;
+    const r = planetWeather(elems, p.id), causes = meteoCauses(elems, p.id), f = !!(meteoChoix && meteoChoix.pid === p.id);
     return `<tr data-meteo-p="${esc(p.id)}" title="${esc(causes)}" class="${f ? 'mt-on' : ''}" tabindex="0" aria-label="${esc(`${p.name} : ${METEO_ETATS[r].n}. ${causes}`)}">
       <td class="mt-w ${METEO_CLS[METEO_ETATS[r].sev]}">${meteoIcone(r)}</td><td class="mt-n">${esc(planetRef(p))}</td>
-      ${METEO_DOM.map(d => { const c = domainColor(elems, p.id, d.k); return `<td class="mt-d"><i class="mt-dot ${METEO_CLS[c]}" title="${esc(d.n)}"></i></td>`; }).join('')}</tr>`;
+      ${METEO_DOM.map(d => { const c = domainColor(elems, p.id, d.k); return `<td class="mt-d" data-meteo-dom="${d.k}" tabindex="0" title="${esc(c === 'good' ? `${d.n} : rien à faire` : `${d.n} : voir quoi faire`)}"><i class="mt-dot ${METEO_CLS[c]}"></i></td>`; }).join('')}</tr>`;
   };
   /* L'icône seule dans l'en-tête, à la couleur de la pire planète ; son nom
      et l'état se lisent au survol et par le lecteur d'écran. */
@@ -236,7 +290,7 @@ function meteoPuceHtml(){
 export function renderMeteo(){
   const box = document.getElementById('meteo'), puce = document.getElementById('meteoFiltre');
   if(box){ let el = []; try{ el = meteoElements(); }catch(e){ meteoErreur('calcul', e); } box.innerHTML = meteoHtml(el); }
-  if(puce){ puce.innerHTML = meteoPuceHtml(); puce.hidden = !filterPlanet; }
+  if(puce){ puce.innerHTML = meteoPuceHtml(); puce.hidden = !meteoFiltre(); }
 }
 /* Le panneau de la météo, ouvert ou non : en mémoire seulement. */
 let meteoOuvert = false;
@@ -264,17 +318,23 @@ export function meteoTouche(e){
    redessinés par render(), ils ont donc leur propre écoute, posée une fois. */
 export function meteoBind(){
   const box = document.getElementById('meteo'), puce = document.getElementById('meteoFiltre');
-  /* Choisir une planète la montre : le panneau se ferme sur les cartes filtrées. */
-  const choisir = tr => { const pid = tr.dataset.meteoP; filterPlanet = filterPlanet === pid ? null : pid; meteoOuvert = false; render(); };
+  /* Choisir une planète la montre sur la page où l'on est : le panneau se
+     ferme sur les cartes filtrées. */
+  const choisir = tr => { const pid = tr.dataset.meteoP; meteoChoix = meteoChoix && meteoChoix.pid === pid ? null : {pid, vue:tab}; meteoOuvert = false; render(); };
   if(box && box.addEventListener){
     box.addEventListener('click', e => {
       const t = e.target && e.target.closest ? e.target : null; if(!t) return;
       if(t.closest('[data-meteo-tog]')){ meteoOuvert ? meteoFerme(false) : meteoOuvre(); return; }
-      const tr = t.closest('[data-meteo-p]'); if(tr) choisir(tr);
+      const tr = t.closest('[data-meteo-p]'); if(!tr) return;
+      const dot = t.closest('[data-meteo-dom]');
+      if(dot) meteoVa(tr.dataset.meteoP, dot.dataset.meteoDom); else choisir(tr);
     });
     box.addEventListener('keydown', e => {
       const tr = e.target && e.target.closest && e.target.closest('[data-meteo-p]');
-      if(tr && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault && e.preventDefault(); choisir(tr); }
+      if(!tr || (e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault && e.preventDefault();
+      const dot = e.target.closest('[data-meteo-dom]');
+      if(dot) meteoVa(tr.dataset.meteoP, dot.dataset.meteoDom); else choisir(tr);
     });
   }
   if(document.addEventListener){
@@ -282,6 +342,6 @@ export function meteoBind(){
     document.addEventListener('keydown', meteoTouche);
   }
   if(puce && puce.addEventListener) puce.addEventListener('click', e => {
-    if(e.target && e.target.closest && e.target.closest('[data-meteo-off]')){ filterPlanet = null; render(); }
+    if(e.target && e.target.closest && e.target.closest('[data-meteo-off]')){ meteoChoix = null; render(); }
   });
 }
