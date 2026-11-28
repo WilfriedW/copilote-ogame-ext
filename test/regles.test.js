@@ -302,6 +302,42 @@ module.exports = ({ t, assert, app, appRegles, loadApp, fixtureState, lu, SOIR, 
     assert.match(h, /data-rg-p="RES_STORAGE_SOON:heures" value="8"/);
   });
 
+  t('ENH-133 : un volet repliable par domaine, fermé par défaut, avec son compteur et ses « à valider »', () => {
+    const g = app(s => { s.__tab = 'settings'; }); g.render();
+    const h = lu(g.view.innerHTML);
+    assert.doesNotMatch(h, /<h3 class="note[^"]*">Ressources<\/h3>/, 'plus de petit titre gris');
+    const doms = Object.keys(g.DOMAINES).filter(d => g.REGLES.regles.some(r => r.domaine === d));
+    assert.ok(doms.length >= 2);
+    let avant = -1;
+    for (const d of doms) {
+      const ids = g.REGLES.regles.filter(r => r.domaine === d).map(r => r.id);
+      const on = ids.filter(id => g.regle(id).on).length, av = ids.filter(id => g.regle(id).statut === 'a_valider').length;
+      const m = h.match(new RegExp(`<details class="volet"( open)?><summary data-fold="regles:${d}">([^]*?)</summary>([^]*?)</details>`));
+      assert.ok(m, d);
+      assert.equal(m[1], undefined, d + ' fermé par défaut');
+      assert.ok(m[2].includes(g.DOMAINES[d]), d + ' : nom');
+      assert.ok(m[2].includes(`${on} sur ${ids.length} actives`), d + ' : compteur');
+      assert.equal(m[2].includes(`${av} à valider`), av > 0, d + ' : à valider');
+      for (const id of ids) assert.ok(m[3].includes(`data-rg-on="${id}"`), id + ' dans son volet');
+      const i = h.indexOf(`data-fold="regles:${d}"`); assert.ok(i > avant, 'ordre de DOMAINES'); avant = i;
+    }
+  });
+
+  t('ENH-133 : le volet ouvert le reste, et son compteur suit la règle décochée', () => {
+    const g = app(s => { s.__tab = 'settings'; });
+    g.uiNote('regles:installations', true);
+    g.reglePose('INST_FIELDS_LOW', { on: false }); g.render();
+    const h = lu(g.view.innerHTML);
+    const ids = g.REGLES.regles.filter(r => r.domaine === 'installations').map(r => r.id);
+    const m = h.match(/<details class="volet"( open)?><summary data-fold="regles:installations">([^]*?)<\/summary>/);
+    assert.equal(m[1], ' open');
+    assert.ok(m[2].includes(`${ids.filter(id => g.regle(id).on).length} sur ${ids.length} actives`));
+    assert.ok(!ids.every(id => g.regle(id).on));
+    assert.match(h, /<details class="volet"><summary data-fold="regles:ressources">/, 'Ressources reste fermé');
+    const tous = g.REGLES.regles.map(r => r.id);
+    assert.match(h, new RegExp(`data-fold="regles">Règles du moteur <span class="note">${tous.filter(id => g.regle(id).on).length} sur ${tous.length} actives`));
+  });
+
   /* ---------- les règles du moteur : tenue ---------- */
 
   t('constats() sur dix planètes de dix-huit cases chacune : moins de 50 ms', () => {
