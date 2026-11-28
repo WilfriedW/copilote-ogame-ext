@@ -1192,12 +1192,18 @@ export function simulateDay(){
       const livrePaliers = () => {
         const servies = new Set(), lcC = shipStats('lc').cargoEff, scC = shipStats('sc').cargoEff;
         const somme = x => x[0]+x[1]+x[2];
-        /* Une seule destination : celle que `destOf` donne à une planète sans
-           objectif, la première posée. Les suivantes ne reçoivent pas plus
-           qu'avant — sans quoi deux priorités se nourrissaient l'une l'autre
-           d'une session à la suivante (voir `croise`). */
-        const tete = goals.filter(x=>isFinite(x.rang)).sort((a,b)=>a.rang-b.rang)[0];
-        for(const g of tete && tete.palier && tete.p.coords ? [tete] : []){
+        /* ISS-154 : chaque priorité qui porte un palier, dans l'ordre de pose.
+           Servir la seule tête laissait sans convoi une cible posée en second,
+           même quand la tête n'avait besoin de rien : le joueur voyait la
+           bannière du jeu proposer la livraison et le panneau se taire. Les
+           vols croisés que la tête seule évitait (voir `croise`) le sont ici
+           autrement : une planète qui reçoit un palier n'en envoie pas dans la
+           même session, et une qui en envoie n'en reçoit pas. Chaque source ne
+           donne que ce qui dépasse sa propre épargne (`reserveOf`). */
+        const recoit = new Set(), envoie = new Set();
+        const aPalier = goals.filter(x=>isFinite(x.rang) && x.palier && x.p.coords).sort((a,b)=>a.rang-b.rang);
+        for(const g of aPalier){
+          if(envoie.has(g.p) || recoit.has(g.p)) continue;
           const dst = g.p, pal = g.palier, cible = `${B[pal.k].n} ${pal.de} → ${pal.a}`;
           const resD = reserveOf(dst, Tm, g), libreD = dst.st.map((x,j)=>x-resD[j]);
           const enRoute = [0,1,2].map(j=>(dst.liv||[]).reduce((t,l)=>t+((l.cargo||[])[j]||0), 0));
@@ -1206,7 +1212,7 @@ export function simulateDay(){
           const estime = somme(pal.cost.map((x,j)=>Math.max(0, x-libreD[j]-enRoute[j])));
           const cands = [];
           for(const q of P){
-            if(q===dst || !q.coords || (q.transferAt||0)>Tm || croise(q, dst)) continue;
+            if(q===dst || !q.coords || (q.transferAt||0)>Tm || recoit.has(q)) continue;
             if(refused(cardKey('transfer', (real.planets[q.i]||{}).id, dst.coords))) continue;
             /* Ce que la source garde : le même `keep` que les rapatriements,
                son prochain chantier et ses propres réserves. */
@@ -1262,11 +1268,11 @@ export function simulateDay(){
               + (dernier && somme(reste) >= surplusMin() ? ` Il restera ${fmt(reste[0])} M, ${fmt(reste[1])} C, ${fmt(reste[2])} D à réunir par la production de ${planetRef(dst)}.` : '');
             acts.push({q:'Flotte · '+planetRef(q), what:`Transporter ${fmt(sent[0])} M, ${fmt(sent[1])} C, ${fmt(sent[2])} D vers ${planetRef(dst)}`,
               why:`De quoi monter ${cible}${pal.a < pal.vise ? `, vers ta cible ${pal.vise}` : ''}. ${shipList(ships)} · mission Transporter · arrivée vers ${formatTime(arrive)}.${avis}`,
-              dur:fl.secs, end:arrive, kind:'transfer', ships, p:q.i, dest:dst.coords, res:sent, mission:3, titre:'Livrer le palier · Transporter'});
-            parts.push(planetRef(q));
+              dur:fl.secs, end:arrive, kind:'transfer', ships, p:q.i, dest:dst.coords, res:sent, mission:3, titre:'Livrer le palier · Transporter', livrePrio:true});
+            parts.push(planetRef(q)); envoie.add(q);
             libres--;
           }
-          if(parts.length){ servies.add(dst); sim.paliers.add(pal.id); pal.etat.convoi = `Transport depuis ${parts.join(' et ')} : de quoi monter ${cible}.`; }
+          if(parts.length){ servies.add(dst); recoit.add(dst); sim.paliers.add(pal.id); pal.etat.convoi = `Transport depuis ${parts.join(' et ')} : de quoi monter ${cible}.`; }
         }
         return servies;
       };
@@ -1687,7 +1693,10 @@ export function simulateDay(){
        d'une connexion dit déjà ce que le joueur a réglé — « recherche avant les
        bâtiments », « formes de vie avant tout » — et une file vide, critique sur
        presque toutes les cartes de bâtiment, renverserait ces deux réglages. */
-    for(const x of sessions) x.acts.sort((a, b) => poidsCat(catActe(b)) - poidsCat(catActe(a)));
+    /* ISS-154 : sauf la livraison d'une priorité, qui passe devant tout. Le
+       joueur a choisi la cible ; tant que ses ressources ne sont pas parties,
+       les autres cartes de la planète puisent dans le même stock. */
+    for(const x of sessions) x.acts.sort((a, b) => (b.livrePrio ? 1 : 0) - (a.livrePrio ? 1 : 0) || poidsCat(catActe(b)) - poidsCat(catActe(a)));
     return {now, sessions, busy, startV, endV, ups, alerts, constats:cs};
   } finally { S.tech = real.tech; S.planets = real.planets; }
 }
