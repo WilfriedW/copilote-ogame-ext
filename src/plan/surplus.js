@@ -131,12 +131,12 @@ function utilesSurPlace(p, plan, dispo, k){
   if(plan){
     for(const x of plan.sessions || []) for(const a of (x.acts || []).concat(x.waits || [])){
       if(!a || !Array.isArray(a.cost)) continue;
-      if(a.kind === 't'){ if(rechOk(a.k)) out.push({kind:'t', what:a.what, cost:a.cost, depuis:!ici}); }
-      else if(a.p === pi && ['b', 'lf', 'def', 'shipbuild'].includes(a.kind)) out.push({kind:a.kind, what:a.what, cost:a.cost});
+      if(a.kind === 't'){ if(rechOk(a.k)) out.push({kind:'t', k:a.k, what:a.what, cost:a.cost, depuis:!ici}); }
+      else if(a.p === pi && ['b', 'lf', 'def', 'shipbuild'].includes(a.kind)) out.push({kind:a.kind, k:a.k, id:a.id, what:a.what, cost:a.cost});
     }
   } else {
     for(const d of depensesPayables(p, k, dispo)) if(!d.puits && d.kind !== 't') out.push(d);
-    if(!rech) for(const t of (nextResearch().list || []).slice(0, 3)) if(rechOk(t.k)) out.push({kind:'t', what:`${T[t.k].n} ${t.lvl}`, cost:levelCost(T[t.k], t.lvl), depuis:!ici});
+    if(!rech) for(const t of (nextResearch().list || []).slice(0, 3)) if(rechOk(t.k)) out.push({kind:'t', k:t.k, what:`${T[t.k].n} ${t.lvl}`, cost:levelCost(T[t.k], t.lvl), depuis:!ici});
   }
   /* Un lot de défense du modèle : autant de pièces que le stock libre en
      paie, jamais plus que ce qui manque au palier. Page Défense jamais lue :
@@ -144,7 +144,7 @@ function utilesSurPlace(p, plan, dispo, k){
   const props = defsOf(p) ? defPropositions(p) : null;
   for(const l of (props && props.ordre) || []){
     const u = DEF[l.k].c, n = Math.min(l.manque, ...u.map((x, j) => x > 0 ? Math.floor(Math.max(0, dispo[j]) / x) : Infinity));
-    if(n >= 1 && !refused(cardKey('def', p.id, l.k))) out.push({kind:'def', what:`Construire ${shipList({[l.k]:n})}`, cost:u.map(x => x * n)});
+    if(n >= 1 && !refused(cardKey('def', p.id, l.k))) out.push({kind:'def', k:l.k, what:`Construire ${shipList({[l.k]:n})}`, cost:u.map(x => x * n)});
   }
   return out;
 }
@@ -171,7 +171,9 @@ function depenseSurPlace(p, k, plan){
   const c = cands[0];
   if(!c) return null;
   const quoi = c.kind === 't' ? `Lancer ${c.what}${c.depuis && S.planets.length > 1 ? ` depuis ${p.name}` : ''}` : c.kind === 'def' || /^Construire /.test(c.what) ? c.what : `Lancer ${c.what}`;
-  return {type:'depense', kind:c.kind, what:quoi, cost:c.cost};
+  /* `k`, `id` et `p` mènent le bouton Ouvrir à la page du jeu (actGo) : une
+     recherche se lance depuis la planète qui a le stock, pas depuis le labo. */
+  return {type:'depense', kind:c.kind, k:c.k, id:c.id, p:S.planets.indexOf(p), what:quoi, cost:c.cost};
 }
 
 /**
@@ -227,10 +229,14 @@ function transfertVersBesoin(p, k, plan){
   cands.sort((a, b) => b.b.besoin - a.b.besoin || a.d - b.d);
   const c = cands[0];
   if(!c) return null;
-  const pour = `${c.b.pour.slice(0, 2).join(', ')} y attend${c.b.pour.length > 1 ? 'ent' : ''} ${fmt(c.b.besoin)} de ${NOM_RES[k]}`;
+  const noms = c.b.pour.slice(0, 2), pour = `${noms.join(', ')} y attend${c.b.pour.length > 1 ? 'ent' : ''} ${fmt(c.b.besoin)} de ${NOM_RES[k]}`;
   return {type:'transfert', what:`Transférer ${fmt(c.charge[k])} de ${NOM_RES[k]} vers ${c.q.name}`, p, pi, ships:c.ships, dest:c.q,
     mission:3, missionNom:'Transport', pct:100, depart:now, arrivee:c.arrivee, retour:c.arrivee + c.fl.secs * 1000, fuel:c.fl.fuel,
-    charge:c.charge, pour, besoin:c.b.besoin, pourquoi:`${majus(pour)}, et la place pour la recevoir.`, note:'Kit d\'expédition et réserve de GT laissés à quai.', gt:0};
+    charge:c.charge, pour, besoin:c.b.besoin,
+    /* La carte dit pour quoi en quelques mots ; le reste se lit au survol
+       (ENH-160). « (prix et durée estimés) » est une note du plan, pas un nom. */
+    pourquoi:`Pour ${noms.map(x => String(x).replace(/\s*\([^)]*\)/g, '')).join(', ')}.`,
+    aide:`${majus(pour)}, et la place pour la recevoir. Kit d'expédition et réserve de GT laissés à quai.`, note:'', gt:0};
 }
 /**
  * Jusqu'à trois solutions pour une ressource au plafond, dans l'ordre :

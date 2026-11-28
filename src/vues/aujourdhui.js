@@ -26,7 +26,7 @@ import { EXPO_LABELS, top1Tier, expoPts, expoRes, expoPropose, expoEtat } from '
 import { shipList, shipCourt, mcd, mouvements, aQuai } from '../flotte/vaisseaux.js';
 import { LF_NAMES } from '../formes-de-vie/cases.js';
 import { routeHtml } from './itineraire.js';
-import { fleetUrl, missionGo, coordLink, goAttr } from '../jeu/liens.js';
+import { fleetUrl, missionGo, coordLink, goAttr, actGo, goUrl } from '../jeu/liens.js';
 import { meteoVoit } from '../meteo.js';
 import { simulateDay, statutFinancement, refused } from '../plan/journee.js';
 import { dailyMissions, missionKey, missionDone } from '../plan/missions.js';
@@ -135,12 +135,21 @@ function surplusHtml(plan){
   const l = surplusListe(plan).filter(x => typeof meteoVoit !== 'function' || meteoVoit({pid:x.p.id}));
   if(!l.length) return {html:'', items:[]};
   const solHtml = (s, x) => {
-    if(s.type === 'depense') return `<li><b>Dépenser sur place</b> · ${esc(s.what)} ${costHtml(s.cost)} <span class="note">${fmt(s.cost[x.k])} de ${NOM_RES[x.k]} d'un coup, déjà dans ton plan.</span></li>`;
+    /* Une solution tient en une ligne : quoi, combien, et le bouton qui y
+       mène. Le pourquoi se lit au survol (ENH-160). Le bouton passe par
+       data-prep, qui ouvre la page sans que le clic de carte s'en mêle. */
+    if(s.type === 'depense'){
+      /* Une recherche payée ailleurs se lance depuis la planète qui paie :
+         actGo mènerait au labo, qui n'a pas le stock. */
+      const url = s.kind === 't' ? goUrl('research', s.p) : actGo(s);
+      return `<li title="${esc(`${fmt(s.cost[x.k])} de ${NOM_RES[x.k]} d'un coup, déjà dans ton plan.`)}"><b>Dépenser sur place</b> · ${esc(s.what)} ${costHtml(s.cost)}${url ? ` <button class="btn sm" data-prep="${esc(url)}" title="Ouvre la page du jeu où le lancer">Ouvrir</button>` : ''}</li>`;
+    }
     /* Un transfert est un envoi de flotte : il se lit comme une carte Flotte
        (ENH-83), titre et mission puis itinéraire. La phrase entière, qui
        redisait l'itinéraire, reste au survol. */
     if(s.type === 'transfert') return `<li class="sol-flotte"><div class="w" title="${esc(s.what)}"><b>Transférer vers un besoin</b> · ${esc(s.missionNom || 'Transport')}</div>${transportHtml(s)}</li>`;
-    return `<li><b>Monter le hangar</b> · ${esc(s.what)} ${costHtml(s.cost)} <span class="note">${dur(s.duree)} de chantier · ${esc(s.pourquoi)}.</span></li>`;
+    const url = goUrl('supplies', S.planets.indexOf(x.p));
+    return `<li title="${esc(`${majus(s.pourquoi)}.`)}"><b>Monter le hangar</b> · ${esc(s.what)} ${costHtml(s.cost)} <span class="note">${dur(s.duree)} de chantier</span>${url ? ` <button class="btn sm" data-prep="${esc(url)}" title="Ouvre la page Ressources du jeu">Ouvrir</button>` : ''}</li>`;
   };
   const ligne = x => {
     const c = x.c, sev = NIVEAU_SEV[c.niveau] || 'warn', where = S.planets.length > 1 ? ` sur ${x.p.name}` : '';
@@ -151,13 +160,13 @@ function surplusHtml(plan){
       + (x.k ? ` · ≈ ${fmtK(x.pertes.eqM)} métal/h au ratio` : '') + '.';
     const n = surplusCompte(x.p.id, x.k), recur = regleParam('RES_STORAGE_FULL', 'recurrence', 3);
     const sols = x.solutions.length ? `<ol class="surplus-sol">${x.solutions.map(s => solHtml(s, x)).join('')}</ol>`
-      : `<p class="note">Rien d'utile à financer ici, et aucune planète qui en manque n'a la place. Le hangar ne se propose qu'après ${recur} débordements en 7 jours (${n} pour l'instant) : un plafond ponctuel redescend avec la prochaine dépense.</p>`;
+      : `<p class="note" title="${esc(`Rien d'utile à financer ici, et aucune planète qui en manque n'a la place. Le hangar ne se propose qu'après ${recur} débordements en 7 jours (${n} pour l'instant) : un plafond ponctuel redescend avec la prochaine dépense.`)}">Rien à faire maintenant : la prochaine dépense le fera redescendre.</p>`;
     return `<li><span class="pill ${sev}">${SEV_LABEL[sev] || ''}</span><span class="what">${esc(titre)}</span>`
       + `<span class="why">${c.vars.cause ? esc(c.vars.cause) : ''}${esc(detail)}${sols}`
       + ` <button class="btn sm ghost" data-ign="${esc(ignKey(c))}" title="Masqué jusqu'à ce que la situation change, ou 24 h">Ignorer</button></span></li>`;
   };
   return {items:l.map(x => ({sev:NIVEAU_SEV[x.c.niveau] || 'warn', key:x.c.what})),
-    html:carteHtml('surplus', 'Ressources en trop', `<p class="note mb-2">Au plafond, la mine ou le synthétiseur s'arrête tant que le stock ne redescend pas. Dans l'ordre : le dépenser ici, sinon l'envoyer où il manque, et le hangar seulement si ça revient.</p>`
+    html:carteHtml('surplus', 'Ressources en trop', `<p class="note mb-2" title="Dans l'ordre : le dépenser ici, sinon l'envoyer où il manque, et le hangar seulement si ça revient.">Au plafond, la production s'arrête : dépense-le ici, sinon envoie-le où il manque.</p>`
       + `<ul class="advice">${l.map(ligne).join('')}</ul>`, {resume:resumeDe(l.map(x => ({sev:NIVEAU_SEV[x.c.niveau] || 'warn'})), 'surplus')})};
 }
 
@@ -165,12 +174,13 @@ function surplusHtml(plan){
 /** L'itinéraire d'un transport (le même que sur les cartes du plan, ENH-83), sa vitesse, son carburant et « Préparer ». */
 function transportHtml(t){
   if(!t) return '';
-  const url = fleetUrl({dest: t.dest.coords, mission: t.mission, ships: t.ships, p: t.pi});
+  /* La charge voyage dans le lien : la page Flotte la pose dans ses champs
+     (ENH-145). Sans elle, le joueur retapait les quantités à la main. */
+  const url = fleetUrl({dest: t.dest.coords, mission: t.mission, ships: t.ships, p: t.pi, res: t.charge});
   const chips = copyChips({res: t.charge});
   return `${routeHtml({src: t.p, dest: t.dest.coords, ships: t.ships, res: t.charge, mission: t.missionNom, dur: (t.arrivee - t.depart) / 1000, end: t.arrivee, retour: t.retour})}
-    <p class="note">À ${t.pct} % · ${fmt(t.fuel)} deutérium · ${esc(t.pourquoi)}${t.note ? ' ' + esc(t.note) : ''}${t.gt ? ` Il faut ${fmtLigne(t.gt)} GT pour tout lever.` : ''}</p>
-    ${url || chips ? `<div class="row envoi">${url ? `<button class="btn sm primary" data-prep="${esc(url)}">Préparer</button>` : ''}${chips}</div>` : ''}
-    ${url ? `<p class="note">Préparer ouvre le formulaire du jeu avec vaisseaux, cible et mission. Ressources et vitesse à régler, l'envoi reste ton clic.</p>` : ''}`;
+    <p class="note"${t.aide ? ` title="${esc(t.aide)}"` : ''}>À ${t.pct} % · ${fmt(t.fuel)} deutérium · ${esc(t.pourquoi)}${t.note ? ' ' + esc(t.note) : ''}${t.gt ? ` Il faut ${fmtLigne(t.gt)} GT pour tout lever.` : ''}</p>
+    ${url || chips ? `<div class="row envoi">${url ? `<button class="btn sm primary" data-prep="${esc(url)}" title="Ouvre le formulaire de flotte du jeu, vaisseaux, cible, mission et ressources posés. La vitesse reste à régler, l'envoi reste ton clic.">Préparer</button>` : ''}${chips}</div>` : ''}`;
 }
 
 /** Une flotte en vol, en une ligne. */
