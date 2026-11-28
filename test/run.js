@@ -617,6 +617,8 @@ t('planetRef ne plante pas sans planète', () => {
 
 /** La colonie déborde, mais toute la flotte est sur la planète mère. */
 function flotteAuHub(s) {
+  /* ISS-137 : un convoi doit valoir 500 k par défaut ; ces scénarios, à l'échelle du début de partie, gardent les petits. */
+  s.settings.convoiMin = 0;
   s.planets[1].stock = { m: 60000, c: 40000, d: 5000, at: JOUR };
   s.planets[1].ships = {};
   s.planets[0].ships = { lc: 10, sc: 5 };
@@ -624,6 +626,8 @@ function flotteAuHub(s) {
 
 /** La colonie a ses propres transporteurs. */
 function flotteSurPlace(s) {
+  /* ISS-137 : un convoi doit valoir 500 k par défaut ; ces scénarios, à l'échelle du début de partie, gardent les petits. */
+  s.settings.convoiMin = 0;
   s.planets[1].stock = { m: 60000, c: 40000, d: 5000, at: JOUR };
   s.planets[1].ships = { lc: 6 };
   s.planets[0].ships = { sc: 2 };
@@ -787,6 +791,8 @@ t('avec ses propres vaisseaux, la colonie envoie directement', () => {
 /* Le meilleur labo sur la colonie, le meilleur chantier sur la mère : la
    recherche se paie donc là où le hub n'est pas. */
 function laboSurLaColonie(s) {
+  /* ISS-137 : un convoi doit valoir 500 k par défaut ; ces scénarios, à l'échelle du début de partie, gardent les petits. */
+  s.settings.convoiMin = 0;
   s.day.focus = 'fleet';            // la feuille de route ouvre sur Combustion 5, critique
   s.planets[1].b.lab = 6;           // labo de la colonie devant celui de la mère (5)
   s.planets[1].stock = { m: 2000, c: 1000, d: 200, at: JOUR };
@@ -2539,6 +2545,8 @@ t('la liste espionnée part avec la carte', () => {
 
 /** Une colonie qui produit bien, déborde, et n'a ni chantier ni vaisseau. */
 function colonieSansFlotte(s) {
+  /* ISS-137 : un convoi doit valoir 500 k par défaut ; ces scénarios, à l'échelle du début de partie, gardent les petits. */
+  s.settings.convoiMin = 0;
   const c = s.planets[1];
   // solaire large : l'énergie ne doit pas masquer ce qu'on teste
   c.b = Object.assign({}, c.b, { metal: 12, crystal: 10, deut: 8, solar: 20, robot: 2, shipyard: 0, smetal: 2, scrystal: 2 });
@@ -2546,6 +2554,8 @@ function colonieSansFlotte(s) {
   c.stock = { m: 70000, c: 50000, d: 9000, at: JOUR };
   s.planets[0].ships = { lc: 10, sc: 5 };
   s.planets[0].stock = { m: 200000, c: 150000, d: 40000, at: JOUR };
+  // ISS-137 : la mère a la place de loger le vidage de la colonie
+  Object.assign(s.planets[0].b, { smetal: 6, scrystal: 6, sdeut: 6 });
 }
 
 const surColonie = (g, motif) => g.simulateDay().sessions[0].acts
@@ -2601,6 +2611,7 @@ t('une expédition ouvre la page de flotte déjà préparée par le jeu', () => 
 t('un rapatriement part en Transporter, un vol à vide en Stationner', () => {
   const g = app(s => {
     relie(s);
+    s.settings.convoiMin = 0; // ISS-137 : un petit convoi de début de partie
     const c = s.planets[1];
     c.b = Object.assign({}, c.b, { metal: 14, crystal: 12, solar: 18, shipyard: 2 });
     c.ships = { lc: 10 };
@@ -4952,9 +4963,19 @@ t('les mines ne ralentissent pas pour une case priorisée en attente', () => {
   const att = g => (g.simulateDay().sessions[0].waits || []).some(w => w.kind === 'lf');
   assert.ok(!att(sans), 'sans priorité, la bon marché part : rien n\'attend en première session');
   assert.ok(att(avec), 'avec, la chère attend en tête, avant les bâtiments');
-  const ref = bat(sans);
+  /* ISS-137 : la comparaison s'arrête quand les deux cases sont achetées dans
+     les deux plans. Ensuite l'écart vient de la dépense (la seconde case
+     achetée plus tard prend le métal d'un bâtiment), pas de la réserve que ce
+     test surveille. Sur la journée entière, il ne tenait que parce que
+     l'ancien vidage à 70 % vidait la colonie dès la première session. */
+  const achats = g => { const ss = g.simulateDay().sessions; let n = 0;
+    for (const [i, x] of ss.entries()) { n += x.acts.filter(a => a.kind === 'lf').length; if (n >= 2) return i; }
+    return ss.length; };
+  const fin = Math.max(achats(sans), achats(avec));
+  assert.ok(fin < sans.simulateDay().sessions.length, 'les deux cases s\'achètent dans la journée');
+  const ref = bat(sans).slice(0, fin);
   assert.ok(ref.flat().length > 0, 'le plan de référence pose des bâtiments');
-  assert.deepEqual(bat(avec), ref, 'les mêmes bâtiments, aux mêmes sessions');
+  assert.deepEqual(bat(avec).slice(0, fin), ref, 'les mêmes bâtiments, aux mêmes sessions');
 });
 
 /* Relevé sur le panneau de détail du jeu, case Technique de catalyse. */
@@ -6465,6 +6486,7 @@ require('./plan.test')({ t, assert, app, lu, SOIR, prioLabo, prePlasma, POSE });
 require('./palier.test')({ t, assert, loadApp, fixtureState, JOUR, SOIR });
 /* ---------- hangars : un seul délai avant le plafond (ISS-135) ---------- */
 require('./hangars.test')({ t, assert, loadApp, fixtureState, SOIR });
+require('./rapatriements.test')({ t, assert, loadApp, fixtureState, JOUR });
 require('./itineraire.test')({ t, assert, loadApp, fixtureState, JOUR, lu });
 require('./empire-planetes.test')({ t, assert, app, lu, SOIR });
 require('./en-tete.test')({ t, assert, loadApp, fixtureState, SOIR, lu });

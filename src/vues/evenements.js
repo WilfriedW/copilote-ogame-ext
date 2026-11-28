@@ -359,6 +359,11 @@ export function brancheEcoutes(){
     if(ro){ reglePose(ro.dataset.rgOn, {on:!!ro.checked}); save(); render(); return; }
     const ih = e.target.closest && e.target.closest('[data-ign-h]');
     if(ih){ const v = Math.round(parseFloat(ih.value)); if(v > 0 && v <= 24 * 30) S.settings.ignorerHeures = v; save(); render(); return; }
+    /* ISS-137 : ce qu'un rapatriement doit valoir. Vide, le fichier des règles décide. */
+    const cm = e.target.closest && e.target.closest('[data-convoi-min]');
+    if(cm){ const v = parseFloat(cm.value); if(cm.value === '') delete S.settings.convoiMin; else if(v >= 0 && v <= 1e12) S.settings.convoiMin = Math.round(v); save(); render(); return; }
+    const cb = e.target.closest && e.target.closest('[data-convoi-carbu]');
+    if(cb){ const v = parseFloat(cb.value); if(cb.value === '') delete S.settings.convoiCarburant; else if(v >= 0 && v <= 100) S.settings.convoiCarburant = v / 100; save(); render(); return; }
     const rp = e.target.closest && e.target.closest('[data-rg-p]');
     if(rp){ const [id, k] = rp.dataset.rgP.split(':'), v = parseFloat(rp.value);
       if(Number.isFinite(v)) reglePose(id, {p:{[k]: v}}); save(); render(); return; }

@@ -9,8 +9,8 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, lu }) => {
     return loadApp(s, JOUR, W);
   };
   /* La colonie déborde et a ses transporteurs : un rapatriement vers la mère. */
-  const surPlace = s => { s.planets[1].stock = { m: 60000, c: 40000, d: 5000, at: JOUR }; s.planets[1].ships = { lc: 6 }; s.planets[0].ships = { sc: 2 }; };
-  const auHub = s => { s.planets[1].stock = { m: 60000, c: 40000, d: 5000, at: JOUR }; s.planets[1].ships = {}; s.planets[0].ships = { lc: 10, sc: 5 }; };
+  const surPlace = s => { s.settings.convoiMin = 0; s.planets[1].stock = { m: 60000, c: 40000, d: 5000, at: JOUR }; s.planets[1].ships = { lc: 6 }; s.planets[0].ships = { sc: 2 }; };
+  const auHub = s => { s.settings.convoiMin = 0; s.planets[1].stock = { m: 60000, c: 40000, d: 5000, at: JOUR }; s.planets[1].ships = {}; s.planets[0].ships = { lc: 10, sc: 5 }; };
   const rapatrie = g => g.simulateDay().sessions[0].acts.find(a => a.kind === 'transfer');
 
   t('ENH-83 : l\'itinéraire en pastilles, coordonnées et flèche', () => {

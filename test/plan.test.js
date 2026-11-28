@@ -348,6 +348,10 @@ module.exports = ({ t, assert, app, lu, SOIR, prioLabo, prePlasma, POSE }) => {
   /** Les deux priorités de la mesure : la colonie posée la première, de quoi
       remplir trois grands transporteurs, et la mère qui épargne de son côté. */
   const deuxPrios = s => {
+    /* ISS-137 : un convoi doit valoir 500 k par défaut ; ces scénarios, à l'échelle du début de partie, gardent les petits. */
+    s.settings.convoiMin = 0;
+    /* ISS-137 : un vidage ne part que vers une destination qui a la place de le loger. */
+    Object.assign(s.planets[1].b, {smetal:5, scrystal:5, sdeut:5});
     s.planets[1].stock = {m:60000, c:30000, d:0, at:SOIR};
     s.planets[1].ships = {lc:3};
     s.prio = [{kind:'b', pid:'colo', k:'metal', lvl:12},
@@ -394,8 +398,15 @@ module.exports = ({ t, assert, app, lu, SOIR, prioLabo, prePlasma, POSE }) => {
       colonies qui en portent chacune une. La mère n'est pas bridée, sans quoi le
       secours déciderait des destinations à la place de l'ordre de pose. */
   const troisPrios = s => {
+    /* ISS-137 : un convoi doit valoir 500 k par défaut ; ces scénarios, à l'échelle du début de partie, gardent les petits. */
+    s.settings.convoiMin = 0;
     const clone = JSON.parse(JSON.stringify(s.planets[1]));
     s.planets.push(Object.assign(clone, {id:'c2', coords:'1:142:4', name:'Seconde colonie', ships:{lc:3}}));
+    /* ISS-137 : un vidage ne part que vers une destination qui a la place de
+       le loger, et seulement au seuil de « Stockage plein » : la seconde
+       colonie a des hangars, la première produit assez pour déborder. */
+    Object.assign(clone.b, {smetal:5, scrystal:5, sdeut:5});
+    Object.assign(s.planets[1].b, {metal:10, crystal:8, solar:18});
     s.planets[1].ships = {lc:3};
     s.planets[0].b.solar = 25;
     s.planets[0].ships = {lc:20, sc:6, pr:4};

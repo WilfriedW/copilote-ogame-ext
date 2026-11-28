@@ -1,6 +1,7 @@
 {
   "version": 1,
   "ignorerHeures": 24,
+  "rapatriement": {"convoiMin": 500000, "carburantMax": 0.05, "placeMax": 0.95},
   "regles": [
     {
       "id": "INST_QUEUE_EMPTY",
