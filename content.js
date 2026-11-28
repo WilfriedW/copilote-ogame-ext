@@ -1953,7 +1953,42 @@ width:auto !important;max-width:none !important;background-image:none !important
       'galaxy=' + c[1], 'system=' + c[2], 'position=' + c[3], 'type=1', 'mission=' + b.mission];
     if (b.lc) q.push('am' + shipId('lc') + '=' + b.lc);
     if (b.sc) q.push('am' + shipId('sc') + '=' + b.sc);
+    // l'aller à vide ne porte rien : la charge part au voyage suivant
+    const v = (b.charge || []).map(x => Math.max(0, Math.floor(+x || 0)));
+    if (!b.base && v.some(x => x > 0)) q.push('cpcharge=' + [0, 1, 2].map(j => v[j] || 0).join('-'));
     return location.pathname + '?' + q.join('&');
+  }
+
+  /* ENH-145 — la seule écriture dans un formulaire du jeu, choisie par le
+     joueur le 2026-11-28 : le jeu ignore les ressources d'un lien, et les
+     recopier à la main était tout ce qui restait d'un transport préparé.
+     Le cadre est étroit exprès : la page Flotte, un lien du Copilote qui
+     porte `cpcharge`, les trois champs de ressources, une seule fois. Les
+     événements `input` et `change` préviennent le jeu que la valeur a changé,
+     comme le ferait une saisie ; aucun clic, aucun envoi : partir reste un
+     geste du joueur.
+     On attend que les champs soient affichés : masqués, le jeu peut encore
+     les réécrire en montrant leur étape. Un champ déjà rempli est au joueur. */
+  const CHAMPS_CHARGE = ['metal', 'crystal', 'deuterium'];
+  let chargeEtat = '-';
+  function poseCharge() {
+    if (chargeEtat !== '-' && chargeEtat !== 'attend') return;
+    if (pageCourante() !== 'fleetdispatch') return;
+    const brut = new URLSearchParams(location.search).get('cpcharge');
+    if (brut == null) return;
+    const v = String(brut).match(/^(\d+)-(\d+)-(\d+)$/);
+    if (!v) { chargeEtat = 'illisible'; return; }
+    const champs = CHAMPS_CHARGE.map(id => document.getElementById(id));
+    if (champs.some(c => !c)) { chargeEtat = 'attend'; return; }
+    if (champs.some(c => c.offsetParent === null)) { chargeEtat = 'attend'; return; }
+    champs.forEach((c, j) => {
+      const n = +v[j + 1];
+      if (!n || +String(c.value || '').replace(/\D/g, '') > 0) return;
+      c.value = String(n);
+      c.dispatchEvent(new Event('input', { bubbles: true }));
+      c.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    chargeEtat = 'posee';
   }
 
   /* Pourquoi la ligne de livraison se tait, en un mot, pour le témoin d'état.
@@ -1998,7 +2033,7 @@ width:auto !important;max-width:none !important;background-image:none !important
       txt: best.sec >= worst
         ? `Livraison plus lente que ta production : ${charge} depuis ${best.n}, ${flotte}, ${hms(best.sec)} de vol${vide}`
         : `Ou fais livrer ${charge} depuis ${best.n} : ${flotte}, ${hms(best.sec)} de vol${vide}`,
-      href: fleetHref(best),
+      href: fleetHref({ ...best, charge: miss }),
       mission: best.mission
     };
   }
@@ -2511,6 +2546,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       if (tag.title !== v.titre(m.lvl)) tag.title = v.titre(m.lvl);
     }
     paintEta();
+    try { poseCharge(); } catch (e) { chargeEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     /* Le témoin se lit après : une anomalie de la page ne doit pas emporter le
        seul moyen de savoir ce qui s'est passé. */
     try { peintBande(); bandeErr = ''; } catch (e) { bandeErr = String((e && e.message) || e).slice(0, 60); }
@@ -2527,6 +2563,8 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       'donneurs=' + (!cargo ? 'charge ancienne'
         : (donors[meta('planet-id')] || []).map(s => `${s.n}:${s.lc}GT+${s.sc}PT`).join('|') || 'aucun'),
       'livraison=' + livNote,
+      // la charge d'un transport : `attend` tant que ses champs sont masqués
+      'charge=' + chargeEtat,
       /* Une barre absente a trois causes : la tournée n'est pas publiée (le
          panneau n'a pas été ouvert sur Aujourd'hui depuis la mise à jour),
          aucune tuile n'est ouverte, ou moins de deux planètes connaissent son
@@ -2821,4 +2859,14 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
   }).observe(document.body, { childList: true, subtree: true });
   send(); paint();
   setInterval(() => { send(); paint(); }, 5000);
+  /* Passer à l'étape des ressources ne fait que démasquer des champs : rien
+     que l'observateur voie, et le battement de cinq secondes laissait le
+     joueur devant des cases vides. Tant que la charge attend, on regarde
+     plus souvent, puis on cesse. */
+  if (chargeEtat === 'attend') {
+    const veille = setInterval(() => {
+      if (!vivant || chargeEtat !== 'attend') { clearInterval(veille); return; }
+      try { poseCharge(); } catch (e) { chargeEtat = 'erreur'; }
+    }, 400);
+  }
 })();

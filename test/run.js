@@ -1016,6 +1016,61 @@ t('sans transporteur sur place, le lien fait d\'abord l\'aller \u00e0 vide', () 
   assert.equal(r.etaLinkText, '→ envoyer les transporteurs');
 });
 
+/* ---------- ENH-145 : la page Flotte reçoit aussi la charge ---------- */
+
+t('la ligne de livraison porte la charge qui manque', () => {
+  const pret = { ...DONNEUR, donors: { '33657643': [{ ...DONNEUR.donors['33657643'][0], cp: '33601', vers: '1:142:8', mission: 3 }] } };
+  const r = runPage({ ...ASTRO, skin: pret });
+  assert.ok(/[?&]cpcharge=0-38647-0(&|$)/.test(r.etaLink), r.etaLink);
+});
+
+t("l'aller à vide ne porte aucune charge", () => {
+  const vide = { ...DONNEUR, donors: { '33657643': [{ ...DONNEUR.donors['33657643'][0], out: [1200, 1500], base: 'Planète mère', cp: '33601', vers: '1:142:6', mission: 4 }] } };
+  const r = runPage({ ...ASTRO, skin: vide });
+  assert.ok(!/cpcharge=/.test(r.etaLink), r.etaLink);
+});
+
+const FLOTTE_CHARGEE = '?page=ingame&component=fleetdispatch&cp=33601&galaxy=1&system=90&position=1&type=1&mission=3&am202=67&cpcharge=0-551000-12';
+
+t('la page Flotte attend son étape avant de remplir la charge', () => {
+  // Masqués, les champs peuvent encore être réécrits par le jeu quand il
+  // affiche l'étape : on n'écrit que dans ce que le joueur voit.
+  const r = runPage({ search: FLOTTE_CHARGEE, chargeFlotte: { visibles: false } });
+  assert.equal(r.charge().crystal.valeur, '');
+  r.etapeRessources();
+  const c = r.charge();
+  assert.equal(c.metal.valeur, '', 'zéro métal : le champ reste vide');
+  assert.equal(c.crystal.valeur, '551000');
+  assert.equal(c.deuterium.valeur, '12');
+  assert.deepEqual(c.crystal.recus, ['input', 'change'], 'le jeu est prévenu, rien de plus');
+  assert.deepEqual(c.metal.recus, [], 'un champ non touché ne reçoit rien');
+});
+
+t('la charge ne s\'écrit qu\'une fois et respecte ce que le joueur a tapé', () => {
+  const r = runPage({ search: FLOTTE_CHARGEE, chargeFlotte: { visibles: true, valeurs: ['', '1000', ''] } });
+  assert.equal(r.charge().crystal.valeur, '1000', 'déjà rempli : pas écrasé');
+  assert.equal(r.charge().deuterium.valeur, '12');
+  r.tape('deuterium', '0');
+  r.secousse();
+  assert.equal(r.charge().deuterium.valeur, '0', 'le joueur a corrigé : on ne repasse pas');
+});
+
+t('sans charge dans le lien, ou hors de la page Flotte, aucun champ n\'est touché', () => {
+  const sans = runPage({ search: FLOTTE_CHARGEE.replace(/&cpcharge=[^&]*/, ''), chargeFlotte: { visibles: true } });
+  assert.deepEqual(Object.values(sans.charge()).map(c => c.valeur + c.recus.join()), ['', '', '']);
+  const ailleurs = runPage({ search: '?page=ingame&component=galaxy&cpcharge=1-2-3', chargeFlotte: { visibles: true } });
+  assert.deepEqual(Object.values(ailleurs.charge()).map(c => c.valeur + c.recus.join()), ['', '', '']);
+  const tordu = runPage({ search: FLOTTE_CHARGEE.replace(/cpcharge=[^&]*/, 'cpcharge=1-<b>-3'), chargeFlotte: { visibles: true } });
+  assert.deepEqual(Object.values(tordu.charge()).map(c => c.valeur), ['', '', ''], 'une charge illisible ne s\'écrit pas');
+});
+
+t('le témoin dit où en est la charge', () => {
+  const r = runPage({ search: FLOTTE_CHARGEE, chargeFlotte: { visibles: false } });
+  assert.ok(/charge=attend/.test(r.dataset.copilote), r.dataset.copilote);
+  r.etapeRessources();
+  assert.ok(/charge=posee/.test(r.dataset.copilote), r.dataset.copilote);
+});
+
 t('une donneuse sans identifiant de jeu ne pose pas de lien', () => {
   // avant la synchro, viser « cp=null » enverrait sur la mauvaise planète
   const r = runPage({ ...ASTRO, skin: DONNEUR });
@@ -2555,6 +2610,21 @@ t('un rapatriement part en Transporter, un vol à vide en Stationner', () => {
   assert.ok(r, 'un rapatriement est proposé');
   assert.equal(r.mission, 3, 'mission Transporter');
   assert.ok(/mission=3(&|$)/.test(g.actGo(r)), g.actGo(r));
+});
+
+t('un rapatriement porte sa charge dans le lien', () => {
+  // Le jeu ignore les ressources d'un lien : c'est la page, ensuite, qui les
+  // pose dans ses champs. Le lien les transmet sous un nom à nous.
+  const u = app(relie).actGo({ kind: 'transfer', p: 1, dest: '1:79:16', mission: 3,
+    ships: { sc: 21 }, res: [1200.7, 0, 35] });
+  assert.ok(/[?&]cpcharge=1200-0-35(&|$)/.test(u), u);
+});
+
+t('sans ressource à porter, le lien n\'en dit rien', () => {
+  const u = app(relie).actGo({ kind: 'expo', p: 1, dest: '1:79:16', mission: 15, ships: { sc: 21 } });
+  assert.ok(!/cpcharge/.test(u), u);
+  const z = app(relie).actGo({ kind: 'transfer', p: 1, dest: '1:79:16', mission: 4, ships: { sc: 2 }, res: [0, 0, 0] });
+  assert.ok(!/cpcharge/.test(z), z);
 });
 
 t('sans destination, le lien reste la simple page de flotte', () => {

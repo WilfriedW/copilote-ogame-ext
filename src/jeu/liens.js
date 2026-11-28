@@ -14,8 +14,10 @@ import { planetById } from '../core/planetes.js';
 import { labPlanet, centreOrHub } from '../economie/centre.js';
 import { parseC } from '../flotte/vaisseaux.js';
 import { prios, priosLf } from '../plan/priorites.js';
-/* Le copilote n'ouvre que des pages du jeu : il ne remplit aucun formulaire,
-   ne clique sur rien et ne lance rien à ta place. Un lien, pas un robot. */
+/* Le copilote n'ouvre que des pages du jeu : il ne clique sur rien et ne
+   lance rien à ta place. Un lien, pas un robot. Seule exception, voulue par
+   le joueur : les ressources d'un transport, que le jeu ne lit pas dans un
+   lien, sont posées dans leurs champs par la page (ENH-145). */
 export const GO_KIND = {t:'research', ship:'shipyard', shipbuild:'shipyard', sats:'shipyard', def:'defenses',
   transfer:'fleetdispatch', fleet:'fleetdispatch', expo:'fleetdispatch', raid:'galaxy'};
 export const GO_MISSION = {lfb:'lfbuildings', lfr:'lfresearch', artefacts:'lfresearch',
@@ -37,6 +39,15 @@ export const SHIP_ID = Object.fromEntries(Object.entries(OG_SHIPS).map(([id,k])=
    clique l'icône d'attaque. L'extension n'écrit donc rien dans la page : elle
    ouvre un lien, le jeu fait le reste. Sans destination ni mission, rien à
    préparer, on retombe sur la page nue. */
+/* Les ressources, elles, le jeu les ignore dans un lien (vérifié en jeu le
+   2026-11-28) : c'est la page, une fois ouverte, qui les pose dans ses champs
+   (ENH-145, content.js). Le lien les lui transmet sous un nom à nous, que le
+   jeu laisse passer sans le lire. */
+/** Paramètre `cpcharge=métal-cristal-deutérium`, ou '' quand il n'y a rien à porter. */
+export function chargeParam(res){
+  const v = (res || []).slice(0, 3).map(x => Math.max(0, Math.floor(+x || 0)));
+  return v.some(x => x > 0) ? 'cpcharge=' + [0, 1, 2].map(j => v[j] || 0).join('-') : '';
+}
 export function fleetUrl(a){
   const c = a && a.dest ? parseC(a.dest) : null;
   if(!S.host || !c || !a.mission) return null;
@@ -45,6 +56,8 @@ export function fleetUrl(a){
   if(gid) q.push('cp='+gid);
   q.push('galaxy='+c[0], 'system='+c[1], 'position='+c[2], 'type=1', 'mission='+a.mission);
   for(const [k,n] of Object.entries(a.ships||{})) if(n>0 && SHIP_ID[k]) q.push('am'+SHIP_ID[k]+'='+n);
+  const charge = chargeParam(a.res);
+  if(charge) q.push(charge);
   return `https://${S.host}/game/index.php?${q.join('&')}`;
 }
 export function actGo(a){
