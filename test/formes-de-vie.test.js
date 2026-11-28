@@ -4,28 +4,28 @@
    Lancé par test/run.js. */
 const { runPage } = require('./page');
 
-module.exports = ({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_OK, vieSur, premierLf }) => {
+module.exports = ({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_OK, vieSur, premierLf, avant143 }) => {
   /* ---------- les formes de vie dans le plan ---------- */
 
 
-  t('une case de forme de vie payable entre dans le plan', () => {
+  t('une case de forme de vie payable entre dans le plan', avant143(() => {
     const a = premierLf(vieSur({ 11101: CASE_OK }));
     assert.ok(a, 'elle doit être proposée comme une construction ordinaire');
     assert.deepEqual(a.cost, [13911, 3974, 0], 'au prix que le jeu affiche');
     assert.equal(a.dur, 1834, 'et à la durée que le jeu affiche');
     assert.ok(/Secteur résidentiel 25/.test(a.what), a.what);
-  });
+  }));
 
-  t('une case trop ch\u00e8re \u00e0 l\'instant T devient une attente, pas un silence', () => {
+  t('une case trop ch\u00e8re \u00e0 l\'instant T devient une attente, pas un silence', avant143(() => {
     // « Pas assez de ressources » décrit la seconde où le joueur a vu la page.
     // Le plan, lui, sait quand le stock sera là : c'est tout son intérêt.
     const g = vieSur({ 11101: { ...CASE_OK, state: 'short', cost: [400000, 0, 0] } });
     const w = g.simulateDay().sessions[0].waits.find(x => /Secteur résidentiel/.test(x.what));
     assert.ok(w, 'elle doit figurer en attente');
     assert.ok(w.miss[0] > 0, 'avec ce qui manque : ' + JSON.stringify(w.miss));
-  });
+  }));
 
-  t('une case de forme de vie ne passe pas devant un b\u00e2timent qui attend', () => {
+  t('une case de forme de vie ne passe pas devant un b\u00e2timent qui attend', avant143(() => {
     // Les deux files sont indépendantes, mais le stock est commun. Une case à
     // 20 000 métal vide ce que la mine met de côté : elle doit s'effacer, comme
     // le chantier spatial le fait déjà.
@@ -42,7 +42,7 @@ module.exports = ({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_O
       'la forme de vie ne doit pas prendre le stock que la centrale économise');
     assert.ok(s0.waits.some(w => mere(w) && /Secteur résidentiel/.test(w.what)),
       'elle attend son tour au lieu de disparaître');
-  });
+  }));
 
   /* Le même décor que le test précédent : la centrale de la planète mère est
      à moins d'une heure de ses ressources, et une case coûte tout le métal. */
@@ -66,13 +66,13 @@ module.exports = ({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_O
       'la case ne doit pas passer devant : ' + s0.acts.map(a => a.what).join(', '));
   });
 
-  t('r\u00e9gl\u00e9es en priorit\u00e9, les formes de vie passent devant', () => {
+  t('r\u00e9gl\u00e9es en priorit\u00e9, les formes de vie passent devant', avant143(() => {
     const g = app(s => { disputeStock(s); s.day.lf = 'first'; }, SOIR);
     assert.ok(g.simulateDay().sessions[0].acts.some(a => a.kind === 'lf'),
       'le joueur a demandé qu\'elles passent en premier');
-  });
+  }));
 
-  t('les deux menus nomment la même place : la recherche passe quand même la première', () => {
+  t('les deux menus nomment la même place : la recherche passe quand même la première', avant143(() => {
     /* « Avant tout le reste » laissait croire que les cases devancent la
        recherche. Le joueur qui veut recherche, puis formes de vie, puis mines
        règle les deux menus sur « avant les bâtiments », et c'est ce qu'il a. */
@@ -84,7 +84,7 @@ module.exports = ({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_O
     const ordre = g.simulateDay().sessions[0].acts.map(a => a.kind).filter(k => ['t', 'lf', 'b'].includes(k));
     assert.deepEqual(ordre.slice(0, 2), ['t', 'lf'], 'la recherche, puis la case : ' + ordre.join(' '));
     assert.ok(ordre.indexOf('b') > ordre.indexOf('lf'), 'et les bâtiments après : ' + ordre.join(' '));
-  });
+  }));
 
   t('d\u00e9sactiv\u00e9es, elles dispara\u00eessent compl\u00e8tement', () => {
     const g = app(s => { disputeStock(s); s.day.lf = 'off'; s.syncAt = SOIR; }, SOIR, null, true);
@@ -229,14 +229,14 @@ module.exports = ({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_O
       'il demande d\'ouvrir une case : ' + (m && m.what));
   });
 
-  t('la carte ne r\u00e9clame plus rien quand tout est trop cher', () => {
+  t('la carte ne r\u00e9clame plus rien quand tout est trop cher', avant143(() => {
     const g = app(s => {
       s.syncAt = SOIR;
       s.planets.forEach(p => { p.lf = { 11101: { ...CASE_OK, state: 'short' } }; });
     }, SOIR, null, true);
     assert.ok(!g.dailyMissions().some(m => m.id === 'lfb'),
       'le joueur n\'a pas de quoi : le lui rappeler toutes les deux heures ne sert à rien');
-  });
+  }));
 
   /* ---------- lire les formes de vie sur la page ---------- */
 
@@ -531,7 +531,7 @@ module.exports = ({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_O
     assert.deepEqual(g.baseDe(g.S.planets[0]), { habitat: 12101, nourriture: 12102 });
   });
 
-  t('identifiants et nom qui se contredisent : pas de race, et rien de forme de vie dans le plan', () => {
+  t('identifiants et nom qui se contredisent : pas de race, et rien de forme de vie dans le plan', avant143(() => {
     assert.ok(lfActs(app(HUMAINS)).length, 'préalable : sans contradiction, la nourriture part');
     const g = app(s => { HUMAINS(s); PROD_ROCTA(s); });
     const r = g.raceDe(g.S.planets[0]);
@@ -539,13 +539,13 @@ module.exports = ({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_O
     const c = g.constats().find(x => x.regle === 'FDV_DATA_MISSING' && x.pid === 'mere');
     assert.match(c.why, /Race contradictoire : les identifiants disent Humains, le tableau de production Roctas/);
     assert.deepEqual(lfActs(g), [], 'suspendues : pas de conseil sur la mauvaise espèce');
-  });
+  }));
 
-  t('FDV_DATA_MISSING coupée : plus de suspension', () => {
+  t('FDV_DATA_MISSING coupée : plus de suspension', avant143(() => {
     const g = app(s => { HUMAINS(s); PROD_ROCTA(s); s.settings.regles = { FDV_DATA_MISSING: { on: false } }; });
     assert.ok(!g.constats().some(x => x.regle === 'FDV_DATA_MISSING'));
     assert.ok(lfActs(g).length);
-  });
+  }));
 
   t('une case Rock\'tal sans nom : le manque est dit, et Scanner ouvre sa page', () => {
     const g = app(s => { HUMAINS(s); s.planets[0].lf = { 12101: { lvl: 3 } }; });
@@ -626,10 +626,10 @@ module.exports = ({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_O
     assert.match(g.constats().find(x => x.regle === 'FDV_BASE_FIRST').what, /La base d'abord : Ferme biosphérique 10/);
   });
 
-  t('file de forme de vie vide : sa carte est marquée', () => {
+  t('file de forme de vie vide : sa carte est marquée', avant143(() => {
     const a = lfActs(app(HUMAINS))[0];
     assert.equal(a.niveau, 'important'); assert.equal(a.regle, 'FDV_QUEUE_EMPTY');
-  });
+  }));
 
   t('« Ne pas s\'en occuper » fait taire les règles de forme de vie, pas le manque', () => {
     const g = app(s => { HUMAINS(s); s.planets[1].lf = { 12101: { lvl: 1 } }; s.day.lf = 'off'; });

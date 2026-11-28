@@ -370,7 +370,7 @@ Les vingt et une règles, par domaine :
 | Ressources | stockage plein, bientôt plein, énergie négative, centrale avant la prochaine mine, mine bloquée par le hangar, équilibre métal-cristal |
 | Installations | file de construction vide, cases libres sous 10, nanites en retard, nanites plutôt que robots, labo en retard dans le Réseau |
 | Recherche | labo à l'arrêt, recherche financée depuis une autre planète, colonie disponible, Plasma pour un mineur, Hyperespace pour un explorateur |
-| Formes de vie | données manquantes, file de bâtiments vide, recherche à l'arrêt, population trop faible, la base avant les bâtiments avancés |
+| Formes de vie | données manquantes, file de bâtiments vide, recherche à l'arrêt, population trop faible, la base avant les bâtiments avancés, une case au-delà de son plafond, le rappel des découvertes |
 
 **L'équilibre métal-cristal** vise un écart entre les deux mines : +2 pour un
 Mineur ou un Turtle, +1 pour les autres styles, ajusté par la position (−1 en 1
@@ -392,6 +392,23 @@ Humains, 121xx/122xx les Rock'tal, 131xx/132xx les Mécas, 141xx/142xx les
 Kaelesh —, sinon du nom d'un bâtiment du tableau de production. Identifiants et
 nom qui se contredisent ne font pas une race. L'habitat et la nourriture sont
 les cases `01` et `02` de la série.
+
+**Seules les cases qui servent sont proposées.** Une case entre dans le plan si
+elle produit (son effet se lit dans le jeu), si une règle la pousse (la
+population bloque une case productive, ou la base est sous son palier), si
+elle figure dans `lfUtiles` de `rules.json`, ou si tu l'as mise en priorité.
+Les autres ne montent plus seules : c'était ce qui faisait grimper le Secteur
+résidentiel ou les Ambassadeurs intergalactiques sans rien rapporter. Entre
+deux cases productives dont les prix sont proches (moins de 25 % d'écart,
+`lfCoutProche`), la moins montée passe devant.
+
+**Une case peut avoir un plafond** (`lfPlafonds`) : au-delà, elle n'a plus
+d'effet. Les Ambassadeurs intergalactiques (11201) sont plafonnés au niveau 1
+pour tout le compte, d'après la FAQ des formes de vie. Une case au plafond
+n'est plus proposée, sauf priorité ; si elle est en cours d'amélioration, la
+carte « au-delà du niveau » le signale, et « Ignorer » la fait taire. Le
+niveau de la race n'étant pas lu, un rappel quotidien invite à lancer les
+découvertes.
 
 Les noms sont ceux que le jeu affiche, mis en cache pour toutes les planètes
 dès qu'une page les montre ; à défaut, ceux de `rules.json`. Quand une race,

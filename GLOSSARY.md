@@ -102,6 +102,12 @@ Posée à la main, ou lue dans le jeu ; une lecture qui se contredit n'en est
 pas une.
 _Éviter_ : forme de vie (c'est le système de jeu, pas l'espèce), faction.
 
+**case utile** (de forme de vie) :
+Une case que le copilote peut proposer : elle produit, une règle la pousse
+(population, base), elle figure dans `lfUtiles`, ou le joueur l'a mise en
+priorité. Une case au-delà de son **plafond** (`lfPlafonds`) n'est plus utile.
+_Éviter_ : case rentable (une case utile peut ne rien rapporter elle-même).
+
 **chair à canon** :
 Les pièces nombreuses et peu chères — lanceurs de missiles, lasers légers —
 dont la masse encaisse les tirs pour que les gros canons tirent. Deux types
