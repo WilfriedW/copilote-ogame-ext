@@ -250,6 +250,10 @@ export function meteoFerme(focus){
 }
 /** Un clic n'importe où dans le panneau latéral : hors de la météo, il la ferme. */
 export function meteoDehors(cible){
+  /* Une cible sortie de la page est un clic que la météo vient de traiter :
+     son redessin a remplacé le bouton avant que le clic remonte ici, et
+     closest('#meteo') n'y trouve plus rien (ISS-124). */
+  if(cible && cible.isConnected === false) return;
   if(meteoOuvert && !(cible && cible.closest && cible.closest('#meteo'))) meteoFerme(false);
 }
 /** Une touche : Échap ferme. */
