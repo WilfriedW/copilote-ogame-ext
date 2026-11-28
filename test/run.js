@@ -11444,6 +11444,22 @@ t('flotte cible : une flotte en vol se compte là où elle se posera', () => {
   assert.equal(g.flotteCible(MIDI).par.gasp.actuel.lc, 125);
 });
 
+t('rééquilibrer : ne demande que les vaisseaux à quai, signale ceux en vol (ISS-148)', () => {
+  /* Poutinia : 287 GT au total, dont 267 au retour d'expédition ; 20 à quai. */
+  const retour = s => { s.planets[0].ships.lc = 20; s.moves = [{ mission: 15, ret: true, origin: '1:142:8', dest: '1:142:16', arrival: (MIDI + 3600e3) / 1000, ships: { lc: 267 } }]; };
+  const g = fc(retour);
+  assert.equal(g.flotteCible(MIDI).par.pout.actuel.lc, 287, 'la cible compte toujours la flotte en vol');
+  const cartes = g.reequilibreCartes(MIDI).filter(m => g.S.planets[m.p].id === 'pout');
+  assert.ok(cartes.length, 'Poutinia a encore 20 GT à envoyer');
+  const lc = cartes.reduce((a, m) => a + (m.ships.lc || 0), 0);
+  assert.ok(lc <= 20, 'pas plus que les 20 GT à quai : ' + lc);
+  assert.ok(cartes.some(m => m.how.some(h => /en vol/.test(h) && /retour/.test(h))), 'le reste en vol est signalé');
+  const vide = fc(s => { retour(s); s.planets[0].ships.lc = 0; });
+  assert.ok(!vide.reequilibreCartes(MIDI).some(m => vide.S.planets[m.p].id === 'pout' && m.ships.lc), 'rien à quai : pas de GT depuis Poutinia');
+  /* Sans vol en cours, la carte reste la même (aucune mention « en vol »). */
+  assert.ok(!fc().reequilibreCartes(MIDI).some(m => m.how.some(h => /en vol/.test(h))));
+});
+
 t('flotte cible : fonctions pures, écart et mouvements groupés par paire', () => {
   const g = fc();
   assert.deepEqual(g.fleetGap({ lc: 10, bs: 2 }, { lc: 4, bs: 5 }), { plus: { lc: 6 }, moins: { bs: 3 } });
