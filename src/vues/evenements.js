@@ -357,6 +357,8 @@ export function brancheEcoutes(){
       return; }
     const ro = e.target.closest && e.target.closest('[data-rg-on]');
     if(ro){ reglePose(ro.dataset.rgOn, {on:!!ro.checked}); save(); render(); return; }
+    const ih = e.target.closest && e.target.closest('[data-ign-h]');
+    if(ih){ const v = Math.round(parseFloat(ih.value)); if(v > 0 && v <= 24 * 30) S.settings.ignorerHeures = v; save(); render(); return; }
     const rp = e.target.closest && e.target.closest('[data-rg-p]');
     if(rp){ const [id, k] = rp.dataset.rgP.split(':'), v = parseFloat(rp.value);
       if(Number.isFinite(v)) reglePose(id, {p:{[k]: v}}); save(); render(); return; }

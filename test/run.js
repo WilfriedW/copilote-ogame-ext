@@ -11789,6 +11789,98 @@ t('ENH-54 : un seul style de volet, déclaré une seule fois', () => {
 });
 
 
+/* ---------- ENH-136 : les seuils en dur et les alertes cachées passent dans rules.json ---------- */
+const avecRegles = (regles, mod) => s => { s.settings.regles = regles; if (mod) mod(s); };
+t('ENH-136 : la borne de prix du labo se règle (INST_LAB_NETWORK.facteurCout)', () => {
+  const labo = s => { s.planets[0].b.lab = 10; s.planets[1].b.lab = 2; s.tech.irn = 1; };
+  const lab = f => { const g = app(avecRegles({ INST_LAB_NETWORK: { p: { facteurCout: f } } }, labo)); return g.pickBuildings(simulee(g, 1), { T: SOIR, iv: 1.5, goals: [] }).some(x => x.k === 'lab'); };
+  assert.equal(lab(1e9), true, 'borne large : le labo passe');
+  assert.equal(lab(0), false, 'borne nulle : il ne passe plus');
+});
+t('ENH-136 : la cible des robots est une règle, avec ses trois paramètres', () => {
+  const mines = s => { Object.assign(s.planets[1].b, { metal: 10, crystal: 8, robot: 0 }); };
+  const robot = regles => { const g = app(avecRegles(regles, mines)); return g.pickBuildings(simulee(g, 1), { T: SOIR, iv: 1.5, goals: [] }).find(x => x.k === 'robot'); };
+  const r = robot({ INST_ROBOTS_TARGET: { p: { facteurCout: 1e9 } } });
+  assert.ok(r, 'borne large : les robots passent');
+  assert.equal(r.why, 'Accélère toutes les constructions', 'même texte qu\'avant');
+  assert.equal(robot({ INST_ROBOTS_TARGET: { p: { facteurCout: 1e9, plafond: 0 } } }), undefined, 'plafond à 0 : plus de cible');
+  assert.equal(robot({ INST_ROBOTS_TARGET: { p: { facteurCout: 1e9, diviseur: 100 } } }), undefined, 'diviseur 100 : cible 0');
+  assert.equal(robot({ INST_ROBOTS_TARGET: { on: false, p: { facteurCout: 1e9 } } }), undefined, 'règle éteinte');
+});
+t('ENH-136 : la fenêtre des débordements récurrents se règle (RES_STORAGE_FULL.fenetreJours)', () => {
+  const vieux = Array.from({ length: 3 }, (_, i) => ({ pid: 'mere', k: 1, d: SOIR - (8 + i) * 864e5, f: SOIR - (8 + i) * 864e5 + 36e5 }));
+  const n = j => appSurplus(s => { s.__win = { __surplusLog: vieux }; if (j) s.settings.regles = { RES_STORAGE_FULL: { p: { fenetreJours: j } } }; }).surplusCompte('mere', 1, SOIR);
+  assert.equal(n(null), 0, 'sept jours : rien de compté');
+  assert.equal(n(14), 3, 'quatorze jours : les trois');
+});
+t('ENH-136 : le tonnage minimum d\'un transfert se règle (RES_STORAGE_FULL.transfertMin)', () => {
+  const tr = m => { const g = appSurplus(avecRegles(m ? { RES_STORAGE_FULL: { p: { transfertMin: m } } } : {}, VERS_COLONIE)); return g.transfertVersBesoin(g.S.planets[0], 1, ATTENTE_COLONIE(9e5)); };
+  assert.ok(tr(null), 'par défaut, le transfert sort');
+  assert.equal(tr(1e12), null, 'au-dessus de tout tonnage, plus de transfert');
+});
+t('ENH-136 : la durée d\'« Ignorer » se règle', () => {
+  const g = app(s => { s.planets[0].stock.m = 1e9; });
+  const c = g.constats().find(x => x.regle === 'RES_STORAGE_FULL');
+  g.ignore(c);
+  const k = g.ignKey(c); g.S.daily.ign[k] = SOIR - 30 * 3600e3;
+  const vu = () => g.constatsVus().some(x => g.ignKey(x) === k);
+  assert.equal(vu(), true, 'trente heures après, la carte revient (24 h par défaut)');
+  g.S.settings.ignorerHeures = 48;
+  assert.equal(vu(), false, 'réglé à 48 h, elle reste de côté');
+});
+t('ENH-136 : Réglages › Règles du moteur règle la durée d\'« Ignorer »', () => {
+  const g = app(s => { s.__tab = 'settings'; s.settings.ignorerHeures = 36; }); g.render();
+  assert.match(lu(g.view.innerHTML), /data-ign-h value="36"/);
+});
+t('ENH-136 : l\'horizon des livraisons de « bientôt plein » se règle (RES_STORAGE_SOON.horizonLivraisons)', () => {
+  const convoi = h => app(s => {
+    if (h) s.settings.regles = { RES_STORAGE_SOON: { p: { horizonLivraisons: h } } };
+    Object.assign(s.planets[1].stock, { m: 0, c: 0, d: 0, at: SOIR });
+    s.moves = [{ mission: 3, origin: s.planets[0].coords, dest: s.planets[1].coords, arrival: SOIR / 1000 + 30 * 3600, cargo: [1e9, 0, 0], ships: { lc: 10 } }];
+  });
+  const cause = g => (g.constats().find(x => x.regle === 'RES_STORAGE_SOON' && x.pid === 'colo' && x.valeur === 0) || { vars: {} }).vars.cause || '';
+  assert.doesNotMatch(cause(convoi(null)), /Convoi/, 'à trente heures, hors des 24 h par défaut');
+  assert.match(cause(convoi(48)), /Convoi/, 'dans un horizon de 48 h, le convoi sonne');
+});
+t('ENH-136 : plus de case libre est une règle qu\'on peut éteindre (INST_FIELDS_FULL)', () => {
+  for (const [pris, sev, re] of [[205, 'bad', /^Plus un emplacement libre sur/], [204, 'warn', /^Un seul emplacement libre sur/]]) {
+    const g = app(s => { s.planets[1].cases = { pris, max: 205 }; });
+    const a = g.planetAlerts(g.S.planets[1]).find(x => re.test(x.what));
+    assert.ok(a && a.sev === sev && a.regle === 'INST_FIELDS_FULL', pris + ' : ' + JSON.stringify(a));
+    g.reglePose('INST_FIELDS_FULL', { on: false });
+    assert.ok(!g.planetAlerts(g.S.planets[1]).some(x => re.test(x.what)), pris + ' : éteinte, elle se tait');
+  }
+});
+t('ENH-136 : les mines bridées sont une règle qu\'on peut éteindre (RES_MINES_THROTTLED)', () => {
+  const { g, p } = bride(1800);
+  assert.ok(g.planetAlerts(p).some(x => /Remonter les mines/.test(x.what) && x.regle === 'RES_MINES_THROTTLED' && x.sev === 'good'));
+  g.reglePose('RES_MINES_THROTTLED', { on: false });
+  assert.ok(!g.planetAlerts(p).some(x => /Remonter les mines/.test(x.what)));
+});
+t('ENH-136 : une option d\'énergie écartée est une règle qu\'on peut éteindre (RES_ENERGY_OPTION_SKIPPED)', () => {
+  const g = app(s => { s.planets[0].eAdj = -20000; });
+  const p = g.S.planets[0], o = g.energyOptions(p), best = o.filter(x => x.prete)[0];
+  const attendu = o.filter(x => !x.prete && (!best || x.perPoint < best.perPoint)).length;
+  const dits = () => g.planetAlerts(p).filter(x => /écartée?s$|écartée?s sur/.test(x.what));
+  assert.ok(attendu > 0, 'préalable : une option écartée était la moins chère');
+  assert.equal(dits().length, attendu);
+  assert.ok(dits().every(x => x.regle === 'RES_ENERGY_OPTION_SKIPPED'));
+  g.reglePose('RES_ENERGY_OPTION_SKIPPED', { on: false });
+  assert.equal(dits().length, 0);
+});
+t('ENH-136 : sans rules.json, « plus de case libre » est dite quand même', () => {
+  const g = appSecours({ version: 1, regles: [] }, s => { s.planets[0].cases = { pris: 205, max: 205 }; });
+  assert.ok(g.regle('INST_FIELDS_FULL'), 'le repli la connaît');
+  assert.ok(g.planetAlerts(g.S.planets[0]).some(x => x.sev === 'bad' && /^Plus un emplacement libre/.test(x.what)));
+});
+t('ENH-136 : les raisons du plan viennent de rules.json (champ « plan »)', () => {
+  const rules = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'rules.json'), 'utf8'));
+  rules.regles.find(r => r.id === 'RES_ENERGY_NEGATIVE').plan = 'Courant coupé';
+  const g = appRegles(rules, s => { s.planets[0].eAdj = -20000; });
+  const c = g.pickBuildings(simulee(g, 0), { T: SOIR, iv: 1.5, goals: [] }).find(x => x.k === 'solar');
+  assert.equal(c && c.why, 'Courant coupé');
+});
+
 if (failures.length) {
   for (const [name, e] of failures) console.error('ÉCHEC  ' + name + '\n       ' + e.message);
   console.error('\n' + failures.length + ' échec(s), ' + passed + ' réussite(s)');

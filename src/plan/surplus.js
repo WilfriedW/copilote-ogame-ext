@@ -25,7 +25,7 @@ import {
   rechercheEnCours, depensesPayables, nextResearch, livraisons,
   projectResources, cardKey, refused
 } from './journee.js';
-import { flotteLibre, soutePour, SURPLUS_MIN } from './palier.js';
+import { flotteLibre, soutePour, surplusMin } from './palier.js';
 import { EVAL, regleActive, regleParam, HANGARS, constatsVus } from '../regles/moteur.js';
 /* ---------- les règles du moteur : stockage ---------- */
 /* Au plafond, la production s'arrête. Ce qui la relance, dans l'ordre :
@@ -53,7 +53,7 @@ EVAL.storageRatio = (p, prm) => {
 EVAL.storageEta = (p, prm) => {
   const pr = production(p), st = stockNow(p), rates = [pr.m, pr.c, pr.d], out = [];
   const plein = regleParam('RES_STORAGE_FULL', 'seuil', .98), now = Date.now();
-  const livs = livraisons(p).filter(l => l.at > now && l.at <= now + 24 * 3600e3);
+  const livs = livraisons(p).filter(l => l.at > now && l.at <= now + regleParam('RES_STORAGE_SOON', 'horizonLivraisons', 24) * 3600e3);
   for(let k = 0; k < 3; k++){
     if(st[k] >= pr.cap[k] * plein) continue;
     const [name, bk] = HANGARS[k], mont = buildTime(bk, p.b[bk] + 1, p);
@@ -205,8 +205,8 @@ function livreApres(q, at, k){ return livraisons(q).filter(l => l.at > at).reduc
  */
 function transfertVersBesoin(p, k, plan){
   const pr = production(p), st = stockNow(p), cp = parseC(p.coords), pi = S.planets.indexOf(p);
-  const exces = st[k] - 0.9 * pr.cap[k];
-  if(!cp || !(exces >= SURPLUS_MIN)) return null;
+  const exces = st[k] - regleParam('RES_STORAGE_FULL', 'vise', 0.9) * pr.cap[k];
+  if(!cp || !(exces >= surplusMin())) return null;
   const libres = flotteLibre(p);
   if(!libres.lc && !libres.sc) return null;
   const now = Date.now(), cands = [];
@@ -218,7 +218,7 @@ function transfertVersBesoin(p, k, plan){
     const arrivee = now + fl.secs * 1000, cq = production(q).cap[k];
     const place = 0.95 * cq - projectResources(q, arrivee)[k] - livreApres(q, arrivee, k);
     const qte = Math.floor(Math.min(exces, b.besoin, place, fl.cargo, k === 2 ? st[2] - fl.fuel : Infinity));
-    if(qte < SURPLUS_MIN) continue;
+    if(qte < surplusMin()) continue;
     /* La flotte retaillée à la quantité : moins de vaisseaux, moins de deutérium. */
     ships = soutePour(libres, qte); fl = flight(p.coords, q.coords, ships, 100) || fl;
     const charge = [0, 0, 0]; charge[k] = Math.min(qte, fl.cargo);

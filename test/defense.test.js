@@ -258,6 +258,13 @@ module.exports = ({ t, assert, app, relie, lu, SOIR }) => {
     assert.equal(l.manque, 120);
   });
 
+  t('ENH-136 : le niveau visé par la résorption se règle (RES_STORAGE_FULL.vise)', () => {
+    const a = auPalier([0.99, 0.9, 0.9]);
+    assert.ok(a.g.defSurplus(a.p), 'à 90 %, des packs');
+    const { g, p } = auPalier([0.99, 0.9, 0.9], s => { s.settings.regles = { RES_STORAGE_FULL: { p: { vise: 0.995 } } }; });
+    assert.equal(g.defSurplus(p), null, 'visé à 99,5 %, rien à résorber à 99 %');
+  });
+
   t('une ressource qu\'un chantier de la session dépense déjà ne déclenche rien', () => {
     const { g, p } = auPalier([0.99, 0.9, 0.9]);
     assert.equal(g.defSurplus(p, { servies: [true, false, false] }), null);
