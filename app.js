@@ -49,7 +49,7 @@ import { litVersions } from './src/vues/version.js';
 import './src/plan/constats.js';
 import { fondReleve } from './src/jeu/releve.js';
 
-const APP_VERSION = '2.30.1';
+const APP_VERSION = '2.30.2';
 
 
 
@@ -236,9 +236,6 @@ function sainEtat(){
   if(!DEF_DUREES.includes(num(S.settings.defDuree, -1))) S.settings.defDuree = def.settings.defDuree;
   // Un nombre d'heures, ou rien : le fichier des règles décide alors (ENH-136).
   if(S.settings.ignorerHeures != null && !(num(S.settings.ignorerHeures, 0) > 0 && num(S.settings.ignorerHeures, 0) <= 24 * 30)) delete S.settings.ignorerHeures;
-  // ISS-137 : un tonnage et une part de carburant, ou rien : le fichier des règles décide.
-  if(S.settings.convoiMin != null && !(num(S.settings.convoiMin, -1) >= 0 && num(S.settings.convoiMin, -1) <= 1e12)) delete S.settings.convoiMin;
-  if(S.settings.convoiCarburant != null && !(num(S.settings.convoiCarburant, -1) >= 0 && num(S.settings.convoiCarburant, -1) <= 1)) delete S.settings.convoiCarburant;
   for(const q of S.planets || []){
     if(q.defModele != null && !(q.defModele in DEF_MODELES)) delete q.defModele;
     if(q.defPalier != null && q.defPalier !== 'fill' && !DEF_PALIERS.includes(num(q.defPalier, -1))) delete q.defPalier;
