@@ -6637,6 +6637,19 @@ t('le volet des niveaux se donne pour ce qu\'il est : un réglage qu\'on ouvre',
   assert.match(css, /details\.volet>summary[^{]*\{[^}]*border:1px solid/, 'et il reste encadré');
 });
 
+/* ENH-128 : en `space-between`, le titre glissait au centre dès que le résumé
+   n'avait que deux voisins (marqueur, « + »). Un seul modèle : titre à gauche,
+   infos rangées à droite, « + / – » au bout. */
+t('ENH-128 : un en-tête de section garde son titre à gauche et ses infos à droite', () => {
+  const css = CSS();
+  const S = 'details:not\\(\\.defpick\\):not\\(\\.aide\\)>summary:not\\(\\.plsum\\)';
+  assert.match(css, new RegExp(S + '\\{[^}]*justify-content:flex-start'), 'le titre part à gauche');
+  assert.match(css, new RegExp(S + '>:is\\(\\.note,\\.cpt,\\.pill\\)\\{[^}]*margin-left:auto'), 'la première info passe à droite');
+  assert.match(css, new RegExp(S + '>:is\\(\\.note,\\.cpt,\\.pill\\)~:is\\(\\.note,\\.cpt,\\.pill\\)\\{[^}]*margin-left:0'), 'les suivantes la suivent sans se disperser');
+  assert.match(css, new RegExp(S + ':not\\(:has\\(>:is\\(\\.note,\\.cpt,\\.pill\\)\\)\\)::after\\{[^}]*margin-left:auto'), '« + / – » au bout même sans info');
+  assert.doesNotMatch(css, /details\.card>summary\{[^}]*justify-content:space-between/, 'aucune carte ne revient au centrage');
+});
+
 /* ENH-75 : les niveaux visés vivent dans Recherche / Cibles. */
 t('le compteur du niveau visé part du niveau en place, pas de 1', () => {
   /* Partir de 1 obligeait à retaper le niveau entier, et proposait d'abord des
