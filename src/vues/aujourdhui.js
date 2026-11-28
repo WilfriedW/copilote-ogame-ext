@@ -136,7 +136,10 @@ function surplusHtml(plan){
   if(!l.length) return {html:'', items:[]};
   const solHtml = (s, x) => {
     if(s.type === 'depense') return `<li><b>Dépenser sur place</b> · ${esc(s.what)} ${costHtml(s.cost)} <span class="note">${fmt(s.cost[x.k])} de ${NOM_RES[x.k]} d'un coup, déjà dans ton plan.</span></li>`;
-    if(s.type === 'transfert') return `<li><b>Transférer vers un besoin</b> · ${esc(s.what)}${transportHtml(s)}</li>`;
+    /* Un transfert est un envoi de flotte : il se lit comme une carte Flotte
+       (ENH-83), titre et mission puis itinéraire. La phrase entière, qui
+       redisait l'itinéraire, reste au survol. */
+    if(s.type === 'transfert') return `<li class="sol-flotte"><div class="w" title="${esc(s.what)}"><b>Transférer vers un besoin</b> · ${esc(s.missionNom || 'Transport')}</div>${transportHtml(s)}</li>`;
     return `<li><b>Monter le hangar</b> · ${esc(s.what)} ${costHtml(s.cost)} <span class="note">${dur(s.duree)} de chantier · ${esc(s.pourquoi)}.</span></li>`;
   };
   const ligne = x => {
@@ -166,7 +169,8 @@ function transportHtml(t){
   const chips = copyChips({res: t.charge});
   return `${routeHtml({src: t.p, dest: t.dest.coords, ships: t.ships, res: t.charge, mission: t.missionNom, dur: (t.arrivee - t.depart) / 1000, end: t.arrivee, retour: t.retour})}
     <p class="note">À ${t.pct} % · ${fmt(t.fuel)} deutérium · ${esc(t.pourquoi)}${t.note ? ' ' + esc(t.note) : ''}${t.gt ? ` Il faut ${fmtLigne(t.gt)} GT pour tout lever.` : ''}</p>
-    ${url ? `<div class="row"><button class="btn sm primary" data-prep="${esc(url)}">Préparer</button><span class="note">Ouvre le formulaire du jeu avec vaisseaux, cible et mission. Ressources et vitesse à régler, l'envoi reste ton clic.</span></div>` : ''}${chips}`;
+    ${url || chips ? `<div class="row envoi">${url ? `<button class="btn sm primary" data-prep="${esc(url)}">Préparer</button>` : ''}${chips}</div>` : ''}
+    ${url ? `<p class="note">Préparer ouvre le formulaire du jeu avec vaisseaux, cible et mission. Ressources et vitesse à régler, l'envoi reste ton clic.</p>` : ''}`;
 }
 
 /** Une flotte en vol, en une ligne. */

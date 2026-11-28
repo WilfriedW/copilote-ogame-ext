@@ -187,6 +187,14 @@ table.tech td:first-child,table.tech th:first-child{white-space:normal;max-width
 .advice li{display:grid;grid-template-columns:auto 1fr;gap:var(--sp-1) var(--sp-2);align-items:start;background:var(--surface-2);border-radius:var(--r-sm);padding:var(--sp-2) var(--sp-3)}
 .advice li .what{font-weight:600}
 .advice li .why{grid-column:2;font-size:var(--fs-sm);color:var(--muted)}
+/* Les solutions d'une ressource en trop sont aussi des li d'.advice : en grille,
+   chaque morceau de texte devenait une cellule et l'explication d'un transfert
+   finissait en colonne étroite à droite. Elles se lisent de haut en bas. */
+.advice .surplus-sol>li{display:block}
+.advice .surplus-sol>li+li{margin-top:var(--sp-2)}
+.sol-flotte .w{color:var(--fg)}
+.envoi{margin-top:var(--sp-1)}
+.envoi .cp{display:flex;gap:var(--sp-2);flex-wrap:wrap;align-items:center}
 .advice.prios li{grid-template-columns:auto 1fr auto;align-items:center}
 /* Les boutons d'une ligne vivent dans une boîte à eux. Posés chacun dans la
    troisième colonne, ils se superposaient : « Passer devant » s'imprimait
