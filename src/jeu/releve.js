@@ -9,6 +9,7 @@
 import { newPlanet, S } from '../core/etat.js';
 import { parseProdPanel, production, calePlanete } from '../economie/production.js';
 import { expoJournal, expoMessages } from '../flotte/expeditions.js';
+import { envoisSuivis } from '../flotte/envois.js';
 import { lfMetEnCommun, lfMerge, lfNomsRetiens } from '../formes-de-vie/formes-de-vie.js';
 import { casesSaines } from '../plan/journee.js';
 import { prioRecoit } from '../plan/priorites.js';
@@ -96,6 +97,9 @@ export function fondReleve(g){
   S.timers = S.timers.filter(t=>t.game || !t.manual || !S.timers.some(g=>g.game && !g.done && g.kind===t.kind && g.k===t.k && (g.kind!=='b' || g.pid===t.pid)));
   S.moves = g.moves || [];
   S.arrived = g.arrived || [];
+  /* Les vaisseaux et les vols viennent d'être relus : un envoi préparé est
+     peut-être parti, ou enfin lu en vol (ISS-161). */
+  envoisSuivis(Date.now());
   /* Une sonde en vol vaut un « Fait » : la cible sort de la liste sans clic.
      Mission 6 = espionnage ; le jeu la montre tant qu'elle n'est pas rentrée. */
   for(const m of S.moves) if(m.mission===6 && !m.ret && m.dest) S.raids[m.dest] = {at:Date.now(), probe:true};

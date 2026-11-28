@@ -11830,6 +11830,79 @@ t('ENH-160 : le Préparer d\'un transfert pré-remplit les ressources, sans para
   assert.match(vu, /Pour Mine de cristal 4\./, 'la raison en quelques mots : ' + vu);
 });
 
+/* ISS-161 : après Préparer puis Envoyer dans le jeu, la carte reproposait le
+   même transfert. La page Flotte relue ne montre pas le vol ; elle montre le
+   quai, d'où les vaisseaux sont partis. */
+function appEnvoi(modifier) {
+  const s = fixtureState();
+  s.planets.forEach(p => { p.stock.at = SOIR; });
+  RELEVE(s); VERS_COLONIE(s);
+  if (modifier) modifier(s);
+  return loadApp(s, SOIR, SURPLUS_NOMS.concat(['envoiPrepare', 'envoisSuivis', 'envoiEnAttente', 'mouvements', 'applyGame', 'livraisons']));
+}
+/** La page Flotte de la mère relue `dt` ms après SOIR, avec ce quai. */
+const releveMere = (g, ships, dt, moves) => g.applyGame({ meta: { host: 's1-fr.ogame.gameforge.com' }, order: ['101', '102'],
+  planets: { '101': { name: 'Planète mère', coords: '1:142:8', ships, shipsAt: SOIR + dt }, '102': { name: 'Colonie', coords: g.S.planets[1].coords } },
+  moves: moves || [], at: SOIR + dt });
+const prepareVersColonie = g => {
+  const t0 = g.transfertVersBesoin(g.S.planets[0], 1, ATTENTE_COLONIE(1e5));
+  assert.ok(t0 && t0.dest.name === 'Colonie', 'le transfert est proposé avant l\'envoi');
+  g.envoiPrepare({ de: t0.p.coords, dest: t0.dest.coords, mission: t0.mission, ships: t0.ships, charge: t0.charge }, SOIR);
+  return t0;
+};
+
+t('ISS-161 : un transport déjà en vol vers la cible est retiré de son besoin', () => {
+  const g = appEnvoi(s => { s.moves = [{ mission: 3, ret: false, arrival: SOIR / 1000 + 1800, origin: '1:142:8', dest: s.planets[1].coords, cargo: [0, 1e5, 0], ships: { lc: 4 } }]; });
+  assert.equal(g.transfertVersBesoin(g.S.planets[0], 1, ATTENTE_COLONIE(1e5)), null, 'le besoin est déjà en route');
+});
+
+t('ISS-161 : Préparer puis les vaisseaux partis du quai : le transfert compte comme un vol, la carte se recalcule', () => {
+  const g = appEnvoi();
+  const t0 = prepareVersColonie(g);
+  const quai = Object.assign({}, g.S.planets[0].ships);
+  // La page ouverte par Préparer : quai intact, rien n'est parti.
+  releveMere(g, quai, 5000);
+  assert.ok(g.envoiEnAttente('1:142:8', t0.dest.coords), 'préparé, pas encore parti');
+  assert.ok(!g.mouvements().some(v => v.m.suppose), 'pas de vol tant que le quai est intact');
+  // Envoyer : la page relue montre le quai diminué.
+  const apres = Object.assign({}, quai, { lc: quai.lc - t0.ships.lc });
+  releveMere(g, apres, 60000);
+  const v = g.mouvements().find(x => x.m.suppose);
+  assert.ok(v, 'le vol supposé est là');
+  assert.equal(v.cible.coords, t0.dest.coords);
+  assert.equal(v.cargaison[1], t0.charge[1]);
+  assert.ok(g.livraisons(g.S.planets[1]).some(l => l.cargo[1] === t0.charge[1]), 'il livre la colonie');
+  assert.equal(g.transfertVersBesoin(g.S.planets[0], 1, ATTENTE_COLONIE(1e5)), null, 'le même transfert n\'est plus reproposé');
+});
+
+t('ISS-161 : la carte dit l\'envoi préparé, puis le vol en route', () => {
+  const g = appEnvoi();
+  const t0 = prepareVersColonie(g);
+  const plan = () => { const p = ATTENTE_COLONIE(2e5); p.constats = g.constats(); return p; };
+  assert.match(lu(g.surplusHtml(plan()).html), /Préparé à \d\d:\d\d<\/span> Il reste à cliquer Envoyer dans le jeu/);
+  const quai = Object.assign({}, g.S.planets[0].ships);
+  releveMere(g, Object.assign({}, quai, { lc: quai.lc - t0.ships.lc }), 60000);
+  const h = lu(g.surplusHtml(plan()).html);
+  assert.match(h, /En route<\/span> 100 k cristal vers Colonie, arrivée \d\d:\d\d\./, h.slice(h.indexOf('Cristal au plafond'), h.indexOf('Cristal au plafond') + 900));
+  assert.ok(!/Préparé à/.test(h), 'plus en attente');
+});
+
+t('ISS-161 : un envoi préparé jamais parti expire, et le vrai vol lu remplace le vol supposé', () => {
+  const g = appEnvoi(s => { s.envois = [{ de: '1:142:8', dest: s.planets[1].coords, mission: 3, ships: { lc: 4 }, avant: { lc: 200 }, charge: [0, 1e5, 0], at: SOIR - 3 * 3600e3, parti: 0 }]; });
+  const quai = Object.assign({}, g.S.planets[0].ships);
+  releveMere(g, quai, 5000);
+  assert.equal(g.S.envois.length, 0, 'deux heures sans départ : oublié');
+  const h = appEnvoi();
+  const t1 = prepareVersColonie(h);
+  releveMere(h, Object.assign({}, quai, { lc: quai.lc - t1.ships.lc }), 60000);
+  const sup = h.mouvements().find(x => x.m.suppose);
+  releveMere(h, Object.assign({}, quai, { lc: quai.lc - t1.ships.lc }), 120000,
+    [{ mission: 3, ret: false, arrival: sup.arrivee / 1000 + 20, origin: '1:142:8', dest: t1.dest.coords, cargo: t1.charge, ships: t1.ships }]);
+  const vols = h.mouvements().filter(x => x.cible.coords === t1.dest.coords && x.sens === 'aller');
+  assert.equal(vols.length, 1, 'un seul vol, le vrai');
+  assert.ok(!vols[0].m.suppose);
+});
+
 /* ENH-54, étape 2 : Réglages en sous-onglets, renvois cliquables. */
 const appReglages = (mode, modifier) => {
   const s = fixtureState();

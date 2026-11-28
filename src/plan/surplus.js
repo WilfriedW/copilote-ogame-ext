@@ -215,16 +215,21 @@ function transfertVersBesoin(p, k, plan){
   for(const [i, b] of besoinsDe(plan, k)){
     const q = S.planets[i];
     if(i === pi || !q || !parseC(q.coords) || refused(cardKey('transfer', p.id, q.coords))) continue;
-    let ships = soutePour(libres, Math.min(exces, b.besoin)), fl = flight(p.coords, q.coords, ships, 100);
+    /* Le besoin se lit au stock d'aujourd'hui : ce qui vole déjà vers la cible
+       — un envoi lu en vol ou vu partir — y est retiré, sinon la carte
+       reproposait le transfert que le joueur venait d'envoyer (ISS-161). */
+    const besoin = b.besoin - livreApres(q, now, k);
+    if(besoin < surplusMin()) continue;
+    let ships = soutePour(libres, Math.min(exces, besoin)), fl = flight(p.coords, q.coords, ships, 100);
     if(!fl) continue;
     const arrivee = now + fl.secs * 1000, cq = production(q).cap[k];
     const place = 0.95 * cq - projectResources(q, arrivee)[k] - livreApres(q, arrivee, k);
-    const qte = Math.floor(Math.min(exces, b.besoin, place, fl.cargo, k === 2 ? st[2] - fl.fuel : Infinity));
+    const qte = Math.floor(Math.min(exces, besoin, place, fl.cargo, k === 2 ? st[2] - fl.fuel : Infinity));
     if(qte < surplusMin()) continue;
     /* La flotte retaillée à la quantité : moins de vaisseaux, moins de deutérium. */
     ships = soutePour(libres, qte); fl = flight(p.coords, q.coords, ships, 100) || fl;
     const charge = [0, 0, 0]; charge[k] = Math.min(qte, fl.cargo);
-    cands.push({q, b, ships, fl, charge, arrivee:now + fl.secs * 1000, d:distance(cp, parseC(q.coords))});
+    cands.push({q, b:Object.assign({}, b, {besoin}), ships, fl, charge, arrivee:now + fl.secs * 1000, d:distance(cp, parseC(q.coords))});
   }
   cands.sort((a, b) => b.b.besoin - a.b.besoin || a.d - b.d);
   const c = cands[0];

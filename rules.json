@@ -46,7 +46,7 @@
       "niveau": "critique",
       "condition": "storageRatio",
       "effet": "pousser",
-      "parametres": { "seuil": 0.98, "avertir": 0.9, "recurrence": 3, "fenetreJours": 7, "vise": 0.9, "transfertMin": 5000 },
+      "parametres": { "seuil": 0.98, "avertir": 0.9, "recurrence": 3, "fenetreJours": 7, "vise": 0.9, "transfertMin": 5000, "envoiAttente": 2 },
       "message": "{Ressource} au plafond{sur} : {pertes} perdus",
       "raison": "{excedent}. {arret} {depense}",
       "action": "{quoi}",

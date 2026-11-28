@@ -20,6 +20,7 @@ import { IS_EXT, API } from '../core/serveur.js';
 import { DEF_MODELES, DEF_RATIO, DEF_PALIERS, DEF_DUREES, DEF_PLANCHERS } from '../defense/defense.js';
 import { stockNow } from '../economie/production.js';
 import { EXPO_PREP_MAX, EXPO_PREP_TTL } from '../flotte/expeditions.js';
+import { envoiPrepare } from '../flotte/envois.js';
 import { rescanner, lfPosePaliers } from '../formes-de-vie/formes-de-vie.js';
 import { LIFEFORMS } from '../formes-de-vie/cases.js';
 import {
@@ -390,6 +391,11 @@ export function brancheEcoutes(){
             save();
           }
         }catch(err){}
+      }
+      /* Un transfert préparé se retient : quand ses vaisseaux auront quitté
+         le quai, il comptera comme un vol, et la carte se recalculera (ISS-161). */
+      if(pr.dataset.envoi){
+        try{ envoiPrepare(JSON.parse(pr.dataset.envoi), Date.now()); save(); render(); }catch(err){}
       }
       if(IS_EXT) chrome.runtime.sendMessage({type:'go', url});
       else window.open(url, '_blank', 'noopener');

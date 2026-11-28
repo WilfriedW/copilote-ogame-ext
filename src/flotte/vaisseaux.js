@@ -107,8 +107,17 @@ export function planeteEn(coords){ return coords ? S.planets.find(p => p.coords 
  * il se pose. Le retour d'un aller est rattaché quand le jeu l'affiche.
  * @returns {Array<{id, mission, sens, hostile, camp, origine, cible, arrivee, retour, vaisseaux, cargaison, pose, m}>}
  */
+/* Un envoi préparé puis vu partir (src/flotte/envois.js), pas encore lu en
+   vol, compte comme un vol (ISS-161). Lu ici dans l'état plutôt qu'importé :
+   envois.js a besoin de `flight`, et l'import inverse ferait un cycle. Le
+   relevé retire l'envoi dès que le vrai vol est lu. */
+function envoisEnVol(){
+  return (Array.isArray(S.envois) ? S.envois : []).filter(e => e && e.parti && Number.isFinite(+e.arrivee) && Array.isArray(e.charge))
+    .map(e => ({mission:+e.mission, ret:false, arrival:e.arrivee / 1000, origin:e.de, dest:e.dest, camp:'own', hostile:false,
+      ships:Object.assign({}, e.ships), cargo:e.charge.slice(), suppose:true}));
+}
 export function mouvements(){
-  const out = (S.moves || []).filter(m => m && Number.isFinite(+m.arrival)).map(m => ({
+  const out = (S.moves || []).concat(envoisEnVol()).filter(m => m && Number.isFinite(+m.arrival)).map(m => ({
     id: m.id || null, mission: +m.mission, sens: m.ret ? 'retour' : 'aller',
     hostile: !!m.hostile, camp: m.camp || (m.hostile ? 'hostile' : 'own'),
     origine: {coords: m.origin || '', nom: m.originName || (planeteEn(m.origin)||{}).name || ''},
