@@ -11764,6 +11764,30 @@ t('surplus : rien n\'est envoyé tout seul — un transfert ne se prépare que p
   assert.ok(s && s.mission === 3);
 });
 
+/* ISS-157 : le transfert d'une ressource en trop se lisait en deux colonnes,
+   l'explication coincée à droite, parce que ses li héritaient de la grille de
+   .advice li. Il se lit maintenant comme une carte Flotte. */
+const transfertRendu = () => {
+  const g = appSurplus(VERS_COLONIE);
+  const plan = ATTENTE_COLONIE(1e5); plan.constats = g.constats();
+  const h = g.surplusHtml(plan).html, i = h.indexOf('class="sol-flotte"');
+  assert.ok(i >= 0, 'le transfert n\'a pas son bloc Flotte : ' + h.slice(0, 400));
+  return lu(h.slice(i, h.indexOf('</li>', i)));
+};
+
+t('ISS-157 : un transfert de Ressources en trop a le format des cartes Flotte', () => {
+  const h = transfertRendu();
+  assert.match(h, /^class="sol-flotte"><div class="w" title="Transférer [^"]+ vers Colonie"><b>Transférer vers un besoin<\/b> · Transport<\/div><div class="route">/,
+    'titre et mission, puis l\'itinéraire, la phrase au survol : ' + h.slice(0, 300));
+  assert.ok(h.indexOf('class="note"') > h.indexOf('class="route"'), 'l\'explication vient sous l\'itinéraire');
+  assert.match(h, /<div class="row envoi">(<button[^>]*data-prep[^>]*>Préparer<\/button>)?<div class="cp">/, 'Préparer et À recopier sur une même ligne : ' + h);
+});
+
+t('ISS-157 : les solutions de Ressources en trop ne sont plus en grille', () => {
+  const css = CSS().replace(/\s+/g, '');
+  assert.ok(css.includes('.advice.surplus-sol>li{display:block}'), 'la grille de .advice li s\'applique encore aux solutions');
+});
+
 /* ENH-54, étape 2 : Réglages en sous-onglets, renvois cliquables. */
 const appReglages = (mode, modifier) => {
   const s = fixtureState();
