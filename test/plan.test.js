@@ -420,8 +420,14 @@ module.exports = ({ t, assert, app, lu, SOIR, prioLabo, prePlasma, POSE }) => {
        fin de tableau. La destination tournait alors d'une session à l'autre.
        Trois planètes, parce qu'à deux la question ne se pose pas : il n'y a
        qu'une autre planète où aller. */
+    /* ISS-154 : le convoi de palier, lui, sert chaque priorité dans l'ordre de
+       pose (choix de Wilfried, 2026-11-28) ; la règle ne vaut plus que pour
+       les rapatriements, et tant qu'une priorité épargne : livrées plus tôt,
+       les deux sont atteintes avant la fin de l'horizon, et les rapatriements
+       retournent alors vers le hub, comme sans priorité. */
     const p = app(troisPrios).simulateDay();
-    const vols = p.sessions.flatMap((s, i) => s.acts.filter(a => a.kind === 'transfer').map(a => [i, a]));
+    const vols = p.sessions.filter(s => s.goals.some(g => g.key.startsWith('prio:')))
+      .flatMap((s, i) => s.acts.filter(a => a.kind === 'transfer' && !a.livrePrio).map(a => [i, a]));
     assert.ok(vols.length >= 2, 'des vols partent : ' + vols.length);
     assert.ok(vols.some(([i]) => i > 0), 'et pas tous à la première session');
     for (const [i, a] of vols)
