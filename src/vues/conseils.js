@@ -14,7 +14,7 @@ import { meteoFiltre, meteoVoit } from '../meteo.js';
 import { poidsCat } from '../plan/profil.js';
 import { SURPLUS_REGLES } from '../plan/surplus.js';
 import {
-  NIVEAUX, NIVEAU_SEV, SEV_NIVEAU, DOMAINES, rangNiveau, constatsVus, ignKey
+  NIVEAUX, NIVEAU_SEV, SEV_NIVEAU, DOMAINES, rangNiveau, constatsVus, ignKey, statutPill
 } from '../regles/moteur.js';
 import { actGo, goUrl, goAttr } from '../jeu/liens.js';
 import { SEV_LABEL } from './carte-action.js';
@@ -62,7 +62,7 @@ function conseilHtml(l, avecPlanete){
   const tete = [l.domaine ? DOMAINES[l.domaine] || l.domaine : '', avecPlanete && p && S.planets.length > 1 ? p.name : ''].filter(Boolean).join(' · ');
   /* Plus de lien « source » : il menait presque toujours au même article du
      wiki, et la carte dit déjà quoi faire et où. */
-  return `<li${goAttr(conseilGo(l, p))}><span class="pill ${l.sev}">${SEV_LABEL[l.sev] || ''}</span><span class="what">${tete ? `<span class="note">${esc(tete)}</span> ` : ''}${esc(l.what)}${l.statut === 'a_valider' ? ' <span class="pill info">à valider</span>' : ''}</span>`
+  return `<li${goAttr(conseilGo(l, p))}><span class="pill ${l.sev}">${SEV_LABEL[l.sev] || ''}</span><span class="what">${tete ? `<span class="note">${esc(tete)}</span> ` : ''}${esc(l.what)}${statutPill(l.statut)}</span>`
     + `<span class="why">${esc(l.why)}${l.action ? `<br>→ <b>${esc(l.action + quoi)}</b>${cout}${quand}` : quand}`
     /* « Scanner » ouvre la page à relire, d'un clic du joueur, comme toutes les
        cartes : le copilote ne navigue jamais seul. */

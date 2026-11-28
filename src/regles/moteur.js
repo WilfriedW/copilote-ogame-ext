@@ -214,6 +214,19 @@ export function ignorerHeures(){
   return v > 0 ? v : f > 0 ? f : 24;
 }
 const ignMs = () => ignorerHeures() * 3600e3;
+/* ENH-138 : ce que dit le statut d'une règle. « À valider » attend une source
+   qui confirmera ses valeurs ; « réglage du copilote » n'en attend aucune :
+   c'est un choix de jeu (Plasma 8 pour un mineur, base à 21/21…), pas une
+   règle du jeu, et le dire « à valider » promettait une vérification qui ne
+   viendra jamais. */
+export const STATUTS = {
+  a_valider:{n:'à valider', cls:'info', titre:'ses valeurs restent à recouper avec une source'},
+  heuristique:{n:'réglage du copilote', cls:'', titre:'un choix de jeu, pas une règle du jeu : règle-le à ton goût'}};
+/** La pastille d'un statut, vide pour une règle validée. */
+export function statutPill(st){
+  const x = aSoi(STATUTS, st) ? STATUTS[st] : null;
+  return x ? ` <span class="pill${x.cls ? ' ' + x.cls : ''}" title="${x.titre}">${x.n}</span>` : '';
+}
 /* ISS-137 : ce qu'un rapatriement doit valoir pour être proposé. Les
    Réglages d'abord, sinon `rapatriement` de rules.json, sinon 500 000 en
    équivalent métal et un carburant d'au plus 5 % de la cargaison. `place` est

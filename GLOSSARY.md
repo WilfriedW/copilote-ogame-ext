@@ -87,6 +87,15 @@ se lit sur la carte ; il ne la déplace pas.
 _Éviter_ : Urgent, Attention, sévérité, priorité (une priorité est ce que le
 joueur pose).
 
+**statut** (d'une règle) :
+Valide, à valider ou réglage du copilote. « À valider » attend une source qui
+confirmera ses valeurs. « Réglage du copilote » (`heuristique` dans
+`rules.json`) est un choix de jeu, pas une règle du jeu : Plasma 8 pour un
+mineur, base de forme de vie à 21/21. Aucune source ne le validera ; le joueur
+le règle à son goût.
+_Éviter_ : à valider pour un choix de jeu (la vérification ne viendrait
+jamais), non sourcé.
+
 **race** :
 L'espèce de formes de vie d'une planète : Humains, Rock'tal, Mécas ou Kaelesh.
 Posée à la main, ou lue dans le jeu ; une lecture qui se contredit n'en est

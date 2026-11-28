@@ -49,25 +49,29 @@ export function labLevel(){ const p = labPlanet(); return p ? (p.b.lab || 0) : 0
  * jamais à le remplir. Les deux questions passaient par la même fonction, donc
  * les labos des autres planètes ne servaient à rien.
  *
- * ponytail: aucune source lisible ne donne de niveau minimum pour qu'un labo
- * compte, ni le sort des lunes (le wiki fandom répond 402) ; on somme les N
- * plus hauts tels quels. À reprendre si le jeu dit autre chose.
+ * Seuls comptent les labos qui ont au moins le niveau de labo que la
+ * recherche demande (ENH-138, règle du jeu confirmée par Wilfried, page
+ * Intergalactic Research Network) : un labo 2 n'aide pas une recherche qui
+ * exige un labo 7. Le sort des lunes reste non sourcé (le wiki fandom répond
+ * 402) ; on somme les N plus hauts tels quels.
  * Lit `S.planets`, donc marche aussi sur l'empire simulé que `simulateDay`
  * met à la place : ses copies portent `b`, le seul champ touché ici.
+ * @param {number} [requis] niveau de labo que la recherche demande ; 0 compte tous les labos
  * @returns {number} niveau de labo effectif
  */
-export function labEffectif(){
+export function labEffectif(requis){
   const p = labPlanet(); if(!p) return 0;
   const mien = p.b.lab || 0;
   const n = Math.max(0, Math.trunc(+S.tech.irn) || 0);
   if(!n) return mien;
-  const autres = S.planets.filter(x => x !== p).map(x => x.b.lab || 0).sort((a,b) => b-a);
+  const min = Math.max(0, +requis || 0);
+  const autres = S.planets.filter(x => x !== p).map(x => x.b.lab || 0).filter(l => l >= min).sort((a,b) => b-a);
   return mien + autres.slice(0, n).reduce((a,b) => a+b, 0);
 }
 /** Research time in seconds. */
 export function researchTime(key, L){
   const c = levelCost(T[key], L);
-  let h = (c[0]+c[1]) / (1000 * (1+labEffectif()) * ecoSpeed() * researchDiv());
+  let h = (c[0]+c[1]) / (1000 * (1+labEffectif((T[key].req || {}).lab)) * ecoSpeed() * researchDiv());
   if(S.settings.cls==='explorer') h *= .75;
   return Math.max(1, h*3600);
 }

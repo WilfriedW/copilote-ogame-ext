@@ -226,7 +226,7 @@ coexistent donc, et il ne faut pas les confondre :
 | | Ce qu'il décide | Ce qu'il vaut |
 |---|---|---|
 | `labLevel()` | ce qui est **débloqué** | le labo du centre, seul |
-| `labEffectif()` | la **vitesse** d'une recherche | labo du centre + les N meilleurs labos des autres planètes, N = niveau du Réseau |
+| `labEffectif(requis)` | la **vitesse** d'une recherche | labo du centre + les N meilleurs labos des autres planètes qui ont au moins le labo que la recherche demande, N = niveau du Réseau |
 
 Le Réseau **n'aide jamais à remplir un prérequis** : un prérequis est une
 propriété de la planète. C'est la raison pour laquelle les deux rôles sont
@@ -237,10 +237,11 @@ L'onglet Empire affiche les deux dès qu'il y a un Réseau : « labo niveau 12 �
 réseau 22 ». Sur un centre à 12 et une colonie à 10, Plasma 1 passe de 28 min à
 16 min.
 
-Deux choses restent incertaines, faute de source lisible (le wiki fandom
-répond 402) : un éventuel **niveau minimum** pour qu'un labo compte, et le sort
-des **lunes**. Le copilote somme les N plus hauts tels quels, et le commentaire
-du code le dit. Choix assumé par ailleurs : **le plan ne conseille pas** de
+Un labo ne compte que s'il a au moins le niveau de labo que la recherche
+demande : un labo 2 n'aide pas Armes, qui exige un labo 4 (règle du jeu,
+tranchée dans ENH-138). Le sort des **lunes** reste incertain, faute de source
+lisible (le wiki fandom répond 402) : le copilote somme les N plus hauts tels
+quels, et le commentaire du code le dit. Choix assumé par ailleurs : **le plan ne conseille pas** de
 monter le Réseau — aucune feuille de route ne contient `irn`. Il le compte
 quand tu l'as, il ne te pousse pas à l'acheter.
 
@@ -825,7 +826,10 @@ les races posées à la main.
 
 Une carte repliée, une ligne par règle, groupées par domaine (§ 2.11) : la case
 qui l'allume ou l'éteint, son niveau, ses seuils, la mention « à valider »
-quand ses valeurs restent à calibrer. N'est écrit dans `settings.regles` que ce
+quand ses valeurs attendent une source, ou « réglage du copilote » quand elle
+porte un choix de jeu qu'aucune source ne validera (Plasma 8 pour un mineur,
+Hyperespace 5 pour un explorateur, base de forme de vie à 21/21, écarts
+métal-cristal, cible des robots) : à régler à son goût. N'est écrit dans `settings.regles` que ce
 qui s'écarte de `rules.json` — un fichier mis à jour change donc les seuils de
 qui ne les a pas touchés. Ces réglages **suivent sur ton autre poste**.
 

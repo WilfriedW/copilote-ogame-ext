@@ -22,7 +22,7 @@ import { hhmmDe, heureTxt, nightLen } from '../plan/nuit.js';
 import { timeMode, srvOffSec, LOCAL_TZ, formatTime } from '../core/temps.js';
 import { FOCUS } from '../plan/priorites.js';
 import { planPoseParLeStyle, classeEcart, profilLigne, profilFocusHtml } from '../plan/profil.js';
-import { REGLES_PAR_ID, NIVEAU_SEV, DOMAINES, regle, ignorerHeures, convoiSeuils } from '../regles/moteur.js';
+import { REGLES_PAR_ID, NIVEAU_SEV, DOMAINES, regle, ignorerHeures, convoiSeuils, statutPill } from '../regles/moteur.js';
 import { REGLES_ERR } from '../regles/fichier.js';
 import { secu } from '../securite/securite.js';
 import { actsVus, profilCard } from './aujourdhui.js';
@@ -56,7 +56,7 @@ function reglesCard(){
     const champs = Object.keys(r.parametres || {}).map(k => `<label class="note row gap-1">${esc(k)}<input type="number" step="any" data-rg-p="${esc(id)}:${esc(k)}" value="${esc(r.parametres[k])}" class="court"></label>`).join('');
     return `<li><label class="ligne-interrupteur"><input type="checkbox" data-rg-on="${esc(id)}" ${r.on ? 'checked' : ''} ${r.verrou ? 'disabled' : ''} class="interrupteur">`
       + `<span><span class="pill ${NIVEAU_SEV[r.niveau] || 'info'}">${esc(SEV_LABEL[NIVEAU_SEV[r.niveau]] || r.niveau)}</span> <b>${esc(r.nom || id)}</b> <span class="note mono">${esc(id)}</span>`
-      + `${r.statut === 'a_valider' ? ' <span class="pill info">à valider</span>' : ''}`
+      + statutPill(r.statut)
       + `${r.verrou ? `<br><span class="note">Toujours active : ${esc(r.pourquoi_verrou || 'la simulation en a besoin.')}</span>` : ''}</span></label>`
       + `${champs ? `<span class="row gap-2">${champs}</span>` : ''}</li>`;
   };
