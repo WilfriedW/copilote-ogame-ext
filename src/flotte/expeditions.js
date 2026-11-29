@@ -20,6 +20,7 @@ import { SHIP_COST } from './coques.js';
 import { SHIPS, parseC, shipStats, flight, fleetSlots, flotteAuSol } from './vaisseaux.js';
 import { wakeTime } from '../plan/nuit.js';
 import { regle } from '../regles/moteur.js';
+import { REGLES } from '../regles/fichier.js';
 
 const EXPO_CAPS = [[1e4,40000],[1e5,500000],[1e6,1200000],[5e6,1800000],[25e6,2400000],[50e6,3000000],[75e6,3600000],[1e8,4200000],[Infinity,5000000]];
 export const EXPO_LABELS = ['< 10 000','< 100 000','< 1 M','< 5 M','< 25 M','< 50 M','< 75 M','< 100 M','≥ 100 M'];
@@ -273,6 +274,47 @@ export function expoSys(p){ const c = parseC(p && p.coords); return c ? `${c[0]}
  *   par système : sans elles, trois emplacements libres proposaient trois
  *   fois le même système, chacun ignorant les deux autres.
  */
+/* ENH-210 : le poids de la soute dans le classement et la distance jusqu'où
+   chercher un système libre, lus dans `expeditions` de rules.json. */
+function expoReglages(){
+  const r = REGLES.expeditions && typeof REGLES.expeditions === 'object' ? REGLES.expeditions : {};
+  const lit = (v, d, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= 0 && +v <= max ? +v : d;
+  return {poidsSoute:lit(r.poidsSoute, 3, 100), voisinMax:Math.floor(lit(r.voisinMax, 5, 50))};
+}
+/**
+ * Où envoyer l'expédition d'une planète : la position 16 de son système, ou,
+ * si ce système a déjà reçu une expédition en 24 h (historique ou proposition
+ * de ce même passage), celle du système libre le plus proche de la même
+ * galaxie.
+ *
+ * ENH-210 : pénaliser la planète écartait la meilleure soute du compte pour un
+ * système trop sollicité, alors qu'il suffit de viser à côté. Le plus proche
+ * d'abord, puis le moins cher en carburant ; le suivant à coût égal.
+ * @returns {{tgt:string, sys:string, deplace:string|null}} `deplace` est le
+ *   système d'origine quand la cible a bougé.
+ */
+export function expoCible(p, now, deja, ships){
+  const c = parseC(p && p.coords); if(!c) return null;
+  const propre = `${c[0]}:${c[1]}`;
+  const ici = {tgt:`${propre}:16`, sys:propre, deplace:null};
+  if(!expoVus(propre, now, deja)) return ici;
+  const sv = API && API.server, n = (sv && sv.systems) || 499, donut = !!(sv && sv.donutSystem);
+  const {voisinMax} = expoReglages();
+  for(let k=1; k<=voisinMax; k++){
+    const libres = [];
+    for(const d of [k, -k]){
+      let s = c[1] + d;
+      if(donut) s = ((s-1)%n+n)%n+1;
+      else if(s < 1 || s > n) continue;
+      const sys = `${c[0]}:${s}`;
+      if(sys === propre || libres.some(x=>x.sys===sys) || expoVus(sys, now, deja)) continue;
+      const tgt = `${sys}:16`, fl = ships ? flight(p.coords, tgt, ships, 100) : null;
+      libres.push({tgt, sys, deplace:propre, fuel: fl ? fl.fuel : 0});
+    }
+    if(libres.length){ const b = libres.sort((a,b)=>a.fuel-b.fuel)[0]; return {tgt:b.tgt, sys:b.sys, deplace:b.deplace}; }
+  }
+  return ici;
+}
 function expoVus(sys, now, deja){
   now = now || Date.now();
   const n = (S.expoLog||[]).filter(e=>e.sys===sys && now - e.at < 86400e3).length;
@@ -661,11 +703,17 @@ export function expoDuree(volSecs, now){
  * expédition déjà partie vers ce système.
  * @returns {{score:number, pourquoi:string[]}}
  */
-export function expoScore(f, coords, now, deja){
-  const c = parseC(coords) || [0,0,16], sys = `${c[0]}:${c[1]}`;
+export function expoScore(f, coords, now, deja, cible){
+  const c = parseC(coords) || [0,0,16], sys = cible ? cible.sys : `${c[0]}:${c[1]}`;
   const vus = expoVus(sys, now, deja), pourquoi = [];
   let score = 2*(1 - Math.min(1, Math.abs(16-c[2])/15));
-  if(f.cargo >= f.fret){ score += 3; pourquoi.push('soute au fret visé'); }
+  /* ENH-210 : proportionnel. Au tout-ou-rien, aucune soute n'atteignait les
+     40 M visés au plafond de points, et une soute trente fois plus grosse ne
+     départageait plus que deux scores égaux. */
+  const part = f.fret > 0 ? Math.min(1, Math.max(0, f.cargo / f.fret)) : 0;
+  score += expoReglages().poidsSoute * part;
+  if(part >= 1) pourquoi.push('soute au fret visé');
+  if(cible && cible.deplace) pourquoi.push(`${cible.deplace} déjà visé, cible déplacée en ${cible.sys}`);
   if(f.ships.pf){ score += 1; pourquoi.push('éclaireur à bord'); }
   if(vus){ score -= vus; pourquoi.push(`${vus} expédition${vus>1?'s':''} déjà vers ${sys} en 24 h`); }
   return {score, pourquoi};
@@ -686,14 +734,15 @@ function expoCandidats(now, flottes, deja){
   now = now || Date.now();
   const sol = flottes || expoAuSol(now), out = [];
   for(const [i,p] of S.planets.entries()){
-    const tgt = expoTgt(p); if(!tgt) continue;
     const f = expoFleet(sol[i], p); if(!f) continue;
+    const cible = expoCible(p, now, deja, f.ships); if(!cible) continue;
+    const {tgt, sys} = cible;
     const fl = flight(p.coords, tgt, f.ships, 100); if(!fl) continue;
     const heures = expoDuree(fl.secs, now), fuel = Math.round(fl.fuel*2);
-    const sys = expoSys(p), pos = (parseC(p.coords)||[0,0,16])[2];
+    const pos = (parseC(p.coords)||[0,0,16])[2];
     const deut = stockNow(p)[2] >= fuel;
-    const {score, pourquoi} = expoScore(f, p.coords, now, deja);
-    out.push({p, i, f, fl, tgt, sys, fuel, heures, deut, score, pourquoi, pos,
+    const {score, pourquoi} = expoScore(f, p.coords, now, deja, cible);
+    out.push({p, i, f, fl, tgt, sys, fuel, heures, deut, score, pourquoi, pos, deplace:cible.deplace,
       retour: now + (2*fl.secs + heures*3600)*1000});
   }
   const entiers = out.filter(x=>x.f.plein && x.deut), payables = out.filter(x=>x.deut);
@@ -719,6 +768,21 @@ function expoAuSol(now){
   return out;
 }
 
+/**
+ * Pourquoi une alternative passe derrière la proposition, en quelques mots.
+ * ENH-210 : « Sinon » ne disait que les points et la soute, et le joueur ne
+ * voyait pas pourquoi la planète à la plus grosse soute restait derrière.
+ */
+export function expoDerriere(a, b){
+  const r = [];
+  if(!a.deut && b.deut) r.push('deut trop juste');
+  if(!a.f.plein && b.f.plein) r.push('plafond non atteint');
+  if(a.pourquoi.some(x=>/ déjà vers /.test(x))) r.push(`${a.sys} déjà visé`);
+  if(a.f.cargo < b.f.cargo) r.push('soute plus petite');
+  if(Math.abs(16-a.pos) > Math.abs(16-b.pos)) r.push('plus loin de la position 16');
+  if(!a.f.ships.pf && b.f.ships.pf) r.push('sans éclaireur');
+  return r.slice(0, 2).join(', ') || 'score plus bas';
+}
 /** Une recommandation par emplacement libre, chacune avec ses deux suivantes. */
 export function expoPropose(now, n){
   now = now || Date.now();
@@ -727,7 +791,7 @@ export function expoPropose(now, n){
     const cands = expoCandidats(now, flottes, deja);
     if(!cands.length) break;
     const b = cands[0];
-    out.push(Object.assign({alts: cands.slice(1,3)}, b));
+    out.push(Object.assign({alts: cands.slice(1,3).map(a=>Object.assign({derriere:expoDerriere(a, b)}, a))}, b));
     for(const [j,c] of Object.entries(b.f.ships)) flottes[b.i][j] = Math.max(0, (flottes[b.i][j]||0) - c);
     deja[b.sys] = (deja[b.sys]||0) + 1;
   }

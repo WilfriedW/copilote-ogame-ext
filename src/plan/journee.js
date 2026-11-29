@@ -46,7 +46,7 @@ import { dur, formatTime } from '../core/temps.js';
 import { hangarSiJustifie, debordeTexte, horizonPlein } from '../economie/debordements.js';
 import {
   expoFind, expoFleet, EXPO_READ_TTL, expoInFlight, expoCap,
-  astroForExpo, expoWanted, expoTgt, expoSys, expoDuree, expoScore
+  astroForExpo, expoWanted, expoDuree, expoScore, expoCible
 } from '../flotte/expeditions.js';
 import { shipStats, flight, shipList, shipCourt, mouvements, fleetSlots, parseC, flotteAuSol } from '../flotte/vaisseaux.js';
 import { lfCandidates, lfSuspendu } from '../formes-de-vie/formes-de-vie.js';
@@ -1545,14 +1545,17 @@ export function simulateDay(){
            plus dans le panneau, donc plus personne ne peut poser ce « Non ».
            Un vieux refus en stockage écartait une planète ici pendant que le
            bloc la proposait à côté, sans que rien ne le dise. */
-        const cands = P.map(p=>({p, f:expoFleet(p.ships, p), tgt:expoTgt(p)}))
+        /* ENH-210 : la même cible que le bloc, déplacée au voisin libre quand
+           le système de la planète a déjà reçu une expédition. */
+        const cands = P.map(p=>{ const f = expoFleet(p.ships, p), c = f ? expoCible(p, Tm, expoDeja, f.ships) : null;
+            return {p, f, tgt:c && c.tgt, cible:c}; })
           .filter(x=>x.f && x.tgt)
-          .map(x=>Object.assign(x, expoScore(x.f, x.p.coords, Tm, expoDeja)))
+          .map(x=>Object.assign(x, expoScore(x.f, x.p.coords, Tm, expoDeja, x.cible)))
           .sort((a,b)=>b.score-a.score || b.f.cargo-a.f.cargo);
         if(!cands.length) break;
-        const {p, f, tgt} = cands[0];
+        const {p, f, tgt, cible} = cands[0];
         const fl = flight(p.coords, tgt, f.ships, 100); if(!fl) break;
-        expoDeja[expoSys(p)] = (expoDeja[expoSys(p)]||0) + 1;
+        expoDeja[cible.sys] = (expoDeja[cible.sys]||0) + 1;
         const total = 2*fl.secs + expoDuree(fl.secs, Tm)*3600, fuel = fl.fuel*2, c=[0,0,fuel];
         const dRate = Math.max(1, production(p).d), smallFuel = p.st[2] >= fuel && fuel/dRate*3600 <= 15*60;
         if(!smallFuel && !can(p,c,reserveOf(p,Tm))){ waits.push({q:'Flotte · '+planetRef(p), what:'Expédition', eta:wait(p,c), cost:c, miss:missOf(p,c), kind:'expo', p:p.i}); break; }
