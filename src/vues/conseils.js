@@ -46,12 +46,16 @@ function planeteOuverte(){
 /* La carte mène à la planète du constat, d'un clic du joueur. Plus vers la
    page d'un chantier en attente : rien n'y était payable (ISS-166). */
 function conseilGo(l, p){
+  // un conseil de lune mène à la lune (ENH-184)
+  if(l.vars && typeof l.vars.go === 'string' && l.vars.go) return l.vars.go;
   const pi = p ? S.planets.indexOf(p) : -1;
   return pi >= 0 ? goUrl('overview', pi) : null;
 }
 function conseilHtml(l, avecPlanete){
   const p = planetById(l.pid);
-  const st = p ? stockNow(p) : null;
+  /* Un chantier de lune se paie sur la lune : le stock de la planète dirait
+     « payable » pour un chantier que la lune ne peut pas lancer. */
+  const st = l.vars && Array.isArray(l.vars.stock) ? l.vars.stock : l.vars && 'stock' in l.vars ? null : p ? stockNow(p) : null;
   const prix = l.cost;
   const cout = prix ? ` ${costHtml(prix)} <span class="note">${st && prix.every((x, j) => x <= st[j]) ? 'payable maintenant' : 'pas encore payable'}</span>` : '';
   const tete = [l.domaine ? DOMAINES[l.domaine] || l.domaine : '', avecPlanete && p && S.planets.length > 1 ? p.name : ''].filter(Boolean).join(' · ');

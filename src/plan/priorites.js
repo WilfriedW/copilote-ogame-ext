@@ -20,6 +20,7 @@ import { planetById } from '../core/planetes.js';
 import { IS_EXT } from '../core/serveur.js';
 import { labPlanet } from '../economie/centre.js';
 import { save } from '../synchro/synchro.js';
+import { LUNE_B, planeteDeLune, priosLune } from '../lunes/lunes.js';
 
 /* Une priorité est ce que le joueur pose : un bâtiment ou une recherche, avec
    le niveau qu'il vise. Elle ne se périme pas, elle s'accomplit — dès que le
@@ -90,9 +91,10 @@ export function prioClean(){
      prios() ne la rend pas — mais elle n'est pas morte pour autant : la jeter
      ici la renverrait effacée au poste qui l'a posée. */
   const attend = e => e && e.gid != null;
-  const vivantes = prios().concat(priosLf().map(x => ({kind:'lf', pid:x.pid, k:x.k, lvl:x.lvl})));
+  const vivantes = prios().concat(priosLf().map(x => ({kind:'lf', pid:x.pid, k:x.k, lvl:x.lvl})),
+    priosLune().map(x => ({kind:'lune', pid:x.pid, k:x.k, lvl:x.lvl})));
   if(vivantes.length + S.prio.filter(attend).length === S.prio.length) return;
-  /* prios() et priosLf() sont deux files : on les remet dans l'ordre de pose
+  /* prios(), priosLf() et priosLune() sont trois files : on les remet dans l'ordre de pose
      d'origine, qui seul arbitre la précédence. */
   const clef = x => x.kind + ':' + (x.kind === 't' ? '' : x.pid) + ':' + x.k;
   const vivante = new Set(vivantes.map(clef));
@@ -131,6 +133,10 @@ function prioDrain(liste){
     const id = +tech;
     const pose = (kind, pid, k) => { if(lvl === 0 || lvl > prioActuel(kind, pid, k)) prioPose(kind, pid, k, lvl); };
     if(Object.prototype.hasOwnProperty.call(OG_TECH, id)){ pose('t', null, OG_TECH[id]); continue; }
+    /* ENH-184 : une tuile posée depuis la page d'une lune vise la lune, sous
+       l'id local de sa planète. */
+    const pl = planeteDeLune(gid);
+    if(pl){ if(Object.prototype.hasOwnProperty.call(OG_LUNE, id)) pose('lune', pl.id, OG_LUNE[id]); continue; }
     const kind = Object.prototype.hasOwnProperty.call(OG_BUILD, id) ? 'b' : id >= 11000 ? 'lf' : null;
     if(!kind) continue; // 33 (Terraformeur) a un niveau dans le jeu, pas dans le moteur
     const p = S.planets.find(x => x.gid != null && String(x.gid) === gid);
@@ -181,7 +187,8 @@ export function prioCount(pid){
 }
 
 export function prioLvl(kind, pid, k){
-  const e = (kind === 'lf' ? priosLf().map(x => ({kind:'lf', pid:x.pid, k:x.k, lvl:x.lvl})) : prios()).find(x => x.kind === kind && x.k === k && (kind === 't' || x.pid === pid));
+  const e = (kind === 'lf' ? priosLf().map(x => ({kind:'lf', pid:x.pid, k:x.k, lvl:x.lvl}))
+    : kind === 'lune' ? priosLune().map(x => ({kind:'lune', pid:x.pid, k:x.k, lvl:x.lvl})) : prios()).find(x => x.kind === kind && x.k === k && (kind === 't' || x.pid === pid));
   /* `lvl` vient de `S.prio`, donc d'une sauvegarde : un nombre, ou la case vide. */
   return e && Number.isFinite(Number(e.lvl)) ? Number(e.lvl) : '';
 }
@@ -192,6 +199,7 @@ export function prioLvl(kind, pid, k){
 function prioActuel(kind, pid, k){
   return kind === 't' ? (S.tech[k] || 0)
     : kind === 'lf' ? (((planetById(pid) || {lf:{}}).lf || {})[k] || {}).lvl || 0
+    : kind === 'lune' ? ((((planetById(pid) || {}).lune || {}).b || {})[k] || 0)
     : ((planetById(pid) || {b:{}}).b[k] || 0);
 }
 export function prioPose(kind, pid, k, raw){
@@ -202,6 +210,8 @@ export function prioPose(kind, pid, k, raw){
      11085 — une tuile crédible mais fausse, que le plan servirait. Même borne que
      priosLf() : on ne range que ce que l'accesseur saura relire. */
   if(kind === 'lf'){ if(!/^\d+$/.test(String(k)) || +k < 11000) return; k = +k; }
+  // une lune ne reçoit que ses installations, et seulement si la planète en a une
+  if(kind === 'lune' && (!Object.prototype.hasOwnProperty.call(LUNE_B, k) || !(planetById(pid) || {}).lune)) return;
   const lvl = parseInt(raw), i = prioIdx(kind, pid, k);
   const actuel = prioActuel(kind, pid, k);
   if(!(lvl > actuel)){ if(i >= 0) S.prio.splice(i, 1); return; }
@@ -377,7 +387,7 @@ export function poseChamp(quoi, valeur){
     partagent la leur — une recherche se range sur le centre et y prend le tour
     —, les cases de forme de vie ont la leur, qui ne gèle pas la planète. */
 export function prioOrdre(kind, pid, k){
-  const file = (kind === 'lf' ? priosLf() : prios()).filter(x => x.pid === pid);
+  const file = (kind === 'lf' ? priosLf() : kind === 'lune' ? priosLune() : prios()).filter(x => x.pid === pid);
   if(file.length < 2) return null;
   const i = file.findIndex(x => x.k === k);
   return i < 0 ? null : {i, n: file.length};
@@ -395,10 +405,10 @@ export function prioDevant(ref){
      ce qui lève dans le gestionnaire de clic le tue sans un mot. */
   let kind, a, b;
   try{ [kind, a, b] = String(ref).split('|').map(decodeURIComponent); }catch(e){ return; }
-  const i = kind === 't' ? prioIdx('t', null, a) : kind === 'lf' ? prioIdx('lf', a, +b) : kind === 'b' ? prioIdx('b', a, b) : -1;
+  const i = kind === 't' ? prioIdx('t', null, a) : kind === 'lf' ? prioIdx('lf', a, +b) : kind === 'b' || kind === 'lune' ? prioIdx(kind, a, b) : -1;
   if(i < 0) return;
   const centre = (labPlanet() || {}).id;
-  const file = x => (x.kind === 'lf' ? 'lf' : 'plan') + ':' + (x.kind === 't' ? centre : x.pid);
+  const file = x => (x.kind === 'lf' || x.kind === 'lune' ? x.kind : 'plan') + ':' + (x.kind === 't' ? centre : x.pid);
   const mienne = file(S.prio[i]);
   const j = S.prio.findIndex(x => x && file(x) === mienne);
   if(j < 0 || j >= i) return;
@@ -430,7 +440,7 @@ export function prioRetire(ref){
     if(i >= 0) S.prio.splice(i, 1);
     return;
   }
-  const i = kind === 't' ? prioIdx('t', null, a) : kind === 'lf' ? prioIdx('lf', a, +b) : kind === 'b' ? prioIdx('b', a, b) : -1;
+  const i = kind === 't' ? prioIdx('t', null, a) : kind === 'lf' ? prioIdx('lf', a, +b) : kind === 'b' || kind === 'lune' ? prioIdx(kind, a, b) : -1;
   if(i >= 0) S.prio.splice(i, 1);
 }
 

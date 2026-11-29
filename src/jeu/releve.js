@@ -13,6 +13,7 @@ import { envoisSuivis } from '../flotte/envois.js';
 import { lfMetEnCommun, lfMerge, lfNomsRetiens } from '../formes-de-vie/formes-de-vie.js';
 import { casesSaines } from '../plan/journee.js';
 import { prioRecoit } from '../plan/priorites.js';
+import { LUNE_B, luneFond, luneNomDe, planeteDeLune } from '../lunes/lunes.js';
 import { prioIn, save } from '../synchro/synchro.js';
 /** Fond dans l'état du panneau ce que content.js a relevé sur les pages du
     jeu, et l'enregistre. Faux quand il n'y avait rien à fondre : le panneau
@@ -60,6 +61,10 @@ export function fondReleve(g){
     if(gp.energy != null){ p.eAdj = 0; p.eAdj = gp.energy - production(p).eBal; }
     if(gp.ships){ p.ships = Object.assign({}, gp.ships); p.shipsAt = gp.shipsAt || 0; }
     if(gp.stock && gp.stock.m != null && gp.stock.at !== p.stockGameAt){ p.stock = {...gp.stock}; p.stockGameAt = gp.stock.at; }
+    /* ENH-184 : la lune suit la liste du jeu, qui la redit à chaque page. Une
+       planète dont la tuile n'a plus de lien de lune n'en a plus. */
+    const lune = gp.lune ? luneFond(gp.lune, (g.moons || {})[gp.lune.id]) : null;
+    if(lune) p.lune = lune; else delete p.lune;
     kept.push(p);
   }
   if(kept.length) S.planets = kept;
@@ -71,6 +76,17 @@ export function fondReleve(g){
   for(const t of (g.timers || [])){
     const tm = {id:'g'+t.end+(t.techId||t.type)+(t.planetId||''), game:true, queue:t.type, end:t.end*1000, done:t.end*1000 <= Date.now()};
     const pi = S.planets.findIndex(p=>p.gid===t.planetId);
+    /* Un chantier de lune a sa propre file : rangé comme un chantier de la
+       planète, il aurait bloqué la planète, qui construit en même temps. */
+    const pl = pi < 0 && !OG_TECH[t.techId] ? planeteDeLune(t.planetId) : null;
+    if(pl){
+      tm.kind='x'; tm.k='lune'; tm.queue='lune'; tm.pid=pl.id;
+      const k = OG_LUNE[t.techId];
+      if(k && LUNE_B[k]) tm.lune = {k, lvl:(pl.lune.b[k] || 0) + 1};
+      tm.label = `${k && LUNE_B[k] ? `${LUNE_B[k].n} ${tm.lune.lvl}` : t.label} · ${luneNomDe(pl)}`;
+      S.timers.push(tm);
+      continue;
+    }
     if(OG_TECH[t.techId]){ tm.kind='t'; tm.k=OG_TECH[t.techId]; tm.lvl=S.tech[tm.k]+1; if(pi>=0){ tm.pid=S.planets[pi].id; if(!tm.done) S.rechPid = tm.pid; } }
     else if(OG_BUILD[t.techId] && pi>=0){ tm.kind='b'; tm.pid=S.planets[pi].id; tm.k=OG_BUILD[t.techId]; tm.lvl=S.planets[pi].b[tm.k]+1; }
     else if(t.type==='fleet'){ tm.kind='x'; tm.k = /exp/i.test(t.label) ? 'expo' : 'fleet'; tm.label = t.label; }

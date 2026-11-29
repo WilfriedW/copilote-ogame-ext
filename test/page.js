@@ -93,13 +93,14 @@ function el(tag, attrs = {}) {
  * @param {object[]} opts.msgsJeu messages de la messagerie : `{ id, titre, date, texte }`, la date en heure serveur
  * @param {object} opts.chargeFlotte les champs de ressources de la page Flotte : `{ visibles, valeurs }` ; absent, la page n'en a pas
  * @param {object} opts.dureeExpo le menu « Temps d'expédition » de la page Flotte : `{ visible, valeur, options }` ; absent, la page n'en a pas
+ * @param {object[]} opts.planetes tuiles de la liste des planètes : `{ id, nom, coords, tip, lune: { href, tip } }`
  * @returns {object} { html, eta, dataset }
  */
 function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], details = true,
   search = '?page=ingame&component=research', tiles = [], vieuxStyle = null, intruse = false,
   casesIntruses = false, planetList = true, menuMuet = false, champsFlotte = false,
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
-  prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null }) {
+  prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, planetes = [] }) {
   const html = el('html');
   const head = el('head');
   const body = el('body');
@@ -359,10 +360,23 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
     '#slots, .fleetStatus': () => null,
     '#eventContent': () => null,
     '#attack_alert': () => null,
-    '#planetList .smallplanet': () => [],
+    '#planetList .smallplanet': () => tuilesPlanetes,
     // le lien du jeu vers le paramétrage de la production, quand la page en porte un
     'a[href*="esourcesettings" i]': () => (prodHref ? Object.assign(el('a'), { href: prodHref }) : null)
   };
+  /* Une tuile de la liste des planètes, telle que le jeu l'écrit : son lien et
+     son infobulle, son nom, ses coordonnées, et le lien de sa lune quand elle
+     en a une (`a.moonlink`, son infobulle dans `data-tooltip-title`). */
+  const tuilesPlanetes = planetes.map(pl => {
+    const sp = el('div', { id: 'planet-' + pl.id, className: 'smallplanet' });
+    const lien = el('a', { className: 'planetlink', dataset: { tooltipTitle: pl.tip || '' } });
+    const nom = el('span', { className: 'planet-name', textContent: pl.nom || '' });
+    const koords = el('span', { className: 'planet-koords', textContent: '[' + (pl.coords || '') + ']' });
+    const lune = pl.lune ? el('a', { className: 'moonlink', dataset: { tooltipTitle: pl.lune.tip || '' } }) : null;
+    if (lune) lune.getAttribute = n => (n === 'href' ? pl.lune.href : null);
+    sp.querySelector = q => ({ '.planetlink': lien, '.planet-name': nom, '.planet-koords': koords, 'a.moonlink': lune })[q] || null;
+    return sp;
+  });
   const pick = (sel, all) => {
     if (!(sel in routes)) {
       const une = sel.match(/^li\.technology\[data-technology="(\d+)"\]$/);

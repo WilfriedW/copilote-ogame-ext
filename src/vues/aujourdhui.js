@@ -26,6 +26,7 @@ import { EXPO_LABELS, top1Tier, expoPts, expoRes, expoPropose, expoEtat } from '
 import { shipList, shipCourt, mcd, mouvements, aQuai } from '../flotte/vaisseaux.js';
 import { envoiEnAttente } from '../flotte/envois.js';
 import { LF_NAMES } from '../formes-de-vie/cases.js';
+import { LUNE_B, luneNomDe, priosLune } from '../lunes/lunes.js';
 import { routeHtml } from './itineraire.js';
 import { fleetUrl, missionGo, coordLink, goAttr, actGo, goUrl } from '../jeu/liens.js';
 import { meteoVoit } from '../meteo.js';
@@ -94,8 +95,8 @@ const prioRangHtml = (kind, pid, k) => { const r = prioOrdre(kind, pid, k); retu
    où aller coûte trois lignes ; un joueur qui ne trouve pas le champ ne pose
    jamais rien, et tout le reste de ce travail ne sert à personne. */
 function prioHtml(plan){
-  const l = prios(), lf = priosLf(), at = prioDemandes(), loin = prioAttend();
-  if(!l.length && !lf.length && !at.length && !loin.length) return carteHtml('prios', 'Tes priorités', `<p class="note">Aucune pour l'instant. Dans le jeu, fais un <b>clic droit</b> sur la case d'un bâtiment, d'une recherche ou d'une forme de vie : elle devient une priorité, et le plan la sert. Ici, dans l'onglet <b>Recherche / Cibles</b>, écris le niveau que tu vises dans le petit champ <b>→</b>, à droite du niveau actuel. Le plan épargnera pour l'atteindre, et le dira sur ses cartes.</p>`, {ouvert:true, pliable:true});
+  const l = prios(), lf = priosLf(), lu = priosLune(), at = prioDemandes(), loin = prioAttend();
+  if(!l.length && !lf.length && !lu.length && !at.length && !loin.length) return carteHtml('prios', 'Tes priorités', `<p class="note">Aucune pour l'instant. Dans le jeu, fais un <b>clic droit</b> sur la case d'un bâtiment, d'une recherche ou d'une forme de vie : elle devient une priorité, et le plan la sert. Ici, dans l'onglet <b>Recherche / Cibles</b>, écris le niveau que tu vises dans le petit champ <b>→</b>, à droite du niveau actuel. Le plan épargnera pour l'atteindre, et le dira sur ses cartes.</p>`, {ouvert:true, pliable:true});
   const nuit = !!S.day.night;
   const dits = new Map((((plan || simulateDay()).sessions[0] || {}).prio || []).map(e => [e.id, e]));
   /* « Passer devant » n'apparaît que sur une ligne qui attend : sur la
@@ -112,10 +113,13 @@ function prioHtml(plan){
     const p = planetById(x.pid), v = (p.lf || {})[x.k] || {};
     const nom = v.nom || v.name || LF_NAMES[x.k] || `Forme de vie ${x.k}`;
     return li(esc(p.name), `${esc(nom)} ${x.lvl}${prioSuite('lf', x.pid, x.k, x.lvl)}${prioRangHtml('lf', x.pid, x.k)}`, prioLfEtat(p, x, nuit), prioRef('lf', x.pid, x.k), attendSonTour('lf', x.pid, x.k));
+  }), lu.map(x => {
+    const p = planetById(x.pid);
+    return li(esc(p.name), `${esc(LUNE_B[x.k].court)} ${x.lvl} <span class="note">sur ${esc(luneNomDe(p))}</span>${prioSuite('lune', x.pid, x.k, x.lvl)}${prioRangHtml('lune', x.pid, x.k)}`, '', prioRef('lune', x.pid, x.k), attendSonTour('lune', x.pid, x.k));
   }), at.map(d => {
     /* nom est du texte lu dans le DOM du jeu : il passe par esc, comme tout ce qui vient de là. */
     const quoi = d.lvl === 0 ? 'Retrait demandé' : `Niveau ${d.lvl} demandé`;
-    return li('En attente', esc(d.nom || `Case ${d.tech}`), `${quoi}, mais aucune de tes planètes relevées ne porte cette case. Si c'est une colonie jamais parcourue, ouvre-la dans le jeu : la demande sera placée alors. Si c'est une lune, le panneau n'en gère pas : la demande n'aboutira pas. Sinon elle s'efface dans ${dur((d.at + PRIO_ATTENTE - Date.now())/1000)}.`, prioRef('ask', d.gid, d.tech));
+    return li('En attente', esc(d.nom || `Case ${d.tech}`), `${quoi}, mais aucune de tes planètes relevées ne porte cette case. Si c'est une colonie jamais parcourue, ouvre-la dans le jeu : la demande sera placée alors. Si c'est une lune, elle sera placée dès que le copilote aura vu son lien dans la liste des planètes du jeu. Sinon elle s'efface dans ${dur((d.at + PRIO_ATTENTE - Date.now())/1000)}.`, prioRef('ask', d.gid, d.tech));
   }), loin.map(e => {
     const nom = e.kind === 'b' ? (B_SHORT[e.k] || e.k) : e.kind === 'lf' ? (LF_NAMES[e.k] || `Forme de vie ${e.k}`) : ((T[e.k] || {}).n || e.k);
     return li('Autre poste', `${esc(String(nom))} ${e.lvl}`, `Posée sur ton autre ordinateur, sur une planète que celui-ci n'a pas encore relevée. Ouvre-la dans le jeu : elle rejoindra la liste et le plan la servira.`, prioRef('gid', e.gid, e.k));

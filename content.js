@@ -53,6 +53,19 @@
     return 'building';
   }
 
+  /* La lune d'une planète vit dans la même tuile de la liste : son lien porte
+     son identifiant de jeu, son infobulle son nom et ses cases. Lue sur toutes
+     les pages, elle dit qu'une lune existe sans qu'on l'ait ouverte (ENH-184). */
+  const SEL_LUNE = 'a.moonlink';
+  function luneDeTuile(sp) {
+    const a = sp.querySelector(SEL_LUNE);
+    if (!a) return null;
+    const id = luneLien(a.getAttribute('href') || a.href);
+    if (!id) return null;
+    const tip = clean(a.dataset.tooltipTitle || a.getAttribute('title') || '');
+    return { id, name: luneNom(tip), cases: casesTuile(tip) };
+  }
+
   /**
    * Reads what the current OGame page already displays. Never clicks, never requests.
    * @returns {object|null} snapshot, or null outside the game
@@ -85,7 +98,8 @@
         name: clean(sp.querySelector('.planet-name')?.textContent),
         coords: clean(sp.querySelector('.planet-koords')?.textContent).replace(/[\[\]]/g, ''),
         tmax: temps.length ? Math.max(...temps) : null,
-        cases: c
+        cases: c,
+        lune: luneDeTuile(sp)
       };
     }).filter(p => p.id);
 
