@@ -77,7 +77,8 @@ h1{font-family:var(--f-display);font-weight:700;font-size:clamp(14px,3.5vw,22px)
 h1 span{color:var(--accent)}
 h2{font-family:var(--f-display);font-weight:600;font-size:var(--fs-lg);letter-spacing:.08em;text-transform:uppercase;margin:0;color:var(--muted)}
 h3{font-family:var(--f-display);font-weight:600;font-size:var(--fs-lg);margin:0;text-wrap:balance}
-nav.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;gap:var(--sp-2);padding-block:var(--sp-3);overflow-x:auto;scrollbar-width:none}
+/* ISS-171 : à la ligne plutôt qu'en défilement masqué, où les onglets de droite disparaissaient sur un panneau étroit. */
+nav.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;gap:var(--sp-2);padding-block:var(--sp-3)}
 nav.tabs button{flex:0 0 auto;font-family:var(--f-display);font-weight:600;font-size:var(--fs-md);letter-spacing:.06em;text-transform:uppercase;padding:var(--sp-2) var(--sp-3);border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted);cursor:pointer}
 nav.tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 /* L'engrenage : l'onglet des réglages sorti de la barre, en haut à droite.
@@ -229,7 +230,8 @@ table.tech td:first-child,table.tech th:first-child{white-space:normal;max-width
 .big-alert .box .btn.ghost{background:transparent;color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent-ink)}
 @media (prefers-reduced-motion: no-preference){.big-alert .box{animation:pulse 1.2s ease-in-out infinite alternate}}
 @keyframes pulse{from{filter:brightness(1)}to{filter:brightness(1.15)}}
-.seg{display:flex;gap:var(--sp-1);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:var(--sp-1);overflow-x:auto;scrollbar-width:none}
+/* ISS-171 : même retour à la ligne ; l'arrondi des cartes, car une pilule sur deux lignes tourne à l'ovale. */
+.seg{display:flex;flex-wrap:wrap;gap:var(--sp-1);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:var(--sp-1)}
 .seg button{flex:1 0 auto;font:600 var(--fs-md) var(--f-body);padding:var(--sp-2) var(--sp-3);border-radius:999px;border:none;background:transparent;color:var(--muted);cursor:pointer}
 .seg button[aria-selected="true"]{background:var(--surface-2);color:var(--fg)}
 /* Un seul volet (ENH-54). Avant, trois sortes : la carte avec « + / – », le

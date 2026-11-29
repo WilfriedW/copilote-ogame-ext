@@ -226,7 +226,7 @@ function enOnglets(vue){ return VUES_ONGLETS.has(vue) || (cardMode === 'tabs' &&
 const CPT_TITRE = {crit:'dont au moins un urgent', imp:'dont au moins un important', info:'des conseils'};
 /**
  * La barre d'onglets du panneau, la même partout (Outils, cartes en onglets) :
- * `.seg`, qui défile en largeur quand les onglets ne tiennent pas.
+ * `.seg`, qui passe à la ligne quand les onglets ne tiennent pas (ISS-171).
  * @param {Array<[string, string, {count:number, maxLevel:string}?]>} items clé, libellé, compteur
  * @param {string} attr l'attribut qui porte la clé (data-tool, data-carte-tab)
  * @param {string} sel la clé sélectionnée
