@@ -160,6 +160,38 @@ export function planHints(acts){
   }
   return out;
 }
+/* Les cases qui se comptent, rangées par clé du moteur. OG_SHIPS ignore la
+   foreuse et le satellite, que le moteur ne range pas parmi les coques : on
+   les ajoute ici plutôt que de changer une table que d'autres lisent. */
+const CASE_ID = {...SHIP_ID, ...Object.fromEntries(Object.entries(OG_DEF).map(([id,k])=>[k,id])), crawl:'217', sat:'212'};
+/**
+ * ENH-214 : ce que les cartes de chantier demandent de construire, rangé comme
+ * `planHints` mais avec une quantité et non un niveau : { [planète du jeu]:
+ * { [case]: nombre à commander } }. Un canal à part, parce qu'un nombre à
+ * commander n'est pas un niveau visé : les mêler ferait lire « +2 lanceurs »
+ * comme « monter au niveau 2 ».
+ * Deux cartes sur la même case dans une session : la case dit la première,
+ * celle que le joueur a sous les yeux dans Maintenant.
+ * @param {object[]} acts actions de la session en cours
+ * @returns {object} { [planetId]: { [technologyId]: quantité } }
+ */
+export function chantierHints(acts){
+  const out = {};
+  const put = (p, k, n)=>{
+    const gid = p && p.gid, id = CASE_ID[k];
+    if(!/^\d+$/.test(String(gid || '')) || !id || !(n > 0)) return;
+    const l = out[gid] = out[gid] || {};
+    if(!(id in l)) l[id] = n;
+  };
+  for(const a of acts || []){
+    const p = S.planets[a.p];
+    if(a.kind === 'def' || a.kind === 'shipbuild') for(const [k,n] of Object.entries(a.ships || {})) put(p, k, n);
+    else if(a.kind === 'sats') put(p, 'sat', a.n);
+    // la seule coque que porte une carte `ship` : le vaisseau de colonisation
+    else if(a.kind === 'ship') put(p, 'col', 1);
+  }
+  return out;
+}
 /**
  * Ce que le joueur a posé, rangé comme `planHints` : { [planète du jeu]: { [tuile]: niveau visé } }.
  * Ce canal existe à côté de `hints` et ne s'y réduit pas : `hints` vient des
