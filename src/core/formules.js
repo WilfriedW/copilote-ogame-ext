@@ -26,7 +26,7 @@ export const B = {
      les viser au clic droit, et que le plan sache ce que coûte le pas. */
   depot:   {n:'Dépôt de ravitaillement', c:[20000,40000,0], f:2},
   silo:    {n:'Silo de missiles', c:[20000,20000,1000], f:2, req:{b:{shipyard:1}}},
-  terra:   {n:'Terraformeur', c:[0,50000,100000], f:2, req:{b:{nanite:1}, t:{energy:12}}},
+  terra:   {n:'Terraformeur', c:[0,50000,100000], e:1000, f:2, req:{b:{nanite:1}, t:{energy:12}}},
   /* Seul bâtiment à quintupler d'un niveau à l'autre. Ses conditions ne sont
      pas relevées : mieux vaut ne rien annoncer qu'annoncer un chantier faux. */
   dock:    {n:'Dock spatial', c:[200,0,50], f:5},
@@ -52,6 +52,14 @@ export const T = {
   armour:    {n:'Protection des vaisseaux', c:[1000,0,0], f:2, req:{lab:2}},
 };
 
+/* ISS-209 : le Terraformeur demande aussi une énergie que le bilan de la
+   planète doit couvrir pour que le jeu accepte de lancer. Ce n'est pas un
+   prix payé sur le stock : il ne va donc pas dans `levelCost`, que tout le
+   code lit comme trois ressources. */
+/** Énergie que le bilan doit couvrir pour lancer ce niveau, 0 s'il n'en faut pas. */
+export function energieRequise(def, L){
+  return def && def.e ? Math.floor(def.e * Math.pow(def.f, L-1)) : 0;
+}
 /** Cost of one level of a building or research. */
 export function levelCost(def, L){
   const k = Math.pow(def.f, L-1);

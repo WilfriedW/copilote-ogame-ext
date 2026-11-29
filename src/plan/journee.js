@@ -39,7 +39,7 @@ import { S, sample } from '../core/etat.js';
 import { fmt, num, planetRef, majus } from '../core/format.js';
 import {
   B, B_SHORT, T, levelCost, rangeCost, storageLevelFor, storageCap, SAT_COST,
-  satEnergy
+  satEnergy, energieRequise
 } from '../core/formules.js';
 import { ecoSpeed, hyperCargoPct, buildTime } from '../core/serveur.js';
 import { dur, formatTime } from '../core/temps.js';
@@ -794,7 +794,10 @@ function pickBuildings(p, ctx){
     else if(u.extraSolar) add('solar', regleTexte('RES_ENERGY_NEXT_MINE', 'raison', 'Énergie pour {mine}', {mine:`${B_SHORT[u.key]} ${u.lvl}`}));
     else add(u.key, `Meilleur rendement : amorti en ${dur(u.payback*3600)}${mineWhy(p, u.key)}`);
   }
-  return out;
+  /* ISS-209 : un niveau dont l'énergie dépasse le bilan, le jeu refuse de le
+     lancer, priorité du joueur comprise. L'annoncer enverrait le joueur
+     devant un bouton rouge. */
+  return out.filter(o => { const e = energieRequise(B[o.k], o.lvl); return !e || e <= pr.eBal; });
 }
 /** Simulates the day: production, queues, and what to launch at each connection. */
 export function simulateDay(){
