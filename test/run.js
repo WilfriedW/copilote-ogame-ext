@@ -6839,6 +6839,18 @@ t('les deux volets annoncent qu\'ils portent le niveau visé', () => {
 
 const CSS = () => require('fs').readFileSync(require('path').join(__dirname, '..', 'panel.css'), 'utf8');
 
+t('ISS-171 : les onglets passent à la ligne au lieu de se cacher à droite', () => {
+  /* Les deux barres défilaient en largeur, barre de défilement masquée : sur
+     un panneau étroit, les derniers onglets sortaient du cadre sans que rien
+     ne dise qu'ils existaient. */
+  const css = CSS();
+  assert.match(css, /nav\.tabs\{[^}]*flex-wrap:wrap/, 'la barre principale passe à la ligne');
+  assert.match(css, /\.seg\{[^}]*flex-wrap:wrap/, 'les sous-onglets aussi');
+  /* Une pilule à 999px sur deux lignes devient un ovale : la barre prend
+     l'arrondi des cartes. */
+  assert.doesNotMatch(css, /\.seg\{[^}]*border-radius:999px/);
+});
+
 t('la case du centre tient sur une ligne, hors du gabarit des champs', () => {
   /* label.f empile un titre au-dessus d'un champ : la case y partait seule sur
      sa ligne, étirée par input{width:100%}, et son libellé tombait dessous. */
