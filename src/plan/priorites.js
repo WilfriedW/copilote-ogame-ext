@@ -131,7 +131,13 @@ function prioDrain(liste){
     // « __proto__ » & co ne sont pas des suites de chiffres : jamais une clé
     if(!/^\d+$/.test(gid) || !/^\d+$/.test(tech) || !Number.isInteger(lvl) || lvl < 0) continue;
     const id = +tech;
-    const pose = (kind, pid, k) => { if(lvl === 0 || lvl > prioActuel(kind, pid, k)) prioPose(kind, pid, k, lvl); };
+    /* ENH-207 : une demande `monte` vient du bouton Livrer, pas d'un niveau
+       tapé par le joueur. Elle pose le chantier que la livraison paie, mais ne
+       baisse jamais une cible déjà plus haute : le joueur n'a rien corrigé. */
+    const pose = (kind, pid, k) => {
+      if(d.monte === true){ const i = prioIdx(kind, pid, k); if(i >= 0 && S.prio[i].lvl >= lvl) return; }
+      if(lvl === 0 || lvl > prioActuel(kind, pid, k)) prioPose(kind, pid, k, lvl);
+    };
     if(Object.prototype.hasOwnProperty.call(OG_TECH, id)){ pose('t', null, OG_TECH[id]); continue; }
     /* ENH-184 : une tuile posée depuis la page d'une lune vise la lune, sous
        l'id local de sa planète. */

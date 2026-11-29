@@ -1970,6 +1970,12 @@ width:auto !important;max-width:none !important;background-image:none !important
     // l'aller à vide ne porte rien : la charge part au voyage suivant
     const v = (b.charge || []).map(x => Math.max(0, Math.floor(+x || 0)));
     if (!b.base && v.some(x => x > 0)) q.push('cpcharge=' + [0, 1, 2].map(j => v[j] || 0).join('-'));
+    /* ENH-207 : le chantier que cette charge paie voyage avec elle. La page
+       Flotte le demandera en priorité : c'est elle qui sait que le joueur a
+       suivi le bouton, et le stockage n'a pas le temps de répondre ici avant
+       que la page se décharge. */
+    const chantier = b.prio;
+    if (chantier && !b.base && v.some(x => x > 0)) q.push('cpprio=' + [chantier.gid, chantier.tech, chantier.lvl].join('-'));
     return location.pathname + '?' + q.join('&');
   }
 
@@ -2029,6 +2035,55 @@ width:auto !important;max-width:none !important;background-image:none !important
     dureeEtat = 'posee';
   }
 
+  /* ENH-207 — la page Flotte ouverte par le bouton Livrer demande au panneau
+     le chantier que cette livraison paie. Sans cela, la livraison arrivait et
+     plus rien ne rappelait de lancer le chantier, ni ne gardait ses
+     ressources : une priorité fait les deux, et sort d'elle-même une fois le
+     niveau atteint. La demande est marquée `monte` : le panneau ne s'en sert
+     jamais pour baisser une cible plus haute. Une fois par page, et seulement
+     dans le stockage de l'extension : rien n'est écrit dans le jeu. */
+  let prioLivEtat = '-';
+  function demandePrioLivree() {
+    if (prioLivEtat !== '-') return;
+    if (pageCourante() !== 'fleetdispatch') return;
+    const brut = new URLSearchParams(location.search).get('cpprio');
+    if (brut == null) return;
+    const m = String(brut).match(/^(\d+)-(\d+)-(\d+)$/);
+    if (!m || +m[3] < 1) { prioLivEtat = 'illisible'; return; }
+    prioLivEtat = 'demandee';
+    const e = { gid: m[1], tech: +m[2], lvl: +m[3], at: Date.now(), monte: true };
+    chrome.storage.local.get('prioAsk', v => {
+      try {
+        const l = Array.isArray(v && v.prioAsk) ? v.prioAsk : [];
+        const d = demandeDe(l, e.gid, e.tech);
+        // une demande plus haute attend encore le panneau : c'est elle qui compte
+        if (d && d.lvl >= e.lvl) { prioLivEtat = 'deja plus haute'; return; }
+        chrome.storage.local.set({ prioAsk: l.filter(x => x !== d).concat([e]) }, () => {
+          if (chrome.runtime.lastError) prioLivEtat = 'non enregistrée';
+        });
+      } catch (err) { prioLivEtat = 'erreur'; }
+    });
+  }
+
+  /* Le chantier que paierait une livraison vers cette page : la planète, la
+     tuile du détail ouvert et le niveau suivant — celui d'après le chantier en
+     cours, s'il y en a un. Rien pour une case qui se compte (vaisseau,
+     défense), ni quand le joueur vise déjà au moins aussi haut.
+     @returns {{gid:string, tech:string, lvl:number}|null} */
+  function chantierLivre(det) {
+    const gid = String(meta('planet-id') || ''), tech = String((det && det.dataset.technologyId) || '');
+    if (!/^\d+$/.test(gid) || !/^\d+$/.test(tech)) return null;
+    const li = document.querySelector('li.technology[data-technology="' + tech + '"]');
+    if (!li) return null;
+    const t = lireTuile(li, {});
+    if (t.compte || t.niv == null) return null;
+    const vise = t.actif && /^\d+$/.test(t.vise) ? +t.vise : 0;
+    const lvl = Math.max(t.niv, vise) + 1;
+    const connue = prioVisee(gid, tech, asks);
+    if (connue != null && connue >= lvl) return null;
+    return { gid, tech, lvl };
+  }
+
   /* Pourquoi la ligne de livraison se tait, en un mot, pour le témoin d'état.
      Un silence sans raison affichée se diagnostique en devinant, et deviner
      a déjà coûté deux allers-retours. */
@@ -2042,7 +2097,7 @@ width:auto !important;max-width:none !important;background-image:none !important
      lente que la production, elle se dit : c'est au joueur de trancher, lui
      seul sait ce que sa flotte a d'autre à faire.
      @returns {object} { txt, href, mission } — txt vide si personne ne peut livrer */
-  function delivery(miss, worst) {
+  function delivery(miss, worst, chantier) {
     const d = donors[meta('planet-id')];
     const sum = miss.reduce((a, b) => a + b, 0);
     livNote = sum <= 0 ? 'rien ne manque' : !cargo ? 'charge ancienne' : !d ? 'aucune donneuse' : 'stock';
@@ -2088,7 +2143,7 @@ width:auto !important;max-width:none !important;background-image:none !important
       titre: `${charge} depuis ${best.n} : ${flotte}, ${hms(best.sec)} de vol${vide}`,
       bouton: best.mission === 4 ? '→ Envoyer ' + flotte + ' à ' + best.n + ', à vide'
         : '→ Livrer ' + chargeCourte + ' · ' + flotte,
-      href: fleetHref({ ...best, charge: miss }),
+      href: fleetHref({ ...best, charge: miss, prio: chantier }),
       mission: best.mission
     };
   }
@@ -2116,7 +2171,7 @@ width:auto !important;max-width:none !important;background-image:none !important
     const eta = !r || worst <= 0 ? ''
       : isFinite(worst) ? 'Payable dans ' + hms(worst)
       : 'Hors de portée au rythme actuel de cette planète';
-    const liv = delivery(miss, worst);
+    const liv = delivery(miss, worst, chantierLivre(det));
     if (!eta && !liv.txt) { if (vieux) vieux.remove(); return; }
     // Au-dessus de la boîte de coût, pas dedans : cette boîte a sa hauteur et
     // rognait la ligne sans rien laisser voir. Ici elle tombe dans le vide au
@@ -2604,6 +2659,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
     paintEta();
     try { poseCharge(); } catch (e) { chargeEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     try { poseDureeExpo(); } catch (e) { dureeEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
+    try { demandePrioLivree(); } catch (e) { prioLivEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     /* Le témoin se lit après : une anomalie de la page ne doit pas emporter le
        seul moyen de savoir ce qui s'est passé. */
     try { peintBande(); bandeErr = ''; } catch (e) { bandeErr = String((e && e.message) || e).slice(0, 60); }
@@ -2623,6 +2679,8 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       // la charge d'un transport : `attend` tant que ses champs sont masqués
       'charge=' + chargeEtat,
       'expo=' + dureeEtat,
+      // ENH-207 : la priorité demandée par une page Flotte ouverte par Livrer
+      'prio-livree=' + prioLivEtat,
       /* Une barre absente a trois causes : la tournée n'est pas publiée (le
          panneau n'a pas été ouvert sur Aujourd'hui depuis la mise à jour),
          aucune tuile n'est ouverte, ou moins de deux planètes connaissent son
@@ -2925,6 +2983,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       if (!vivant || (chargeEtat !== 'attend' && dureeEtat !== 'attend')) { clearInterval(veille); return; }
       try { poseCharge(); } catch (e) { chargeEtat = 'erreur'; }
       try { poseDureeExpo(); } catch (e) { dureeEtat = 'erreur'; }
+      try { demandePrioLivree(); } catch (e) { prioLivEtat = 'erreur'; }
     }, 400);
   }
 })();

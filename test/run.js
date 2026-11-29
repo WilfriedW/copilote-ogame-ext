@@ -1112,6 +1112,60 @@ t('sans charge dans le lien, ou hors de la page Flotte, aucun champ n\'est touch
   assert.deepEqual(Object.values(tordu.charge()).map(c => c.valeur), ['', '', ''], 'une charge illisible ne s\'écrit pas');
 });
 
+/* ---------- ENH-207 : livrer, c'est aussi viser le chantier ---------- */
+
+const PRET = { ...DONNEUR, donors: { '33657643': [{ ...DONNEUR.donors['33657643'][0], cp: '33601', vers: '1:142:8', mission: 3 }] } };
+const MONTANTS = ASTRO.costs.map(c => [c.cls, c.value]);
+/* La page d'un bâtiment dont le détail est ouvert : la tuile 14 (usine de robots). */
+const livrePage = (o = {}) => {
+  const r = runPage({ ...ASTRO, skin: PRET, search: '?page=ingame&component=facilities', tiles: [14], niveaux: { 14: 10 }, ...o });
+  r.detailArrive(o.tech || 14, MONTANTS);
+  return r.read();
+};
+
+t('le bouton Livrer emporte le chantier et le niveau que la livraison paie', () => {
+  const r = livrePage();
+  assert.ok(/[?&]cpprio=33657643-14-11(&|$)/.test(r.etaLink), r.etaLink);
+});
+
+t('une tuile déjà en chantier fait viser le niveau d\'après', () => {
+  const r = livrePage({ enChantier: { tech: 14, fin: 1700000000 + 5400, vise: 11 } });
+  assert.ok(/[?&]cpprio=33657643-14-12(&|$)/.test(r.etaLink), r.etaLink);
+});
+
+t('ni une case qui se compte, ni un aller à vide, ni une priorité plus haute ne portent le chantier', () => {
+  const compte = livrePage({ tiles: [212], niveaux: { 212: { nombre: 7 } }, tech: 212 });
+  assert.ok(compte.etaLink && !/cpprio=/.test(compte.etaLink), compte.etaLink);
+  const vide = { ...PRET, donors: { '33657643': [{ ...PRET.donors['33657643'][0], out: [1200, 1500], base: 'Planète mère', vers: '1:142:6', mission: 4 }] } };
+  const aVide = livrePage({ skin: vide });
+  assert.ok(aVide.etaLink && !/cpprio=/.test(aVide.etaLink), aVide.etaLink);
+  const haute = livrePage({ skin: { ...PRET, prio: { '33657643': { 14: 15 } } } });
+  assert.ok(haute.etaLink && !/cpprio=/.test(haute.etaLink), 'viser 11 baisserait la cible 15 : ' + haute.etaLink);
+});
+
+const FLOTTE_PRIO = FLOTTE_CHARGEE + '&cpprio=33657643-14-11';
+
+t('la page Flotte ouverte par Livrer demande la priorité, une fois', () => {
+  const r = runPage({ search: FLOTTE_PRIO, chargeFlotte: { visibles: true } });
+  r.secousse();
+  const l = r.ecrit().prioAsk;
+  assert.equal(l.length, 1, JSON.stringify(l));
+  assert.deepEqual({ gid: l[0].gid, tech: l[0].tech, lvl: l[0].lvl, monte: l[0].monte }, { gid: '33657643', tech: 14, lvl: 11, monte: true });
+  const autre = r.ecrit().prioAsk;
+  r.secousse();
+  assert.equal(r.ecrit().prioAsk, autre, 'rien de réécrit au battement suivant');
+});
+
+t('sans chantier dans le lien, ou une demande plus haute en attente, rien ne change', () => {
+  const sans = runPage({ search: FLOTTE_CHARGEE, chargeFlotte: { visibles: true } });
+  assert.equal(sans.ecrit().prioAsk, undefined);
+  const haute = [{ gid: '33657643', tech: 14, lvl: 15, at: 1 }];
+  const r = runPage({ search: FLOTTE_PRIO, chargeFlotte: { visibles: true }, askAvant: haute });
+  assert.deepEqual(r.ecrit().prioAsk, haute);
+  const tordu = runPage({ search: FLOTTE_CHARGEE + '&cpprio=1-<b>-3', chargeFlotte: { visibles: true } });
+  assert.equal(tordu.ecrit().prioAsk, undefined);
+});
+
 /* ---------- ISS-164 : la durée d'une expédition préparée ---------- */
 
 const FLOTTE_EXPO = '?page=ingame&component=fleetdispatch&cp=33601&galaxy=1&system=92&position=16&type=1&mission=15&am210=1&am203=50&cpexpo=2';
@@ -7112,6 +7166,16 @@ t('une demande devient une priorité de bâtiment', () => {
   const g = app(G);
   assert.deepEqual(g.prioDrain([D()]), [], 'rien ne reste en attente');
   assert.deepEqual(g.prios(), [{kind:'b', pid:'mere', k:'lab', lvl:10}]);
+});
+
+t('ENH-207 : une demande venue de Livrer pose la priorité, sans jamais baisser une plus haute', () => {
+  const g = app(G);
+  g.prioDrain([D({lvl:10, monte:true})]);
+  assert.deepEqual(g.prios(), [{kind:'b', pid:'mere', k:'lab', lvl:10}], 'posée comme une autre');
+  g.prioDrain([D({lvl:9, monte:true})]);
+  assert.deepEqual(g.prios(), [{kind:'b', pid:'mere', k:'lab', lvl:10}], 'la cible 10 reste');
+  g.prioDrain([D({lvl:9})]);
+  assert.deepEqual(g.prios(), [{kind:'b', pid:'mere', k:'lab', lvl:9}], 'le joueur, lui, peut baisser');
 });
 
 t('une demande de recherche n\'a pas besoin de planète connue', () => {
