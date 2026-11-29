@@ -30,7 +30,8 @@ import {
 import { LF_MODE, lfMode } from './place-formes-de-vie.js';
 import { rankUpgrades, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
-  HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, convoiSeuils
+  HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, convoiSeuils,
+  regle, NIVEAUX
 } from '../regles/moteur.js';
 import { KITS, colShipAt, colSentNow, colBuilt, maxPlanets, coloTarget, coloFleet } from '../colonisation/colonisation.js';
 import { COL_SHIP_COST, SHIP_COST, shipReqOk, shipTime } from '../flotte/coques.js';
@@ -1195,6 +1196,9 @@ export function simulateDay(){
          n'envoient rien vers elle à cette session. Dans l'ordre de pose. Le
          secours d'une planète bridée garde un emplacement : elle perd de la
          production à chaque heure. Rend les destinations servies. */
+      /* Les planètes qu'un convoi de palier fait recevoir ou envoyer à cette
+         session : le convoi d'une file vide (ISS-166) passe après et les laisse. */
+      const palRecoit = new Set(), palEnvoie = new Set();
       const livrePaliers = () => {
         const servies = new Set(), lcC = shipStats('lc').cargoEff, scC = shipStats('sc').cargoEff;
         const somme = x => x[0]+x[1]+x[2];
@@ -1206,7 +1210,7 @@ export function simulateDay(){
            autrement : une planète qui reçoit un palier n'en envoie pas dans la
            même session, et une qui en envoie n'en reçoit pas. Chaque source ne
            donne que ce qui dépasse sa propre épargne (`reserveOf`). */
-        const recoit = new Set(), envoie = new Set();
+        const recoit = palRecoit, envoie = palEnvoie;
         const aPalier = goals.filter(x=>isFinite(x.rang) && x.palier && x.p.coords).sort((a,b)=>a.rang-b.rang);
         for(const g of aPalier){
           if(envoie.has(g.p) || recoit.has(g.p)) continue;
@@ -1287,6 +1291,85 @@ export function simulateDay(){
           if(parts.length){ servies.add(dst); recoit.add(dst); sim.paliers.add(pal.id); pal.etat.convoi = `Transport depuis ${parts.join(' et ')} : de quoi monter ${cible}.`; }
         }
         return servies;
+      };
+      /* ISS-166 : une file vide dont le chantier attend ses ressources, alors
+         que d'autres planètes les ont en trop. Le constat disait « Lancer » un
+         chantier impayable ; le plan fait ici venir ce qui manque, d'une ou
+         deux planètes, pour le chantier que les ressources financent le plus
+         tôt. Un vol plus lent que la production seule ne sert à rien. Les
+         priorités passent d'abord (`palRecoit`, `palEnvoie`) ; chaque source
+         garde son prochain chantier et son épargne, comme pour un palier.
+         Appelée après les chantiers : c'est là que la file se sait vide. */
+      const livreFiles = () => {
+        const somme = x => x[0]+x[1]+x[2], lcC = shipStats('lc').cargoEff, scC = shipStats('sc').cargoEff;
+        const vides = [];
+        for(const dst of P){
+          if(!dst.coords || palRecoit.has(dst) || palEnvoie.has(dst)) continue;
+          const bVide = dst.bq<=Tm && !acts.some(a=>a.kind==='b' && a.p===dst.i);
+          const tVide = dst===labP && sim.rq<=Tm && !acts.some(a=>a.kind==='t');
+          for(const [kind, vide] of [['b', bVide], ['t', tVide]]){
+            if(!vide) continue;
+            const w = waits.filter(x=>x.kind===kind && x.p===dst.i && x.cost && !x.held && x.eta>0).sort((a,b)=>a.eta-b.eta)[0];
+            if(w) vides.push({dst, w, kind});
+          }
+        }
+        /* Une priorité qui épargne garde la main sur le surplus de l'empire :
+           les rapatriements le lui portent, et une file vide ailleurs ne le lui
+           prend pas (choix de Wilfried, ISS-154). La ligne d'attente le dira. */
+        const prioG = goals.filter(g=>g.key.startsWith('prio:') && isFinite(g.rang)).sort((a,b)=>a.rang-b.rang)[0];
+        if(prioG){ for(const v of vides) v.w.pourPrio = prioG.label; return; }
+        for(const {dst, w, kind} of vides){
+          /* Un rapatriement de cette session qui apporte de quoi payer le
+             chantier remplit déjà la file : c'est lui qui répond au constat. */
+          const vers = acts.filter(a=>a.kind==='transfer' && a.dest===dst.coords && a.res && a.remplit == null);
+          const apport = vers.reduce((t,a)=>t.map((x,j)=>x+(a.res[j]||0)), dst.st.slice());
+          if(vers.length && w.cost.every((x,j)=>apport[j] >= x)){ Object.assign(vers[0], {remplit:dst.i, remplitKind:kind}); continue; }
+          /* L'emplacement gardé au secours d'une planète bridée ne se garde pas
+             contre elle : c'est elle qu'on remplit. */
+          const place = () => libres - garde - (bridees.some(b=>b!==dst) ? 1 : 0);
+          if(place() <= 0) continue;
+          if((dst.liv||[]).length) continue;
+          const cands = [];
+          for(const q of P){
+            if(q===dst || !q.coords || palRecoit.has(q) || (q.transferAt||0)>Tm || (q.liv||[]).length) continue;
+            if(refused(cardKey('transfer', (real.planets[q.i]||{}).id, dst.coords))) continue;
+            const suivant = pickBuildings(q, {T:Tm, iv, goals:[]})[0];
+            const keep = (suivant ? levelCost(B[suivant.k], suivant.lvl) : [0,0,0]).map((x,j)=>x+reserveOf(q, Tm)[j]);
+            const fl0 = flotteLibre(q), soute = (fl0.lc||0)*lcC + (fl0.sc||0)*scC;
+            const ships = soutePour(fl0, Math.min(soute, somme(w.cost))), fl = Object.keys(ships).length ? flight(q.coords, dst.coords, ships, 100) : null;
+            if(!fl) continue;
+            cands.push({q, fl0, soute, dist:fl.secs, fuel:fl.fuel, secs:fl.secs, libre:q.st.map((x,j)=>Math.max(0, x-keep[j]-(j===2 ? fl.fuel : 0)))});
+          }
+          /* Le vol le plus lent des deux décide de l'arrivée : il doit battre
+             d'au moins `gainMin` minutes l'heure à laquelle la planète paierait
+             seule, sinon le vol ne rapproche presque rien. */
+          const gain = regleParam(kind === 't' ? 'RECH_LAB_IDLE' : 'INST_QUEUE_EMPTY', 'gainMin', 15) * 60;
+          const vite = cands.filter(c=>c.secs + gain <= w.eta);
+          if(!vite.length) continue;
+          const heures = Math.max(...vite.map(c=>c.secs))/3600, pr = production(dst);
+          const {besoin, plafond} = besoinPalier(w.cost, dst.st, [0,0,0], [pr.m,pr.c,pr.d], heures, pr.cap);
+          /* Pas de tonnage minimal ici : c'est le temps de file qu'on rachète,
+             et un petit chantier vaut un petit convoi. */
+          if(plafond.length || !(somme(besoin) > 0)) continue;
+          const picks = choisirSources(besoin, vite, x=>mse(...x));
+          const apporte = picks.reduce((t,x)=>t.map((v,j)=>v+x.charge[j]), [0,0,0]);
+          /* Tout ou rien : un convoi qui laisse la file vide n'a rien rempli. */
+          if(!picks.length || besoin.some((x,j)=>apporte[j] < x) || picks.length > place()) continue;
+          for(const pk of picks){
+            const q = pk.q, c = vite.find(x=>x.q===q), ships = soutePour(c.fl0, somme(pk.charge));
+            const fl = flight(q.coords, dst.coords, ships, 100);
+            const sent = pk.charge.slice(), arrive = Tm + fl.secs*1000, back = arrive + fl.secs*1000;
+            sent.forEach((x,j)=>q.st[j]-=x); q.st[2] = Math.max(0, q.st[2]-fl.fuel); q.transferAt = back;
+            for(const [kk,nn] of Object.entries(ships)) q.ships[kk]-=nn;
+            const l = {at:arrive, cargo:sent}; (dst.liv = dst.liv || []).push(l);
+            sim.ev.push({at:arrive, fn:()=>{ sent.forEach((x,j)=>dst.st[j]+=x); dst.liv = dst.liv.filter(e=>e!==l); }});
+            sim.ev.push({at:back, fn:()=>{ for(const [kk,nn] of Object.entries(ships)) q.ships[kk]=(q.ships[kk]||0)+nn; }});
+            acts.push({q:'Flotte · '+planetRef(q), what:`Transporter ${fmt(sent[0])} M, ${fmt(sent[1])} C, ${fmt(sent[2])} D vers ${planetRef(dst)}`,
+              why:`De quoi lancer ${w.what} sur ${planetRef(dst)}, ${kind === 't' ? 'dont le labo' : 'dont la file'} est vide : seule, la planète le paierait vers ${formatTime(Tm + w.eta*1000)}. ${shipList(ships)} · mission Transporter · arrivée vers ${formatTime(arrive)}.`,
+              dur:fl.secs, end:arrive, kind:'transfer', ships, p:q.i, dest:dst.coords, res:sent, mission:3, titre:'Remplir la file · Transporter', remplit:dst.i, remplitKind:kind});
+            libres--;
+          }
+        }
       };
       const servies = P.length > 1 ? livrePaliers() : new Set();
       if(P.length>1) for(const q of P){
@@ -1672,6 +1755,7 @@ export function simulateDay(){
          la seconde moitié de la promesse de `destOf`, dite là où le joueur
          relit ses priorités. */
       const recoit = prioEtat.find(e => e.key && goals.some(g => g.key === e.key));
+      if(P.length > 1) livreFiles();
       /* Le statut de chaque conseil en attente : finançable à quelle heure, et
          grâce à quoi — un convoi, ou la production. */
       for(const w of waits) if(w.cost && P[w.p]) w.fin = finance(P[w.p], w.cost);
@@ -1705,8 +1789,19 @@ export function simulateDay(){
       const w = chantierConseille(c, s0.waits, i);
       if(w){
         c.vars.attenteQuoi = w.what; if(isFinite(w.eta)) c.vars.attente = formatTime(now + w.eta*1000);
-        /* De quoi nommer le chantier sur la carte et ouvrir sa page (ENH-126). */
         c.chantier = {kind:w.kind, k:w.k, id:w.id, p:w.p, what:w.what, cost:w.cost};
+        /* ISS-166 : une file vide qu'aucun convoi ne remplit. Rien à lancer :
+           le constat le dit, sans inviter à un clic impossible, et baisse
+           d'un cran — le joueur doit le savoir, il ne peut rien y faire. */
+        if(c.repond && c.repond.remplit){
+          const r = regle(c.regle), nv = r && r.parametres && NIVEAUX.includes(r.parametres.niveauSansSolution) ? r.parametres.niveauSansSolution : 'important';
+          const quand = c.vars.attente ? ` vers ${c.vars.attente}` : '';
+          if(rangNiveau(nv) > rangNiveau(c.niveau)){ c.niveau = nv; c.abaisse = true; }
+          c.why = w.heldBy ? `Rien de payable : la planète épargne pour ${w.heldBy}. ${w.what}${quand}.`
+            : w.pourPrio ? `Rien de payable ici, et le reste de l'empire épargne pour ta priorité ${w.pourPrio}. ${w.what}${quand}.`
+            : `Rien de payable, même avec le reste de l'empire : ${w.what}${quand}. Pas moyen de faire plus vite.`;
+          c.action = '';
+        }
       }
     }
     /* Le niveau se lit sur la carte, il ne la déplace pas : l'ordre des cartes

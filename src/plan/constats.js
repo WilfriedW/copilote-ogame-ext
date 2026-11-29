@@ -64,14 +64,14 @@ EVAL.nextMineEnergy = p => {
 EVAL.queueEmpty = p => {
   const l = fileDe(p, fileBat);
   if(l.some(enCours)) return [];
-  return [{valeur:l.reduce((m, t) => Math.max(m, +t.end || 0), 0), repond:{kinds:['b']}, vars:{}}];
+  return [{valeur:l.reduce((m, t) => Math.max(m, +t.end || 0), 0), repond:{kinds:['b'], remplit:'b'}, vars:{}}];
 };
 EVAL.researchIdle = p => {
   const lab = planeteRecherche();
   if(!lab || lab.id !== p.id || !(p.b.lab >= 1)) return [];
   const l = (S.timers || []).filter(t => t && (t.kind === 't' || (t.kind === 'x' && t.queue === 'research')));
   if(l.some(enCours)) return [];
-  return [{valeur:l.reduce((m, t) => Math.max(m, +t.end || 0), 0), repond:{kinds:['t'], partout:true}, vars:{}}];
+  return [{valeur:l.reduce((m, t) => Math.max(m, +t.end || 0), 0), repond:{kinds:['t'], partout:true, remplit:'t'}, vars:{}}];
 };
 EVAL.mineBalanceTarget = p => {
   const r = mineEnRetard(p); if(!r) return [];
