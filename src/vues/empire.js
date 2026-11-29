@@ -246,6 +246,7 @@ planets(){
       </div>
       </details>
     </details>`).join(''); })()}
+    ${totalLigne()}
     <div class="row"><button class="btn" id="addPlanet">Ajouter une colonie</button>
     <span class="note" id="colonyNote"></span></div>
   </section>`;
@@ -286,6 +287,63 @@ function stockResume(p, pr, st){
   });
   return `<span title="Stock relevé à ${esc(formatTime(p.stock.at))}, projeté à maintenant">${cases.join(' · ')}</span>`;
 }
+/* ENH-193 : le total ne parle que de l'empire entier ; sous le filtre d'une
+   planète il se cache comme les autres éléments d'empire. Une planète seule
+   sans lune n'a rien à additionner : la ligne répéterait la sienne. */
+function totalLigne(){
+  const lunes = S.planets.filter(p => p.lune).length;
+  if(S.planets.length < 2 && !lunes) return '';
+  const quoi = `${S.planets.length} planète${S.planets.length > 1 ? 's' : ''}${lunes ? ` · ${lunes} lune${lunes > 1 ? 's' : ''}` : ''}`;
+  return `<details class="card ligne"${fold('pl:total', false)}${meteoVoit(null) ? '' : ' hidden'}>
+      <summary data-fold="pl:total" class="plsum"><b>Total</b> <span class="note">${quoi}</span><span class="mono" id="psum-total"></span></summary>
+      <div class="res" id="ptot-res"></div>
+      <p class="note" id="ptot-lunes"></p>
+      <p class="note" id="ptot-flotte"></p>
+    </details>`;
+}
+/**
+ * Ce que la ligne Total additionne (ENH-193). La lune n'est pas une planète de
+ * S.planets et sa planète ne compte pas son stock : il s'ajoute ici une fois.
+ * Une lune ne produit rien, son stock relevé vaut tel quel.
+ * @returns {{st:number[], cap:number[], pleins:number[], lune:number[]|null, nLu:number, hors:number, ships:object}}
+ */
+function totalEmpire(){
+  const st = [0, 0, 0], cap = [0, 0, 0], pleins = [0, 0, 0], ships = {};
+  const plein = regleParam('RES_STORAGE_FULL', 'seuil', 0.98);
+  let lune = null, nLu = 0, hors = 0;
+  const flotte = o => { for(const [k, n] of Object.entries(o || {})) if(n > 0) ships[k] = (ships[k] || 0) + n; };
+  for(const p of S.planets){
+    flotte(p.ships);
+    if(p.lune){
+      flotte(p.lune.ships);
+      if(p.lune.stock){ lune = lune || [0, 0, 0]; ['m', 'c', 'd'].forEach((k, j) => { lune[j] += +p.lune.stock[k] || 0; }); }
+    }
+    /* Le même refus que stockResume : un stock inventé n'entre pas dans une somme. */
+    if(p.bNeuve || !p.stock || !p.stock.at){ hors++; continue; }
+    const pr = production(p), s = stockNow(p);
+    nLu++;
+    for(let j = 0; j < 3; j++){
+      st[j] += s[j]; cap[j] += pr.cap[j];
+      if(pr.cap[j] > 0 && s[j] / pr.cap[j] >= plein) pleins[j]++;
+    }
+  }
+  if(lune) for(let j = 0; j < 3; j++) st[j] += lune[j];
+  return {st, cap, pleins, lune, nLu, hors, ships};
+}
+function totalRafraichir(){
+  const ps = document.getElementById('psum-total'); if(!ps) return;
+  const t = totalEmpire();
+  const titre = [`Stock de ${t.nLu} planète${t.nLu > 1 ? 's' : ''}${t.lune ? ' et des lunes' : ''}, projeté à maintenant`,
+    t.hors ? `${t.hors} planète${t.hors > 1 ? 's' : ''} pas encore relevée${t.hors > 1 ? 's' : ''}, hors total` : ''].filter(Boolean).join(' · ');
+  ps.innerHTML = `<span title="${esc(titre)}">${t.st.map(fmtLigne).join(' · ')}</span>`;
+  const sous = j => `hangars ${fmt(t.cap[j])}${t.pleins[j] ? ` · ${t.pleins[j]} plein${t.pleins[j] > 1 ? 's' : ''}` : ''}`;
+  const res = document.getElementById('ptot-res');
+  if(res) res.innerHTML = gauge('m','m','Métal',fmt(t.st[0]),sous(0)) + gauge('c','c','Cristal',fmt(t.st[1]),sous(1)) + gauge('d','d','Deutérium',fmt(t.st[2]),sous(2));
+  const lu = document.getElementById('ptot-lunes');
+  if(lu) lu.innerHTML = t.lune ? `<b>Dont lunes :</b> ${t.lune.map(fmtLigne).join(' · ')}` : '';
+  const fl = document.getElementById('ptot-flotte');
+  if(fl){ const l = shipList(t.ships); fl.innerHTML = l ? `<b>Flotte à quai :</b> ${esc(l)}` : ''; }
+}
 export const REFRESH_EMPIRE = {
 empire(){ REFRESH.planets(); },
 niveaux(){ REFRESH.research(); },
@@ -321,6 +379,7 @@ planets(){
     if(pq) pq.hidden = !(vocRaison(voc[p.id]) || (i === ci && centreWhy()) || centreNoteHtml(p, i, ci));
     const cn = document.getElementById('pctrn-'+i); if(cn) cn.innerHTML = centreNoteHtml(p, i, ci);
   });
+  totalRafraichir();
   document.getElementById('empireRes').innerHTML = gauge('m','m','Métal',fmt(tm),fmt(tm*24)+' / jour')+gauge('c','c','Cristal',fmt(tc),fmt(tc*24)+' / jour')+gauge('d','d','Deutérium',fmt(td),fmt(td*24)+' / jour')+gauge('e','e','Planètes',S.planets.length,`max ${1+Math.ceil(S.tech.astro/2)} (Astro ${S.tech.astro})`);
   document.getElementById('empireFactor').innerHTML = factorPill(worst);
   /* Le mélange, en clair : c'est lui qui décide quelle mine passe devant, et
