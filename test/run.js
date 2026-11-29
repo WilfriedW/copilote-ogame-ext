@@ -2044,6 +2044,35 @@ t('une planète garde sa couleur en passant dans la page', () => {
     'une ligne sans planète n\'a pas de teinte');
 });
 
+t('ENH-213 : un liseré à la couleur de la planète longe la page', () => {
+  const r = runPage({ ...SUR_RESSOURCES, skin: { ...SKIN, liseres: { '33657643': { pc: 3, lune: false } } } });
+  assert.ok(r.lisere, 'pas de liseré');
+  assert.equal(r.lisere.pc, 'var(--p3)', 'la teinte de la pastille');
+  assert.ok(!r.lisere.lune, 'une planète n\'est pas en pointillés');
+});
+
+t('ENH-213 : sur une lune, le liseré reprend la teinte de sa planète en pointillés', () => {
+  const r = runPage({ ...SUR_RESSOURCES, planetId: '44602', skin: { ...SKIN, liseres: { '44602': { pc: 1, lune: true } } } });
+  assert.equal(r.lisere.pc, 'var(--p1)');
+  assert.ok(r.lisere.lune, 'une lune se distingue de sa planète');
+});
+
+t('ENH-213 : une planète inconnue n\'a pas de liseré, et il suit le changement de planète', () => {
+  const r = runPage({ ...SUR_RESSOURCES, skin: { ...SKIN, liseres: { '1': { pc: 2, lune: false } } } });
+  assert.equal(r.lisere, null, 'une couleur au hasard ferait croire à une autre planète');
+  r.majSkin({ ...SKIN, liseres: { '33657643': { pc: 4, lune: false } } });
+  assert.equal(r.read().lisere.pc, 'var(--p4)');
+  r.majSkin({ ...SKIN });
+  assert.equal(r.read().lisere, null, 'la teinte retirée, le liseré s\'en va');
+});
+
+t('ENH-213 : le liseré ne capte aucun clic du joueur', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'content.js'), 'utf8');
+  const regle = (src.match(/\.copilote-lisere\{[^}]*\}/g) || []).join(' ');
+  assert.ok(/pointer-events:none/.test(regle), regle || 'règle .copilote-lisere absente');
+  assert.ok(/position:fixed/.test(regle), 'il reste au bord en défilant');
+});
+
 t('tout le haut tient dans une seule bande', () => {
   /* Chaque morceau avait son cadre : six boîtes sur deux lignes au lieu
      d'une barre. La ligne du portail, elle, reste au jeu. */
@@ -2303,6 +2332,17 @@ t('chaque donneur publie le plein d\'un transporteur jusqu\'ici', () => {
   const d = g.gameSkin([]).donors['33602'][0];
   assert.ok(Array.isArray(d.f) && d.f[0] > 0 && d.f[1] > 0, JSON.stringify(d.f));
   assert.equal(d.f[0], g.flight(g.S.planets[0].coords, g.S.planets[1].coords, { lc: 1 }, 100).fuel);
+});
+
+t('ENH-213 : chaque planète et sa lune publient leur teinte par identifiant du jeu', () => {
+  /* La page ne connaît que l'identifiant du jeu de la planète ouverte : c'est
+     par lui qu'elle retrouve la couleur de la pastille, lune comprise. */
+  const g = app(s => { relie(s); s.planets[1].lune = { gid: '44602', nom: 'Lune' }; });
+  assert.deepEqual(g.gameSkin([]).liseres, {
+    '33601': { pc: 0, lune: false },
+    '33602': { pc: 1, lune: false },
+    '44602': { pc: 1, lune: true }
+  });
 });
 
 t('la soute publi\u00e9e est celle des transporteurs', () => {

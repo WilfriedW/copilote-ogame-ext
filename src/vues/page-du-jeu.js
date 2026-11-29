@@ -206,12 +206,22 @@ export function gameSkin(acts, missions, waits){
     if(p.name) teintes[p.name] = c;
     teintes[planetRef(p)] = c;
   }
+  /* La teinte par identifiant du jeu : la page ne connaît de la planète
+     ouverte que son `gid`, et une lune n'a pas de nom propre à reconnaître.
+     La lune garde la teinte de sa planète — c'est la même position — et se
+     signale à part (ENH-213). */
+  const liseres = {};
+  for(const [i, p] of S.planets.entries()){
+    const pc = i % PLANET_COLORS;
+    if(p.gid) liseres[p.gid] = {pc, lune:false};
+    if(p.lune && p.lune.gid) liseres[p.lune.gid] = {pc, lune:true};
+  }
   /* Une seule recherche pour tout l'empire, et le jeu refuse de monter un
      laboratoire tant qu'elle tourne, où qu'il soit. La page en a besoin : sans
      elle, une tournée de labos annonce « prête » une tuile qui ne partira pas.
      Une file sans planète se publie à part de la tournée, rangée par planète. */
   const rq = (S.timers || []).reduce((a,t)=> t.queue==='research' && !t.done && t.end>a ? t.end : a, 0);
-  return {hints: planHints(acts), commande: chantierHints(acts), prio: prioHints(), rates, donors: donorsOf(), tour: tourData(), rq, teintes,
+  return {hints: planHints(acts), commande: chantierHints(acts), prio: prioHints(), rates, donors: donorsOf(), tour: tourData(), rq, teintes, liseres,
           band: bandData(acts, missions, waits),
           colonne: colonneData(acts, missions, waits),
           cargo: [shipStats('lc').cargoEff, shipStats('sc').cargoEff],

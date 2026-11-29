@@ -419,7 +419,7 @@
   /* Le panneau publie ce qu'il recommande ; on le montre sur la tuile. On
      n'ajoute qu'une classe et une étiquette inerte : rien n'est cliqué, rien
      n'est envoyé, et l'étiquette ne peut pas intercepter un clic. */
-  let prio = {}, asks = [], hints = {}, commande = {}, rates = {}, donors = {}, cargo = null, lean = false, tour = {}, rq = 0, band = {}, noshop = false, large = false, peau = false, clair = false, colonne = [], teintes = {}, panneau = 'relief';
+  let prio = {}, asks = [], hints = {}, commande = {}, rates = {}, donors = {}, cargo = null, lean = false, tour = {}, rq = 0, band = {}, noshop = false, large = false, peau = false, clair = false, colonne = [], teintes = {}, liseres = {}, panneau = 'relief';
   /* Chaque règle vise un bloc nommé, repéré sur la page, et ne fait que le
      masquer. Elles ne s'appliquent que si le joueur a coché « Épurer », et
      décocher les retire toutes d'un coup. */
@@ -1043,11 +1043,18 @@ overflow:hidden}
    de feuille commune, et une planète doit garder sa couleur en passant de
    l'un à l'autre. Elles tournent au-delà de six planètes — deux teintes
    proches valent mieux que deux indistinguables. */
-html.copilote-peau{--p0:#74b9ff;--p1:#ffa94d;--p2:#63e6a8;--p3:#ff8fb1;--p4:#ffe066;--p5:#c4a0ff}
+html.copilote-peau,.copilote-lisere{--p0:#74b9ff;--p1:#ffa94d;--p2:#63e6a8;--p3:#ff8fb1;--p4:#ffe066;--p5:#c4a0ff}
 /* Sur fond clair, les mêmes teintes seraient illisibles : on prend celles du
    panneau en thème clair, qui disent les mêmes planètes en plus sombre. */
-html.copilote-peau.copilote-clair{--p0:#1b6cc9;--p1:#b35c00;--p2:#0b8a5a;
+html.copilote-peau.copilote-clair,html.copilote-peau.copilote-clair .copilote-lisere{--p0:#1b6cc9;--p1:#b35c00;--p2:#0b8a5a;
 --p3:#c0336a;--p4:#8a6a00;--p5:#6b3fc9}
+/* Le liseré de la planète ouverte (ENH-213) : un repère, pas une commande.
+   Fixe au bord pour rester vu en défilant, et transparent aux clics pour ne
+   jamais prendre celui qui visait le jeu. Une lune garde la teinte de sa
+   planète, en pointillés : même position, autre corps. */
+.copilote-lisere{position:fixed;left:0;top:0;bottom:0;width:5px;z-index:2147483646;
+pointer-events:none;background:var(--pc)}
+.copilote-lisere.copilote-lisere-lune{background:repeating-linear-gradient(to bottom,var(--pc) 0 14px,transparent 14px 22px)}
 .cp-colonne .cp-act .cp-ou{color:var(--pc,var(--cp-doux));font-weight:700}
 html.copilote-peau-grille #middle .maincontent > *:not(.copilote-peau-panneau){
 position:absolute !important;left:-99999px !important;top:0 !important;width:900px !important}
@@ -2634,6 +2641,25 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
      script, en retirant celle qu'on trouve. */
   let styleFait = false;
 
+  /** Pose, recolore ou retire le liseré de la planète ouverte (ENH-213).
+      Une planète que le panneau ne connaît pas n'en a pas : une couleur au
+      hasard ferait croire à une autre. N'écrit que ce qui change, sinon
+      chaque dessin secouerait la page et rappellerait le dessin. */
+  function peintLisere() {
+    const t = liseres[meta('planet-id')];
+    let l = document.getElementById('copilote-lisere');
+    if (!t || !Number.isInteger(t.pc)) { if (l) l.remove(); return; }
+    if (!l) {
+      l = document.createElement('div');
+      l.id = 'copilote-lisere';
+      l.className = 'copilote-lisere';
+      document.body.appendChild(l);
+    }
+    const pc = 'var(--p' + t.pc + ')';
+    if (l.dataset.pc !== pc) { l.dataset.pc = pc; l.style.setProperty('--pc', pc); }
+    l.classList.toggle('copilote-lisere-lune', !!t.lune);
+  }
+
   function paint() {
     // un script plus neuf a pris la page : le nôtre ne dessine plus
     if (!vivant) return;
@@ -2654,6 +2680,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
     /* Le menu vit sur toutes les pages du jeu, celles que le copilote ne
        connaît pas comprises : c'est un moyen d'en partir, pas un conseil. */
     try { peintMenu(); } catch (e) {}
+    try { peintLisere(); } catch (e) {}
     try { heuresIci(); } catch (e) {}
     /* La largeur se pose avant le reste : la bande et les pastilles se placent
        dans une page dont le cadre a déjà sa forme. */
@@ -2762,6 +2789,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       panneau = (skin && skin.panneau) || 'relief';
       colonne = (skin && skin.colonne) || [];
       teintes = (skin && skin.teintes) || {};
+      liseres = (skin && skin.liseres) || {};
       tour = (skin && skin.tour) || {};
       rq = (skin && skin.rq) || 0;
       band = (skin && skin.band) || {};
