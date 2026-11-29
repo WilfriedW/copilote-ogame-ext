@@ -303,6 +303,42 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, SOIR }) => {
     assert.match(h.why, /^Pour loger le métal livré vers \d\d:\d\d : Robots 10 en demande 205 k, le hangar actuel n'en loge que 140 k. Tu as mis Robots 10 en priorité.$/);
   });
 
+  /* ---------- ISS-191 : le chantier spatial occupé bloque les nanites ---------- */
+
+  /* Le jeu refuse de monter l'Usine de nanites ou le Chantier spatial tant
+     que le chantier spatial produit. Chez Wilfried, C 90 1 construisait des
+     vaisseaux pour des jours, et le cristal des nanites partait quand même. */
+  const FIN_CHANTIER = JOUR + 5 * 3600e3;
+  const nanitesOccupees = s => {
+    s.planets[1].b.robot = 10; s.tech.computer = 10; s.planets[1].b.shipyard = 4;
+    s.prio = [{ kind: 'b', pid: 'colo', k: 'nanite', lvl: 1 }];
+    s.timers = (s.timers || []).concat([{ id: 'cs', game: true, kind: 'x', k: 'shipyard', queue: 'shipyard', pid: 'colo', end: FIN_CHANTIER, done: false }]);
+  };
+
+  t('ISS-191 : chantier spatial en production, pas de convoi ni de carte pour les nanites', () => {
+    const g = charge(JOUR, nanitesOccupees);
+    const avant = g.simulateDay().sessions.filter(se => se.T < FIN_CHANTIER);
+    assert.ok(avant.length, 'des sessions avant la fin du chantier');
+    for (const se of avant) {
+      assert.deepEqual(versColonie(se).map(a => a.what), [], 'session ' + new Date(se.T).toISOString());
+      assert.ok(!se.acts.some(a => a.kind === 'b' && a.p === 1 && a.k === 'nanite'), 'pas de carte Nanites');
+    }
+  });
+
+  t('ISS-191 : l\'attente dit que le chantier spatial produit, et jusqu\'à quand', () => {
+    const g = charge(JOUR, nanitesOccupees);
+    const s0 = g.simulateDay().sessions[0];
+    const w = s0.waits.find(x => x.p === 1 && x.k === 'nanite');
+    assert.ok(w, s0.waits.map(x => x.what + ' : ' + x.why).join(' | '));
+    assert.match(w.why, /chantier spatial produit : il finit à \d\d:\d\d/);
+  });
+
+  t('ISS-191 : le chantier spatial libre, le convoi des nanites revient', () => {
+    const g = charge(JOUR, nanitesOccupees);
+    const apres = g.simulateDay().sessions.filter(se => se.T >= FIN_CHANTIER);
+    assert.ok(apres.some(se => versColonie(se).some(a => /Usine de nanites 0 → 1/.test(a.why))), 'un convoi après la fin');
+  });
+
   t('ENH-70 : le réglage de livraison est dans Profil et plan du jour', () => {
     const g = charge(JOUR);
     const h = g.VIEWS.settings();

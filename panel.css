@@ -522,7 +522,21 @@ summary.plsum .st-warn{color:var(--warn)} summary.plsum .st-bad{color:var(--bad)
 .secu-on > summary{color:var(--warn, #ff8c1a);}
 /* L'itinéraire d'une carte de flotte (ENH-83) : une pastille et ses coordonnées
    ne se coupent jamais ; c'est la ligne qui passe à la suivante, au panneau étroit. */
-.route{display:flex;flex-direction:column;gap:var(--sp-1);margin:var(--sp-1) 0}
+/* D'où vers où, quoi, combien de temps : trois morceaux sur une même ligne,
+   qui se replient l'un sous l'autre quand le panneau est étroit. Empilés
+   d'office, ils prenaient quatre lignes d'une carte large et laissaient sa
+   moitié droite vide (ISS-191). */
+.route{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-4);margin:var(--sp-1) 0}
+.route .note{flex-basis:100%}
+/* Sur une carte large, les boutons d'une carte de flotte montent sur la ligne
+   du type de carte, au lieu de garder pour eux une colonne sur toute la
+   hauteur : l'itinéraire prend alors la largeur entière. Sous 560 px, le
+   titre risquerait de passer sous les boutons : la colonne reste. */
+.acts{container-type:inline-size}
+@container (min-width:560px){
+  .acts>li:has(.route)>:first-child{grid-column:1/-1;grid-row:1}
+  .acts>li:has(.route)>:nth-child(2){grid-column:2;grid-row:1;align-self:start}
+}
 .route .iti{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2)}
 .route .bout{white-space:nowrap}
 .route .fleche{color:var(--muted)}

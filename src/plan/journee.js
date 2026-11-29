@@ -101,6 +101,17 @@ const PUITS = ['lab', 'robot', 'shipyard', 'nanite'];
 export function chantierBloque(p, T){
   return p.bq > T && (p.bqKey === 'nanite' || p.bqKey === 'shipyard');
 }
+/**
+ * Le sens inverse de `chantierBloque` : tant que le chantier spatial produit,
+ * le jeu refuse d'améliorer l'Usine de nanites et le Chantier spatial (ISS-191).
+ * @param {object} p planète de la simulation (`sq`)
+ * @param {string} k bâtiment envisagé
+ * @param {number} T instant de la session
+ * @returns {boolean}
+ */
+export function chantierOccupe(p, k, T){
+  return (k === 'nanite' || k === 'shipyard') && p.sq > T;
+}
 /** Une recherche tourne-t-elle en ce moment ? Le jeu n'en permet qu'une. */
 export function rechercheEnCours(){
   return (S.timers || []).some(t => t.kind === 't' && !t.done && t.end > Date.now());
@@ -668,7 +679,7 @@ function pickBuildings(p, ctx){
      que le joueur attend quand il met le hangar de côté pour monter son usine.
      La priorité du joueur, plus bas, ne passe pas par `add` : elle ne peut pas
      s'écarter elle-même. */
-  const add = (k, why, libre)=>{ if(!out.some(o=>o.k===k) && !refused(cardKey('b', p.id, k))) out.push({k, lvl:p.b[k]+1, why, libre:!!libre}); };
+  const add = (k, why, libre)=>{ if(!out.some(o=>o.k===k) && !refused(cardKey('b', p.id, k)) && !chantierOccupe(p, k, ctx.T)) out.push({k, lvl:p.b[k]+1, why, libre:!!libre}); };
   const ranked = rankUpgrades(p).filter(u=>u.payback<Infinity && B[u.key]);
   const satsSoon = p.satPending && p.satPending > ctx.T;
   if(pr.factor<1 && !satsSoon && regleActive('RES_ENERGY_NEGATIVE')) add('solar', regleTexte('RES_ENERGY_NEGATIVE', 'plan', 'Énergie négative : tes mines tournent au ralenti'), true);
@@ -1087,6 +1098,19 @@ export function simulateDay(){
           const dit = `Le jeu ne monte aucun laboratoire tant qu'une recherche tourne : celle-ci finit à ${formatTime(sim.rq)}.`;
           waits.push({q:'Bâtiment · '+planetRef(pp), what:`${B.lab.n} ${pas.lvl}`, why:`${pas.why} ${dit}`,
             eta:(sim.rq-Tm)/1000, miss:[0,0,0], kind:'b', k:'lab', p:pp.i});
+          prioEtat.push({id, etat:dit});
+          continue;
+        }
+        /* ISS-191 : le pendant d'ISS-140. Le jeu refuse de monter l'Usine de
+           nanites ou le Chantier spatial tant que le chantier spatial produit
+           vaisseaux, défense ou satellites. Sans ce test, le palier des nanites
+           partait vers une planète dont le chantier tournait pour des jours : la
+           cargaison restait à quai, exposée, pour un bâtiment impossible à
+           lancer. Un détour par un hangar, lui, reste permis. */
+        if(chantierOccupe(pp, pas.k, Tm)){
+          const dit = `Le jeu ne monte pas ${B[pas.k].n} tant que le chantier spatial produit : il finit à ${formatTime(pp.sq)}.`;
+          waits.push({q:'Bâtiment · '+planetRef(pp), what:`${B[pas.k].n} ${pas.lvl}`, why:`${pas.why} ${dit}`,
+            eta:(pp.sq-Tm)/1000, miss:[0,0,0], kind:'b', k:pas.k, p:pp.i});
           prioEtat.push({id, etat:dit});
           continue;
         }

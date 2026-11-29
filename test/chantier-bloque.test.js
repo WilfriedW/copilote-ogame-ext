@@ -45,4 +45,18 @@ module.exports = ({ t, assert, app, relie, SOIR }) => {
     const a = g.simulateDay().sessions.filter(x => x.T < FIN).flatMap(x => x.acts).find(x => x.kind === 'ship' && /colonisation/i.test(x.what));
     assert.equal(a, undefined);
   });
+  /* ISS-191 : l'autre sens. Le jeu refuse de monter le Chantier spatial ou
+     l'Usine de nanites tant que le chantier spatial produit. La colonie veut
+     son Chantier spatial 4 pour le vaisseau de colonisation. */
+  const candidats = sq => {
+    const g = app(s => { Object.assign(s.planets[1].b, { robot: 2, shipyard: 2 }); });
+    const p = Object.assign({}, g.S.planets[1], { st: [2e6, 1e6, 5e5], b: Object.assign({}, g.S.planets[1].b), bq: SOIR, sq });
+    return g.pickBuildings(p, { T: SOIR, iv: 2, wantColony: true, dep: p, goals: [] }).map(c => c.k);
+  };
+  t('ISS-191 : chantier spatial libre, il est candidat pour le vaisseau de colonisation (témoin)', () => {
+    assert.ok(candidats(SOIR).includes('shipyard'));
+  });
+  t('ISS-191 : chantier spatial en production, il n\'est pas candidat', () => {
+    assert.ok(!candidats(FIN).includes('shipyard'));
+  });
 };
