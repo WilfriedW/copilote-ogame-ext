@@ -334,8 +334,8 @@ export function brancheEcoutes(){
     }
   });
   view.addEventListener('click', e=>{
-    // « Comment faire » se lit sans partir : seul le corps de la carte navigue.
-    if(e.target.closest('button, a, summary, input, select, .how')) return;
+    // Le texte du ⓘ (pourquoi, « Comment faire ») se lit sans partir : seul le corps de la carte navigue.
+    if(e.target.closest('button, a, summary, input, select, .why')) return;
     // `closest` rend le plus proche : une coordonnée liée l'emporte sur la carte.
     const li = e.target.closest('[data-go]'); if(!li) return;
     const url = li.dataset.go;
