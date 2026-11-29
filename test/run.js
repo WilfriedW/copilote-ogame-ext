@@ -12012,6 +12012,19 @@ t('ISS-161 : la carte dit l\'envoi préparé, puis le vol en route', () => {
   assert.ok(!/Préparé à/.test(h), 'plus en attente');
 });
 
+/* ISS-192 : les entrées de Ressources en trop se lisaient en grille pastille |
+   texte, solutions décalées et boutons empilés. Elles suivent maintenant la
+   carte d'action (actHtml) : contexte, titre, raison, boutons à droite. */
+t('ISS-192 : une entrée de Ressources en trop a la structure des cartes de Maintenant', () => {
+  const g = appEnvoi();
+  const plan = ATTENTE_COLONIE(1e5); plan.constats = g.constats();
+  const h = lu(g.surplusHtml(plan).html);
+  assert.match(h, /<ul class="acts surplus">/, 'la liste des cartes d\'action : ' + h.slice(0, 400));
+  const i = h.indexOf('Cristal au plafond'), li = h.slice(h.lastIndexOf('<li', i), h.indexOf('</ol>', i));
+  assert.match(li, /^<li><div><div class="q"><span class="pill bad">Critique<\/span> Stock · Planète mère<\/div><div class="w">Cristal au plafond sur Planète mère : [^<]+<\/div><div class="but">[^<]*au-dessus de la capacité[^<]*<\/div><\/div><span class="btns"><button class="btn sm ghost" data-ign="[^"]+"[^>]*>Ignorer<\/button><\/span>/, li.slice(0, 700));
+  assert.match(li, /<ol class="surplus-sol">/, 'les solutions sous la carte, sur toute la largeur');
+});
+
 t('ISS-161 : un envoi préparé jamais parti expire, et le vrai vol lu remplace le vol supposé', () => {
   const g = appEnvoi(s => { s.envois = [{ de: '1:142:8', dest: s.planets[1].coords, mission: 3, ships: { lc: 4 }, avant: { lc: 200 }, charge: [0, 1e5, 0], at: SOIR - 3 * 3600e3, parti: 0 }]; });
   const quai = Object.assign({}, g.S.planets[0].ships);

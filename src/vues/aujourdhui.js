@@ -147,7 +147,7 @@ function surplusHtml(plan){
       /* Une recherche payée ailleurs se lance depuis la planète qui paie :
          actGo mènerait au labo, qui n'a pas le stock. */
       const url = s.kind === 't' ? goUrl('research', s.p) : actGo(s);
-      return `<li title="${esc(`${fmt(s.cost[x.k])} de ${NOM_RES[x.k]} d'un coup, déjà dans ton plan.`)}"><b>Dépenser sur place</b> · ${esc(s.what)} ${costHtml(s.cost)}${url ? ` <button class="btn sm" data-prep="${esc(url)}" title="Ouvre la page du jeu où le lancer">Ouvrir</button>` : ''}</li>`;
+      return `<li title="${esc(`${fmt(s.cost[x.k])} de ${NOM_RES[x.k]} d'un coup, déjà dans ton plan.`)}"><span><b>Dépenser sur place</b> · ${esc(s.what)}</span> ${costHtml(s.cost)}${url ? ` <button class="btn sm" data-prep="${esc(url)}" title="Ouvre la page du jeu où le lancer">Ouvrir</button>` : ''}</li>`;
     }
     /* Un transfert est un envoi de flotte : il se lit comme une carte Flotte
        (ENH-83), titre et mission puis itinéraire. La phrase entière, qui
@@ -156,10 +156,10 @@ function surplusHtml(plan){
       /* Préparer a été cliqué, le jeu n'a pas encore montré le départ : la
          carte le dit, pour qu'on sache que le clic a porté (ISS-161). */
       const att = envoiEnAttente(x.p.coords, s.dest.coords);
-      return `<li class="sol-flotte"><div class="w" title="${esc(s.what)}"><b>Transférer vers un besoin</b> · ${esc(s.missionNom || 'Transport')}</div>${transportHtml(s)}${att ? `<p class="note"><span class="pill info">Préparé à ${formatTime(att.at)}</span> Il reste à cliquer Envoyer dans le jeu : la carte se met à jour quand les vaisseaux sont partis.</p>` : ''}</li>`;
+      return `<li class="sol-flotte"><div class="w" title="${esc(s.what)}"><b>Transférer vers un besoin</b> · ${esc(s.missionNom || 'Transport')}</div>${transportHtml(s)}${att ? `<p class="note sol-etat"><span class="pill info">Préparé à ${formatTime(att.at)}</span> Il reste à cliquer Envoyer dans le jeu : la carte se met à jour quand les vaisseaux sont partis.</p>` : ''}</li>`;
     }
     const url = goUrl('supplies', S.planets.indexOf(x.p));
-    return `<li title="${esc(`${majus(s.pourquoi)}.`)}"><b>Monter le hangar</b> · ${esc(s.what)} ${costHtml(s.cost)} <span class="note">${dur(s.duree)} de chantier</span>${url ? ` <button class="btn sm" data-prep="${esc(url)}" title="Ouvre la page Ressources du jeu">Ouvrir</button>` : ''}</li>`;
+    return `<li title="${esc(`${majus(s.pourquoi)}.`)}"><span><b>Monter le hangar</b> · ${esc(s.what)}</span> ${costHtml(s.cost)} <span class="note">${dur(s.duree)} de chantier</span>${url ? ` <button class="btn sm" data-prep="${esc(url)}" title="Ouvre la page Ressources du jeu">Ouvrir</button>` : ''}</li>`;
   };
   const ligne = x => {
     const c = x.c, sev = NIVEAU_SEV[c.niveau] || 'warn', where = S.planets.length > 1 ? ` sur ${x.p.name}` : '';
@@ -173,16 +173,20 @@ function surplusHtml(plan){
        a été pris en compte, et pourquoi la carte a changé (ISS-161). */
     const partis = mouvements().filter(v => v.sens === 'aller' && !v.hostile && v.origine.coords === x.p.coords && [3, 4].includes(v.mission)
       && v.arrivee > now && v.cargaison && v.cargaison[x.k] > 0)
-      .map(v => `<p class="note"><span class="pill good">En route</span> ${fmt(v.cargaison[x.k])} ${NOM_RES[x.k]} vers ${esc(v.cible.nom || v.cible.coords)}, arrivée ${formatTime(v.arrivee)}.</p>`).join('');
+      .map(v => `<p class="note sol-etat"><span class="pill good">En route</span> ${fmt(v.cargaison[x.k])} ${NOM_RES[x.k]} vers ${esc(v.cible.nom || v.cible.coords)}, arrivée ${formatTime(v.arrivee)}.</p>`).join('');
     const sols = x.solutions.length ? `<ol class="surplus-sol">${x.solutions.map(s => solHtml(s, x)).join('')}</ol>`
-      : `<p class="note" title="${esc(`Rien d'utile à financer ici, et aucune planète qui en manque n'a la place. Le hangar ne se propose qu'après ${recur} débordements en 7 jours (${n} pour l'instant) : un plafond ponctuel redescend avec la prochaine dépense.`)}">Rien à faire maintenant : la prochaine dépense le fera redescendre.</p>`;
-    return `<li><span class="pill ${sev}">${SEV_LABEL[sev] || ''}</span><span class="what">${esc(titre)}</span>`
-      + `<span class="why">${c.vars.cause ? esc(c.vars.cause) : ''}${esc(detail)}${partis}${sols}`
-      + ` <button class="btn sm ghost" data-ign="${esc(ignKey(c))}" title="Masqué jusqu'à ce que la situation change, ou 24 h">Ignorer</button></span></li>`;
+      : `<p class="note sol-etat" title="${esc(`Rien d'utile à financer ici, et aucune planète qui en manque n'a la place. Le hangar ne se propose qu'après ${recur} débordements en 7 jours (${n} pour l'instant) : un plafond ponctuel redescend avec la prochaine dépense.`)}">Rien à faire maintenant : la prochaine dépense le fera redescendre.</p>`;
+    /* La carte d'action de Maintenant (actHtml) : contexte, titre, raison,
+       le bouton à droite, puis ce qui se fait sur toute la largeur (ISS-192).
+       En grille pastille | texte, tout se décalait sous la pastille. */
+    return `<li><div><div class="q"><span class="pill ${sev}">${SEV_LABEL[sev] || ''}</span> Stock · ${esc(x.p.name)}</div><div class="w">${esc(titre)}</div>`
+      + `<div class="but">${c.vars.cause ? esc(c.vars.cause) : ''}${esc(detail)}</div></div>`
+      + `<span class="btns"><button class="btn sm ghost" data-ign="${esc(ignKey(c))}" title="Masqué jusqu'à ce que la situation change, ou 24 h">Ignorer</button></span>`
+      + `${partis}${sols}</li>`;
   };
   return {items:l.map(x => ({sev:NIVEAU_SEV[x.c.niveau] || 'warn', key:x.c.what})),
     html:carteHtml('surplus', 'Ressources en trop', `<p class="note mb-2" title="Dans l'ordre : le dépenser ici, sinon l'envoyer où il manque, et le hangar seulement si ça revient.">Au plafond, la production s'arrête : dépense-le ici, sinon envoie-le où il manque.</p>`
-      + `<ul class="advice">${l.map(ligne).join('')}</ul>`, {resume:resumeDe(l.map(x => ({sev:NIVEAU_SEV[x.c.niveau] || 'warn'})), 'surplus')})};
+      + `<ul class="acts surplus">${l.map(ligne).join('')}</ul>`, {resume:resumeDe(l.map(x => ({sev:NIVEAU_SEV[x.c.niveau] || 'warn'})), 'surplus')})};
 }
 
 /* ---------- la sécurité : le bloc ---------- */
