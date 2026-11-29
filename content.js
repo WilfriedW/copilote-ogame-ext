@@ -1049,12 +1049,13 @@ html.copilote-peau,.copilote-lisere{--p0:#74b9ff;--p1:#ffa94d;--p2:#63e6a8;--p3:
 html.copilote-peau.copilote-clair,html.copilote-peau.copilote-clair .copilote-lisere{--p0:#1b6cc9;--p1:#b35c00;--p2:#0b8a5a;
 --p3:#c0336a;--p4:#8a6a00;--p5:#6b3fc9}
 /* Le liseré de la planète ouverte (ENH-213) : un repère, pas une commande.
-   Fixe au bord pour rester vu en défilant, et transparent aux clics pour ne
-   jamais prendre celui qui visait le jeu. Une lune garde la teinte de sa
-   planète, en pointillés : même position, autre corps. */
-.copilote-lisere{position:fixed;left:0;top:0;bottom:0;width:5px;z-index:2147483646;
-pointer-events:none;background:var(--pc)}
-.copilote-lisere.copilote-lisere-lune{background:repeating-linear-gradient(to bottom,var(--pc) 0 14px,transparent 14px 22px)}
+   Il encadre toute la fenêtre (ENH-217) : un seul bord se perdait dans la
+   marge du jeu. Fixe pour rester vu en défilant, vide au centre et
+   transparent aux clics pour ne jamais prendre celui qui visait le jeu. Une
+   lune garde la teinte de sa planète, en pointillés : même position, autre corps. */
+.copilote-lisere{position:fixed;inset:0;border:4px solid var(--pc);box-sizing:border-box;
+z-index:2147483646;pointer-events:none;background:transparent}
+.copilote-lisere.copilote-lisere-lune{border-style:dashed}
 .cp-colonne .cp-act .cp-ou{color:var(--pc,var(--cp-doux));font-weight:700}
 html.copilote-peau-grille #middle .maincontent > *:not(.copilote-peau-panneau){
 position:absolute !important;left:-99999px !important;top:0 !important;width:900px !important}

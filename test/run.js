@@ -2066,6 +2066,18 @@ t('ENH-213 : une planète inconnue n\'a pas de liseré, et il suit le changement
   assert.equal(r.read().lisere, null, 'la teinte retirée, le liseré s\'en va');
 });
 
+t('ENH-217 : le liseré encadre les quatre côtés de la fenêtre, en pointillés sur une lune', () => {
+  /* Un seul bord se perdait dans la marge du jeu : le cadre entier se voit
+     quel que soit l'endroit où l'œil se pose. */
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'content.js'), 'utf8');
+  const regle = (src.match(/\.copilote-lisere\{[^}]*\}/g) || []).join(' ');
+  assert.ok(/inset:0/.test(regle), 'le cadre couvre toute la fenêtre : ' + regle);
+  assert.ok(/border:\d+px solid var\(--pc\)/.test(regle), 'quatre bords à la teinte : ' + regle);
+  assert.ok(!/background:var\(--pc\)/.test(regle), 'un fond plein masquerait le jeu');
+  const lune = (src.match(/\.copilote-lisere\.copilote-lisere-lune\{[^}]*\}/) || [''])[0];
+  assert.ok(/border-style:dashed/.test(lune), 'une lune en pointillés : ' + lune);
+});
+
 t('ENH-213 : le liseré ne capte aucun clic du joueur', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'content.js'), 'utf8');
   const regle = (src.match(/\.copilote-lisere\{[^}]*\}/g) || []).join(' ');
