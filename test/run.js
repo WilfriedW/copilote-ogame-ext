@@ -11515,7 +11515,7 @@ t('cartes : la bascule passe devant le choix du joueur, qui reprend la main ensu
 /* ---------- flotte cible ---------- */
 /* 14 h : loin de la mise à l'abri (rappel 22:00 par défaut, réveil 7 h). */
 const MIDI = new Date(2026, 10, 8, 14, 0, 0).getTime();
-const FC_WANT = ['fleetTarget', 'fleetGap', 'suggestMoves', 'flotteCible', 'flotteCibleHtml', 'reequilibreCartes', 'flotteAjout', 'fcFenetre', 'dailyMissions', 'expoFleet', 'expoCap', 'shipStats', 'S', 'VIEWS'];
+const FC_WANT = ['posesDepuisReleve', 'flotteAuSol', 'aQuai', 'cargoCap', 'pickCargo', 'flotteLibre', 'expoRes', 'fleetTarget', 'fleetGap', 'suggestMoves', 'flotteCible', 'flotteCibleHtml', 'reequilibreCartes', 'flotteAjout', 'fcFenetre', 'dailyMissions', 'expoFleet', 'expoCap', 'shipStats', 'S', 'VIEWS'];
 /** Trois planètes, Hyperespace 0 : un GT vaut 25 000 × 1,25 (collecteur), un PT 6 250. */
 function fcEmpire(s) {
   s.tech.astro = 9; s.tech.hyperdrive = 6; s.tech.impulse = 6;
@@ -11712,6 +11712,8 @@ t('flotte cible : fonctions pures, écart et mouvements groupés par paire', () 
   const m = g.suggestMoves([{ id: 'a', plus: {}, moins: { lc: 5, bs: 3 } }, { id: 'b', plus: { lc: 4, bs: 1 }, moins: {} }]);
   assert.deepEqual(m, [{ de: 'a', vers: 'b', ships: { lc: 4, bs: 1 } }]);
 });
+
+require('./flotte-posee.test')({ t, assert, fc, MIDI, chargeWorker });
 
 /* ---------- ressources en trop : dépenser, transférer, monter le hangar (#44) ---------- */
 const SURPLUS_NOMS = ['S', 'solutionsSurplus', 'surplusListe', 'surplusHtml', 'surplusNote', 'surplusCompte', 'transfertVersBesoin',

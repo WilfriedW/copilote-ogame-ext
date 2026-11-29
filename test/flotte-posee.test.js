@@ -1,0 +1,74 @@
+/* ISS-203 : une flotte qui se pose compte au sol dès son arrivée, sans
+   attendre qu'une page relise sa planète. Sans cela, elle disparaissait des
+   comptes entre son arrivée et la relecture, et chaque page ouverte rebattait
+   toutes les cartes de flotte. Lancé par test/run.js. */
+module.exports = ({ t, assert, fc, MIDI, chargeWorker }) => {
+  const H = 3600e3;
+  /** Un vol lu dans le jeu, l'heure en secondes comme le relevé l'écrit. */
+  const vol = (o) => Object.assign({ camp: 'own', hostile: false, ret: false }, o, { arrival: o.at / 1000 });
+
+  t('ISS-203 : la flotte posée depuis le relevé de sa planète compte au sol', () => {
+    const g = fc(s => {
+      s.planets.forEach(p => { p.shipsAt = MIDI - 2 * H; });
+      s.moves = [
+        // un retour d'expédition posé après le relevé : il compte
+        vol({ mission: 15, ret: true, origin: '1:150:8', dest: '1:150:16', ships: { lc: 40, pr: 1 }, at: MIDI - H }),
+        // un Stationner posé sur sa cible : il compte, à la cible
+        vol({ mission: 4, origin: '1:142:8', dest: '1:150:8', ships: { sc: 7 }, at: MIDI - 30 * 60e3 }),
+        // un Transport à l'aller ne se pose pas : son retour suivra
+        vol({ mission: 3, origin: '1:142:8', dest: '1:150:8', ships: { lc: 99 }, at: MIDI - 20 * 60e3 }),
+        // encore en vol : ce n'est pas au sol
+        vol({ mission: 15, ret: true, origin: '1:150:8', dest: '1:150:16', ships: { lc: 500 }, at: MIDI + H }),
+        // posé avant le relevé : le relevé le porte déjà
+        vol({ mission: 15, ret: true, origin: '1:150:8', dest: '1:150:16', ships: { lc: 300 }, at: MIDI - 3 * H }),
+        // hostile : jamais à moi
+        vol({ mission: 1, origin: '5:5:5', dest: '1:150:8', ships: { lc: 1000 }, at: MIDI - H, camp: 'hostile', hostile: true })
+      ];
+      // le même retour, passé dans `arrived` par le service worker : compté une fois
+      s.arrived = [vol({ mission: 15, ret: true, origin: '1:150:8', dest: '1:150:16', ships: { lc: 40, pr: 1 }, at: MIDI - H, cargo: [1, 0, 0] })];
+    });
+    const gasp = g.S.planets.find(p => p.id === 'gasp');
+    assert.deepEqual(g.posesDepuisReleve(gasp, MIDI), { lc: 40, pr: 1, sc: 7 });
+    assert.equal(g.flotteAuSol(gasp, MIDI).lc, 25 + 40, 'relevé + posé');
+    assert.equal(g.aQuai(gasp, MIDI).sc, 7);
+    assert.deepEqual(g.posesDepuisReleve(g.S.planets.find(p => p.id === 'pout'), MIDI), {}, 'rien ne se pose au départ d\'un aller');
+    // une copie de planète (la journée simulée) porte déjà sa flotte : rien ne s'y ajoute deux fois
+    assert.deepEqual(g.posesDepuisReleve(Object.assign({}, gasp), MIDI), {});
+    // relue après l'arrivée, la planète porte tout dans son relevé
+    gasp.shipsAt = MIDI - 60e3;
+    assert.deepEqual(g.posesDepuisReleve(gasp, MIDI), {});
+  });
+
+  t('ISS-203 : une flotte qui se pose ne rebat pas les cartes Rééquilibrer', () => {
+    /* Gaspesion, en manque de soute, reçoit un Stationner de 30 GT. En vol, la
+       flotte cible le compte déjà là-bas ; posé, il doit y rester compté
+       jusqu'à la relecture, sans quoi le manque grossit et toutes les cartes
+       qui la servent changent. */
+    const arrivee = MIDI + 10 * 60e3;
+    const etat = s => {
+      s.planets.forEach(p => { p.shipsAt = MIDI - H; });
+      s.moves = [vol({ mission: 4, origin: '1:142:8', dest: '1:150:8', ships: { lc: 30 }, at: arrivee })];
+    };
+    const cartes = now => fc(etat, now).reequilibreCartes(now).map(m => [m.id, m.ships]);
+    const avant = cartes(arrivee - 1000), apres = cartes(arrivee + 1000);
+    assert.ok(avant.length, 'il y a des cartes à comparer');
+    assert.deepEqual(apres, avant, 'les mêmes cartes, aux mêmes vaisseaux, de part et d\'autre de l\'arrivée');
+  });
+
+  t('ISS-203 : les cartes de la journée voient la flotte posée', () => {
+    const g = fc(s => {
+      s.planets.forEach(p => { p.shipsAt = MIDI - H; });
+      s.moves = [vol({ mission: 4, origin: '1:142:8', dest: '1:160:8', ships: { lc: 30 }, at: MIDI - 60e3 })];
+    });
+    const erab = g.S.planets.find(p => p.id === 'erab');
+    assert.equal(g.cargoCap(erab), 40 * g.shipStats('lc').cargoEff, 'la soute de la mise à l\'abri compte les 30 GT posés');
+    assert.equal(g.pickCargo(erab, 1e12).ships.lc, 40);
+  });
+
+  t('ISS-203 : le service worker garde une flotte arrivée, même sans cargaison lue', () => {
+    const w = chargeWorker(), now = Date.now();
+    const g = { moves: [{ mission: 15, ret: true, origin: '1:1:1', dest: '1:1:16', camp: 'own', arrival: now / 1000 - 60, ships: { lc: 5 } }] };
+    w.fusionneMouvements(g, { moves: [] }, now);
+    assert.equal(g.arrived.length, 1, 'ses vaisseaux sont au sol : le panneau doit encore les compter');
+  });
+};

@@ -217,11 +217,12 @@ function suggestMoves(gaps){
  * La flotte de chaque planète, au sol et en vol : une flotte qui vole se
  * compte là où elle se posera. Un aller dont le retour est affiché se compte
  * au retour ; un Stationner se pose à destination ; le reste revient d'où il
- * est parti. Le relevé du jeu ne porte que ce qui est au sol, rien n'est donc
- * compté deux fois.
+ * est parti. Le sol, c'est le relevé plus ce qui s'est posé depuis (`aQuai`) :
+ * une flotte arrivée ne quitte pas les comptes en attendant qu'une page relise
+ * sa planète (ISS-203).
  */
 function fcActuels(now){
-  const out = new Map(S.planets.map(p => [p.id, Object.assign({}, aQuai(p))]));
+  const out = new Map(S.planets.map(p => [p.id, Object.assign({}, aQuai(p, now))]));
   for(const v of mouvements()){
     if(v.hostile || v.camp !== 'own' || v.arrivee <= now) continue;
     let q;
@@ -371,7 +372,7 @@ export function reequilibreCartes(now, r){
     return fcNet(o);
   };
   const gaps = quai => S.planets.map(p => {
-    const t = r.par[p.id], aq = aQuai(p);
+    const t = r.par[p.id], aq = aQuai(p, now);
     const moins = quai ? fcNet(Object.fromEntries(Object.entries(t.gap.moins).map(([k, n]) => [k, Math.min(n, aq[k] || 0)]))) : t.gap.moins;
     return {id: p.id, plus: utile(p), moins: souteCedable(t, moins)};
   });
