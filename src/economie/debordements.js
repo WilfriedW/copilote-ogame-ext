@@ -12,7 +12,7 @@ import { B, levelCost } from '../core/formules.js';
 import { planetById } from '../core/planetes.js';
 import { buildTime } from '../core/serveur.js';
 import { production, NOM_RES, stockNow, upLabel } from './production.js';
-import { rankUpgrades } from '../plan/vocations.js';
+import { rankUpgrades, vocations, besoinEmpire, VOC_KEYS } from '../plan/vocations.js';
 import { regleParam, HANGARS } from '../regles/moteur.js';
 
 /* ---------- ressources en trop ---------- */
@@ -72,8 +72,9 @@ export function surplusCompte(pid, k, now){
 }
 /**
  * Le hangar, en dernier recours : seulement si la ressource a débordé au
- * moins `recurrence` fois en sept jours, ou si la prochaine mine coûte plus
- * que le hangar ne contient (RES_MINE_BLOCKED_BY_STORAGE). Un débordement de
+ * moins `recurrence` fois en sept jours — et qu'elle n'est pas un excédent de
+ * l'empire hors de la vocation de la planète (ENH-201) —, ou si la prochaine
+ * mine coûte plus que le hangar ne contient (RES_MINE_BLOCKED_BY_STORAGE). Un débordement de
  * livraison ponctuelle ne le justifie pas : il coûte cher, met des heures, et
  * ne sert plus une fois le stock redescendu.
  */
@@ -83,9 +84,27 @@ export function hangarSiJustifie(p, k){
   const bc = best ? (best.extraSolar ? levelCost(B.solar, p.b.solar + 1) : levelCost(B[best.key], best.lvl)) : null;
   const bloque = !!bc && bc[k] > pr.cap[k];
   if(n < seuil && !bloque) return null;
+  if(!bloque && excedentHorsVocation(p, k)) return null;
   const [name, bk] = HANGARS[k], lvl = (p.b[bk] || 0) + 1, duree = buildTime(bk, lvl, p);
   return {type:'hangar', what:`${name} ${lvl}`, k:bk, lvl, cost:levelCost(B[bk], lvl), duree,
     pourquoi:bloque ? `${upLabel(best)} coûte plus que la capacité actuelle` : `${n} débordements de ${NOM_RES[k]} en 7 jours`};
+}
+/**
+ * Une ressource que l'empire produit déjà en trop, sur une planète qui n'y est
+ * pas dédiée (ENH-201) : ses débordements ne justifient pas un hangar. Monter
+ * le Hangar de métal d'une planète à cristal pour garder du métal dont
+ * l'empire regorge prend le chantier à la mine de cristal ; l'excédent part
+ * plutôt par Ressources en trop. Un empire d'une planète, ou une vocation
+ * inconnue, ne se juge pas : on ne retire rien sur une supposition.
+ * @param {object} p planète
+ * @param {number} k ressource (0 métal, 1 cristal, 2 deutérium)
+ * @returns {boolean}
+ */
+export function excedentHorsVocation(p, k){
+  if((S.planets || []).length < 2) return false;
+  const v = vocations()[p.id];
+  if(v && (v.why === 'vocation inconnue' || v.keys.includes(VOC_KEYS[k]))) return false;
+  return besoinEmpire()[k] <= regleParam('RES_STORAGE_FULL', 'excedentEmpire', .95);
 }
 /**
  * Le délai, en secondes, sous lequel un hangar est « bientôt plein ». Un seul
