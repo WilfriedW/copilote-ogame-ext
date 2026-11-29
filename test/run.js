@@ -11455,6 +11455,7 @@ t('une planète de plus possible : constat, et en économie pure il dit pourquoi
 
 require('./formes-de-vie.test')({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_OK, vieSur, premierLf, avant143 });
 require('./formes-de-vie-utiles.test')({ t, assert, app, appRegles, SOIR });
+require('./energie-lue.test')({ t, assert, app, SOIR });
 
 /* ---------- cartes en onglets : la bascule sur alerte critique ---------- */
 const presentes = l => l.map(([cardId, critiques]) => ({c: {cardId}, r: critiques ? {critiques} : null}));
