@@ -354,10 +354,25 @@ export function reequilibreCartes(now, r){
     if(t.soute.cible > 0 && t.soute.actuelle < t.soute.cible * seuil) for(const k of FC_SOUTE) o[k] = t.gap.plus[k] || 0;
     return fcNet(o);
   };
+  /* Une source ne cède que la soute qu'elle a au-delà de la sienne : compté
+     type par type, l'écart lui faisait céder ses PT quand sa cible les
+     remplaçait par des GT qu'elle n'a pas, et la vidait (ISS-182). Les grands
+     d'abord : à soute égale, moins de vaisseaux à déplacer. */
+  const lcC = shipStats('lc').cargoEff, scC = shipStats('sc').cargoEff;
+  const souteCedable = (t, moins) => {
+    let libre = Math.max(0, t.soute.actuelle - fcSouteDe(t.soute.ships));
+    const o = Object.assign({}, moins);
+    for(const [k, c] of [['lc', lcC], ['sc', scC]]){
+      if(!o[k]) continue;
+      o[k] = c > 0 ? Math.min(o[k], Math.floor(libre / c)) : 0;
+      libre -= o[k] * c;
+    }
+    return fcNet(o);
+  };
   const gaps = quai => S.planets.map(p => {
     const t = r.par[p.id], aq = aQuai(p);
     const moins = quai ? fcNet(Object.fromEntries(Object.entries(t.gap.moins).map(([k, n]) => [k, Math.min(n, aq[k] || 0)]))) : t.gap.moins;
-    return {id: p.id, plus: utile(p), moins};
+    return {id: p.id, plus: utile(p), moins: souteCedable(t, moins)};
   });
   const moves = suggestMoves(gaps(true));
   const sansQuai = new Map(suggestMoves(gaps(false)).map(mv => [mv.de + '>' + mv.vers, mv.ships]));

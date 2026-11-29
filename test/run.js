@@ -11644,6 +11644,27 @@ t('rééquilibrer : ne demande que les vaisseaux à quai, signale ceux en vol (I
   assert.ok(!fc().reequilibreCartes(MIDI).some(m => m.how.some(h => /en vol/.test(h))));
 });
 
+t('rééquilibrer : une source ne cède jamais la soute qu\'il lui faut (ISS-182)', () => {
+  /* Gaspesion n'a que des PT, déjà trop peu pour son stock ; sa cible les remplace
+     par des GT. Compté type par type, ses PT passaient « en trop » et partaient. */
+  const g = fc(s => {
+    s.planets[1].ships = { sc: 130, pr: 1, rp: 1 };
+    s.planets[2].ships = { pr: 1, rp: 1 };
+    s.planets[2].stock = { m: 3000000, c: 2000000, d: 300000, at: 0 };
+  });
+  const r = g.flotteCible(MIDI);
+  assert.ok(r.par.gasp.soute.actuelle < g.shipStats('sc').cargoEff * 131 && r.par.gasp.soute.actuelle < r.par.gasp.soute.cible, 'Gaspesion est sous sa propre soute');
+  const cartes = g.reequilibreCartes(MIDI, r);
+  assert.ok(cartes.some(m => m.dstId === 'erab'), 'Erablis reçoit quand même sa soute, d\'ailleurs');
+  assert.ok(!cartes.some(m => g.S.planets[m.p].id === 'gasp' && (m.ships.sc || m.ships.lc)), 'aucun transporteur ne part de Gaspesion : ' + cartes.map(m => m.what).join(' | '));
+  /* Une source qui garde sa soute après le départ, elle, cède le reste. */
+  for (const id of ['pout']) {
+    const t = r.par[id], parti = cartes.filter(m => g.S.planets[m.p].id === id).reduce((a, m) => a + (m.ships.lc || 0) * g.shipStats('lc').cargoEff + (m.ships.sc || 0) * g.shipStats('sc').cargoEff, 0);
+    assert.ok(parti > 0, id + ' cède ses GT en trop');
+    assert.ok(t.soute.actuelle - parti >= t.soute.cible, id + ' garde sa soute');
+  }
+});
+
 t('flotte cible : fonctions pures, écart et mouvements groupés par paire', () => {
   const g = fc();
   assert.deepEqual(g.fleetGap({ lc: 10, bs: 2 }, { lc: 4, bs: 5 }), { plus: { lc: 6 }, moins: { bs: 3 } });
