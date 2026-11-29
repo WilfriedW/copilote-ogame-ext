@@ -27,7 +27,7 @@ import {
 import { lfNom, LIFEFORMS, speciesOfPlanet } from '../formes-de-vie/cases.js';
 import { lfMode } from './place-formes-de-vie.js';
 import {
-  lfBloquee, lfCandidates, foundLifeforms, lfPourPos, lfRaisonPos,
+  lfAOuvrirCase, lfCandidates, foundLifeforms, lfPourPos, lfRaisonPos,
   lfConseilPlanete
 } from '../formes-de-vie/formes-de-vie.js';
 import { coordLink } from '../jeu/liens.js';
@@ -224,9 +224,13 @@ export function dailyMissions(){
         if(!(p.lfSeen||{})[q]) return {need:'page', n:0};
         return {need: q === 'lfbuilding' && !speciesOfPlanet(p) ? 'race' : null, n:0};
       }
-      const libres = cases.filter(([,v])=>!lfBloquee(v));
+      /* Réclamer un prix n'a de sens que pour une case qu'on ne sait pas
+         chiffrer. Toutes chiffrées et aucune proposée, c'est qu'aucune ne
+         sert (ENH-143) : il n'y a rien à ouvrir, et la carte revenait à
+         chaque relevé sans que rien ne puisse la faire partir. */
+      const aOuvrir = cases.filter(([,v])=>lfAOuvrirCase(v));
       if(lfCandidates(p, q).length) return {need:null, n:cases.length};
-      return {need: libres.length ? 'prix' : null, n:cases.length};
+      return {need: aOuvrir.length ? 'prix' : null, n:aOuvrir.length};
     };
     const lfCard = (q, id, quoi, page) => {
       if(lfMode()==='off') return;
@@ -251,7 +255,7 @@ export function dailyMissions(){
         ? `Ouvre ${page} sur ${page0.join(', ')}, puis clique une case.`
         : `Clique une case ${quoi} sur ${prix.map(x=>planetRef(x.p)).join(', ')}.`;
       const etat = x => x.st.need==='race' ? `aucune espèce posée — ${lfConseilPlanete(x.p).why}, donc ${lfConseilPlanete(x.p).n}`
-        : x.st.n ? `${x.st.n} case${x.st.n>1?'s':''} lue${x.st.n>1?'s':''}, aucun prix`
+        : x.st.n ? `${x.st.n} case${x.st.n>1?'s':''} sans prix`
         : 'page jamais ouverte';
       out.push({id, q:'Formes de vie', every:12, sev:'info', tags:vus.map(x=>planetRef(x.p)),
         what:quoiFaire,
@@ -263,7 +267,8 @@ export function dailyMissions(){
           'Changer d\'espèce plus tard coûte deux jours d\'attente et les bâtiments déjà posés : c\'est un choix qu\'on fait une fois.',
           'Tu comptes en faire ta base d\'expéditions, ou y tenter une lune ? Kaeleshs plutôt : eux seuls augmentent les deux.'
         ] : [
-          'Ouvre la page sur cette planète, puis clique une case.',
+          'Le bouton Actualiser, en haut : son relevé ouvre lui-même les cases sans prix, quelques-unes par planète à chaque passage.',
+          'Ou ouvre la page sur cette planète, puis clique une case.',
           'Si elle n\'a pas encore d\'espèce, le jeu te la fait choisir là : le copilote dira laquelle dès qu\'il aura vu la page.',
           'Le copilote lit le niveau, le prix et la durée affichés par le jeu.',
           'Ensuite elle entre dans le plan comme une mine, avec le « il manque » et l\'heure.']});

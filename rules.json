@@ -5,6 +5,7 @@
   "lfPlafonds": {"11201": {"niveau": 1, "portee": "compte", "source": "https://forum.origin.ogame.gameforge.com/forum/thread/153-lifeforms-faq/"}},
   "lfUtiles": [],
   "lfCoutProche": 1.25,
+  "lfCasesParReleve": 3,
   "regles": [
     {
       "id": "INST_QUEUE_EMPTY",

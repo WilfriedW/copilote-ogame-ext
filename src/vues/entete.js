@@ -15,12 +15,12 @@ import {
 } from '../core/temps.js';
 import { S } from '../core/etat.js';
 import { esc } from '../core/format.js';
-import { lfBloquee, lfCost } from '../formes-de-vie/formes-de-vie.js';
+import { lfAOuvrirCase, lfCost } from '../formes-de-vie/formes-de-vie.js';
 import { goUrl } from '../jeu/liens.js';
 import { wakeTime, nuitAutoCle } from '../plan/nuit.js';
 import { simulateDay } from '../plan/journee.js';
 import { carteSur } from '../meteo.js';
-import { REGLES_ERR } from '../regles/fichier.js';
+import { REGLES, REGLES_ERR } from '../regles/fichier.js';
 import { syncFailed, save } from '../synchro/synchro.js';
 import { tab, view, habillage } from './navigation.js';
 import { toast, render, on } from '../../app.js';
@@ -151,11 +151,31 @@ const LF_FILE = {lfbuildings:'lfbuilding', lfresearch:'lfresearch'};
  * @param {string} file 'lfbuilding' ou 'lfresearch'
  * @returns {string|null} l'identifiant de la case, ou null si tout est chiffré
  */
-function lfAOuvrir(p, file){
+function lfAOuvrir(p, file, deja){
   const e = Object.entries(p.lf || {}).find(([id,v]) =>
-    lfQueue(id) === file && !lfBloquee(v)
-    && (!(v.secs > 0) || !lfCost(v, (v.lvl||0)+1)));
+    lfQueue(id) === file && lfAOuvrirCase(v) && !(deja && deja.has(id)));
   return e ? e[0] : null;
+}
+/* Cases ouvertes au plus sur une page, par relevé : chaque ouverture coûte
+   jusqu'à RELEVE_DELAI_CASE. Une par passage laissait la carte « Clique une
+   case » des jours durant sur une planète aux douze cases inconnues. */
+const lfParPage = () => { const n = Math.floor(+REGLES.lfCasesParReleve); return n >= 1 && n <= 12 ? n : 3; };
+/**
+ * L'arrêt suivant sur une page de forme de vie qu'on vient de relever : une
+ * case encore sans prix, ni ouverte pendant ce relevé (une case que le jeu
+ * n'a pas chiffrée à temps ne se redemande pas en boucle), dans la limite de
+ * `lfCasesParReleve`. La case se choisit maintenant, pas au départ du relevé :
+ * un prix lu sur une planète vaut pour les autres (lfMetEnCommun), et l'arrêt
+ * figé d'avance aurait rouvert la même case partout.
+ * @param {object} e arrêt de départ, sur cette page et cette planète
+ * @param {Set<string>} deja cases déjà ouvertes là pendant ce relevé
+ * @returns {object|null} l'arrêt suivant, ou null
+ */
+function lfEncore(e, deja){
+  if(!LF_FILE[e.page] || deja.size >= lfParPage()) return null;
+  const p = S.planets.find(x => String(x.gid) === String(e.gid));
+  const tuile = p && lfAOuvrir(p, LF_FILE[e.page], deja);
+  return tuile ? Object.assign({}, e, {tuile, url: e.url.replace(/&openTech=[^&]*/, '') + '&openTech=' + encodeURIComponent(tuile)}) : null;
 }
 /**
  * Le second arrêt d'une page de forme de vie, quand ses cases viennent juste
@@ -165,14 +185,12 @@ function lfAOuvrir(p, file){
  * fallait cliquer « Actualiser » une deuxième fois pour que les cartes
  * « Clique une case » s'en aillent. Une fois la page lue, la case à ouvrir est
  * là : on y retourne tout de suite.
+ * C'est le premier pas de `lfEncore`, qui ouvre ensuite les suivantes.
  * @param {object} e arrêt qui vient d'être fait
  * @returns {object|null} l'arrêt de rattrapage, ou null s'il n'y a rien à ouvrir
  */
 function lfRelance(e){
-  if(!LF_FILE[e.page] || e.tuile) return null;
-  const p = S.planets.find(x => String(x.gid) === String(e.gid));
-  const tuile = p && lfAOuvrir(p, LF_FILE[e.page]);
-  return tuile ? Object.assign({}, e, {tuile, url: e.url + '&openTech=' + encodeURIComponent(tuile)}) : null;
+  return e.tuile ? null : lfEncore(e, new Set());
 }
 /** Les arrêts du relevé complet : {gid, page, url}, dans l'ordre. */
 function releveEtapes(filtre){
@@ -290,8 +308,9 @@ export async function faitLeReleve(filtre){
       chrome.runtime.sendMessage({type:'scan', url:e.url});
       const r = await relevePas(e.gid, e.page, e.tuile);
       if(releveEnCours){ releveEnCours.etats.push(r); releveEnCours.fait++; render(); }
-      const rat = releveEnCours && lfRelance(e);
-      if(rat){
+      const deja = new Set(e.tuile ? [String(e.tuile)] : []);
+      for(let rat; releveEnCours && (rat = lfEncore(e, deja));){
+        deja.add(String(rat.tuile));
         releveEnCours.total++; render();
         chrome.runtime.sendMessage({type:'scan', url:rat.url});
         const r2 = await relevePas(rat.gid, rat.page, rat.tuile);
