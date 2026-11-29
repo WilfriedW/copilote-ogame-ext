@@ -6626,6 +6626,7 @@ const POSE = (k, lvl, hors) => s => { s.ui.pose = {k, lvl, hors: hors || {}}; };
 
 require('./plan.test')({ t, assert, app, lu, SOIR, prioLabo, prePlasma, POSE });
 require('./palier.test')({ t, assert, loadApp, fixtureState, JOUR, SOIR });
+require('./file-vide.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 /* ---------- hangars : un seul délai avant le plafond (ISS-135) ---------- */
 require('./hangars.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./rapatriements.test')({ t, assert, loadApp, fixtureState, JOUR });
@@ -10893,17 +10894,19 @@ t('ENH-126 : le constat retient le chantier que les ressources financent le plus
   assert.equal(g.chantierConseille(c, ws.slice(2, 4), 1), undefined, 'rien qui réponde');
 });
 
-t('ENH-126 : la carte File de construction vide nomme le chantier et mène à sa page', () => {
+/* ISS-166 remplace ENH-126 : la carte invitait à « Lancer » le chantier
+   d'une ligne d'attente, impayable par construction, et menait à sa page.
+   Elle nomme désormais ce chantier dans sa raison et ouvre la planète. */
+t('ISS-166 : la file vide sans solution nomme le chantier attendu et ouvre la planète', () => {
   const g = conseilColo();
   const plan = g.simulateDay();
   const c = plan.constats.find(x => x.regle === 'INST_QUEUE_EMPTY' && x.pid === 'colo');
   assert.ok(c && c.chantier, 'le moteur garde le chantier retenu');
   assert.equal(c.chantier.what, 'Mine de cristal 4');
-  const html = g.conseilsHtml(plan);
-  const l = ligneDe(html, /File de construction vide/);
-  assert.ok(/Lancer le premier chantier conseillé : Mine de cristal 4/.test(l), l);
+  const l = ligneDe(g.conseilsHtml(plan), /File de construction vide/);
+  assert.ok(/Mine de cristal 4 vers/.test(l) && !/Lancer/.test(l), l);
   const gid = g.S.planets.find(p => p.id === 'colo').gid;
-  assert.ok(l.includes(`data-go="https://s1.ogame.gameforge.com/game/index.php?page=ingame&component=supplies&cp=${gid}"`), l);
+  assert.ok(l.includes(`component=overview&cp=${gid}"`), l);
 });
 
 t('ENH-126 : sans chantier, la carte ouvre la planète ; plus aucun lien source', () => {

@@ -183,6 +183,9 @@ export function constats(){
 /** La carte du plan qui répond à ce constat, ou undefined. */
 export function repondA(c, a, i){
   const r = c.repond;
+  /* Un convoi qui remplit une file vide (ISS-166) répond pour sa destination,
+     pas pour la planète d'où il part. */
+  if(a.kind === 'transfer' && a.remplit != null) return !!r && !!r.remplit && r.remplit === a.remplitKind && a.remplit === i;
   return !!r && r.kinds.includes(a.kind) && (r.partout || a.p === i)
     && (!r.ks || a.kind !== 'b' || r.ks.includes(a.k)) && (!r.tk || a.k === r.tk)
     && (!r.lfq || lfQueue(a.id) === r.lfq) && (!r.ids || r.ids.includes(a.id));
@@ -258,9 +261,14 @@ export function ignClean(){
 /* Le compte des critiques, pour l'icône. Le service worker compose le badge :
    le panneau ne fait que dire ce qu'il voit, et quand. */
 let _critPub = null;
+/* ISS-166 : les constats que le dernier plan a baissés d'un cran (file vide
+   sans solution). Appelée sans plan, sur les constats bruts, la publication
+   les compterait encore critiques et le badge remonterait à chaque relevé. */
+let _abaisses = new Set();
 export function publieCritiques(cs){
   if(!IS_EXT) return;
-  const n = constatsVus(cs).filter(c => c.niveau === 'critique').length;
+  if(cs) _abaisses = new Set(cs.filter(c => c.abaisse).map(ignKey));
+  const n = constatsVus(cs).filter(c => c.niveau === 'critique' && !_abaisses.has(ignKey(c))).length;
   if(_critPub && _critPub.n === n && Date.now() - _critPub.at < 5 * 60e3) return;
   _critPub = {n, at:Date.now()};
   try{ chrome.storage.local.set({critiques:_critPub}); }catch(e){}
