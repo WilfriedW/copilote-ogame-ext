@@ -22,7 +22,7 @@ import { flotteCible, reequilibreCartes, flotteAjout } from '../flotte/cible.js'
 import { expoFleet, expoCap, astroForExpo, expoWanted } from '../flotte/expeditions.js';
 import {
   SHIPS, parseC, shipStats, flight, shipList, planeteEn, fleetSlots,
-  flotteEnVol
+  flotteEnVol, flotteAuSol
 } from '../flotte/vaisseaux.js';
 import { lfNom, LIFEFORMS, speciesOfPlanet } from '../formes-de-vie/cases.js';
 import { lfMode } from './place-formes-de-vie.js';
@@ -125,7 +125,7 @@ export function dailyMissions(){
     ? `lu dans le jeu à ${formatTime(S.slots.at || S.syncAt)} : ${S.slots.expo[0]}/${S.slots.expo[1]}` : null;
   const sFl = fs ? `emplacements de flotte ${fs[0]}/${fs[1]}` : null;
   const source = sExp ? ` (${[sExp, sFl].filter(Boolean).join(`, `)})` : ` (déduit d'Astrophysique ${S.tech.astro} : la page de flotte n'a pas encore été lue)`;
-  const flottes = S.planets.map(p=>expoFleet(Object.assign({}, p.ships), p)).filter(Boolean);
+  const flottes = S.planets.map(p=>expoFleet(flotteAuSol(p), p)).filter(Boolean);
   /* Une expédition ne rapporte jamais plus que la soute envoyée. Quand toutes
      les flottes sont loin de ce plafond, un emplacement de plus ne rapporte
      rien : réclamer Astrophysique enverrait dépenser pour rien. Ce sont des

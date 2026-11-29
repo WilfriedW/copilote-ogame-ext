@@ -21,7 +21,7 @@ import { stockNow } from '../economie/production.js';
 import { labPlanet } from '../economie/centre.js';
 import {
   parseC, distance, souteUtile, shipStats, flight, planeteEn, mouvements,
-  aQuai
+  aQuai, flotteAuSol
 } from '../flotte/vaisseaux.js';
 import { depensesPayables, projectResources } from '../plan/journee.js';
 import { hhmmDe, wakeTime } from '../plan/nuit.js';
@@ -42,7 +42,7 @@ const FS_MIN = 10000;
  * @returns {object|null} {from, ships, dest, mission, pct, back, fuel, load, cargo}
  */
 /** Ce qu'une planète a au sol, en soute. */
-function cargoCap(p){ return ['lc','sc'].reduce((a,k)=>a + ((p.ships||{})[k]||0)*shipStats(k).cargoEff, 0); }
+function cargoCap(p){ const sol = flotteAuSol(p); return ['lc','sc'].reduce((a,k)=>a + (sol[k]||0)*shipStats(k).cargoEff, 0); }
 /** Ce qui dort sur une planète, les trois ressources additionnées. */
 function fsLoad(p){ const st = stockNow(p); return st[0]+st[1]+st[2]; }
 /**
@@ -51,9 +51,9 @@ function fsLoad(p){ const st = stockNow(p); return st[0]+st[1]+st[2]; }
  * @returns {object} {ships, cargo} — cargo plafonné par ce qui est au sol
  */
 export function pickCargo(p, amount){
-  const ships = {}; let cargo = 0;
+  const ships = {}, sol = flotteAuSol(p); let cargo = 0;
   for(const k of ['lc','sc']){
-    const have = (p.ships||{})[k] || 0, unit = shipStats(k).cargoEff;
+    const have = sol[k] || 0, unit = shipStats(k).cargoEff;
     if(!have || !unit || cargo >= amount) continue;
     const n = Math.min(have, Math.ceil((amount-cargo)/unit));
     if(n>0){ ships[k] = n; cargo += n*unit; }

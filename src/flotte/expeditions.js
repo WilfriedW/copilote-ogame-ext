@@ -17,7 +17,7 @@ import { num } from '../core/format.js';
 import { API, ecoSpeed } from '../core/serveur.js';
 import { stockNow } from '../economie/production.js';
 import { SHIP_COST } from './coques.js';
-import { SHIPS, parseC, shipStats, flight, fleetSlots } from './vaisseaux.js';
+import { SHIPS, parseC, shipStats, flight, fleetSlots, flotteAuSol } from './vaisseaux.js';
 import { wakeTime } from '../plan/nuit.js';
 import { regle } from '../regles/moteur.js';
 
@@ -710,7 +710,7 @@ function expoCandidats(now, flottes, deja){
  */
 function expoAuSol(now){
   now = now || Date.now();
-  const out = S.planets.map(p=>Object.assign({}, p.ships));
+  const out = S.planets.map(p=>flotteAuSol(p, now));
   for(const t of S.timers||[]){
     if(t.done || t.kind!=='x' || t.k!=='expo' || !t.manual || !t.ships || t.end<=now) continue;
     const i = S.planets.findIndex(p=>p.id === t.pid);

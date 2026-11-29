@@ -113,13 +113,14 @@ const cleMouvement = m => [m.mission, m.arrival, !!m.ret, m.origin || '', m.dest
  * Une flotte arrivée n'est pas oubliée tout de suite : sa cargaison est sur la
  * planète, mais le stock lu avant son arrivée ne la porte pas. Elle passe dans
  * `arrived` douze heures, pour que le panneau la crédite tant qu'aucune page
- * n'a relu ce stock.
+ * n'a relu ce stock. Ses vaisseaux aussi sont au sol sans qu'aucun relevé ne
+ * les porte encore : elle y passe même sans cargaison lue (ISS-203).
  */
 function fusionneMouvements(game, s, now) {
   const vivant = m => m && m.arrival * 1000 > now;
   const avant = game.moves || [];
   const arrives = (game.arrived || []).filter(m => now - m.arrival * 1000 < 12 * 3600e3);
-  for (const m of avant) if (!vivant(m) && m.cargo && !m.hostile && !arrives.some(x => cleMouvement(x) === cleMouvement(m))) arrives.push(m);
+  for (const m of avant) if (!vivant(m) && (m.cargo || m.ships) && !m.hostile && !arrives.some(x => cleMouvement(x) === cleMouvement(m))) arrives.push(m);
   game.arrived = arrives.slice(-100);
   const lus = (s.moves || []).filter(vivant);
   let base;

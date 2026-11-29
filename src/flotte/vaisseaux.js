@@ -133,8 +133,46 @@ export function mouvements(){
   return out.sort((a, b) => a.arrivee - b.arrivee);
 }
 
+/**
+ * Les flottes à moi qui se sont posées sur cette planète depuis la dernière
+ * lecture de ses vaisseaux. Le jeu ne les montre plus en vol, et le relevé de
+ * la planète, plus ancien, ne les porte pas encore : sans elles, une flotte
+ * disparaissait des comptes à son arrivée et ne revenait qu'à la page
+ * suivante ouverte sur cette planète. Chaque relecture rebattait alors toutes
+ * les cartes de flotte (ISS-203).
+ * Un retour se pose à son départ, un Stationner à sa cible ; un autre aller
+ * repart, et son retour est compté à son tour.
+ * @returns {object} les vaisseaux posés, type par type
+ */
+export function posesDepuisReleve(p, now){
+  now = now || Date.now();
+  const out = {}, vus = new Set(), depuis = (p && p.shipsAt) || 0;
+  /* Une copie de planète (la journée simulée) porte déjà sa flotte complète :
+     seule une planète de l'état a un relevé à compléter. */
+  if(!p || !p.coords || !S.planets.includes(p)) return out;
+  const vols = (S.moves || []).concat(envoisEnVol(), Array.isArray(S.arrived) ? S.arrived : []);
+  for(const m of vols){
+    if(!m || m.hostile || (m.camp && m.camp !== 'own') || !m.ships) continue;
+    const at = +m.arrival * 1000;
+    if(!Number.isFinite(at) || at > now || at <= depuis) continue;
+    if((m.ret ? m.origin : (+m.mission === 4 ? m.dest : null)) !== p.coords) continue;
+    const cle = [m.mission, m.arrival, !!m.ret, m.origin, m.dest].join('|');
+    if(vus.has(cle)) continue; vus.add(cle);
+    for(const [k, n] of Object.entries(m.ships)) if(SHIPS[k] && +n > 0) out[k] = (out[k] || 0) + +n;
+  }
+  return out;
+}
+/**
+ * La flotte au sol d'une planète : son dernier relevé, plus ce qui s'y est
+ * posé depuis. C'est elle que lisent les cartes, pas `p.ships` seul.
+ */
+export function flotteAuSol(p, now){
+  const o = Object.assign({}, (p && p.ships) || {});
+  for(const [k, n] of Object.entries(posesDepuisReleve(p, now))) o[k] = (o[k] || 0) + n;
+  return o;
+}
 /** Les vaisseaux à quai qui peuvent voler (satellites et foreuses restent au sol). */
-export function aQuai(p){ return Object.fromEntries(Object.entries(p.ships || {}).filter(([k, n]) => SHIPS[k] && n > 0)); }
+export function aQuai(p, now){ return Object.fromEntries(Object.entries(flotteAuSol(p, now)).filter(([k, n]) => SHIPS[k] && n > 0)); }
 /**
  * Fleet slots [used, max] from the last sync, or null.
  * Le chiffre lu date de la dernière page de flotte ouverte ; une mission

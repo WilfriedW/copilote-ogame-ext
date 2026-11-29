@@ -8,7 +8,7 @@
 
 import { B, rangeCost } from '../core/formules.js';
 import { expoRes, expoFleet } from '../flotte/expeditions.js';
-import { shipStats } from '../flotte/vaisseaux.js';
+import { shipStats, flotteAuSol } from '../flotte/vaisseaux.js';
 import { regleParam } from '../regles/moteur.js';
 
 /** Les deux façons de livrer une cible, au choix du joueur (Réglages › Profil et plan du jour). */
@@ -112,9 +112,9 @@ export function choisirSources(besoin, cands, valeur){
 /* Les transporteurs d'une source, partagés avec les ressources en trop (#44, #46). */
 /** Les transporteurs que `p` peut prêter : ni le kit d'expédition, ni la réserve de GT (expoRes). */
 export function flotteLibre(p){
-  const sh = {lc:(p.ships || {}).lc || 0, sc:(p.ships || {}).sc || 0};
+  const sol = flotteAuSol(p), sh = {lc:sol.lc || 0, sc:sol.sc || 0};
   sh.lc = Math.max(0, sh.lc - expoRes(p));
-  const kit = expoFleet(p.ships, p);
+  const kit = expoFleet(sol, p);
   if(kit) for(const k of ['lc', 'sc']) sh[k] = Math.max(0, sh[k] - (kit.ships[k] || 0));
   return sh;
 }
