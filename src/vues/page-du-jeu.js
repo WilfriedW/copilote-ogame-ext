@@ -14,7 +14,7 @@ import { formatTime } from '../core/temps.js';
 import { production, stockNow } from '../economie/production.js';
 import { shipStats, flight } from '../flotte/vaisseaux.js';
 import { lfCost } from '../formes-de-vie/formes-de-vie.js';
-import { actGo, missionGo, BUILD_ID, planHints, prioHints } from '../jeu/liens.js';
+import { actGo, missionGo, BUILD_ID, planHints, chantierHints, prioHints } from '../jeu/liens.js';
 import { habillage } from './navigation.js';
 /**
  * Ce que la page du jeu doit savoir des autres planètes pour proposer une
@@ -211,7 +211,7 @@ export function gameSkin(acts, missions, waits){
      elle, une tournée de labos annonce « prête » une tuile qui ne partira pas.
      Une file sans planète se publie à part de la tournée, rangée par planète. */
   const rq = (S.timers || []).reduce((a,t)=> t.queue==='research' && !t.done && t.end>a ? t.end : a, 0);
-  return {hints: planHints(acts), prio: prioHints(), rates, donors: donorsOf(), tour: tourData(), rq, teintes,
+  return {hints: planHints(acts), commande: chantierHints(acts), prio: prioHints(), rates, donors: donorsOf(), tour: tourData(), rq, teintes,
           band: bandData(acts, missions, waits),
           colonne: colonneData(acts, missions, waits),
           cargo: [shipStats('lc').cargoEff, shipStats('sc').cargoEff],

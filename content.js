@@ -419,7 +419,7 @@
   /* Le panneau publie ce qu'il recommande ; on le montre sur la tuile. On
      n'ajoute qu'une classe et une étiquette inerte : rien n'est cliqué, rien
      n'est envoyé, et l'étiquette ne peut pas intercepter un clic. */
-  let prio = {}, asks = [], hints = {}, rates = {}, donors = {}, cargo = null, lean = false, tour = {}, rq = 0, band = {}, noshop = false, large = false, peau = false, clair = false, colonne = [], teintes = {}, panneau = 'relief';
+  let prio = {}, asks = [], hints = {}, commande = {}, rates = {}, donors = {}, cargo = null, lean = false, tour = {}, rq = 0, band = {}, noshop = false, large = false, peau = false, clair = false, colonne = [], teintes = {}, panneau = 'relief';
   /* Chaque règle vise un bloc nommé, repéré sur la page, et ne fait que le
      masquer. Elles ne s'appliquent que si le joueur a coché « Épurer », et
      décocher les retire toutes d'un coup. */
@@ -1613,14 +1613,16 @@ width:auto !important;max-width:none !important;background-image:none !important
     const dit = marques(meta('planet-id'));
     const want = {};
     for (const id of Object.keys(dit)) want[id] = dit[id].lvl;
+    const aFaire = aCommander(meta('planet-id'));
     const cases = tuiles.map(li => {
       const c = lireTuile(li, want);
       c.src = (dit[c.id] || {}).src;
+      if (c.compte && c.cible == null) c.commande = aFaire[c.id];
       return c;
     });
     const lignes = ((band || {}).pages || {})[comp] || [];
     // Tant que rien ne change, on ne repose rien : la page clignoterait.
-    const cle = JSON.stringify([comp, grille, cases.map(c => [c.id, c.niv, c.cible, c.src, c.actif]),
+    const cle = JSON.stringify([comp, grille, cases.map(c => [c.id, c.niv, c.cible, c.src, c.actif, c.commande]),
       lignes.map(l => [l.what, l.quand, l.gris]), colonne.map(l => [l.what, l.quand])]);
     if (laCle === cle && (!grille || (laPeau && laPeau.parentNode === hote))) {
       peauEtat = grille ? 'posée' : 'cadre';
@@ -1715,7 +1717,12 @@ width:auto !important;max-width:none !important;background-image:none !important
       v.className = c.niv == null ? 'cp-vide' : 'cp-niv';
       v.textContent = c.niv == null ? '—' : String(c.niv);
       // atteint ou dépassé, le plan n'a plus rien à demander ici
-      if (c.cible != null && (c.niv == null || c.niv < c.cible)) {
+      if (c.commande) {
+        const t = carte.appendChild(document.createElement('span'));
+        t.className = 'cp-cible cp-cible-muette';
+        t.textContent = '+' + c.commande;
+        t.title = MARQUE_COMMANDE(c.commande);
+      } else if (c.cible != null && (c.niv == null || c.niv < c.cible)) {
         /* Ce qui se compte ne se monte pas d'un clic : un vaisseau se commande
            par quantité, dans le formulaire du jeu, et son bouton de montée
            n'existe pas. La pastille dit alors ce que le plan veut, sans
@@ -2268,6 +2275,17 @@ width:auto !important;max-width:none !important;background-image:none !important
     attente: { cls: ' cp-tag-attente', titre: n => 'Ta priorité : niveau ' + n + ', pas encore confirmée par le panneau. Clic droit pour la changer.' }
   };
 
+  /* ENH-214 : ce que les cartes de chantier demandent ici, { case: quantité }.
+     La clé entre dans un sélecteur et la valeur dans le texte : un entier, ou rien. */
+  function aCommander(gid) {
+    const m = {};
+    for (const [id, n] of Object.entries(commande[gid] || {})) {
+      if (/^\d+$/.test(id) && Number.isInteger(n) && n > 0) m[id] = n;
+    }
+    return m;
+  }
+  const MARQUE_COMMANDE = n => 'Copilote : en construire ' + n + ' de plus (quantité à saisir dans le jeu)';
+
   let tuileVue = '';
 
   /* Sans tuile ouverte, la tournée part de ce que le copilote conseille ici :
@@ -2641,8 +2659,9 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
        dans une page dont le cadre a déjà sa forme. */
     try { poseLargeur(); } catch (e) { largeEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     const dit = marques(meta('planet-id'));
+    const aFaire = aCommander(meta('planet-id'));
     document.querySelectorAll('li.technology.copilote-next').forEach(li => {
-      if (!dit[li.dataset.technology]) {
+      if (!dit[li.dataset.technology] && !aFaire[li.dataset.technology]) {
         li.classList.remove('copilote-next');
         const t = li.querySelector('.copilote-tag');
         if (t) t.remove();
@@ -2663,6 +2682,22 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       if (tag.className !== 'copilote-tag' + v.cls) tag.className = 'copilote-tag' + v.cls;
       if (tag.textContent !== txt) tag.textContent = txt;
       if (tag.title !== v.titre(m.lvl)) tag.title = v.titre(m.lvl);
+    }
+    /* ENH-214 : une arme ou un vaisseau se commande par quantité. La case est
+       entourée comme une tuile de bâtiment, et la pastille dit combien en
+       commander. Le champ de quantité du jeu n'est jamais rempli : seule la
+       page Flotte a reçu ce droit (ENH-145, ISS-164). */
+    for (const [tech, n] of Object.entries(aFaire)) {
+      if (dit[tech]) continue;
+      const li = document.querySelector(`li.technology[data-technology="${tech}"]`);
+      if (!li) continue;
+      li.classList.add('copilote-next');
+      let tag = li.querySelector('.copilote-tag');
+      if (!tag) { tag = document.createElement('span'); li.appendChild(tag); }
+      const txt = '+' + n, titre = MARQUE_COMMANDE(n);
+      if (tag.className !== 'copilote-tag') tag.className = 'copilote-tag';
+      if (tag.textContent !== txt) tag.textContent = txt;
+      if (tag.title !== titre) tag.title = titre;
     }
     paintEta();
     try { poseCharge(); } catch (e) { chargeEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
@@ -2714,6 +2749,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
   try {
     const take = skin => {
       hints = (skin && skin.hints) || {};
+      commande = (skin && skin.commande) || {};
       prio = (skin && skin.prio) || {};
       rates = (skin && skin.rates) || {};
       donors = (skin && skin.donors) || {};
