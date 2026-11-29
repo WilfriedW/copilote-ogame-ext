@@ -54,6 +54,7 @@ import { timerLabel } from '../minuteurs/minuteurs.js';
 import { poseHeure, isNight } from './nuit.js';
 import { prios, prioOf, prioDevant, FOCUS, FOCUS_FLOTTE } from './priorites.js';
 import { poidsCat, catActe } from './profil.js';
+import { stationnersEnRoute } from '../flotte/stationner.js';
 import { palierDe, besoinPalier, placePalier, choisirSources, livraisonMode, LIVRAISON, flotteLibre, soutePour, surplusMin } from './palier.js';
 import { planetAlerts } from '../../app.js';
 
@@ -791,7 +792,11 @@ export function simulateDay(){
     if(t.kind==='t' && T[t.k]){ sim.rq=Math.max(sim.rq,t.end); busy.push({q:'Recherche · '+planetRef(labPlanet()), what:timerLabel(t), end:t.end, p:pi}); sim.ev.push({at:t.end, fn:()=>{ sim.tech[t.k]=Math.max(sim.tech[t.k],t.lvl); }}); }
     else if(t.kind==='b' && P[pi]){ const p=P[pi]; p.bq=Math.max(p.bq,t.end); p.bqKey=t.k; busy.push({q:'Bâtiment · '+planetRef(p), what:timerLabel(t), end:t.end, p:pi}); sim.ev.push({at:t.end, fn:()=>{ p.b[t.k]=Math.max(p.b[t.k],t.lvl); }}); }
     else if(t.kind==='x' && t.k==='expo'){ expoBusy.push(t.end); busy.push({q:'Flotte', what:timerLabel(t), end:t.end, p:pi}); if(t.manual && t.ships && P[pi]){ const p=P[pi]; for(const [k,n] of Object.entries(t.ships)) p.ships[k]=Math.max(0,(p.ships[k]||0)-n); sim.ev.push({at:t.end, fn:()=>{ for(const [k,n] of Object.entries(t.ships)) p.ships[k]=(p.ships[k]||0)+n; }}); } }
-    else if(t.kind==='x' && t.k==='fleet'){ busy.push({q:'Flotte', what:timerLabel(t), end:t.end, p:pi}); if(t.manual && t.ships && P[pi]){ const p=P[pi]; for(const [k,n] of Object.entries(t.ships)) p.ships[k]=Math.max(0,(p.ships[k]||0)-n); sim.ev.push({at:t.end, fn:()=>{ for(const [k,n] of Object.entries(t.ships)) p.ships[k]=(p.ships[k]||0)+n; }}); } }
+    else if(t.kind==='x' && t.k==='fleet'){ busy.push({q:'Flotte', what:timerLabel(t), end:t.end, p:pi}); if(t.manual && t.ships && P[pi]){ const p=P[pi]; for(const [k,n] of Object.entries(t.ships)) p.ships[k]=Math.max(0,(p.ships[k]||0)-n);
+      /* ISS-174 : un Stationner laisse ses vaisseaux là où il va : les rendre
+         au départ faisait reproposer l'envoi à vide sitôt lancé. Leur
+         arrivée se crédite avec `stationnersEnRoute`, plus bas. */
+      if(!(t.mission === 4 && t.dest)) sim.ev.push({at:t.end, fn:()=>{ for(const [k,n] of Object.entries(t.ships)) p.ships[k]=(p.ships[k]||0)+n; }}); } }
     else if(t.kind==='x' && t.k!=='sats' && (t.k==='shipyard' || t.queue==='shipyard') && P[pi]){ const p=P[pi]; p.sq=Math.max(p.sq,t.end); busy.push({q:'Chantier spatial · '+planetRef(p), what:timerLabel(t), end:t.end, p:pi}); if(t.manual && t.ships) sim.ev.push({at:t.end, fn:()=>addBuilt(p, t.ships)}); }
     else if(t.kind==='x' && (t.queue==='lfbuilding' || t.queue==='lfresearch') && P[pi]){ const p=P[pi]; p.lfq[t.queue]=Math.max(p.lfq[t.queue],t.end); busy.push({q:'Forme de vie · '+planetRef(p), what:timerLabel(t), end:t.end, p:pi}); }
     else if(t.kind==='x' && t.k==='sats' && P[pi]){ const p=P[pi]; p.sq=Math.max(p.sq,t.end); p.satPending=t.end; busy.push({q:'Chantier spatial · '+planetRef(p), what:timerLabel(t), end:t.end, p:pi}); sim.ev.push({at:t.end, fn:()=>{ p.sats+=t.n||0; p.satPending=0; }}); }
@@ -832,6 +837,13 @@ export function simulateDay(){
     const depart = m.ret ? m.dest : m.origin;
     const i = S.planets.findIndex(p => p.coords === depart);
     if(i >= 0 && P[i]){ P[i].transferAt = Math.max(P[i].transferAt||0, fin); P[i].volJeu = P[i].transferAt; }
+  }
+  /* ISS-174 : des transporteurs en Stationner vers une planète de l'empire y
+     arrivent, et elle n'a plus à les attendre d'un nouvel envoi à vide. */
+  for(const v of stationnersEnRoute(S.timers, S.moves, now)){
+    const d = P[S.planets.findIndex(p => p.coords === v.dest)]; if(!d) continue;
+    d.aVideAt = Math.max(d.aVideAt||0, v.at);
+    sim.ev.push({at:v.at, fn:()=>{ for(const [k,n] of Object.entries(v.ships)) d.ships[k]=(d.ships[k]||0)+n; }});
   }
   /* Le chiffre que le jeu affiche lui-même — « Expéditions 2/2 » — complète ce
      que les minuteurs et les mouvements ont donné. Eux connaissent l'heure de
@@ -1424,6 +1436,8 @@ export function simulateDay(){
         const sum = amt[0]+amt[1]+amt[2]; if(sum < surplusMin()) continue;
         const own = (q.ships.lc||0)+(q.ships.sc||0) > 0, src = own ? q : hubP, lcC = shipStats('lc').cargoEff, scC = shipStats('sc').cargoEff;
         if(refused(cardKey('transfer', (real.planets[src.i]||{}).id, (own?dst:q).coords))) continue;
+        // ISS-174 : des transporteurs sont déjà en route vers elle.
+        if(!own && (q.aVideAt||0) > Tm) continue;
         let left = sum; const lc = Math.min(src.ships.lc||0, Math.ceil(left/lcC)); left -= lc*lcC; const sc = left>0 ? Math.min(src.ships.sc||0, Math.ceil(left/scC)) : 0;
         if(!lc && !sc) continue;
         const ships = {}; if(lc) ships.lc=lc; if(sc) ships.sc=sc;
