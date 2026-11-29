@@ -604,8 +604,13 @@ function prioStep(p, pr, cost){
        trois, et surtout coûtait plus que le plafond du moment — `setGoal`
        rendait alors `null`, et la priorité n'épargnait jamais. Un niveau par
        session : la cible est atteignable, et les suivantes le deviennent. */
-    const L = Math.min(storageLevelFor(c[j]), (p.b[sk[j]]||0)+1);
-    return {k:sk[j], lvl:L, why:`${vise} ${storageNote({small:[{res:j, k:sk[j], lvl:L}]})}`};
+    const but = storageLevelFor(c[j]), L = Math.min(but, (p.b[sk[j]]||0)+1);
+    /* ISS-197 : « Hangar trop petit : Hangar M 7 » laissait croire que le 7
+       logeait le coût. Le montant, la capacité et le niveau qui suffit se
+       disent, sinon le joueur ne voit pas pourquoi ce hangar-là. */
+    const pas = bat ? `${B_SHORT[pr.k]} ${suivant}` : `${T[pr.k].n} ${pr.lvl}`;
+    const loin = but > L ? ` Il faudra monter jusqu'au ${B_SHORT[sk[j]]} ${but}, un niveau à la fois.` : '';
+    return {k:sk[j], lvl:L, why:`${vise} ${pas} demande ${fmt(c[j])} de ${NOM_RES[j]} d'un coup, le hangar n'en loge que ${fmt(cap[j])}.${loin} Ou fais arriver le transport juste avant de lancer : une livraison n'est pas plafonnée.`};
   }
   return bat ? {k:pr.k, lvl:suivant, why:vise} : null;
 }
@@ -721,7 +726,12 @@ function pickBuildings(p, ctx){
        de métal. Le reste du temps, la carte Ressources en trop dit où dépenser
        ou envoyer l'excédent. */
     const mont = buildTime(sk[j], (p.b[sk[j]]||0)+1, p), lead = horizonPlein(p, j)/3600;
-    if(bientotOn && p.st[j]+rates[j]*lead >= pr.cap[j]*plafond && hangarSiJustifie(p, j)) add(sk[j], `Hangar plein dans moins de ${dur(lead*3600)}, et il met ${dur(mont)} à sortir`, true);
+    /* ISS-197 : un stock déjà au plafond — une livraison peut le pousser bien
+       au-dessus — ne se dit pas « plein dans moins de 8 h ». */
+    const deja = p.st[j] >= pr.cap[j]*plafond;
+    if(bientotOn && p.st[j]+rates[j]*lead >= pr.cap[j]*plafond && hangarSiJustifie(p, j))
+      add(sk[j], deja ? `Le ${NOM_RES[j]} est au plafond (${fmt(p.st[j])} pour ${fmt(pr.cap[j])}), et le hangar met ${dur(mont)} à sortir`
+        : `Hangar plein dans moins de ${dur(lead*3600)}, et il met ${dur(mont)} à sortir`, true);
   }
   /* La priorité du joueur passe ici : derrière les deux secours — une mine au
      ralenti coûte de la production à chaque heure, une priorité repoussée ne
@@ -741,7 +751,9 @@ function pickBuildings(p, ctx){
     const deja = out.find(o=>o.k===pas.k);
     // Un secours qui vise déjà ce bâtiment y va un niveau à la fois, et c'est
     // le même pas : les deux raisons sont vraies, elles s'ajoutent.
-    if(deja){ deja.why = deja.why ? `${deja.why}. ${pas.why}` : pas.why; deja.prio = true; }
+    /* La priorité parle en premier (ISS-197) : c'est la raison que le joueur
+       a posée lui-même, et la carte n'affiche que la première phrase. */
+    if(deja){ deja.why = deja.why ? `${pas.why} ${deja.why}.` : pas.why; deja.prio = true; }
     else out.push({k:pas.k, lvl:pas.lvl, why:pas.why, libre:true, prio:true});
   }
   const best = ranked[0];
