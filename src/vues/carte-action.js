@@ -44,27 +44,36 @@ let whyN = 0;
 /**
  * @param {string[]} parts les pourquoi, le premier porte la raison
  * @param {string} [key] la carte qui les porte : le ⓘ ouvert le reste au rendu suivant
+ * @param {{how?: string[], complet?: boolean}} [opt] `how` : les étapes « Comment
+ *   faire », en HTML déjà échappé ; `complet` : la carte ne pose pas la raison
+ *   sur sa face, le repli la garde donc
  * @returns {string[]} [le bouton ⓘ, le texte replié, la raison en une phrase].
  */
-export function whyParts(parts, key){
-  const p = parts.filter(Boolean);
-  if(!p.length) return ['', '', ''];
-  const lead = whyLead(p[0]);
+export function whyParts(parts, key, opt = {}){
+  const p = parts.filter(Boolean), how = (opt.how || []).filter(Boolean);
+  if(!p.length && !how.length) return ['', '', ''];
+  const lead = p.length ? whyLead(p[0]) : '';
   // Un ⓘ qui rouvrirait la phrase déjà lue sur la carte ne sert à rien.
-  if(p.length === 1 && lead === p[0]) return ['', '', lead];
+  if(!how.length && !opt.complet && p.length === 1 && lead === p[0]) return ['', '', lead];
   const id = 'why' + (++whyN);
   /* Le repli ne redit pas la phrase que la carte porte déjà : il reprend le
      premier pourquoi à partir d'où elle s'arrête. Sans ça, ouvrir le ⓘ relit
      la même ligne avant d'arriver aux chiffres, et c'est pour les chiffres
      qu'on l'ouvre. */
-  const reste = p[0].startsWith(lead) ? p[0].slice(lead.length).replace(/^[\s·.]+/, '') : p[0];
+  const reste = !p.length ? '' : opt.complet ? p[0]
+    : p[0].startsWith(lead) ? p[0].slice(lead.length).replace(/^[\s·.]+/, '') : p[0];
   const corps = (reste ? [reste] : []).concat(p.slice(1));
+  /* ENH-205 : « Comment faire » se lit derrière le même ⓘ que le pourquoi. Un
+     volet de plus en bas de carte, c'était deux aides à deux endroits et une
+     ligne prise sur chaque carte. Les étapes portent un <b> voulu : leurs
+     auteurs échappent ce qui vient du jeu. */
+  const etapes = how.length ? `<p class="how-t">Comment faire</p><ol>${how.map(x=>`<li>${x}</li>`).join('')}</ol>` : '';
   /* L'identifiant du DOM reste un compteur : la même carte peut se dessiner
      deux fois (maintenant et plus tard dans la journée). L'état, lui, suit la
      carte. */
   const sec = key ? key + '.pourquoi' : '', ouvert = sec && uiOuvert(sec, false);
-  return [`<button class="i" type="button" aria-expanded="${ouvert ? 'true' : 'false'}" aria-controls="${id}"${sec ? ` data-ui="${esc(sec)}"` : ''} aria-label="Pourquoi cette action">ⓘ</button>`,
-    `<div class="why" id="${id}"${ouvert ? '' : ' hidden'}>${corps.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`,
+  return [`<button class="i" type="button" aria-expanded="${ouvert ? 'true' : 'false'}" aria-controls="${id}"${sec ? ` data-ui="${esc(sec)}"` : ''} aria-label="${how.length ? 'Pourquoi et comment faire' : 'Pourquoi cette action'}">ⓘ</button>`,
+    `<div class="why" id="${id}"${ouvert ? '' : ' hidden'}>${corps.map(x=>`<p>${esc(x)}</p>`).join('')}${etapes}</div>`,
     lead];
 }
 export function actHtml(a, withBtn){

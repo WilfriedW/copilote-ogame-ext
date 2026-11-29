@@ -10639,10 +10639,19 @@ t('les lignes de chat de la page qui se charge ne comptent pas', () => {
 
 /** La carte de mise à l'abri du soir, et sa clé d'affichage. */
 const nuitDe = g => g.dailyMissions().find(m => m.id === 'night');
-/** Le « Comment faire » d'une carte, tel que REFRESH.today l'écrit. */
-const howDe = (html, key) => {
-  const i = html.indexOf(`data-fold="${key}.comment-faire"`);
-  return i < 0 ? null : html.slice(html.lastIndexOf('<details', i), i);
+/** Le texte du ⓘ d'une carte de mission, tel que REFRESH.today l'écrit. */
+const aideDe = (html, key) => {
+  const i = html.indexOf(`data-ck="${key}"`);
+  if (i < 0) return null;
+  const fin = html.indexOf('</li>', html.indexOf('</ol>', i));
+  const carte = html.slice(i, fin < 0 ? undefined : fin);
+  const j = carte.indexOf('<div class="why"');
+  return j < 0 ? null : carte.slice(j);
+};
+/** Le ⓘ d'une carte de mission : la carte et son bouton. */
+const carteDe = (html, key) => {
+  const i = html.indexOf(`data-ck="${key}"`);
+  return i < 0 ? null : html.slice(html.lastIndexOf('<li', i), html.indexOf('<div class="why"', i));
 };
 
 t("la clé d'une recommandation dit son type, sa règle, sa planète et sa cible", () => {
@@ -10667,42 +10676,104 @@ t('la carte de tête et ses voisines portent la même règle, chacune sa planèt
   assert.equal(autre, 'securite:fleetsave-nuit:colo:1-142-16');
 });
 
-t('« Comment faire » est fermé tant que le joueur ne l\'a pas ouvert', () => {
+/* ENH-205 : « Comment faire » ne vit plus en bas de la carte ; le ⓘ de la
+   ligne du type ouvre à la fois le pourquoi et les étapes. Un seul point
+   d'entrée pour l'aide, et la carte gagne une ligne. */
+const ouvert = aide => /^<div class="why"[^>]*>/.exec(aide) && !/\shidden/.test(/^<div class="why"[^>]*>/.exec(aide)[0]);
+
+t('une carte de mission n\'a plus de volet « Comment faire » en bas', () => {
   const g = app();
   g.REFRESH.today();
-  const k = g.missionKey(nuitDe(g)), h = howDe(g.html().tdNow, k);
-  assert.ok(h != null, 'la section porte sa clé');
-  assert.ok(!/\sopen/.test(h), 'fermée par défaut : ' + h);
+  const html = g.html().tdNow;
+  assert.ok(!/<details class="how"/.test(html), 'le volet du bas est parti');
+  assert.ok(!/data-fold="[^"]*\.comment-faire"/.test(html), 'et sa clé avec lui');
 });
 
-t('« Comment faire » ouvert le reste quand une autre carte apparaît ou disparaît', () => {
+t('le ⓘ d\'une mission ouvre le pourquoi entier puis « Comment faire »', () => {
+  const g = app();
+  g.REFRESH.today();
+  const m = nuitDe(g), k = g.missionKey(m), html = g.html().tdNow;
+  assert.match(carteDe(html, k) || '', /<button class="i"[^>]*aria-controls="why\d+"/, 'la carte a son ⓘ');
+  const aide = aideDe(html, k);
+  assert.ok(aide, 'le ⓘ a son texte');
+  // La carte de mission ne pose pas la raison sur sa face : le ⓘ la garde.
+  assert.ok(aide.includes(g.esc(g.whyLead(m.why))), 'le pourquoi commence par sa raison : ' + aide.slice(0, 200));
+  const i = aide.indexOf('Comment faire');
+  assert.ok(i > 0, 'puis la section « Comment faire »');
+  for (const x of m.how) assert.ok(aide.indexOf(`<li>${x}</li>`) > i, 'avec chaque étape, après le pourquoi : ' + x);
+});
+
+t('une mission dont le pourquoi tient en une phrase garde son ⓘ pour les étapes', () => {
+  const g = app();
+  const [i, aide] = g.whyParts(['Meilleur rendement'], 'x:y', {how: ['Ouvre la page Flotte.'], complet: true});
+  assert.match(i, /aria-controls="(why\d+)"/);
+  assert.match(aide, /Meilleur rendement/);
+  assert.match(aide, /Comment faire/);
+  assert.match(aide, /<li>Ouvre la page Flotte\.<\/li>/, 'une étape garde son HTML voulu');
+});
+
+t('le ⓘ d\'une mission est fermé tant que le joueur ne l\'a pas ouvert', () => {
+  const g = app();
+  g.REFRESH.today();
+  const k = g.missionKey(nuitDe(g)), aide = aideDe(g.html().tdNow, k);
+  assert.ok(aide != null, 'le texte est posé');
+  assert.ok(!ouvert(aide), 'fermé par défaut : ' + aide.slice(0, 80));
+  assert.match(carteDe(g.html().tdNow, k), new RegExp(`data-ui="${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.pourquoi"`), 'le bouton porte la clé de la carte');
+});
+
+t('le ⓘ ouvert le reste quand une autre carte apparaît ou disparaît', () => {
   const g = app();
   const k = g.missionKey(nuitDe(g));
-  g.uiNote(k + '.comment-faire', true);
+  g.uiNote(k + '.pourquoi', true);
   const cartes = () => (g.html().tdNow.match(/data-ck="/g) || []).length;
   g.REFRESH.today();
-  assert.ok(/\sopen/.test(howDe(g.html().tdNow, k)), 'ouvert au premier dessin');
+  assert.ok(ouvert(aideDe(g.html().tdNow, k)), 'ouvert au premier dessin');
   const n0 = cartes();
   // une carte de plus : la colonie arrivée à évaluer
   g.S.colo.target = '1:142:9'; g.S.colo.sentAt = SOIR;
   g.REFRESH.today();
   assert.ok(cartes() > n0, 'préalable : une carte est bien apparue');
-  assert.ok(/\sopen/.test(howDe(g.html().tdNow, k)), 'toujours ouvert après le changement de liste');
+  assert.ok(ouvert(aideDe(g.html().tdNow, k)), 'toujours ouvert après le changement de liste');
   // et une de moins : on écarte toutes les autres
   const n1 = cartes();
   for (const m of g.dailyMissions()) if (m.id !== 'night') g.S.daily.no['m:' + m.id] = SOIR;
   g.REFRESH.today();
   assert.ok(cartes() < n1, 'préalable : des cartes ont bien disparu');
-  assert.ok(/\sopen/.test(howDe(g.html().tdNow, k)), 'toujours ouvert quand les voisines disparaissent');
+  assert.ok(ouvert(aideDe(g.html().tdNow, k)), 'toujours ouvert quand les voisines disparaissent');
 });
 
-t('« Comment faire » ouvert le reste quand ses propres montants changent', () => {
+t('le ⓘ ouvert le reste quand ses propres montants changent', () => {
   const g = app();
   const k = g.missionKey(nuitDe(g));
-  g.uiNote(k + '.comment-faire', true);
+  g.uiNote(k + '.pourquoi', true);
   g.S.planets[0].stock.m += 50000;
   g.REFRESH.today();
-  assert.ok(/\sopen/.test(howDe(g.html().tdNow, k)));
+  assert.ok(ouvert(aideDe(g.html().tdNow, k)));
+});
+
+/* La pastille de planète sous un itinéraire redisait un des deux bouts du vol
+   (« M 79 8 » sous « HQ 88 4 → M 79 8 »). Les étiquettes restent sur la
+   mission : la météo, la page du jeu et le lien de la carte s'en servent. */
+t('une carte à itinéraire ne répète pas sa planète en pastille', () => {
+  const g = app();
+  g.REFRESH.today();
+  const m = nuitDe(g), k = g.missionKey(m);
+  assert.ok(/class="route"/.test(m.whatHtml) && m.tags.length, 'préalable : la carte du soir a un itinéraire et une étiquette');
+  const carte = carteDe(g.html().tdNow, k);
+  const bas = carte.slice(carte.indexOf('<div class="m">'));
+  assert.ok(carte.includes('<div class="m">'), 'préalable : la ligne du bas existe (stock, valeurs à recopier)');
+  assert.ok(!/class="ptag"/.test(bas), 'pas de pastille de planète sous le vol : ' + bas);
+  assert.deepEqual(nuitDe(g).tags, m.tags, 'l\'étiquette reste sur la mission');
+});
+
+t('une carte sans itinéraire garde sa pastille de planète', () => {
+  const g = app(chantierPret, JOUR);
+  publieLot(g, '203', -1200);
+  const m = g.dailyMissions().find(x => x.id === 'chantierlu');
+  assert.ok(m && m.tags.length && !/class="route"/.test(m.whatHtml || ''), 'préalable : une carte étiquetée sans itinéraire');
+  g.REFRESH.today();
+  const carte = carteDe(g.html().tdNow, g.missionKey(m));
+  assert.match(carte || '', /<div class="m">.*Planète mère/, 'la pastille dit seule de quelle planète il s\'agit');
 });
 
 t("l'état est lu avant le premier dessin, depuis le stockage du poste", () => {
