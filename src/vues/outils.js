@@ -58,10 +58,12 @@ function expoStatsHtml(){
   const r = (S.settings.ratio || [3,2,1]).join(' / ');
   const rend = x => x == null ? '–' : `${fmt(x)}/h`;
   const evts = Object.entries(st.evts).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${esc(EXPO_EVTS[k]||k)} ${Math.round(100*v/st.n)} %`).join(' · ');
-  const ligne = (nom, a) => `<tr><td>${nom}</td><td class="n">${a.n}</td><td class="n">${fmt(a.res[0])} / ${fmt(a.res[1])} / ${fmt(a.res[2])}</td><td class="n">${rend(a.rendement)}</td></tr>`;
+  const ligne = (nom, a) => `<tr><td>${nom}</td><td class="n">${a.n}</td><td class="n">${fmt(a.res[0])} / ${fmt(a.res[1])} / ${fmt(a.res[2])}</td><td class="n">${a.navires ? fmt(a.navires) : '0'}</td><td class="n">${rend(a.rendement)}</td></tr>`;
   const pl = Object.entries(st.parPlanete).map(([c,a]) => { const p = planeteEn(c); return ligne(p ? esc(planetRef(p)) : `<span class="mono">${esc(c)}</span>`, a); }).join('');
   const so = Object.entries(st.parSollicitation).sort((a,b)=>a[0]-b[0]).map(([k,a]) => ligne(+k >= 3 ? '3 ou plus' : +k === 0 ? 'aucune' : `${k}`, a)).join('');
-  const tete = `<thead><tr><th></th><th class="n">Exp.</th><th class="n">M / C / D moyens</th><th class="n">Rendement</th></tr></thead>`;
+  const tete = `<thead><tr><th></th><th class="n">Exp.</th><th class="n">M / C / D moyens</th><th class="n">Vaisseaux</th><th class="n">Rendement</th></tr></thead>`;
+  const nomDe = c => { const p = planeteEn(c); return p ? esc(planetRef(p)) : `<span class="mono">${esc(c||'?')}</span>`; };
+  const det = st.liste.map(e => `<tr><td class="mono">${formatTime(e.at)}</td><td>${nomDe(e.de)}</td><td>${esc(EXPO_EVTS[e.evenement]||e.evenement)}</td><td class="n">${fmt(e.cargaison[0])} / ${fmt(e.cargaison[1])} / ${fmt(e.cargaison[2])}</td><td class="n">${e.navires ? fmt(e.navires) : '0'}</td><td class="n">${fmt(e.gain)}</td></tr>`).join('');
   return `<details class="card"${fold('fl:stats', false)}><summary data-fold="fl:stats">Expéditions : résultats</summary>
     <p class="note">Sur <b>${st.n} expédition${st.n>1?'s':''}</b> au résultat connu (les ${EXPO_STATS_N} dernières au plus).</p>
     <div class="res">
@@ -73,7 +75,8 @@ function expoStatsHtml(){
     <p>Rendement : <b>${rend(st.rendement)}</b> en équivalent métal (ratio ${esc(r)}), ressources et vaisseaux trouvés moins carburant et pertes, par heure de mission.</p>
     <h3>Par planète de départ</h3><div class="tbl-wrap"><table>${tete}<tbody>${pl}</tbody></table></div>
     <h3>Selon les expéditions vers le même système dans les 24 h précédentes</h3><div class="tbl-wrap"><table>${tete}<tbody>${so}</tbody></table></div>
-    <p class="note"><b>Estimation.</b> Carburant et durée supposent un vol à 100 % de vitesse. Sans aller vu ni composition préparée, les vaisseaux trouvés et perdus restent inconnus. Le type d'événement vient du rapport quand tu l'as ouvert, sinon des mouvements.</p>
+    <h3>Chaque expédition</h3><div class="tbl-wrap"><table><thead><tr><th>Retour</th><th>Départ</th><th>Événement</th><th class="n">M / C / D</th><th class="n">Vaisseaux</th><th class="n">Gain</th></tr></thead><tbody>${det}</tbody></table></div>
+    <p class="note"><b>Estimation.</b> Carburant et durée supposent un vol à 100 % de vitesse. Sans aller vu ni composition préparée, les vaisseaux trouvés et perdus restent inconnus. Le type d'événement vient du rapport quand tu l'as ouvert, sinon des mouvements. « Vaisseaux » : trouvés moins perdus, en équivalent métal ; « Gain » ajoute les ressources et retire le carburant.</p>
   </details>`;
 }
 /* Le tableau des positions libres sert deux onglets : Cibles le montre parmi

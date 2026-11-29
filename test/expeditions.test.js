@@ -556,12 +556,110 @@ module.exports = ({ t, assert, app, lu, JOUR, SOIR, flotteDExpedition }) => {
     assert.equal(g.expoMessages([{ id: '78', at: evt, coords: '1:151:16', texte: 'pirates' }]), 0);
   });
 
+  /* ---------- deux flottes jumelles (même départ, même système) ---------- */
+
+  const AUTRE = { pr: 1, sc: 500 };
+  const jumelles = lu => [vol(false, ALLER, ENVOI, [0, 0, 0], lu), vol(false, ALLER + 16, AUTRE, [0, 0, 0], lu),
+    vol(true, RETOUR, ENVOI, [0, 0, 0], lu), vol(true, RETOUR + 16, AUTRE, [0, 0, 0], lu)];
+  const deLaFlotte = (g, ships) => g.S.expoLog.find(e => JSON.stringify(e.envoi.ships) === JSON.stringify(ships));
+
+  t('deux flottes parties ensemble vers le même système gardent chacune leur retour', () => {
+    const g = app(FLOTTE, JOUR);
+    g.expoJournal(jumelles(JOUR), JOUR, 0);
+    assert.equal(g.S.expoLog.length, 2, 'deux expéditions');
+    assert.equal(deLaFlotte(g, ENVOI).retour.at, RETOUR * 1000, 'la première rentre la première');
+    assert.equal(deLaFlotte(g, AUTRE).retour.at, (RETOUR + 16) * 1000);
+    // relu après l'événement : 17 M de métal dans la première, rien dans l'autre
+    const apres = RETOUR * 1000 - 600e3;
+    g.expoJournal([vol(true, RETOUR, ENVOI, [17670752, 0, 0], apres), vol(true, RETOUR + 16, AUTRE, [0, 0, 0], apres)], apres, 0);
+    const a = deLaFlotte(g, ENVOI), b = deLaFlotte(g, AUTRE);
+    assert.deepEqual(a.cargaison, [17670752, 0, 0]);
+    assert.deepEqual(a.trouves, {}, "l'écart entre deux flottes n'est pas une trouvaille");
+    assert.deepEqual(a.pertes, {});
+    assert.deepEqual(b.trouves, {});
+  });
+
+  t("la rangée de fin d'exploration rejoint son expédition, même déjà connue", () => {
+    const g = app(FLOTTE, JOUR);
+    g.expoJournal(jumelles(JOUR), JOUR, 0);
+    const apres = RETOUR * 1000 - 600e3;
+    g.expoJournal([vol(true, RETOUR, ENVOI, [17670752, 0, 0], apres), vol(true, RETOUR + 16, AUTRE, [0, 0, 0], apres)], apres, 0);
+    assert.ok(g.expoConnue(deLaFlotte(g, ENVOI)));
+    // une heure après l'arrivée, le jeu montre encore une rangée aller : la fin de la tenue
+    g.expoJournal([vol(false, ALLER + 3600, ENVOI, [0, 0, 0], apres)], apres, 0);
+    assert.equal(g.S.expoLog.length, 2, "pas de troisième flotte");
+    g.expoJournal([], RETOUR * 1000 + 3 * 3600e3, 0);
+    assert.ok(!g.S.expoLog.some(e => e.perdue), 'et donc pas de flotte perdue');
+  });
+
+  t('une troisième flotte vers le même système, arrivée à une autre heure, a sa propre entrée', () => {
+    const g = app(FLOTTE, JOUR);
+    g.expoJournal([vol(false, ALLER, ENVOI, [0, 0, 0])], JOUR, 0);
+    g.expoJournal([vol(false, ALLER + 1234, ENVOI, [0, 0, 0])], JOUR, 0);
+    assert.equal(g.S.expoLog.length, 2);
+  });
+
+  t('des vaisseaux trouvés et la moitié de la flotte perdue : on ne compte ni les uns ni les autres', () => {
+    const g = app(FLOTTE, JOUR);
+    g.expoJournal([vol(false, ALLER, ENVOI, [0, 0, 0])], JOUR, 0);
+    // 40 VB et 190 GT disparus, 500 PT en plus : c'est une autre flotte
+    g.expoJournal([vol(true, RETOUR, { pr: 1, pf: 1, rp: 1, lc: 10, sc: 500 }, [0, 0, 0], RETOUR * 1000 - 60e3)], RETOUR * 1000 - 60e3, 0);
+    const e = g.S.expoLog[0];
+    assert.equal(e.trouves, null);
+    assert.equal(e.pertes, null);
+  });
+
+  t("un rapport illisible ne remplace pas l'événement vu dans les mouvements", () => {
+    const g = app(FLOTTE, JOUR);
+    g.expoJournal([vol(false, ALLER, ENVOI, [0, 0, 0])], JOUR, 0);
+    g.expoJournal([vol(true, RETOUR, ENVOI, [0, 3200000, 0], RETOUR * 1000 - 600e3)], RETOUR * 1000 - 600e3, 0);
+    const e = g.S.expoLog[0];
+    assert.equal(g.expoMessages([{ id: '90', at: RETOUR * 1000 - 3000e3, coords: '1:150:16', texte: 'Un texte que personne ne reconnaît' }]), 1);
+    assert.equal(e.evenement, 'ressources');
+    assert.equal(e.msg, '90', 'le rapport est tout de même vu');
+    assert.equal(g.expoEvtDe("Sur cette planète complètement isolée, nos chercheurs ont découvert des champs de ressources facilement exploitables et ont pû collecter un nombre non négligeable de matières premières."), 'ressources');
+  });
+
+  t("une sauvegarde aux retours échangés et à la flotte fantôme est réparée", () => {
+    // ce que le journal écrivait avant : retours croisés, fin d'exploration prise pour une flotte perdue
+    const A = { bc: 1, lc: 970, pf: 1, pr: 1 }, B = { bc: 1, lc: 70, pf: 1, pr: 1, sc: 1087 };
+    const a0 = (T0 + 600) * 1000, r0 = (T0 + 600 + 4400) * 1000;
+    const base = (cle, aller, envoi) => ({ cle, sys: '1:150', de: '1:142:8', dest: '1:150:16', aller, envoi: { ships: envoi, at: aller, src: 'aller' } });
+    const log = [
+      Object.assign(base('a', a0, A), { at: r0 + 16e3, retour: { at: r0 + 16e3, ships: B, cargo: [0, 0, 0], lu: r0, final: true }, msg: '2', evSrc: 'msg', evenement: 'pirates' }),
+      Object.assign(base('b', a0 + 16e3, B), { at: r0, retour: { at: r0, ships: A, cargo: [17670752, 0, 0], lu: r0, final: true }, msg: '1', evSrc: 'msg', evenement: 'autre' }),
+      Object.assign(base('fantome', a0 + 3600e3, A), { at: r0 + 3600e3, perdue: true, evenement: 'perdue', cargaison: [0, 0, 0], pertes: A })
+    ];
+    const g = app(s => { FLOTTE(s); s.expoLog = log; }, JOUR);
+    assert.equal(g.S.expoLog.length, 2, 'la flotte fantôme disparaît');
+    const a = g.S.expoLog.find(e => e.cle === 'a'), b = g.S.expoLog.find(e => e.cle === 'b');
+    assert.deepEqual(a.cargaison, [17670752, 0, 0], 'les 17 M reviennent à la flotte qui les a ramenés');
+    assert.deepEqual(a.trouves, {});
+    assert.deepEqual(a.pertes, {});
+    assert.equal(a.evenement, 'ressources', 'le rapport illisible ne dit plus « autre »');
+    assert.equal(b.evenement, 'pirates');
+    assert.deepEqual(b.cargaison, [0, 0, 0]);
+  });
+
   /** n expéditions connues, chacune avec ce que `f(i)` ramène. */
   const journal = (n, f, ships) => Array.from({ length: n }, (_, i) => ({
     cle: 'x' + i, at: JOUR - (n - i) * 3600e3, sys: '1:' + (100 + i % 5), de: '1:142:8', dest: '1:' + (100 + i % 5) + ':16',
     envoi: { ships: ships || ENVOI, at: 0, src: 'aller' },
     retour: { at: JOUR - (n - i) * 3600e3, ships: ships || ENVOI, cargo: f(i), lu: 0, final: true },
     cargaison: f(i), trouves: {}, pertes: {}, carburant: 1000, duree: 2 * 3600e3, evenement: 'ressources' }));
+
+  t('chaque expédition se lit dans le tableau, avec ses vaisseaux à part', () => {
+    const g = app(s => { FLOTTE(s); s.expoLog = journal(3, i => [i === 1 ? 17670752 : 0, 0, 0]); s.expoLog[2].trouves = { bs: 2 }; }, JOUR);
+    const st = g.expoStats(g.S.expoLog);
+    assert.equal(st.liste.length, 3);
+    assert.equal(st.liste[1].cargaison[0], 17670752, 'la plus récente d\'abord, la trouvaille y est');
+    assert.equal(Math.round(st.liste[0].navires), 2 * (45000 + 15000 * 1.5));
+    assert.equal(Math.round(st.navires), Math.round(2 * (45000 + 15000 * 1.5) / 3), 'la moyenne des vaisseaux explique le rendement');
+    const html = lu(g.expoStatsHtml());
+    assert.match(html, /Chaque expédition/);
+    assert.match(html, /17[\s.,  ]?67/);
+    assert.match(html, /<th class="n">Vaisseaux<\/th>/);
+  });
 
   t("les statistiques portent sur les cinquante dernières et l'affichent", () => {
     const g = app(s => { FLOTTE(s); s.expoLog = journal(60, () => [1000, 500, 0]); }, JOUR);
