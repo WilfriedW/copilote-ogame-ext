@@ -1951,7 +1951,7 @@ width:auto !important;max-width:none !important;background-image:none !important
   const bref = secs => secs >= 3600 ? Math.ceil(secs / 3600) + 'h'
     : Math.max(1, Math.ceil(secs / 60)) + 'm';
 
-  const MUET = { txt: '', href: '', mission: 0 };
+  const MUET = { txt: '', titre: '', bouton: '', href: '', mission: 0 };
   const shipId = k => Object.keys(OG_SHIPS).find(id => OG_SHIPS[id] === k);
 
   /* Le jeu remplit lui-même son formulaire de flotte quand on arrive par un
@@ -2075,11 +2075,19 @@ width:auto !important;max-width:none !important;background-image:none !important
     livNote = hms(best.sec);
     const flotte = [best.lc ? best.lc + ' GT' : '', best.sc ? best.sc + ' PT' : ''].filter(Boolean).join(' + ');
     const charge = miss.map((m, j) => m > 0 ? qte(m) + ' ' + RES_NOMS[j] : '').filter(Boolean).join(', ');
+    const chargeCourte = miss.map((m, j) => m > 0 ? court(m) + ' ' + RES_NOMS[j] : '').filter(Boolean).join(', ');
     const vide = best.base ? ` — à envoyer d'abord à vide depuis ${best.base}` : '';
+    /* Trois morceaux, chacun à sa place : la phrase courte dit d'où et en
+       combien de temps, le bouton dit ce qu'il prépare, et le détail au chiffre
+       près attend le survol. L'encart tenait trois lignes et un gros bouton
+       pour dire la même chose. */
     return {
-      txt: best.sec >= worst
-        ? `Livraison plus lente que ta production : ${charge} depuis ${best.n}, ${flotte}, ${hms(best.sec)} de vol${vide}`
-        : `Ou fais livrer ${charge} depuis ${best.n} : ${flotte}, ${hms(best.sec)} de vol${vide}`,
+      txt: (best.sec >= worst ? 'livraison plus lente que ta production : ' + hms(best.sec)
+        : 'ou livré en ' + hms(best.sec)) + ' depuis ' + best.n
+        + (best.base ? ', flotte venue à vide de ' + best.base : ''),
+      titre: `${charge} depuis ${best.n} : ${flotte}, ${hms(best.sec)} de vol${vide}`,
+      bouton: best.mission === 4 ? '→ Envoyer ' + flotte + ' à ' + best.n + ', à vide'
+        : '→ Livrer ' + chargeCourte + ' · ' + flotte,
       href: fleetHref({ ...best, charge: miss }),
       mission: best.mission
     };
@@ -2109,24 +2117,37 @@ width:auto !important;max-width:none !important;background-image:none !important
       : isFinite(worst) ? 'Payable dans ' + hms(worst)
       : 'Hors de portée au rythme actuel de cette planète';
     const liv = delivery(miss, worst);
-    const txt = [eta, liv.txt].filter(Boolean).join('\n');
-    if (!txt) { if (vieux) vieux.remove(); return; }
+    if (!eta && !liv.txt) { if (vieux) vieux.remove(); return; }
     // Au-dessus de la boîte de coût, pas dedans : cette boîte a sa hauteur et
     // rognait la ligne sans rien laisser voir. Ici elle tombe dans le vide au
     // milieu du panneau de détail.
     const host = costs.parentNode || costs;
-    const el = vieux || host.insertBefore(document.createElement('p'), costs);
-    el.className = 'copilote-eta';
-    // Le texte et le lien se refont ensemble : écrire le texte efface le lien.
-    const cle = txt + '|' + liv.href;
-    if (el.dataset.cle !== cle) {
+    // Tout se refait ensemble, d'un encart neuf : un morceau réécrit seul
+    // laisserait l'encart dire deux choses à la fois.
+    const cle = [eta, liv.txt, liv.titre, liv.bouton, liv.href].join('|');
+    if (!vieux || vieux.dataset.cle !== cle) {
+      const el = host.insertBefore(document.createElement('div'), vieux && vieux.parentNode === host ? vieux : costs);
+      if (vieux) vieux.remove();
+      el.className = 'copilote-eta';
       el.dataset.cle = cle;
-      el.textContent = txt;
+      const morceau = (cls, txt, titre) => {
+        if (!txt) return;
+        const sp = el.appendChild(document.createElement('span'));
+        sp.className = cls;
+        sp.textContent = txt;
+        if (titre) sp.title = titre;
+      };
+      // L'attente se dit d'abord, la livraison la suit : c'est l'autre façon
+      // d'avoir la même chose, pas une seconde nouvelle.
+      morceau('cp-eta-quand', eta);
+      // seule, la livraison n'est plus « l'autre façon » : elle se dit à plat
+      morceau('cp-eta-liv', eta ? liv.txt : liv.txt.replace(/^ou l/, 'L').replace(/^l/, 'L'), liv.titre);
       if (liv.href) {
         const a = document.createElement('a');
         a.className = 'copilote-go';
         a.href = liv.href;
-        a.textContent = liv.mission === 4 ? '→ envoyer les transporteurs' : '→ préparer la livraison';
+        a.textContent = liv.bouton;
+        a.title = liv.titre;
         el.appendChild(a);
       }
     }
@@ -2473,11 +2494,13 @@ margin:0 !important;padding:3px 5px !important;border-radius:3px !important;font
 -webkit-appearance:none !important;appearance:none !important;text-align:left !important}
 .cp-prio-refus{border:1px solid var(--cp-accent) !important;background:var(--cp-creux) !important;color:var(--cp-texte) !important;
 pointer-events:none !important;bottom:auto !important;top:2px !important}
-.copilote-eta{position:relative;z-index:2;margin:8px 0;padding:8px 10px;white-space:pre-line;
+.copilote-eta{position:relative;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:6px 0;padding:5px 8px;
 border:1px solid color-mix(in srgb,var(--cp-accent) 45%,transparent);border-left:3px solid var(--cp-accent);border-radius:4px;
 background:var(--cp-surface);box-shadow:0 2px 10px var(--cp-ombre-portee);
-color:var(--cp-texte);font:700 12px/1.5 Arial,sans-serif;text-shadow:none}
-.copilote-eta .copilote-go{display:inline-block;margin-top:6px;padding:3px 9px;border-radius:3px;
+color:var(--cp-texte);font:400 12px/1.5 Arial,sans-serif;text-shadow:none}
+.copilote-eta .cp-eta-quand{font-weight:700}
+.copilote-eta .cp-eta-liv{color:var(--cp-doux)}
+.copilote-eta .copilote-go{margin-left:auto;padding:2px 8px;border-radius:3px;white-space:nowrap;
 background:var(--cp-accent);color:var(--cp-encre) !important;font-weight:700;text-decoration:none}
 .copilote-eta .copilote-go:hover{background:var(--cp-accent-vif);color:var(--cp-encre) !important}
 .copilote-tour{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;padding:8px 10px;

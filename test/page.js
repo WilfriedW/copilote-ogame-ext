@@ -587,7 +587,12 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
       tourTitre: (bande && (bande.children.find(c => c.dataset.zone === 'tour') || {}).dataset || {}).titre || '',
       tourAutres: zone('tour').filter(x => !x.className.split(' ').includes('copilote-pin')).map(x => x.textContent),
       zones: bande ? bande.children.map(c => c.dataset.zone) : [],
-      eta: eta ? eta.textContent : null,
+      /* L'encart se lit morceau par morceau, une ligne chacun ; le bouton se
+         lit à part (`etaLink…`). */
+      eta: eta ? eta.children.filter(c => c.tagName !== 'A').map(c => c.textContent).join('\n') : null,
+      etaLinkTitle: lien ? lien.title : null,
+      /** Le détail au chiffre près, que la phrase courte garde pour le survol. */
+      etaDetail: eta ? ((eta.children.find(c => c.className === 'cp-eta-liv') || {}).title || '') : null,
       etaLink: lien ? lien.href : null,
       etaLinkText: lien ? lien.textContent : null,
       etaParent: eta && eta.parentNode ? eta.parentNode.id || eta.parentNode.className : null
