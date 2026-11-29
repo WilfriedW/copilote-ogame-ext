@@ -292,7 +292,7 @@ function expoHtml(){
     const ennuis = [];
     if(!x.f.plein) ennuis.push(`plafond non atteint : ${fmt(x.f.pts)} points sur ${fmt(x.f.ptsCap)}, il manque des vaisseaux au sol`);
     if(!x.deut) ennuis.push(`deutérium trop juste : ${fmt(x.fuel)} demandés pour l'aller-retour`);
-    const alts = x.alts.map(a=>`${esc(planetRef(a.p))} (${fmt(a.f.pts)} pts, soute ${fmt(a.f.cargo)})`).join(', ');
+    const alts = x.alts.map(a=>`${esc(planetRef(a.p))} (${fmt(a.f.pts)} pts, soute ${fmt(a.f.cargo)}${a.derriere ? ` — ${esc(a.derriere)}` : ''})`).join(', ');
     return `<li class="task" data-ck="expo:${esc(x.p.id)}">
       <div>
         <div class="q">${qHtml('Expédition · '+planetRef(x.p))}</div>
