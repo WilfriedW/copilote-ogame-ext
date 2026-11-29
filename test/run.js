@@ -29,7 +29,7 @@ function app(modifier, now, api, ext, prioAsk, rules) {
   s.planets.forEach(p => { p.stock.at = now == null ? SOIR : now; });
   if (modifier) modifier(s);
   if (rules === undefined && reglesAvant143) rules = reglesAvant143;
-  return loadApp(s, now == null ? SOIR : now, ['fleetsavePlan', 'dailyMissions', 'missionDone', 'S', 'shipList', 'flight', 'REFRESH', 'simulateDay', 'planetRef', 'qHtml', 'actGo', 'goUrl', 'lfSecs', 'lfRes', 'lfQueue', 'lfState', 'lfBloquee', 'casesTuile', 'casesLibres', 'planHints', 'prioHints', 'gameSkin', 'header', 'etaSecs', 'hms', 'copyChips', 'missionGo', 'nextResearch', 'techPayback', 'maxPlanets', 'finishTimer', 'planetAlerts', 'depensesPayables', 'storageCap', 'storageLevelFor', 'crawlerMax', 'crawlerBonus', 'levelCost', 'rangeCost', 'mse', 'T', 'POS_BONUS_M', 'expoCap', 'expoInFlight', 'goNote', 'actHtml', 'waitFor', 'raidPlan', 'production', 'rankUpgrades', 'colonyPayback', 'coloFleet', 'parseProdPanel', 'prodOf', 'bridage', 'applyGame', 'lfCost', 'lfCandidates', 'speciesOf', 'speciesOfPlanet', 'foundLifeforms', 'bestLifeform', 'lfPourPos', 'lfRaisonPos', 'lfConseilPlanete', 'satEnergy', 'satsOk', 'energyOptions', 'lfSettingsHtml', 'lfMerge', 'lfEffect', 'dayValue', 'computeDefenseGap', 'resolveActiveModel', 'defSurplus', 'defPropositions', 'defPlancherDe', 'defEnFile', 'defMixList', 'cargoGaps', 'cargoCap', 'pickCargo', 'planetById', 'forgetPlanet', 'migratePlanetIds', 'tourData', 'B', 'B_SHORT', 'terrainRates', 'vocations', 'besoinEmpire', 'mineWhy', 'centreIndex', 'centrePlanet', 'centreWhy', 'labLevel', 'labPlanet', 'labEffectif', 'researchTime', 'reqOk', 'galaxyUrl', 'cargoHomeIndex', 'VIEWS', 'coloFrom', 'raidTargets', 'parseReport', 'applyReport', 'prios', 'prioOf', 'prioClean', 'prioStep', 'prioBloque', 'prioAvant', 'prioRien', 'pickBuildings', 'prioHtml', 'prioPose', 'prioRetire', 'prioDevant', 'prioLvl', 'priosLf', 'prioDrain', 'prioDemandes', 'esc', 'poseK', 'poseLignes', 'posePartout', 'poseRetireTout', 'poseBloc', 'poseCoche', 'prioPalier', 'prioCible', 'lfPosePaliers', 'lfPopNourriture', 'LF_PALIER', 'syncOut', 'syncApply', 'releveAge', 'releveEtapes', 'lfRelance', 'RELEVE_NUIT', 'FRAIS_MS', 'scanEtat', 'lfChiffree', 'lfMetEnCommun', 'chantierFlou', 'chantierARelire', 'view', 'bind', 'appliqueSauvegarde', 'SHIPS', 'DEF', 'SHIP_COST', 'COL_SHIP_COST', 'luneTir', 'luneVaisseaux', 'luneFacture', 'luneDefense', 'luneFlotteAuSol', 'wakeTime', 'nightLen', 'absenceJour', 'dayValue', 'modeNuit', 'finDeNuit', 'fmt', 'fmtLigne', 'luneMorts', 'gidDe', 'DEF_MODELES', 'DEF_PALIERS', 'DEF_RATIO', 'defPlan', 'defModele', 'formatRecipe', 'packCost', 'packText', 'defModeleCarte', 'defUniteTitre', 'defRecetteHtml', 'defCarte', 'defModeleK', 'defRatio', 'defAncre', 'defPalierDe', 'defPrereq', 'sainEtat', 'syncOut', 'render', 'plusRecente', 'versionCard', 'whyLead', 'whyParts', 'PROFILS', 'profilCard', 'profilBloc', 'profilLigne', 'profilFocusHtml', 'poidsCat', 'catActe', 'catMission', 'classeSuggeree', 'classeVoulue', 'classeEcart', 'profilConnu', 'styleRepose', 'focusInerte', 'planPoseParLeStyle', 'expoFleet', 'expoPoints', 'expoPts', 'expoFret', 'expoRes', 'expoTgt', 'expoSys', 'expoScore', 'expoVus', 'expoVols', 'expoDuree', 'expoCandidats', 'expoPropose', 'expoEtat', 'expoHtml', 'expoSain', 'expoWanted', 'fleetUrl', 'top1Tier', 'EXPO_XP', 'EXPO_PTS', 'EXPO_MARGE', 'EXPO_DUREES', 'coordLink', 'expoAuSol', 'actsVus', 'colonneData', 'cardKey', 'actKey', 'noLabel', 'noListe', 'applyLimit', 'cartesMax', 'cartesGlobal', 'cartesPropre', 'cartesSain', 'cartesVal', 'listeCartes', 'cartesMenu', 'affichageCard', 'LISTES', 'missionKey', 'UI', 'uiOuvert', 'uiNote', 'uiVu', 'uiPurge', 'uiReset', 'uiEcrit', 'fold', 'garderVue', 'carteDetails', 'REGLES', 'REGLES_ERR', 'EVAL', 'regle', 'regleSaine', 'reglePose', 'regleActive', 'gabarit', 'constats', 'constatsDe', 'SEV_LABEL', 'ignore', 'ignKey', 'constatsVus', 'ignClean', 'conseilsHtml', 'reglesCard', 'planeteOuverte', 'cibleMines', 'mineEnRetard', 'naniteRetard', 'laboEnRetard', 'rechercheAilleurs', 'reglesRecherche', 'regOffHtml', 'raceDe', 'baseDe', 'lfNom', 'lfNomConnu', 'lfManques', 'rescanner', 'lfNomsRetiens', 'raceRows', 'alerteNeuve', 'ongletAffiche', 'expoJournal', 'expoMessages', 'expoStats', 'expoFretPropose', 'expoEvtDe', 'expoCalibHtml', 'expoStatsHtml', 'expoConnue', 'expoValeur', 'metalEq', 'DOMAINES', 'statutPill', 'conseilHtml'], api, ext, prioAsk, rules);
+  return loadApp(s, now == null ? SOIR : now, ['fleetsavePlan', 'dailyMissions', 'missionDone', 'S', 'shipList', 'flight', 'REFRESH', 'simulateDay', 'planetRef', 'qHtml', 'actGo', 'goUrl', 'lfSecs', 'lfRes', 'lfQueue', 'lfState', 'lfBloquee', 'casesTuile', 'casesLibres', 'planHints', 'prioHints', 'gameSkin', 'header', 'etaSecs', 'hms', 'copyChips', 'missionGo', 'nextResearch', 'techPayback', 'maxPlanets', 'finishTimer', 'planetAlerts', 'depensesPayables', 'storageCap', 'storageLevelFor', 'crawlerMax', 'crawlerBonus', 'levelCost', 'rangeCost', 'mse', 'T', 'POS_BONUS_M', 'expoCap', 'expoInFlight', 'goNote', 'actHtml', 'waitFor', 'raidPlan', 'production', 'rankUpgrades', 'colonyPayback', 'coloFleet', 'parseProdPanel', 'prodOf', 'bridage', 'applyGame', 'lfCost', 'lfCandidates', 'speciesOf', 'speciesOfPlanet', 'foundLifeforms', 'bestLifeform', 'lfPourPos', 'lfRaisonPos', 'lfConseilPlanete', 'satEnergy', 'satsOk', 'energyOptions', 'lfSettingsHtml', 'lfMerge', 'lfEffect', 'dayValue', 'computeDefenseGap', 'resolveActiveModel', 'defSurplus', 'defPropositions', 'defPlancherDe', 'defEnFile', 'defMixList', 'cargoGaps', 'cargoCap', 'pickCargo', 'planetById', 'forgetPlanet', 'migratePlanetIds', 'tourData', 'B', 'B_SHORT', 'terrainRates', 'vocations', 'besoinEmpire', 'mineWhy', 'centreIndex', 'centrePlanet', 'centreWhy', 'labLevel', 'labPlanet', 'labEffectif', 'researchTime', 'reqOk', 'galaxyUrl', 'cargoHomeIndex', 'VIEWS', 'coloFrom', 'raidTargets', 'parseReport', 'applyReport', 'prios', 'prioOf', 'prioClean', 'prioStep', 'prioBloque', 'prioAvant', 'prioRien', 'pickBuildings', 'prioHtml', 'prioPose', 'prioRetire', 'prioDevant', 'prioLvl', 'priosLf', 'prioDrain', 'prioDemandes', 'esc', 'poseK', 'poseLignes', 'posePartout', 'poseRetireTout', 'poseBloc', 'poseCoche', 'prioPalier', 'prioCible', 'lfPosePaliers', 'lfPopNourriture', 'LF_PALIER', 'syncOut', 'syncApply', 'releveAge', 'releveEtapes', 'lfRelance', 'lfEncore', 'lfAOuvrirCase', 'RELEVE_NUIT', 'FRAIS_MS', 'scanEtat', 'lfChiffree', 'lfMetEnCommun', 'chantierFlou', 'chantierARelire', 'view', 'bind', 'appliqueSauvegarde', 'SHIPS', 'DEF', 'SHIP_COST', 'COL_SHIP_COST', 'luneTir', 'luneVaisseaux', 'luneFacture', 'luneDefense', 'luneFlotteAuSol', 'wakeTime', 'nightLen', 'absenceJour', 'dayValue', 'modeNuit', 'finDeNuit', 'fmt', 'fmtLigne', 'luneMorts', 'gidDe', 'DEF_MODELES', 'DEF_PALIERS', 'DEF_RATIO', 'defPlan', 'defModele', 'formatRecipe', 'packCost', 'packText', 'defModeleCarte', 'defUniteTitre', 'defRecetteHtml', 'defCarte', 'defModeleK', 'defRatio', 'defAncre', 'defPalierDe', 'defPrereq', 'sainEtat', 'syncOut', 'render', 'plusRecente', 'versionCard', 'whyLead', 'whyParts', 'PROFILS', 'profilCard', 'profilBloc', 'profilLigne', 'profilFocusHtml', 'poidsCat', 'catActe', 'catMission', 'classeSuggeree', 'classeVoulue', 'classeEcart', 'profilConnu', 'styleRepose', 'focusInerte', 'planPoseParLeStyle', 'expoFleet', 'expoPoints', 'expoPts', 'expoFret', 'expoRes', 'expoTgt', 'expoSys', 'expoScore', 'expoVus', 'expoVols', 'expoDuree', 'expoCandidats', 'expoPropose', 'expoEtat', 'expoHtml', 'expoSain', 'expoWanted', 'fleetUrl', 'top1Tier', 'EXPO_XP', 'EXPO_PTS', 'EXPO_MARGE', 'EXPO_DUREES', 'coordLink', 'expoAuSol', 'actsVus', 'colonneData', 'cardKey', 'actKey', 'noLabel', 'noListe', 'applyLimit', 'cartesMax', 'cartesGlobal', 'cartesPropre', 'cartesSain', 'cartesVal', 'listeCartes', 'cartesMenu', 'affichageCard', 'LISTES', 'missionKey', 'UI', 'uiOuvert', 'uiNote', 'uiVu', 'uiPurge', 'uiReset', 'uiEcrit', 'fold', 'garderVue', 'carteDetails', 'REGLES', 'REGLES_ERR', 'EVAL', 'regle', 'regleSaine', 'reglePose', 'regleActive', 'gabarit', 'constats', 'constatsDe', 'SEV_LABEL', 'ignore', 'ignKey', 'constatsVus', 'ignClean', 'conseilsHtml', 'reglesCard', 'planeteOuverte', 'cibleMines', 'mineEnRetard', 'naniteRetard', 'laboEnRetard', 'rechercheAilleurs', 'reglesRecherche', 'regOffHtml', 'raceDe', 'baseDe', 'lfNom', 'lfNomConnu', 'lfManques', 'rescanner', 'lfNomsRetiens', 'raceRows', 'alerteNeuve', 'ongletAffiche', 'expoJournal', 'expoMessages', 'expoStats', 'expoFretPropose', 'expoEvtDe', 'expoCalibHtml', 'expoStatsHtml', 'expoConnue', 'expoValeur', 'metalEq', 'DOMAINES', 'statutPill', 'conseilHtml'], api, ext, prioAsk, rules);
 }
 /* ENH-143 : le copilote ne propose plus une case de forme de vie sans effet connu, ni
    une case au-delà de son plafond. Ces tests, écrits avant, prennent l'habitat, la
@@ -1274,10 +1274,10 @@ t('une file occupée se dit, en temps restant', () => {
   const p = pins(r.tour)['Colonie'];
   assert.equal(p.grisee, true);
   assert.equal(p.enFile, true, 'une file qui tourne n\'est pas un manque');
-  // le mot « file » est au groupe : la pastille ne le redit pas
-  assert.ok(/· 2h/.test(p.txt), p.txt);
+  // la couleur dit « file » : la pastille ne garde que l'attente
+  assert.ok(/· 2h$/.test(p.txt), p.txt);
   assert.ok(!/file/.test(p.txt), p.txt);
-  assert.ok(r.tourGroupes.includes('file occupée — 1'), r.tourGroupes.join(' | '));
+  assert.deepEqual(r.tourAutres, [], 'plus de libellé de groupe : la couleur nomme l\'état');
   assert.ok(p.href, 'grisée mais cliquable');
 });
 
@@ -1293,8 +1293,9 @@ t('un labo ne part pas tant qu\'une recherche tourne, où qu\'il soit', () => {
   const p = pins(r.tour)['Colonie'];
   assert.equal(p.grisee, true);
   assert.equal(p.enFile, true);
-  // ce qui tient la tuile n'est pas la file de la planète : on le nomme
-  assert.ok(/· recherche 3h/.test(p.txt), p.txt);
+  // ce qui tient la tuile n'est pas la file de la planète : l'infobulle le nomme
+  assert.ok(/· recherche 3h/.test(p.titre), p.titre);
+  assert.ok(/· 3h$/.test(p.txt), p.txt);
   assert.ok(/aucune prête/.test(r.tourTitre), r.tourTitre);
 });
 
@@ -1310,27 +1311,29 @@ t('une file de plus d\'un jour ne se dit pas en heure du jour', () => {
 t('un stock trop court nomme ce qui manque', () => {
   const p = pins(runPage({ ...ARRIVEE, skin: pauvre }).tour)['Colonie'];
   assert.equal(p.grisee, true);
-  assert.ok(/manque 600 métal/.test(p.txt), p.txt);
+  // le détail du manque tient dans l'infobulle : la puce reste courte
+  assert.ok(/manque 600 métal/.test(p.titre), p.titre);
+  assert.ok(!/manque/.test(p.txt), p.txt);
 });
 
 t('un gros manque s\'écrit au millier, comme le jeu écrit ses coûts', () => {
   const gros = { ...TOUR, tour: { ...TOUR.tour,
     '102': { ...TOUR.tour['102'], cost: { '21': [0, 176844, 0] }, st: [0, 0, 0] } } };
   const p = pins(runPage({ ...ARRIVEE, skin: gros }).tour)['Colonie'];
-  assert.ok(/manque 177K cristal/.test(p.txt), p.txt);
-  assert.ok(/hors de portée/.test(p.txt), p.txt);
+  assert.ok(/manque 177K cristal/.test(p.titre), p.titre);
+  assert.ok(/hors de portée/.test(p.titre), p.titre);
 });
 
 t('un manque en millions se dit en millions', () => {
   const million = { ...TOUR, tour: { ...TOUR.tour,
     '102': { ...TOUR.tour['102'], cost: { '21': [1240000, 0, 0] }, st: [0, 0, 0] } } };
-  assert.ok(/manque 1.2M métal/.test(pins(runPage({ ...ARRIVEE, skin: million }).tour)['Colonie'].txt));
+  assert.ok(/manque 1.2M métal/.test(pins(runPage({ ...ARRIVEE, skin: million }).tour)['Colonie'].titre));
 });
 
 t('un coût inconnu ne fait pas manquer', () => {
   const p = pins(runPage(ARRIVEE).tour)['Colonie'];
   assert.equal(p.grisee, false);
-  assert.ok(!/manque/.test(p.txt), p.txt);
+  assert.ok(!/manque/.test(p.titre), p.titre);
 });
 
 t('une recherche de forme de vie lit sa propre file, pas celle des bâtiments', () => {
@@ -1431,7 +1434,8 @@ t('une pastille dit quand la planète pourra payer', () => {
     '102': { n: 'Colonie', b: { '21': 2 }, cost: { '21': [3000, 0, 0] }, bq: 0, lfq: 0, st: [0, 0, 0] }
   } };
   const p = pins(runPage({ ...ARRIVEE, skin: lent }).tour)['Colonie'];
-  assert.ok(/manque/.test(p.txt) && /· dans 3h/.test(p.txt), p.txt);
+  assert.ok(/manque/.test(p.titre) && /· dans 3h/.test(p.titre), p.titre);
+  assert.ok(/· 3h$/.test(p.txt), 'la puce garde l\'attente : ' + p.txt);
 });
 
 t('sans production connue, la planète se dit hors de portée', () => {
@@ -1440,7 +1444,8 @@ t('sans production connue, la planète se dit hors de portée', () => {
     '102': { n: 'Colonie', b: { '21': 2 }, cost: { '21': [3000, 0, 0] }, bq: 0, lfq: 0, st: [0, 0, 0] }
   } };
   const p = pins(runPage({ ...ARRIVEE, skin: mort }).tour)['Colonie'];
-  assert.ok(/hors de portée/.test(p.txt), p.txt);
+  assert.ok(/hors de portée/.test(p.titre), p.titre);
+  assert.ok(/· hors portée$/.test(p.txt), p.txt);
   assert.ok(!/payable/.test(p.txt), p.txt);
 });
 
@@ -1471,54 +1476,26 @@ t('la bande ne se dessine pas sur les pages écrites par les joueurs', () => {
   }
 });
 
-t('un bloc de cases vide ne devient pas l\'hôte de la bande', () => {
-  // Une page d'alliance affiche du balisage écrit par d'autres joueurs, et il
-  // vit dans le contenu du jeu : l'identifiant ne prouve donc rien. L'ancre se
-  // déduit d'une vraie case, pas d'un nom.
-  const r = runPage({ skin: BANDE, search: '?page=ingame&component=galaxy', casesIntruses: true });
-  assert.equal(r.bandeEnTete, true, 'la bande reste en tête du contenu du jeu');
-});
-
-t('une page sans cases reçoit la bande en tête du contenu', () => {
-  // Galaxie, Flotte, Vue d'ensemble : pas de bloc de cases où se glisser.
-  assert.equal(runPage({ skin: BANDE, search: '?page=ingame&component=galaxy' }).bandeEnTete, true);
-});
-
-t('la bande porte ce qui se fait sur la page ouverte', () => {
-  const b = runPage({ skin: BANDE, search: '?page=ingame&component=facilities' }).bande;
-  assert.deepEqual(b.ici.map(x => x.txt), ['Usine de robots 7 · Caribou Land']);
-  assert.equal(b.ici[0].why, 'Accélère les constructions', 'le pourquoi tient dans l\'infobulle');
-  assert.ok(b.ici[0].href);
-});
-
-t('une ligne qui attend ses ressources se grise et porte sa date', () => {
-  const att = { ...BANDE, band: { pages: { facilities: [{ what: 'Usine de robots 7',
-    ou: 'Caribou Land', quand: 'vers 16:40', why: 'Il manque 1 000 métal',
-    url: '/game/index.php?page=ingame&component=facilities&cp=101', gris: true }] } } };
-  const b = runPage({ skin: att, search: '?page=ingame&component=facilities' }).bande;
-  // l'heure tient en un seul morceau : espace insécable, sinon « vers » reste
-  // sur la ligne de l'action et l'heure tombe toute seule à la ligne suivante
-  assert.equal(b.ici[0].txt, 'Usine de robots 7 · Caribou Land ·\u00a0vers\u00a016:40');
-  assert.equal(b.ici[0].grisee, true, 'ce n\'est pas lançable maintenant');
-  assert.ok(b.ici[0].href, 'mais la page reste à un clic');
-});
-
-t('chaque page montre ses propres lignes', () => {
-  const b = runPage({ skin: BANDE, search: '?page=ingame&component=galaxy' }).bande;
-  assert.deepEqual(b.ici.map(x => x.txt), ['Espionner 1:140:6']);
-});
-
 t('une page dont le copilote n\'a rien à dire n\'a pas de bande', () => {
   assert.equal(runPage({ skin: BANDE, search: '?page=ingame&component=alliance' }).bande, null);
   assert.equal(runPage({ skin: { hints: {}, rates: {}, lean: false } }).bande, null);
 });
 
-t('la tournée et les lignes de la page tiennent dans la même bande', () => {
+/* ENH-177 : « à faire sur cette page » répétait les actions que le panneau
+   liste déjà dans Maintenant, et la tuile conseillée est entourée sur la page.
+   La bande ne garde que la tournée, la seule chose que le joueur ne voit pas. */
+t('la bande ne répète plus ce que le plan fait sur la page', () => {
+  for (const comp of ['facilities', 'galaxy']) {
+    assert.equal(runPage({ skin: BANDE, search: '?page=ingame&component=' + comp }).bande, null, comp);
+  }
+});
+
+t('avec une tournée, la bande ne porte qu\'elle', () => {
   const deux = { ...TOUR, band: BANDE.band };
   const r = runPage({ skin: deux, tiles: ['21'],
     search: '?page=ingame&component=facilities&openTech=21' });
-  assert.equal(r.bande.ici.length, 1, 'ce qui se fait ici');
-  assert.equal(r.tour.length, 3, 'et la tournée, dans la même bande');
+  assert.deepEqual(r.zones, ['tour']);
+  assert.equal(r.tour.length, 3);
 });
 
 t('un chiffre qui bouge met la bande à jour, il ne la repose pas', () => {
@@ -1534,12 +1511,12 @@ t('un chiffre qui bouge met la bande à jour, il ne la repose pas', () => {
     '102': { ...TOUR.tour['102'], cost: { '21': [9000, 0, 0] }, st: [0, 0, 0] } } };
   p.majSkin(bouge);
   assert.equal(p.read().poses, pose, 'la même bande, mise à jour');
-  assert.ok(/manque 9K métal/.test(pins(p.read().tour)['Colonie'].txt), pins(p.read().tour)['Colonie'].txt);
+  assert.ok(/manque 9K métal/.test(pins(p.read().tour)['Colonie'].titre), pins(p.read().tour)['Colonie'].titre);
 });
 
-/* Changer de groupe, en revanche, change la forme de la bande : une pastille
-   passe sous un autre libellé, et la ligne de résumé apparaît. Là, on repose —
-   réécrire en place rangerait la pastille sous le mauvais titre. */
+/* Changer d'état, en revanche, change la forme de la bande : la puce change
+   de place dans la rangée. Là, on repose — réécrire en place laisserait les
+   liens dans le désordre. */
 t('une planète qui change d\'état repose la bande', () => {
   const p = runPage(ARRIVEE);
   const pose = p.read().poses;
@@ -1547,7 +1524,8 @@ t('une planète qui change d\'état repose la bande', () => {
     '102': { ...TOUR.tour['102'], cost: { '21': [9000, 0, 0] }, st: [0, 0, 0] } } });
   const r = p.read();
   assert.ok(r.poses > pose, 'reposée');
-  assert.deepEqual(r.tourGroupes, ['prêtes à lancer — 2', 'à payer — 1']);
+  assert.deepEqual(r.tour.map(x => x.txt.split(' · ')[0]), ['Lune bleue', 'Planète mère', 'Colonie'],
+    'la planète à payer passe après les prêtes');
 });
 
 /* ---------- la tournée rangée par état ---------- */
@@ -1560,24 +1538,23 @@ t('le titre nomme la tuile et compte les prêtes', () => {
   assert.ok(/ ailleurs · 3 prêtes sur 3$/.test(r.tourTitre), r.tourTitre);
   assert.ok(!/^la même tuile/.test(r.tourTitre), 'la tuile se nomme : ' + r.tourTitre);
   const une = runPage({ ...ARRIVEE, skin: occupee });
-  assert.ok(/· 2 prêtes sur 3$/.test(une.tourTitre), une.tourTitre);
+  assert.ok(/· 2 prêtes sur 3 · /.test(une.tourTitre), une.tourTitre);
 });
 
-/* Un seul état, un seul groupe : le nommer ne dirait que ce que le titre
-   vient de dire. La rangée reste nue, comme avant. */
-t('tout au même état, aucun libellé de groupe', () => {
+/* La rangée ne porte que des puces : le titre dit le reste. */
+t('tout prêt, le titre s\'arrête au compte', () => {
   const r = runPage(ARRIVEE);
-  assert.deepEqual(r.tourGroupes, []);
-  assert.equal(r.tourResume, '', 'rien ne bloque : rien à attendre');
+  assert.deepEqual(r.tourAutres, []);
+  assert.ok(/sur 3$/.test(r.tourTitre), 'rien ne bloque : rien à attendre · ' + r.tourTitre);
   assert.equal(r.tour.length, 3);
 });
 
 /* La bande ne disait pas quand revenir : il fallait lire sept pastilles et
-   garder le plus petit délai en tête. */
-t('la ligne de résumé dit quand la prochaine se libère', () => {
+   garder le plus petit délai en tête. Le résumé tient dans le titre. */
+t('le titre dit quand la prochaine se libère', () => {
   const r = runPage({ ...ARRIVEE, skin: occupee });
-  assert.equal(r.tourResume, 'prochaine libre dans 2h sur Colonie', r.tourResume);
-  assert.deepEqual(r.tourGroupes, ['prêtes à lancer — 2', 'file occupée — 1']);
+  assert.ok(/sur 3 · prochaine libre dans 2h sur Colonie$/.test(r.tourTitre), r.tourTitre);
+  assert.deepEqual(r.tourAutres, []);
 });
 
 t('deux bloquées : le résumé dit aussi le bout de la tournée', () => {
@@ -1585,7 +1562,19 @@ t('deux bloquées : le résumé dit aussi le bout de la tournée', () => {
     '102': { ...TOUR.tour['102'], bq: Date.now() + 5400000 },
     '103': { ...TOUR.tour['103'], b: { '21': 1 }, bq: Date.now() + 4 * 3600000 } } };
   const r = runPage({ ...ARRIVEE, skin: deux });
-  assert.ok(/^prochaine libre dans 2h sur Colonie · tout le tour dans 4h$/.test(r.tourResume), r.tourResume);
+  assert.ok(/ · prochaine libre dans 2h sur Colonie · tout le tour dans 4h$/.test(r.tourTitre), r.tourTitre);
+  // la plus proche d'abord : on lit la rangée dans l'ordre où l'on revient
+  assert.deepEqual(r.tour.filter(x => x.enFile).map(x => x.txt.split(' · ')[0]), ['Colonie', 'Lune bleue']);
+});
+
+t('les puces bloquées se rangent par attente, la plus courte d\'abord', () => {
+  // Lune bleue (103) se libère avant Colonie (102) : l'ordre des planètes
+  // aurait mis Colonie devant, et le joueur aurait lu la rangée à l'envers.
+  const inverse = { ...TOUR, tour: { ...TOUR.tour,
+    '102': { ...TOUR.tour['102'], bq: Date.now() + 4 * 3600000 },
+    '103': { ...TOUR.tour['103'], b: { '21': 1 }, bq: Date.now() + 1800000 } } };
+  const r = runPage({ ...ARRIVEE, skin: inverse });
+  assert.deepEqual(r.tour.map(x => x.txt.split(' · ')[0]), ['Planète mère', 'Lune bleue', 'Colonie']);
 });
 
 /* Ce qu'aucun délai ne couvre se compte à part : « dans 3h » et « jamais »
@@ -1594,8 +1583,7 @@ t('une planète hors de portée se compte dans le résumé', () => {
   const loin = { ...TOUR, tour: { ...TOUR.tour,
     '102': { ...TOUR.tour['102'], cost: { '21': [176844, 0, 0] }, st: [0, 0, 0] } } };
   const r = runPage({ ...ARRIVEE, skin: loin });
-  assert.equal(r.tourResume, '1 hors de portée', r.tourResume);
-  assert.deepEqual(r.tourGroupes, ['prêtes à lancer — 2', 'à payer — 1']);
+  assert.ok(/sur 3 · 1 hors de portée$/.test(r.tourTitre), r.tourTitre);
 });
 
 t('une planète qui entre dans la tournée repose la bande', () => {
@@ -1611,9 +1599,9 @@ t('un élément de la page qui porte notre classe n\'est ni réécrit ni retiré
   // Les pages d'alliance affichent du contenu écrit par d'autres joueurs : la
   // bande ne se retrouve donc pas par sa classe, mais par ce que ce script a
   // posé lui-même.
-  const r = runPage({ skin: BANDE, search: '?page=ingame&component=galaxy', intruse: true });
+  const r = runPage({ ...ARRIVEE, intruse: true });
   assert.equal(r.bandes, 2, 'l\'intruse est restée, la nôtre s\'est ajoutée');
-  assert.deepEqual(r.bande.ici.map(x => x.txt), ['Espionner 1:140:6']);
+  assert.equal(r.tour.length, 3);
 });
 
 t('la bande se pose sous l\'illustration, quelle que soit la page', () => {
@@ -1628,14 +1616,14 @@ t('la bande se pose sous l\'illustration, quelle que soit la page', () => {
 });
 
 t('une secousse ne duplique pas la bande', () => {
-  const p = runPage({ skin: BANDE, search: '?page=ingame&component=galaxy' });
+  const p = runPage(ARRIVEE);
   p.secousse();
-  assert.equal(p.read().bande.ici.length, 1);
+  assert.equal(p.read().bandes, 1);
 });
 
 t('le témoin dit ce que la bande a trouvé à dire', () => {
-  assert.ok(/bande=1:0/.test(runPage({ skin: BANDE, search: '?page=ingame&component=galaxy' }).dataset.copilote));
-  assert.ok(/bande=0:3/.test(runPage(ARRIVEE).dataset.copilote));
+  assert.ok(/bande=rien/.test(runPage({ skin: BANDE, search: '?page=ingame&component=galaxy' }).dataset.copilote));
+  assert.ok(/bande=3@/.test(runPage(ARRIVEE).dataset.copilote));
   assert.ok(/bande=rien/.test(runPage({ skin: BANDE, search: '?page=ingame&component=alliance' }).dataset.copilote));
 });
 
@@ -11456,6 +11444,7 @@ t('une planète de plus possible : constat, et en économie pure il dit pourquoi
 require('./formes-de-vie.test')({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_OK, vieSur, premierLf, avant143 });
 require('./formes-de-vie-utiles.test')({ t, assert, app, appRegles, SOIR });
 require('./energie-lue.test')({ t, assert, app, SOIR });
+require('./formes-de-vie-releve.test')({ t, assert, app, appRegles, SOIR });
 
 /* ---------- cartes en onglets : la bascule sur alerte critique ---------- */
 const presentes = l => l.map(([cardId, critiques]) => ({c: {cardId}, r: critiques ? {critiques} : null}));

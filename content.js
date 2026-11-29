@@ -2256,8 +2256,15 @@ width:auto !important;max-width:none !important;background-image:none !important
         }
       }
       // Un niveau inconnu se dit : écrire 0 enverrait monter ce qui est déjà là.
+      const base = e.n + ' · ' + (lvl == null ? '→' : lvl + ' → ' + (lvl + 1));
+      /* La puce ne garde que l'attente, le reste passe dans l'infobulle : huit
+         planètes qui disaient chacune « manque 611K cristal · dans 14h »
+         prenaient trois lignes de pastilles, et la couleur dit déjà pourquoi
+         on attend. Le détail reste à un survol. */
+      const attente = !etat ? '' : isFinite(delai) ? bref(delai) : 'hors portée';
       return { ici: g === ici, gris: !!etat, etat, note, delai, nom: e.n,
-        txt: e.n + ' · ' + (lvl == null ? '→' : lvl + ' → ' + (lvl + 1)) + (note ? ' · ' + note : ''),
+        txt: base + (attente ? ' · ' + attente : ''),
+        titre: base + (note ? ' · ' + note : ''),
         href: g === ici ? '' : location.pathname + '?page=ingame&component=' + encodeURIComponent(comp)
           + '&cp=' + g + '&openTech=' + tuile };
     });
@@ -2273,16 +2280,18 @@ width:auto !important;max-width:none !important;background-image:none !important
     return (li ? lireTuile(li, {}).nom : OG_NAMES[t]) || '';
   }
 
-  /* Les trois états, dans l'ordre où on agit. Le libellé est au groupe, pas à
-     la pastille. */
-  const GROUPES = [['', 'prêtes à lancer', 'cp-grp-ok'],
-    ['file', 'file occupée', 'cp-grp-file'], ['payer', 'à payer', 'cp-grp-payer']];
+  /* Les trois états, dans l'ordre où on agit. La couleur de la puce les
+     nomme : un libellé par groupe coûtait une ligne chacun. */
+  const ORDRE_ETATS = ['', 'file', 'payer'];
 
-  /** Le titre de la zone : la tuile, et combien partent tout de suite. */
+  /** Le titre de la zone : la tuile, combien partent tout de suite, et quand
+      revenir — une seule ligne, au lieu d'un titre et d'un pied séparés. */
   function titreTour(pins) {
     const nom = nomTuileEnMain(), prets = pins.filter(p => !p.etat).length;
+    const r = resumeTour(pins);
     return (nom ? nom + ' ailleurs' : 'la même tuile ailleurs') + ' · '
-      + (prets ? prets + ' prête' + (prets > 1 ? 's' : '') : 'aucune prête') + ' sur ' + pins.length;
+      + (prets ? prets + ' prête' + (prets > 1 ? 's' : '') : 'aucune prête') + ' sur ' + pins.length
+      + (r ? ' · ' + r : '');
   }
 
   /** Ce qui reste à attendre, en une ligne — ou '' quand tout est lançable. */
@@ -2301,23 +2310,16 @@ width:auto !important;max-width:none !important;background-image:none !important
     return bouts.join(' · ');
   }
 
-  /* Les pastilles rangées par état, chaque groupe sous son nom. Un seul groupe
-     garde ses pastilles nues : son nom ne dirait que ce que le titre dit déjà.
-     Tout reste une liste à plat — le réécrivain en place de la bande compte sur
-     une pastille par enfant, et un libellé est un enfant comme un autre. */
+  /* Une rangée de puces, rangées par état puis par attente : celle qui se
+     libère la première se lit la première. Les prêtes gardent l'ordre des
+     planètes, stable d'une page à l'autre (le tri est stable). */
   function itemsTour(pins) {
-    const groupes = GROUPES.map(([cle, lib, cls]) => [lib, cls, pins.filter(p => p.etat === cle)])
-      .filter(([, , g]) => g.length);
-    const items = [];
-    for (const [lib, cls, g] of groupes) {
-      if (groupes.length > 1) items.push({ txt: lib + ' — ' + g.length, href: '', titre: '', cls: 'cp-grp ' + cls });
-      for (const p of g) items.push({ txt: p.txt, href: p.href || '', titre: '',
+    return pins.slice()
+      .sort((a, b) => ORDRE_ETATS.indexOf(a.etat) - ORDRE_ETATS.indexOf(b.etat)
+        || (a.etat ? (a.delai - b.delai) || 0 : 0))
+      .map(p => ({ txt: p.txt, href: p.href || '', titre: p.titre,
         cls: 'copilote-pin' + (p.ici ? ' copilote-ici' : '') + (p.gris ? ' copilote-gris' : '')
-          + (p.etat === 'file' ? ' cp-file' : '') });
-    }
-    const r = resumeTour(pins);
-    if (r) items.push({ txt: r, href: '', titre: '', cls: 'cp-res' });
-    return items;
+          + (p.etat === 'file' ? ' cp-file' : ' cp-' + (p.etat || 'prete')) }));
   }
 
    /* Une seule bande, et ce qu'elle porte dépend de la page. Le panneau est
@@ -2339,7 +2341,6 @@ width:auto !important;max-width:none !important;background-image:none !important
       if (laBande) { laBande.remove(); laBande = null; }
       return;
     }
-    const lignes = ((band || {}).pages || {})[comp] || [];
     const pins = pastilles();
     /* Une seule place, sur toutes les pages : sous l'illustration, au-dessus des
        cases. Le jeu range une page à cases ainsi — le titre, l'illustration et
@@ -2358,23 +2359,16 @@ width:auto !important;max-width:none !important;background-image:none !important
     const cases = premiere && premiere.closest && premiere.closest('#technologies');
     const hote = (cases && cases.parentNode) || racine;
     const vieille = laBande && laBande.parentNode === hote ? laBande : null;
-    if (!hote || (!lignes.length && !pins.length)) {
+    if (!hote || !pins.length) {
       if (vieille) vieille.remove();
       laBande = null;
       return;
     }
-    // ce qu'on veut afficher, zone par zone
+    /* Ce que le plan veut faire sur cette page n'a plus sa zone : le panneau le
+       liste déjà dans Maintenant, et la tuile conseillée est entourée sur la
+       page. Le répéter doublait la hauteur de la bande sans rien apprendre au
+       joueur. Reste ce que lui seul ne voit pas : la même tuile ailleurs. */
     const voulu = [];
-    if (lignes.length) voulu.push(['ici', 'à faire sur cette page', lignes.map(l => ({
-      /* L'heure tient en un seul morceau : sans espaces insécables, « vers »
-         reste accroché à l'action et l'heure tombe seule à la ligne suivante. */
-      txt: l.what + (l.ou ? ' · ' + l.ou : '')
-        + (l.quand ? ' · ' + String(l.quand).replace(/ /g, ' ') : ''),
-      href: l.url || '', titre: l.why || '',
-      // grisée quand le plan ne peut pas encore la payer : un état, pas une
-      // interdiction — la page reste à un clic
-      cls: 'cb-l' + (l.gris ? ' copilote-gris' : '')
-    }))]);
     if (pins.length) voulu.push(['tour', titreTour(pins), itemsTour(pins)]);
     /* Les manques et les délais bougent sans arrêt. Démolir la bande à chaque
        chiffre la ferait clignoter sous les yeux du joueur : tant que la forme
@@ -2394,7 +2388,7 @@ width:auto !important;max-width:none !important;background-image:none !important
           const n = z.children[j];
           n.textContent = x.txt;
           n.className = x.cls;
-          if (x.titre) n.title = x.titre;
+          n.title = x.titre || '';
         });
       });
       return;
@@ -2473,21 +2467,19 @@ color:var(--cp-encre) !important;font:700 12px/1.5 Arial,sans-serif;text-decorat
 .copilote-pin.copilote-gris{background:transparent;color:var(--cp-doux) !important;font-weight:400;
 box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cp-accent) 30%,transparent)}
 .copilote-pin.copilote-gris:hover{background:color-mix(in srgb,var(--cp-accent) 14%,transparent);color:var(--cp-texte) !important}
-/* La tournée se range par état : un libellé par groupe, et une ligne en bas
-   qui dit quand revenir. Les deux occupent toute la largeur de la zone, qui
-   est une rangée — ce sont les seuls enfants à ne pas être des pastilles. */
-.copilote-zone[data-zone="tour"] .cp-grp{flex:0 0 100%;margin:3px 0 0;
-font:700 10px/1.6 Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--cp-faible)}
-.copilote-zone[data-zone="tour"] .cp-grp.cp-grp-ok{color:var(--cp-bon)}
-.copilote-zone[data-zone="tour"] .cp-grp.cp-grp-file{color:var(--cp-attention)}
-.copilote-zone[data-zone="tour"] .cp-res{flex:0 0 100%;margin-top:7px;padding-top:6px;
-border-top:1px solid color-mix(in srgb,var(--cp-accent) 14%,transparent);
-font:400 11px/1.5 Arial,sans-serif;color:var(--cp-doux)}
+/* La tournée tient en une rangée de puces sous son titre. Une pastille ronde
+   en tête de puce dit l'état — verte prête, ambre file occupée, creuse à
+   payer — à la place des libellés de groupe, qui coûtaient une ligne chacun. */
+.copilote-zone[data-zone="tour"] .copilote-pin{display:inline-flex;align-items:center;gap:5px;padding:1px 8px}
+.copilote-zone[data-zone="tour"] .copilote-pin::before{content:"";flex:0 0 auto;width:7px;height:7px;border-radius:50%;
+background:var(--cp-bon);box-shadow:0 0 0 1px var(--cp-encre)}
+.copilote-zone[data-zone="tour"] .copilote-pin.copilote-ici::before{box-shadow:none}
+.copilote-zone[data-zone="tour"] .copilote-pin.cp-file::before{background:var(--cp-attention);box-shadow:none}
+.copilote-zone[data-zone="tour"] .copilote-pin.cp-payer::before{background:transparent;box-shadow:inset 0 0 0 1px var(--cp-faible)}
 /* Une file qui tourne n'est pas un manque : elle se finit toute seule, et
    l'ambre le dit — la même couleur que la pastille d'attente sur les cases. */
 .copilote-pin.cp-file{color:var(--cp-texte) !important;
 box-shadow:inset 0 0 0 1px var(--cp-attention)}
-.copilote-bande .cb-l.copilote-gris{color:var(--cp-doux) !important;font-weight:400}
 /* Le panneau de détail d'une case n'est pas dans le flux : le jeu le pose en
    absolu sur le bandeau de titre, toujours 300 px de haut. Les pages dont le
    bandeau en fait 250 lui laissent donc 50 px de trop, qui retombaient sur le
@@ -2498,21 +2490,15 @@ box-shadow:inset 0 0 0 1px var(--cp-attention)}
 .maincontent:has(#technologydetails_wrapper.slide-up) > div > header{min-height:300px}
 .copilote-bande{display:flex;flex-wrap:wrap;gap:14px;width:100%;box-sizing:border-box;
 flex-basis:100%;grid-column:1/-1;
-margin:10px 0 18px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--cp-accent) 45%,transparent);
+margin:8px 0 12px;padding:7px 10px;border:1px solid color-mix(in srgb,var(--cp-accent) 45%,transparent);
 border-left:3px solid var(--cp-accent);background:var(--cp-surface);box-shadow:0 2px 10px var(--cp-ombre-portee);
 font:400 12px/1.6 Arial,sans-serif;color:var(--cp-texte);text-shadow:none}
 .copilote-zone{min-width:0}
-.copilote-zone[data-zone="ici"]{flex:1 1 340px}
-.copilote-zone[data-zone="tour"]{flex:1 1 340px;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+.copilote-zone[data-zone="tour"]{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
 .copilote-zone[data-zone="tour"]::before{flex:0 0 100%}
-.copilote-zone + .copilote-zone{border-left:1px solid color-mix(in srgb,var(--cp-accent) 18%,transparent);padding-left:14px}
 .copilote-zone::before{content:attr(data-titre);display:block;margin-bottom:4px;
 font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
-.copilote-bande .cb-f{font-weight:700;color:var(--cp-texte)}
-.copilote-bande .cb-n{color:var(--cp-doux)}
-.copilote-bande .cb-a{color:var(--cp-attention)}
-.copilote-bande .cb-l{display:block;color:var(--cp-accent) !important;text-decoration:none;font-weight:700}
-.copilote-bande .cb-l:hover{color:var(--cp-accent-vif) !important}`;
+`;
 
   /* Recharger l'extension sans recharger la page réinjecte ce script : le code
      est neuf, mais le <style> posé par la version d'avant est toujours dans la
@@ -2601,8 +2587,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       'bande=' + (bandeErr ? 'erreur ' + bandeErr
         : !document.getElementById('middle') ? 'sans-middle'
         : !document.querySelector('.copilote-bande') ? 'rien'
-        : (((band || {}).pages || {})[pageCourante()] || []).length
-          + ':' + pastilles().length
+        : pastilles().length
           // combien de fois la bande a été reposée : si ce compte grimpe seul,
           // c'est le jeu qui l'emporte à chaque rafraîchissement de sa page
           + '@' + poses),
