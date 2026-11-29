@@ -8,7 +8,7 @@
    Vue de l'issue #49 : `gameSkin` lit l'habillage du panneau. */
 import { S } from '../core/etat.js';
 import { fmt, planetRef, PLANET_COLORS, planetHue } from '../core/format.js';
-import { B, levelCost } from '../core/formules.js';
+import { B, levelCost, energieRequise } from '../core/formules.js';
 import { IS_EXT } from '../core/serveur.js';
 import { formatTime } from '../core/temps.js';
 import { production, stockNow } from '../economie/production.js';
@@ -33,7 +33,7 @@ export function tourData(){
     // même garde que pour les relevés de production : « __proto__ » & co ne
     // sont jamais une planète du jeu
     if(!/^\d+$/.test(String(p.gid || ''))) continue;
-    const b = {}, cost = {};
+    const b = {}, cost = {}, ce = {};
     /* Le jeu nomme toutes les planètes dès la première page lue, mais ne dit
        les niveaux que de celle qu'on regarde : les autres sont à zéro par
        défaut. Publier ce zéro enverrait monter ce qui est peut-être au niveau
@@ -44,6 +44,8 @@ export function tourData(){
       if(!id) continue; // une clé de B sans tuile du jeu : rien à montrer
       b[id] = p.b[k] || 0;
       cost[id] = levelCost(B[k], b[id] + 1);
+      const e = energieRequise(B[k], b[id] + 1);
+      if(e) ce[id] = e;
     }
     for(const [id, v] of Object.entries(p.lf || {})){
       const lvl = (v && v.lvl) || 0;
@@ -54,7 +56,9 @@ export function tourData(){
       const c = lfCost(v, lvl + 1);
       if(c && c.src === 'lu') cost[id] = c.cost;
     }
-    out[p.gid] = {n: planetRef(p), b, cost, bq: fin(p, 'building'), lfq: fin(p, 'lfbuilding'),
+    /* ISS-209 : le seuil d'énergie se compare au bilan, lu dans le jeu quand
+       il l'a dit (`eAdj`, #144), pas à une ressource qui s'accumule. */
+    out[p.gid] = {n: planetRef(p), b, cost, ce, eb: Math.round(production(p).eBal), bq: fin(p, 'building'), lfq: fin(p, 'lfbuilding'),
                   lfr: fin(p, 'lfresearch'), at: Date.now(),
                   st: stockNow(p).map(x=>Math.round(x))};
   }

@@ -2354,13 +2354,21 @@ width:auto !important;max-width:none !important;background-image:none !important
             + (isFinite(eta) ? 'dans ' + bref(eta) : 'hors de portée');
         }
       }
+      /* ISS-209 : le Terraformeur demande une énergie que le bilan doit
+         couvrir. Elle ne s'accumule pas avec le temps : attendre n'y fait
+         rien, il faut une centrale. Le stock a beau payer, le jeu refuse. */
+      const ce = +((e.ce || {})[tuile]) || 0, manqueE = etat !== 'file' && ce > 0 && typeof e.eb === 'number' ? ce - e.eb : 0;
+      if (manqueE > 0) {
+        etat = 'payer'; delai = Infinity;
+        note = 'manque ' + court(manqueE) + ' énergie' + (note ? ' · ' + note : '');
+      }
       // Un niveau inconnu se dit : écrire 0 enverrait monter ce qui est déjà là.
       const base = e.n + ' · ' + (lvl == null ? '→' : lvl + ' → ' + (lvl + 1));
       /* La puce ne garde que l'attente, le reste passe dans l'infobulle : huit
          planètes qui disaient chacune « manque 611K cristal · dans 14h »
          prenaient trois lignes de pastilles, et la couleur dit déjà pourquoi
          on attend. Le détail reste à un survol. */
-      const attente = !etat ? '' : isFinite(delai) ? bref(delai) : 'hors portée';
+      const attente = !etat ? '' : manqueE > 0 ? 'énergie' : isFinite(delai) ? bref(delai) : 'hors portée';
       return { ici: g === ici, gris: !!etat, etat, note, delai, nom: e.n,
         txt: base + (attente ? ' · ' + attente : ''),
         titre: base + (note ? ' · ' + note : ''),
