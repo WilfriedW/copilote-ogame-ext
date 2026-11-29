@@ -28,6 +28,7 @@ import {
   poseNom
 } from '../plan/priorites.js';
 import { besoinEmpire, VOC_NOM, vocations } from '../plan/vocations.js';
+import { LUNE_B, luneCases, luneEnCours, luneNomDe } from '../lunes/lunes.js';
 import { REGLES_PAR_ID, regleParam } from '../regles/moteur.js';
 import { gauge } from './commun.js';
 import { fold, cardLayout, carteHtml } from './navigation.js';
@@ -147,6 +148,30 @@ function lfBloc(p){
   return `${titre}<div class="grid tight mt-2">${lfRows(p)}</div>`;
 }
 /**
+ * La lune d'une planète (ENH-184) : ses cases, ses installations, son
+ * chantier et son stock. Lecture seule : ses niveaux ne viennent que du jeu.
+ * @returns {string} HTML, vide sans lune
+ */
+function luneVolet(p){
+  const L = p.lune;
+  if(!L) return '';
+  const c = luneCases(p), ec = luneEnCours(p);
+  const tete = `${c ? `${c.pris}/${c.max} cases` : ''}${ec ? ` · ${LUNE_B[ec.k].court} ${ec.lvl} jusqu'à ${formatTime(ec.end)}` : ''}`;
+  const corps = !L.bLu
+    ? `<p class="note mt-2">Jamais ouverte : ouvre sa page Installations dans le jeu pour que le copilote lise ses niveaux.</p>`
+    : `<div class="grid tight mt-2">${Object.keys(LUNE_B).map(k => `<label class="f">${LUNE_B[k].court}<input type="number" value="${num(L.b[k])}" readonly tabindex="-1" aria-label="${esc(LUNE_B[k].n)} : niveau relevé"></label>`).join('')}</div>`
+      + (L.stock ? `<p class="note mt-2">Stock relevé à ${esc(formatTime(L.stock.at))} : ${fmt(L.stock.m)} · ${fmt(L.stock.c)} · ${fmt(L.stock.d)}</p>` : '');
+  return `<details class="volet"${fold('lune:' + p.id, false)}><summary data-fold="lune:${p.id}">${esc(luneNomDe(p))} <span class="note">${esc(tete)}</span></summary>${corps}</details>`;
+}
+/** Les niveaux visés de la lune, dans le volet de sa planète (ENH-184). */
+function luneCibles(p){
+  const L = p.lune;
+  if(!L) return '';
+  return `<p class="note mt-2"><b>${esc(luneNomDe(p))}</b></p><div class="grid tight mt-2">
+    ${Object.keys(LUNE_B).map(k=>`<label class="f">${LUNE_B[k].court}<span class="lv"><input type="number" value="${num(L.b[k])}" readonly tabindex="-1" aria-label="${esc(LUNE_B[k].n)} (lune) : niveau relevé"><input class="prio" type="number" min="${num(L.b[k])+1}" data-kind="lune" data-pid="${p.id}" data-prio="${k}" value="${prioLvl('lune', p.id, k)}" placeholder="→" title="Niveau visé sur la lune" aria-label="${esc(LUNE_B[k].n)} (lune) : niveau visé"></span></label>`).join('')}
+  </div>`;
+}
+/**
  * Les niveaux visés de chaque planète (ENH-75), un volet par planète : ses
  * bâtiments, le niveau relevé à gauche et le visé à droite, puis ses formes de
  * vie. Les champs gardent leurs attributs : bind() les trouve ici comme dans
@@ -160,6 +185,7 @@ function ciblesParPlanete(){
         ${Object.keys(B).map(k=>`<label class="f">${B_SHORT[k]}<span class="lv"><input type="number" value="${num(p.b[k])}" readonly tabindex="-1" aria-label="${B_SHORT[k]} : niveau relevé"><input class="prio" type="number" min="${num(p.b[k])+1}" data-pid="${p.id}" data-prio="${k}" value="${prioLvl('b', p.id, k)}" placeholder="→" title="Niveau visé : le plan épargne pour l'atteindre" aria-label="${B_SHORT[k]} : niveau visé"></span></label>`).join('')}
       </div>
       ${lfBloc(p)}
+      ${luneCibles(p)}
     </details>`;
   }).join('');
   return carteHtml('ciblesPl', 'Cibles par planète', `<p class="note mt-2">Le niveau relevé à gauche, celui que tu vises à droite : le plan épargne pour l'atteindre. Le clic droit dans le jeu pose les mêmes.</p>${corps}`);
@@ -210,6 +236,7 @@ planets(){
       </div>
       ${regOffHtml(p)}
       </details>
+      ${luneVolet(p)}
       <details class="volet"${fold('stock:' + p.id, false)}><summary data-fold="stock:${p.id}">Stock <span class="mono note" id="pstk-${i}"></span></summary>
       <p class="note mt-2">Ce que cette planète a en magasin. Il avance tout seul avec ta production ; recale-le quand tu dépenses.</p>
       <div class="grid tight mt-2">

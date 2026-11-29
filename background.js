@@ -138,6 +138,41 @@ function fusionneMouvements(game, s, now) {
 }
 
 /**
+ * La lune dans le relevé (ENH-184), sans rien attendre : le lien de lune de
+ * chaque tuile de la liste, et ce qu'une page de lune affiche.
+ * @param {object} game l'état gardé, modifié sur place
+ * @param {object} s l'instantané de content.js, déjà complété par merge
+ */
+function fondLune(game, s) {
+  /* La liste du jeu dit, à chaque page, si la planète a une lune : une lune
+     détruite disparaît donc d'ici au relevé suivant. Ses niveaux, eux,
+     restent rangés sous son identifiant dans `game.moons`. */
+  for (const p of s.planets) {
+    const cur = game.planets[p.id];
+    if (!cur) continue;
+    if (p.lune && /^\d+$/.test(String(p.lune.id || ''))) cur.lune = { id: p.lune.id, name: p.lune.name || '', cases: p.lune.cases || null };
+    else delete cur.lune;
+  }
+  /* Une page de lune : ses installations, son stock, sa flotte, rangés à part
+     des planètes. Le panneau les rattache à la planète dont la liste du jeu
+     porte ce lien de lune. */
+  if (s.planetType !== 'moon' || !/^\d+$/.test(String(s.planetId || ''))) return;
+  game.moons = game.moons || {};
+  const lu = game.moons[s.planetId] = game.moons[s.planetId] || { b: {} };
+  if (s.planetName) lu.name = s.planetName;
+  let vus = 0;
+  for (const [id, lvl] of Object.entries(s.levels)) if (OG_LUNE[id]) { lu.b[OG_LUNE[id]] = lvl; vus++; }
+  if (vus) lu.bAt = s.at;
+  if (s.stock.m != null) lu.stock = { ...s.stock, at: s.at };
+  if (s.ships && Object.keys(s.ships).length) {
+    lu.ships = {};
+    for (const [id, n] of Object.entries(s.ships)) if (OG_SHIPS[id]) lu.ships[OG_SHIPS[id]] = n;
+    lu.shipsAt = s.at;
+  }
+  if (s.defs) lu.defs = s.defs;
+}
+
+/**
  * Merges a page snapshot into the stored game state and schedules alarms.
  * @param {object} s snapshot from content.js
  */
@@ -162,6 +197,7 @@ async function merge(s) {
     cur.coords = p.coords || cur.coords;
     if (p.tmax != null) cur.tmax = p.tmax;
   }
+  fondLune(game, s);
 
   // La planète et la page que le joueur regarde : le relevé y lit son avancement,
   // et y revient à la fin.
@@ -409,7 +445,7 @@ chrome.alarms.onAlarm.addListener(async alarm => {
   const { game = {} } = await chrome.storage.local.get('game');
   const t = (game.timers || []).find(x => 'tm|' + timerKey(x) === alarm.name);
   if (!t) return;
-  const planet = t.planetId && game.planets?.[t.planetId]?.name;
+  const planet = t.planetId && (game.planets?.[t.planetId]?.name || (game.moons?.[t.planetId] && (game.moons[t.planetId].name || 'Lune')));
   const text = t.label + (planet ? ` · ${planet}` : '');
   chrome.notifications.create(alarm.name, {
     type: 'basic',

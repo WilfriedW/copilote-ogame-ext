@@ -14,6 +14,7 @@ import { planetById } from '../core/planetes.js';
 import { labPlanet, centreOrHub } from '../economie/centre.js';
 import { parseC } from '../flotte/vaisseaux.js';
 import { prios, priosLf } from '../plan/priorites.js';
+import { priosLune } from '../lunes/lunes.js';
 /* Le copilote n'ouvre que des pages du jeu : il ne clique sur rien et ne
    lance rien à ta place. Un lien, pas un robot. Seule exception, voulue par
    le joueur : les ressources d'un transport, que le jeu ne lit pas dans un
@@ -130,6 +131,8 @@ export function goNote(a){
 /* Identifiants de tuile du jeu, dans l'autre sens : le plan raisonne en clés
    (« metal »), la page du jeu en numéros (« 1 »). */
 export const BUILD_ID = Object.fromEntries(Object.entries(OG_BUILD).map(([id,k])=>[k,id]));
+/** L'identifiant de tuile d'une installation de lune. */
+export const LUNE_ID = Object.fromEntries(Object.entries(OG_LUNE).map(([id,k])=>[k,id]));
 export const TECH_ID = Object.fromEntries(Object.entries(OG_TECH).map(([id,k])=>[k,id]));
 
 /**
@@ -181,5 +184,13 @@ export function prioHints(){
   };
   for(const e of prios()) put(e.pid, e.kind === 'b' ? BUILD_ID[e.k] : TECH_ID[e.k], e.lvl);
   for(const e of priosLf()) put(e.pid, e.k, e.lvl);
+  /* ENH-184 : une priorité de lune se montre sur la tuile de la lune, que le
+     jeu range sous l'identifiant de la lune et non de sa planète. */
+  for(const e of priosLune()){
+    const p = planetById(e.pid), gid = p && p.lune && p.lune.gid, tuile = LUNE_ID[e.k];
+    if(!/^\d+$/.test(String(gid || '')) || !tuile) continue;
+    const l = out[gid] = out[gid] || {};
+    if(!(tuile in l)) l[tuile] = e.lvl;
+  }
   return out;
 }

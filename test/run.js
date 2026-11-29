@@ -6623,6 +6623,7 @@ require('./a-vide.test')({ t, assert, loadApp, fixtureState, JOUR, lu });
 require('./empire-planetes.test')({ t, assert, app, lu, SOIR });
 require('./en-tete.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./navigation.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
+require('./lunes.test')({ t, assert, loadApp, fixtureState, runPage, lu, SOIR });
 
 /* ---------- une carte en attente dit ce qui la retient ---------- */
 

@@ -15,6 +15,15 @@ elle.
 _Éviter_ : colonie (une colonie est une planète qui n'est pas la mère, pas un
 synonyme), corps, base, emplacement.
 
+**lune** :
+Le satellite d'une planète, que le jeu montre dans la même tuile de sa liste.
+Elle ne produit rien et ne porte que des installations (base lunaire,
+phalange de capteurs, porte de saut, robots, chantier, hangars). Pour le
+copilote, elle appartient à sa planète et se désigne par elle : ce n'est pas
+une planète de l'empire.
+_Éviter_ : « Lune » pour l'outil de tir (Outils › Lune), qui calcule la chance
+d'en créer une, et ne suit aucune lune existante.
+
 **priorité** :
 Ce que le joueur pose : une cible chiffrée, bâtiment ou recherche, avec le
 niveau qu'il vise. Elle s'accomplit quand le niveau est atteint.

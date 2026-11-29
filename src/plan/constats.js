@@ -26,6 +26,7 @@ import { prios } from './priorites.js';
 import { rankUpgrades } from './vocations.js';
 import { EVAL, HANGARS, regleActive } from '../regles/moteur.js';
 import { aSoi } from '../regles/fichier.js';
+import { LUNE_B, luneNomDe, luneOrdre, luneProchain, lunePage, luneUrl } from '../lunes/lunes.js';
 /* L'option satellites est respectée par energyOptions : un satellite écarté
    ne sort pas comme la solution, il se dit à part dans planetAlerts. */
 EVAL.energyBalance = p => {
@@ -115,6 +116,31 @@ EVAL.fieldsFull = p => {
   if(libres === 1) return [{valeur:1, vars:{sev:'warn', titre:'Un seul emplacement libre',
     detail:`${p.cases.pris} sur ${p.cases.max}. La prochaine construction prend le dernier, et plus rien ne se posera ensuite. Le Terraformeur en agrandit la planète, mais il lui faut cet emplacement-là pour être construit : garde-le-lui si tu le vises.`}}];
   return [];
+};
+/* ENH-184 : une lune connue par la liste du jeu, jamais ouverte. Sans ses
+   niveaux, conseiller un chantier lunaire serait deviner : on demande d'abord
+   de l'ouvrir, d'un clic du joueur. */
+EVAL.luneNonLue = p => {
+  if(!p.lune || p.lune.bLu) return [];
+  return [{valeur:p.lune.gid, vars:{lune:luneNomDe(p), url:luneUrl(p, 'facilities')}}];
+};
+/* ENH-184 : le prochain chantier de la lune. Une lune ne produit rien : le
+   plan du jour ne la sert pas, ce conseil est sa seule voix. Son coût se
+   compare au stock de la lune, pas à celui de la planète. */
+EVAL.luneProchain = (p, par) => {
+  const x = luneProchain(p, Number.isFinite(par.casesLibres) ? par.casesLibres : 1);
+  if(!x) return [];
+  const def = LUNE_B[x.k], L = p.lune;
+  const nomDe = e => `${LUNE_B[e.k].n} ${e.lvl}`;
+  const pourquoi = x.source === 'cases'
+    ? `${x.cases.libres ? `Plus qu'${x.cases.libres === 1 ? 'une case libre' : `${x.cases.libres} cases libres`}` : 'Plus une case libre'} sur ${x.cases.max} : chaque niveau de base lunaire en ajoute, et rien d'autre ne se pose sans elles.`
+    : x.pour ? `${nomDe(x.pour)} l'exige d'abord${x.source === 'prio' ? ' : c\'est ta priorité sur cette lune' : ''}.`
+    : x.source === 'prio' ? `Ta priorité sur cette lune : ${LUNE_B[x.k].n} ${x.cible}.`
+    : `Ordre par défaut des lunes : ${luneOrdre().map(nomDe).join(', ')}. Une priorité posée sur la lune passe devant.`;
+  const encours = x.enCours ? ` Après ${nomDe(x.enCours)}, en cours.` : '';
+  return [{valeur:x.k + x.lvl, cost:levelCost(def, x.lvl),
+    vars:{lune:luneNomDe(p), quoi:def.n, niveau:x.lvl, detail:pourquoi + encours,
+      stock:L.stock ? [L.stock.m, L.stock.c, L.stock.d] : null, go:luneUrl(p, lunePage(x.k))}}];
 };
 /* Le jeu dit son énergie libre mines bridées ; le moteur les compte à 100 %.
    La marge est donc ce qui resterait une fois le bridage levé. */

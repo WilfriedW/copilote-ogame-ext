@@ -1,5 +1,11 @@
 var OG_BUILD = {1:'metal', 2:'crystal', 3:'deut', 4:'solar', 12:'fusion', 14:'robot', 15:'nanite', 21:'shipyard', 22:'smetal', 23:'scrystal', 24:'sdeut', 31:'lab', 33:'terra', 34:'depot', 36:'dock', 44:'silo'};
 
+/* Les installations d'une lune, à part d'OG_BUILD : une lune n'est pas une
+   planète du moteur, et ses bâtiments propres n'ont rien à faire dans la
+   grille d'une planète. Robots, chantier et hangars s'y construisent aussi,
+   sous leurs identifiants habituels (ENH-184). */
+var OG_LUNE = {41:'lunarBase', 42:'phalanx', 43:'jumpGate', 14:'robot', 21:'shipyard', 22:'smetal', 23:'scrystal', 24:'sdeut'};
+
 var OG_TECH = {106:'espionage', 108:'computer', 109:'weapons', 110:'shielding', 111:'armour', 113:'energy', 114:'hyper', 115:'combustion', 117:'impulse', 118:'hyperdrive', 120:'laser', 121:'ion', 122:'plasma', 123:'irn', 124:'astro'};
 
 /* Formes de vie : chaque race occupe deux séries, ses douze bâtiments puis ses
@@ -77,6 +83,27 @@ function casesTuile(tip){
   return m ? { pris: +m[1], max: +m[2] } : null;
 }
 /**
+ * L'identifiant de jeu d'une lune, lu dans l'adresse de son lien (`cp=`) dans
+ * la liste des planètes. Une suite de chiffres ou rien : l'adresse vient du
+ * DOM, et une clé bancale ne doit jamais servir d'identifiant.
+ * @param {string} href adresse du lien de la lune
+ * @returns {string|null}
+ */
+function luneLien(href){
+  const m = /[?&]cp=(\d+)(?:&|#|$)/.exec(String(href || ''));
+  return m ? m[1] : null;
+}
+/**
+ * Le nom d'une lune, lu dans son infobulle : ce qui précède ses coordonnées
+ * (« Lune [1:234:5] 8.660km (0/1) »).
+ * @param {string} tip texte de l'infobulle, balises retirées
+ * @returns {string}
+ */
+function luneNom(tip){
+  const m = /^\s*(.*?)\s*\[\d+:\d+:\d+\]/.exec(String(tip || ''));
+  return m ? m[1].slice(0, 80) : '';
+}
+/**
  * L'état d'une case de forme de vie, lu dans l'infobulle de sa tuile. Le jeu y
  * écrit le nom sur la première ligne et la raison du refus sur la suivante
  * (« Académie des sciences », puis « La population est trop faible. ») : seule
@@ -135,6 +162,7 @@ var OG_NAMES = {
   1:'Mine de métal', 2:'Mine de cristal', 3:'Synthétiseur de deutérium', 4:'Centrale électrique solaire', 12:'Centrale électrique de fusion',
   14:'Usine de robots', 15:'Usine de nanites', 21:'Chantier spatial', 22:'Hangar de métal', 23:'Hangar de cristal', 24:'Réservoir de deutérium',
   31:'Laboratoire de recherche', 33:'Terraformeur', 34:'Dépôt de ravitaillement', 36:'Dock spatial', 44:'Silo de missiles',
+  41:'Base lunaire', 42:'Phalange de capteurs', 43:'Porte de saut spatial',
   106:'Technologie Espionnage', 108:'Technologie Ordinateur', 109:'Technologie Armes', 110:'Technologie Bouclier', 111:'Protection des vaisseaux',
   113:'Technologie Énergie', 114:'Technologie Hyperespace', 115:'Réacteur à combustion', 117:'Réacteur à impulsion', 118:'Propulsion hyperespace',
   120:'Technologie Laser', 121:'Technologie Ions', 122:'Technologie Plasma', 123:'Réseau de recherche intergalactique', 124:'Astrophysique', 199:'Technologie Graviton',
