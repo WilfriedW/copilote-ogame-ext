@@ -2050,10 +2050,19 @@ width:auto !important;max-width:none !important;background-image:none !important
     let best = null;
     for (const s of d) {
       if (miss.some((m, j) => m > s.st[j])) continue;
-      const lc = Math.min(s.lc, Math.ceil(sum / cargo[0]));
-      const reste = sum - lc * cargo[0];
-      const sc = reste > 0 ? Math.min(s.sc, Math.ceil(reste / cargo[1])) : 0;
-      if (lc * cargo[0] + sc * cargo[1] < sum) { if (livNote === 'stock') livNote = 'soute trop petite'; continue; }
+      /* Le plein voyage dans la soute : chaque vaisseau emporte sa soute moins
+         son carburant. Compter la soute brute donnait juste assez de
+         transporteurs pour la charge, et le jeu rognait les ressources du
+         formulaire de ce qu'il fallait pour voler. Un panneau plus ancien ne
+         publie pas le plein : on compte alors comme avant. */
+      const f = Array.isArray(s.f) ? s.f.map(x => Math.max(0, +x || 0)) : [0, 0];
+      const net = [cargo[0] - f[0], cargo[1] - f[1]];
+      const lc = net[0] > 0 ? Math.min(s.lc, Math.ceil(sum / net[0])) : 0;
+      const reste = sum - lc * Math.max(0, net[0]);
+      const sc = reste > 0 && net[1] > 0 ? Math.min(s.sc, Math.ceil(reste / net[1])) : 0;
+      if (lc * Math.max(0, net[0]) + sc * Math.max(0, net[1]) < sum) { if (livNote === 'stock') livNote = 'soute trop petite'; continue; }
+      // et ce plein se paie sur le deutérium de la planète qui donne
+      if (miss[2] + lc * f[0] + sc * f[1] > s.st[2]) { if (livNote === 'stock') livNote = 'pas de quoi faire le plein'; continue; }
       // Le vol dure celui du plus lent : un seul grand transporteur dans le
       // lot et toute la flotte avance à son rythme. Et quand les vaisseaux ne
       // sont pas encore sur la planète qui donne, l'aller à vide compte aussi.

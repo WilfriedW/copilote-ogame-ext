@@ -1006,6 +1006,26 @@ t('une livraison plus lente se dit, sans se faire passer pour mieux', () => {
   assert.ok(/^Livraison plus lente que ta production : 38.647 cristal depuis Caribou/m.test(r.eta), r.eta);
 });
 
+/* Le carburant prend sa place dans la soute. 38 647 de cristal tiennent dans
+   deux grands transporteurs à vide (50 000), mais pas si chacun doit garder
+   6 000 de deutérium pour voler : il en faut un troisième, sinon le jeu rogne
+   la charge du formulaire. */
+t('le plein du vol compte dans la soute des transporteurs', () => {
+  const plein = { ...DONNEUR, donors: { '33657643': [{ ...DONNEUR.donors['33657643'][0], lc: 5,
+    f: [6000, 1000], cp: '33601', vers: '1:142:8', mission: 3 }] } };
+  const r = runPage({ ...ASTRO, skin: plein });
+  assert.ok(/am203=3(&|$)/.test(r.etaLink), r.etaLink);
+});
+
+t('un donneur qui ne peut pas payer le plein ne livre pas', () => {
+  // 50 000 de deutérium en stock, aucun ne manque ici, mais trois vaisseaux
+  // à 20 000 chacun : le vol ne part pas.
+  const sec = { ...DONNEUR, donors: { '33657643': [{ ...DONNEUR.donors['33657643'][0], lc: 5,
+    f: [20000, 4000] }] } };
+  const r = runPage({ ...ASTRO, skin: sec });
+  assert.ok(!/livr/i.test(r.eta || ''), r.eta);
+});
+
 t('la ligne revient d\u00e8s que le jeu refait son panneau', () => {
   // Le jeu reconstruit le détail à chaque tuile ouverte : attendre le tour de
   // garde suivant laissait la ligne absente jusqu'à cinq secondes, et elle
@@ -2195,6 +2215,15 @@ t('les donneurs voyagent avec les d\u00e9bits', () => {
   assert.ok(vers[0].lc > 0, 'les vaisseaux comptés sont ceux de la base');
   assert.equal(d[0].base, null, 'la mère a les siens sur place : pas d\'aller à vide');
   assert.deepEqual(d[0].out, [0, 0]);
+});
+
+t('chaque donneur publie le plein d\'un transporteur jusqu\'ici', () => {
+  // Le carburant voyage dans la soute : la page en a besoin pour compter
+  // assez de transporteurs, sinon le jeu rogne la charge du formulaire.
+  const g = app(relie);
+  const d = g.gameSkin([]).donors['33602'][0];
+  assert.ok(Array.isArray(d.f) && d.f[0] > 0 && d.f[1] > 0, JSON.stringify(d.f));
+  assert.equal(d.f[0], g.flight(g.S.planets[0].coords, g.S.planets[1].coords, { lc: 1 }, 100).fuel);
 });
 
 t('la soute publi\u00e9e est celle des transporteurs', () => {
