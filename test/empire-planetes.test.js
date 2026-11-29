@@ -76,3 +76,49 @@ module.exports = ({ t, assert, app, lu, SOIR }) => {
     assert.match(sum, /2 cibles posées/, sum);
   });
 };
+
+/* ENH-193 : une ligne « Total » sous les planètes, au format des lignes. */
+module.exports.total = ({ t, assert, app, lu, SOIR }) => {
+  const nombres = h => lu(h).replace(/<[^>]+>/g, '').split(' · ').map(x => +x.replace(/\D/g, ''));
+  const rend = g => { g.VIEWS.planets(); g.REFRESH.planets(); return g.html(); };
+  const LUNE = { gid: '901', nom: 'Lune', b: {}, bLu: 1, stock: { m: 1000, c: 2000, d: 3000, at: SOIR } };
+
+  t('ENH-193 : la ligne Total additionne le stock des lignes', () => {
+    const g = app();
+    const h = rend(g);
+    const tot = nombres(h['psum-total'] || '');
+    const lignes = g.S.planets.map((_, i) => nombres(h['psum-' + i]));
+    assert.deepEqual(tot, [0, 1, 2].map(j => lignes.reduce((a, l) => a + l[j], 0)), h['psum-total']);
+    assert.match(lu(g.VIEWS.planets()), /<summary[^>]*><b>Total<\/b>/);
+  });
+
+  t('ENH-193 : la lune compte une fois, en plus des planètes', () => {
+    const sans = nombres(rend(app())['psum-total']);
+    const g = app(s => { s.planets[0].lune = JSON.parse(JSON.stringify(LUNE)); });
+    const h = rend(g);
+    assert.deepEqual(nombres(h['psum-0']), nombres(rend(app())['psum-0']), 'la ligne de la planète ne prend pas la lune');
+    assert.deepEqual(nombres(h['psum-total']), [sans[0] + 1000, sans[1] + 2000, sans[2] + 3000]);
+    assert.match(lu(h['ptot-lunes'] || ''), /Dont lunes :<\/b> 1\s000 · 2\s000 · 3\s000$/);
+  });
+
+  t('ENH-193 : une planète jamais relevée reste hors du total, et l\'infobulle le dit', () => {
+    const g = app(s => { s.planets[1].bNeuve = 1; });
+    const h = rend(g);
+    assert.deepEqual(nombres(h['psum-total']), nombres(h['psum-0']));
+    assert.match(lu(h['psum-total']), /title="[^"]*1 planète pas encore relevée/);
+  });
+
+  t('ENH-193 : une seule planète sans lune, pas de ligne Total', () => {
+    const g = app(s => { s.planets.length = 1; });
+    assert.ok(!/psum-total/.test(g.VIEWS.planets()));
+  });
+
+  t('ENH-193 : la flotte à quai de tout l\'empire, lune comprise', () => {
+    const g = app(s => {
+      s.planets[0].ships = { sc: 3 }; s.planets[1].ships = { sc: 2, lc: 1 };
+      s.planets[0].lune = Object.assign(JSON.parse(JSON.stringify(LUNE)), { ships: { lc: 4 } });
+    });
+    const f = lu(rend(g)['ptot-flotte'] || '');
+    assert.ok(f.includes(g.shipList({ sc: 5, lc: 5 })), f);
+  });
+};
