@@ -23,7 +23,7 @@ import { expoRes, expoFleet } from '../flotte/expeditions.js';
 import { parseC, distance, shipStats, flight, shipList } from '../flotte/vaisseaux.js';
 import {
   rechercheEnCours, depensesPayables, nextResearch, livraisons,
-  projectResources, cardKey, refused
+  projectResources, cardKey, refused, chantierFlou
 } from './journee.js';
 import { flotteLibre, soutePour, surplusMin } from './palier.js';
 import { EVAL, regleActive, regleParam, HANGARS, constatsVus } from '../regles/moteur.js';
@@ -125,6 +125,10 @@ function reservePlan(plan, p){
  * @returns {{kind:string, what:string, cost:number[], depuis?:boolean}[]}
  */
 function utilesSurPlace(p, plan, dispo, k){
+  /* Le plan ne propose rien au chantier tant qu'il tourne, mais ses sessions
+     suivantes, chantier libéré, reprennent la même défense : la lire ici
+     reproposait ce que le joueur venait de lancer depuis Maintenant (ISS-198). */
+  const chantier = chantierTourne(p), libre = kind => chantier ? !['def', 'shipbuild', 'ship', 'sats'].includes(kind) : true;
   const out = [], pi = S.planets.indexOf(p), lab = labPlanet(), rech = rechercheEnCours();
   const ici = lab && lab.id === p.id, ailleurs = !ici && regleActive('RECH_FUND_ELSEWHERE');
   const rechOk = t => !rech && T[t] && (ici || (ailleurs && labOkPour(t, p)));
@@ -132,21 +136,27 @@ function utilesSurPlace(p, plan, dispo, k){
     for(const x of plan.sessions || []) for(const a of (x.acts || []).concat(x.waits || [])){
       if(!a || !Array.isArray(a.cost)) continue;
       if(a.kind === 't'){ if(rechOk(a.k)) out.push({kind:'t', k:a.k, what:a.what, cost:a.cost, depuis:!ici}); }
-      else if(a.p === pi && ['b', 'lf', 'def', 'shipbuild'].includes(a.kind)) out.push({kind:a.kind, k:a.k, id:a.id, what:a.what, cost:a.cost});
+      else if(a.p === pi && ['b', 'lf', 'def', 'shipbuild'].includes(a.kind) && libre(a.kind)) out.push({kind:a.kind, k:a.k, id:a.id, what:a.what, cost:a.cost});
     }
   } else {
-    for(const d of depensesPayables(p, k, dispo)) if(!d.puits && d.kind !== 't') out.push(d);
+    for(const d of depensesPayables(p, k, dispo)) if(!d.puits && d.kind !== 't' && libre(d.kind)) out.push(d);
     if(!rech) for(const t of (nextResearch().list || []).slice(0, 3)) if(rechOk(t.k)) out.push({kind:'t', k:t.k, what:`${T[t.k].n} ${t.lvl}`, cost:levelCost(T[t.k], t.lvl), depuis:!ici});
   }
   /* Un lot de défense du modèle : autant de pièces que le stock libre en
      paie, jamais plus que ce qui manque au palier. Page Défense jamais lue :
      rien, on doublerait ce qui existe. */
-  const props = defsOf(p) ? defPropositions(p) : null;
+  const props = defsOf(p) && !chantier ? defPropositions(p) : null;
   for(const l of (props && props.ordre) || []){
     const u = DEF[l.k].c, n = Math.min(l.manque, ...u.map((x, j) => x > 0 ? Math.floor(Math.max(0, dispo[j]) / x) : Infinity));
     if(n >= 1 && !refused(cardKey('def', p.id, l.k))) out.push({kind:'def', k:l.k, what:`Construire ${shipList({[l.k]:n})}`, cost:u.map(x => x * n)});
   }
   return out;
+}
+/** Le chantier spatial de `p` tourne : un lot lancé (« Lancé » ou file lue dans le jeu), ou un compte au sol pas encore relu. */
+function chantierTourne(p){
+  const now = Date.now();
+  return (S.timers || []).some(t => t && !t.done && t.end > now && t.pid === p.id && t.kind === 'x' && t.k !== 'sats'
+    && (t.k === 'shipyard' || t.queue === 'shipyard')) || chantierFlou(p);
 }
 /**
  * La dépense utile qui vide le plus la ressource en trop, payable maintenant

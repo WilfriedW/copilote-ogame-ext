@@ -12013,6 +12013,24 @@ t('ISS-161 : la carte dit l\'envoi préparé, puis le vol en route', () => {
   assert.ok(!/Préparé à/.test(h), 'plus en attente');
 });
 
+/* Ressources en trop reprenait une défense déjà lancée depuis Maintenant :
+   elle lit tout le plan, y compris les sessions suivantes où le chantier est
+   de nouveau libre. Tant que le chantier de la planète tourne, pas de lot. */
+const PLAN_LANCEURS = () => planDe([], [{ kind: 'def', k: 'rl', p: 0, what: 'Construire 50 lanceurs de missiles', cost: [1e5, 0, 0] }]);
+t('ISS-198 : une défense se propose tant que le chantier est libre', () => {
+  const g = appSurplus(s => { s.planets[0].stock.m = 3e5; });
+  const d = g.depenseSurPlace(g.S.planets[0], 0, PLAN_LANCEURS());
+  assert.ok(d && d.kind === 'def', JSON.stringify(d));
+});
+t('ISS-198 : une défense lancée (Lancé ou file du jeu) sort de Ressources en trop', () => {
+  for (const tm of [{ id: 'm1', kind: 'x', k: 'shipyard', pid: 'mere', end: SOIR + 3600e3, manual: true, label: 'Construire 50 lanceurs de missiles' },
+    { id: 'g1', game: true, kind: 'x', k: 'shipyard', queue: 'shipyard', pid: 'mere', end: SOIR + 3600e3, done: false }]) {
+    const g = appSurplus(s => { s.planets[0].stock.m = 3e5; s.timers = [tm]; });
+    const d = g.depenseSurPlace(g.S.planets[0], 0, PLAN_LANCEURS());
+    assert.ok(!d || d.kind !== 'def', (tm.game ? 'file du jeu' : 'Lancé') + ' : ' + JSON.stringify(d));
+  }
+});
+
 /* ISS-192 : les entrées de Ressources en trop se lisaient en grille pastille |
    texte, solutions décalées et boutons empilés. Elles suivent maintenant la
    carte d'action (actHtml) : contexte, titre, raison, boutons à droite. */

@@ -506,7 +506,7 @@ function needsOwnCargo(p, hub){
  * @param {object} p planète
  * @returns {boolean}
  */
-function chantierFlou(p){
+export function chantierFlou(p){
   if(!p || (p.b||{}).shipyard < 1) return false;
   return (p.flotteFloue||0) > (p.shipsAt||0) || (p.defFloue||0) > (p.defsAt||0);
 }
