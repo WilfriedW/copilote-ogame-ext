@@ -65,6 +65,9 @@ export const EXPO_STATS_N = 50;
 export const EXPO_CALIB_MIN = 10;
 /* Au-delà de dix pour cent d'écart, la proposition vaut un clic. */
 const EXPO_CALIB_ECART = 0.1;
+/* Au-delà de cette part de la flotte envoyée (en coût) perdue alors que des
+   vaisseaux sont apparus, l'envoi n'est pas celui de ce retour. */
+const EXPO_ECHANGE = 0.5;
 /* Une flotte qui n'est pas rentrée une heure après l'heure prévue. */
 const EXPO_PERDUE_MS = 3600e3;
 /* Les compositions préparées gardées pour combler un aller manqué. */
@@ -87,7 +90,7 @@ const EXPO_MOTS = [
   ['retard', /\bretard/],
   ['avance', /\ben avance\b|\bplus tot\b|\bavance\b/],
   ['vaisseaux', /vaisseaux?\b.{0,80}\b(rejoint|joint|abandonne|trouve|recupere)|(rejoint|rejoindre)\b.{0,40}\bflotte/],
-  ['ressources', /(metal|cristal|deuterium)\b.{0,60}\b(collecte|recolte|trouve|recupere|ramasse)|(collecte|recolte|trouve|recupere|ramasse)\w*\b.{0,60}\b(metal|cristal|deuterium)/],
+  ['ressources', /(metal|cristal|deuterium)\b.{0,60}\b(collecte|recolte|trouve|recupere|ramasse)|(collecte|recolte|trouve|recupere|ramasse)\w*\b.{0,60}\b(metal|cristal|deuterium)|matieres premieres|champs? de ressources/],
   ['rien', /\brien\b|\bvide\b|sans resultat|bredouille/]
 ];
 
@@ -309,6 +312,27 @@ function metalEq(v){
 function expoAller(e, ships){ const f = flight(e.de, e.dest, ships || {}, 100); return f ? f.secs : 0; }
 const expoDest = e => e.dest || (String(e.cle||'').match(/(\d+:\d+:\d+)@/) || [])[1] || '';
 const expoShips = e => (e.envoi && e.envoi.ships) || (e.retour && e.retour.ships) || {};
+/**
+ * Des vaisseaux trouvés ET la moitié de la flotte perdue : une expédition ne
+ * fait pas les deux. C'est l'écart entre deux flottes jumelles dont l'aller
+ * et le retour ont été mal appariés, qui passait pour un gain et une perte de
+ * plusieurs millions. On ne sait pas : on ne compte pas.
+ */
+function expoEchange(env, trouves, pertes){
+  if(!trouves || !pertes || !Object.keys(trouves).length || !Object.keys(pertes).length) return false;
+  const tout = expoSomme(expoValeur(env));
+  return tout > 0 && expoSomme(expoValeur(pertes)) > EXPO_ECHANGE*tout;
+}
+/** L'écart entre deux compositions, en vaisseaux : 0 pour la même flotte. */
+function expoEcart(a, b){
+  let d = 0;
+  for(const k of new Set(Object.keys(a||{}).concat(Object.keys(b||{})))) d += Math.abs(((a||{})[k]||0) - ((b||{})[k]||0));
+  return d;
+}
+/* La rangée « fin d'exploration » d'une expédition tombe un nombre entier
+   d'heures après son arrivée : c'est ce qui la distingue d'une seconde flotte
+   partie vers le même système, qui arrive quand elle arrive. */
+const expoFinDeTenue = (aller, a) => { const h = (a - aller)/3600e3; return h >= 0.99 && h <= 25 && Math.abs(h - Math.round(h))*3600 <= 5; };
 const expoHoldMs = () => Math.max(1, Math.round(num(S.settings.expoHold, 1)))*3600e3;
 /** L'heure où l'événement a lieu : fin de l'exploration, avant le vol retour. */
 function expoEvtAt(e){
@@ -353,6 +377,7 @@ function expoFinalise(e){
         const d = (ret[k]||0) - (env[k]||0);
         if(d > 0) e.trouves[k] = d; else if(d < 0) e.pertes[k] = -d;
       }
+      if(expoEchange(env, e.trouves, e.pertes)){ e.trouves = null; e.pertes = null; }
     }
   }
   const ships = env || ret;
@@ -397,8 +422,16 @@ export function expoJournal(moves, now, listeVue){
     const a = m.arrival*1000;
     let e = log.find(x => x.de === m.origin && expoDest(x) === m.dest && x.aller === a);
     /* Une même expédition peut se montrer en deux rangées avant son retour
-       (arrivée, fin d'exploration) : la seconde rejoint la première. */
-    if(!e) e = log.find(x => x.de === m.origin && expoDest(x) === m.dest && x.aller && !expoConnue(x) && Math.abs(x.aller - a) < 25*3600e3 && (!x.retour || x.retour.at > a));
+       (arrivée, fin d'exploration) : la seconde rejoint la première, même si
+       son retour, déjà lu, la dit connue. Une seconde flotte vers le même
+       système, elle, garde son entrée : deux expéditions jumelles fondues en
+       une laissaient l'autre sans aller, puis « perdue ». */
+    if(!e){
+      const ships = m.ships && Object.keys(m.ships).length && m.detailConnu !== false ? m.ships : null;
+      const tenue = log.filter(x => x.de === m.origin && expoDest(x) === m.dest && x.aller && !x.perdue && expoFinDeTenue(x.aller, a) && (!x.retour || x.retour.at > a));
+      const ec = x => ships && x.envoi ? expoEcart(x.envoi.ships, ships) : 0;
+      e = tenue.sort((x,y)=>ec(x)-ec(y) || y.aller-x.aller)[0];
+    }
     if(!e){ e = {cle:`${m.origin}>${m.dest}@${m.arrival}`, at:a, sys:sysDe(m.dest), de:m.origin, dest:m.dest, aller:a, envoi:null}; log.push(e); }
     if(!e.aller || a < e.aller) e.aller = a;
     const ships = m.ships && Object.keys(m.ships).length && m.detailConnu !== false ? m.ships : null;
@@ -414,7 +447,14 @@ export function expoJournal(moves, now, listeVue){
          vers ce système, partie avant, est la même expédition. */
       const enVol = log.filter(x => x.de === m.origin && expoDest(x) === m.dest && !x.perdue && !expoConnue(x)
         && (x.aller || 0) < r && (!x.retour || Math.abs(x.retour.at - r) < 24*3600e3));
-      e = enVol.sort((x,y)=>(y.aller||0)-(x.aller||0))[0];
+      /* Deux flottes jumelles vers le même système : la composition dit
+         laquelle rentre, sinon l'heure. Prendre la dernière partie donnait à
+         la première le retour de la seconde, et des « trouvés » et « pertes »
+         qui n'étaient que l'écart entre deux flottes. */
+      const sh = m.detailConnu !== false && m.ships && Object.keys(m.ships).length ? m.ships : null;
+      const ec = x => sh && x.envoi && x.envoi.src === 'aller' ? expoEcart(x.envoi.ships, sh) : 0;
+      const proche = x => Math.abs((x.aller || 0) + expoHoldMs() + expoAller(x, expoShips(x))*1000 - r);
+      e = enVol.sort((x,y)=>ec(x)-ec(y) || proche(x)-proche(y) || (y.aller||0)-(x.aller||0))[0];
     }
     if(!e){ e = {cle:`${m.dest}@${m.arrival}`, at:r, sys:sysDe(m.dest), de:m.origin, dest:m.dest, envoi:null}; log.push(e); }
     if(!e.dest) e.dest = m.dest;
@@ -466,7 +506,11 @@ export function expoMessages(msgs){
     const cands = S.expoLog.filter(e => e.sys === sys && !e.msg && Math.abs(expoEvtAt(e) - m.at) < 2*3600e3);
     if(!cands.length) continue;
     const e = cands.sort((a,b)=>Math.abs(expoEvtAt(a)-m.at) - Math.abs(expoEvtAt(b)-m.at))[0];
-    e.msg = String(m.id); e.evSrc = 'msg'; e.evenement = expoEvtDe(m.texte);
+    e.msg = String(m.id);
+    /* Un rapport qu'on ne sait pas lire ne dit rien : il ne remplace pas ce
+       que les mouvements ont montré (une soute pleine, des vaisseaux en plus). */
+    const ev = expoEvtDe(m.texte);
+    if(ev !== 'autre'){ e.evSrc = 'msg'; e.evenement = ev; }
     n++;
   }
   return n;
@@ -495,8 +539,11 @@ function expoAgrege(L){
   const perd = L.filter(e => e.pertes);
   const pertes = perd.length ? perd.reduce((a,e)=>a+expoSomme(expoValeur(e.pertes)),0)/perd.length : null;
   const heures = L.reduce((a,e)=>a + (e.duree||0)/36e5, 0);
+  /* Les vaisseaux trouvés moins perdus, par expédition : sans eux, une ligne
+     à 0 / 0 / 0 de ressources affichait un rendement de plusieurs M/h. */
+  const navires = L.length ? L.reduce((a,e)=>a + metalEq(expoValeur(e.trouves)) - metalEq(expoValeur(e.pertes)), 0)/L.length : 0;
   const gain = L.reduce((a,e)=>a + expoGain(e), 0);
-  return {n:L.length, res, soute, nSoute:soutes.length, evts, trouves, nSus:sus.length, pertes, nPerd:perd.length,
+  return {n:L.length, res, navires, soute, nSoute:soutes.length, evts, trouves, nSus:sus.length, pertes, nPerd:perd.length,
     rendement: heures > 0 ? gain/heures : null, heures};
 }
 /**
@@ -517,7 +564,11 @@ export function expoStats(log, n){
     (parSollicitation[k] = parSollicitation[k] || []).push(e);
   }
   const map = o => Object.fromEntries(Object.entries(o).map(([k,v])=>[k, expoAgrege(v)]));
-  return Object.assign(expoAgrege(L), {parPlanete: map(parPlanete), parSollicitation: map(parSollicitation)});
+  /* Chaque expédition, la plus récente d'abord : une moyenne noie une
+     trouvaille de 17 M dans dix retours à vide, et le joueur la cherche. */
+  const liste = L.slice().reverse().map(e => ({at:e.at, de:e.de, dest:expoDest(e), evenement:e.evenement || 'autre',
+    cargaison:e.cargaison || [0,0,0], navires:metalEq(expoValeur(e.trouves)) - metalEq(expoValeur(e.pertes)), gain:expoGain(e)}));
+  return Object.assign(expoAgrege(L), {parPlanete: map(parPlanete), parSollicitation: map(parSollicitation), liste});
 }
 const mediane = v => { const s = v.slice().sort((a,b)=>a-b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m-1]+s[m])/2; };
 /**
@@ -719,11 +770,43 @@ export function expoSain(){
   /* L'historique vient aussi d'une sauvegarde et de l'autre poste : il sert de
      compteur, donc ce doit être une liste de dates, bornée. */
   S.expoLog = Array.isArray(S.expoLog)
-    ? S.expoLog.filter(e=>e && typeof e === 'object' && typeof e.sys === 'string' && Number.isFinite(+e.at)).map(expoEntreeSaine).slice(-EXPO_LOG_MAX)
+    ? expoRepare(S.expoLog.filter(e=>e && typeof e === 'object' && typeof e.sys === 'string' && Number.isFinite(+e.at)).map(expoEntreeSaine)).slice(-EXPO_LOG_MAX)
     : [];
   S.expoPrep = Array.isArray(S.expoPrep)
     ? S.expoPrep.filter(x=>x && typeof x.de === 'string' && typeof x.dest === 'string' && Number.isFinite(+x.at) && x.ships && typeof x.ships === 'object').slice(-EXPO_PREP_MAX)
     : [];
+}
+/**
+ * Répare un historique écrit avant que les expéditions jumelles (même départ,
+ * même système, parties ensemble) se distinguent : retours échangés entre
+ * elles, rangée de fin d'exploration prise pour une troisième flotte puis
+ * déclarée perdue, rapport illisible qui écrasait le type d'événement. Sans
+ * elle, une sauvegarde gardait ces chiffres faux pendant 45 jours.
+ */
+export function expoRepare(log){
+  const touche = new Set();
+  const jumelles = (x, y) => x !== y && x.de === y.de && expoDest(x) === expoDest(y);
+  // Les retours échangés : chacun reprend celui dont la flotte est la sienne.
+  for(const x of log) for(const y of log){
+    if(!jumelles(x, y) || !x.envoi || !y.envoi || x.envoi.src !== 'aller' || y.envoi.src !== 'aller') continue;
+    if(!x.retour || !y.retour || !x.retour.ships || !y.retour.ships) continue;
+    if(Math.abs((x.aller||0) - (y.aller||0)) > 3600e3) continue;
+    const tel = expoEcart(x.envoi.ships, x.retour.ships) + expoEcart(y.envoi.ships, y.retour.ships);
+    const croise = expoEcart(x.envoi.ships, y.retour.ships) + expoEcart(y.envoi.ships, x.retour.ships);
+    if(croise >= tel) continue;
+    for(const k of ['retour','retourVu','msg','evSrc','evenement']){ const t = x[k]; x[k] = y[k]; y[k] = t; }
+    touche.add(x); touche.add(y);
+  }
+  // La rangée de fin d'exploration devenue une flotte perdue.
+  const fantome = x => x.perdue && !x.retour && x.envoi && x.envoi.src === 'aller' && log.some(y => jumelles(x, y) && y.aller && !y.perdue
+    && expoFinDeTenue(y.aller, x.aller) && (!y.retour || y.retour.at > x.aller) && y.envoi && expoEcart(y.envoi.ships, x.envoi.ships) === 0);
+  const garde = log.filter(x => !fantome(x));
+  for(const e of garde){
+    if(e.evSrc === 'msg' && e.evenement === 'autre'){ delete e.evSrc; touche.add(e); }
+    if(e.envoi && expoEchange(e.envoi.ships, e.trouves, e.pertes)) touche.add(e);
+  }
+  for(const e of touche) if(garde.includes(e)) expoFinalise(e);
+  return garde;
 }
 /** Une entrée du journal relue d'une sauvegarde : ce qui n'a pas la forme
     attendue tombe, pour qu'un champ corrompu ne casse pas les statistiques. */
