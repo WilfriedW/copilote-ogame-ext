@@ -47,6 +47,20 @@ function lfPriced(v){
    sera là, c'est tout son intérêt. La population, il ne la modélise pas. */
 export const lfBloquee = v => !v || v.state === 'locked' || v.state === 'pop';
 
+/**
+ * Cette case a-t-elle encore quelque chose à apprendre au copilote, qu'il
+ * n'obtient qu'en l'ouvrant dans le jeu ? Le prix du prochain niveau, lu ou
+ * estimé, et sa durée. Une case qu'on sait chiffrer mais que le plan écarte
+ * (ENH-143 : elle ne produit rien) n'a plus rien à dire : la rouvrir ne la
+ * rendrait pas plus utile. C'est la même question pour la carte qui le
+ * réclame au joueur et pour le relevé qui l'ouvre à sa place : y répondre à
+ * deux endroits, c'est ce qui laissait la carte réclamer ce que le relevé ne
+ * cherchait plus.
+ * @param {object} v case relevée
+ * @returns {boolean}
+ */
+export const lfAOuvrirCase = v => !lfBloquee(v) && (!(v.secs > 0) || !lfCost(v, (v.lvl || 0) + 1));
+
 /* Bornes de bon sens sur ce que le jeu publie : un niveau de case et un prix
    lus sur une page ne doivent jamais faire grossir la mémoire ni les calculs. */
 const LF_LVL_MAX = 1000;
@@ -114,6 +128,7 @@ export function lfMetEnCommun(){
     for(const [n, c] of Object.entries(v.seen || {})) pose(id, +n, c, (v.seenAt || {})[n]);
     if(lfPriced(v)) pose(id, v.next, v.cost, (v.seenAt || {})[v.next]);
     if(v.secs > 0) sac(id).secs = Math.max(sac(id).secs, v.secs);
+    if([0,1,2].includes(v.eff)) sac(id).eff = v.eff;
   }
   for(const p of S.planets) for(const [id, v] of Object.entries(p.lf || {})){
     const b = pool[id];
@@ -127,6 +142,10 @@ export function lfMetEnCommun(){
       .forEach(k => { delete seen[k]; delete seenAt[k]; });
     v.seen = seen; v.seenAt = seenAt;
     if(!(v.secs > 0) && b.secs > 0) v.secs = b.secs;
+    /* L'effet aussi tient à la case, pas à la planète. Sans lui, une case
+       chiffrée grâce à une autre planète passait pour muette (ENH-143) : ni
+       proposée, ni rouverte, puisqu'on en savait déjà le prix. */
+    if(![0,1,2].includes(v.eff) && b.eff != null) v.eff = b.eff;
   }
 }
 
@@ -243,7 +262,9 @@ export function lfCandidates(p, queue){
      choisissait entre elles : des Ambassadeurs au niveau 9, un Secteur
      résidentiel sans rien à débloquer. */
     .filter(c => voulues.has(c.id) || (!(lfPlafond(p, c.id) || {}).atteint && (c.eff !== null || pousses.has(c.id) || lfUtile(c.id))));
-  const n = out.length, u = libres.length - n;
+  /* Ne comptent comme « pas encore chiffrées » que celles qu'il faut ouvrir :
+     une case chiffrée que le plan écarte n'attend rien du joueur. */
+  const n = out.length, u = libres.filter(([,v]) => lfAOuvrirCase(v)).length;
   const reste = (u ? ` ${u} case${u>1?'s':''} pas encore chiffrée${u>1?'s':''}, non comparée${u>1?'s':''} : ouvre-${u>1?'les':'la'} dans le jeu.` : '');
   const moinsChere = `La moins chère des ${n} case${n>1?'s':''} chiffrée${n>1?'s':''} de cette file.`;
   const liste = out.map(c => Object.assign(c, {why: (c.eff === null ? moinsChere
