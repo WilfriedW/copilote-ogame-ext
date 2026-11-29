@@ -417,6 +417,7 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
   const realGet = document.getElementById;
   document.getElementById = id => {
     if (id === 'copilote-style') return head.children.find(c => c.id === 'copilote-style') || null;
+    if (id === 'copilote-lisere') return body.children.find(c => c.id === 'copilote-lisere') || null;
     return realGet(id);
   };
 
@@ -488,7 +489,10 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
     const panneau = principal.children.find(c => String(c.className).includes('copilote-peau-panneau'));
     const grilles = panneau ? panneau.children.filter(c => c.className === 'cp-grille') : [];
     const tetePeau = panneau && panneau.children.find(c => c.className === 'cp-tete');
+    const lis = body.children.find(c => c.id === 'copilote-lisere');
     return {
+      /** Le liseré de la planète ouverte (ENH-213) : sa teinte, et s'il dit une lune. */
+      lisere: lis ? { pc: lis.style.props['--pc'] || '', lune: lis.classList.contains('copilote-lisere-lune') } : null,
       /** Les heures d'arrivée, telles qu'elles se lisent après passage. */
       heures: arrivees.map(c => ({ txt: c.textContent, titre: c.title, cls: c.className })),
       /** Les dates des messages, et l'horloge, telles qu'elles se lisent après passage. */
