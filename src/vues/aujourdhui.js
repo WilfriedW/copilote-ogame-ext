@@ -432,11 +432,15 @@ today(){
        aussi celle que la bande de la page du jeu affiche. Le libellé est la
        rubrique affichée (`rubrique`), qui peut différer de la rubrique
        logique (`q`). */
-    const ck = missionKey(m), how = ck + '.comment-faire'; uiVu(ck);
-    const [wi, wb] = whyParts([m.why], ck);
-    const meta = (m.tags||[]).map(planetTag).join('') + (m.sol ? `<span>${esc(m.sol)}</span>` : '') + copyChips(m);
+    const ck = missionKey(m); uiVu(ck);
+    // La carte de mission ne pose pas sa raison sur sa face : le ⓘ la garde entière.
+    const [wi, wb] = whyParts([m.why], ck, {how: m.how, complet: true});
+    /* Un itinéraire nomme déjà ses deux planètes : l'étiquette en pastille
+       redisait l'une d'elles sous le vol (ENH-205). */
+    const iti = /class="route"/.test(m.whatHtml || '');
+    const meta = (iti ? '' : (m.tags||[]).map(planetTag).join('')) + (m.sol ? `<span>${esc(m.sol)}</span>` : '') + copyChips(m);
     const btns = `<button class="btn sm" data-done="${m.id}"${m.mark?` data-mark="${m.mark.join(',')}"`:''}>Fait</button>${noBtn('m:'+m.id)}`;
-    return `<li class="task" data-ck="${esc(ck)}"${goAttr(missionGo(m))}><div><div class="q">${qHtml(m.rubrique||m.q||'À faire')}${wi}</div><div class="w"${m.whatHtml ? ` title="${esc(m.what)}"` : ''}>${m.whatHtml || esc(m.what)}</div></div><span class="btns">${btns}</span>${meta?`<div class="m">${meta}</div>`:''}${wb}<details class="how"${fold(how, false)}><summary data-fold="${esc(how)}">Comment faire</summary><ol>${m.how.map(x=>`<li>${x}</li>`).join('')}</ol></details></li>`;
+    return `<li class="task" data-ck="${esc(ck)}"${goAttr(missionGo(m))}><div><div class="q">${qHtml(m.rubrique||m.q||'À faire')}${wi}</div><div class="w"${m.whatHtml ? ` title="${esc(m.what)}"` : ''}>${m.whatHtml || esc(m.what)}</div></div><span class="btns">${btns}</span>${meta?`<div class="m">${meta}</div>`:''}${wb}</li>`;
   };
   /* Une carte « Urgent » passe la limite. */
   const tache = m => ({html: taskHtml(m), crit: m.sev === 'bad'});
@@ -455,7 +459,7 @@ today(){
   if(busy0.length || infoMs.length) nowParts.push(`<details class="volet"${fold('encours', false)}><summary class="note" data-fold="encours">Déjà en cours (${busy0.length + infoMs.length})</summary>${cartesMenu('encours')}${listeCartes('encours', busy0.map(b=>({crit:false, html:`<li class="busy"><div><div class="q">${qHtml(b.q)} · en cours</div><div class="w">${esc(b.what)}</div></div><span class="mono note">fin ${formatTime(b.end)}</span></li>`})).concat(infoMs.map(m=>({crit:false, html:`<li class="busy"><div><div class="q">${qHtml(m.q)} · info</div><div class="w">${esc(m.what)}</div></div><span></span><div class="m">${(m.tags||[]).map(planetTag).join('')}${esc(m.why)}</div></li>`}))), 'acts')}</details>`);
   const nextS = plan.sessions.slice(1).find(x=>actsVus(x).length);
   if(!a0.length && !nowMs.length) nowParts.unshift(`<p class="note">Rien à lancer pour l'instant.${nextS?` Prochaine action à <b>${formatTime(nextS.T)}</b>.`:''}</p>`);
-  const aide = `<details class="volet"${fold('aide', false)}><summary class="note" data-fold="aide">Comment lire ces cartes</summary><p class="note mt-2"><b>Lancé</b> ou <b>Fait</b> quand c'est fait dans le jeu : le plan se recalcule. <b>Non</b> met la carte de côté jusqu'à ce que tu la remettes. Une carte de flotte ouvre le formulaire du jeu déjà préparé ; les valeurs marquées ⧉ se copient d'un clic.${IS_EXT?'':' Si une file est déjà occupée dans le jeu, ajoute son minuteur.'}</p></details>`;
+  const aide = `<details class="volet"${fold('aide', false)}><summary class="note" data-fold="aide">Comment lire ces cartes</summary><p class="note mt-2"><b>Lancé</b> ou <b>Fait</b> quand c'est fait dans le jeu : le plan se recalcule. <b>Non</b> met la carte de côté jusqu'à ce que tu la remettes. Le <b>ⓘ</b> dit pourquoi, et comment faire. Une carte de flotte ouvre le formulaire du jeu déjà préparé ; les valeurs marquées ⧉ se copient d'un clic.${IS_EXT?'':' Si une file est déjà occupée dans le jeu, ajoute son minuteur.'}</p></details>`;
   const remets = noListe();
   /* Le profil est un réglage (ENH-75) : tant qu'il n'est pas posé, une ligne
      y mène, en tête de ce que le joueur vient lire. */

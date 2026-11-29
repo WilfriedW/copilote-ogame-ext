@@ -323,8 +323,8 @@ summary.plsum .st-warn{color:var(--warn)} summary.plsum .st-bad{color:var(--bad)
 .i:hover,.i[aria-expanded="true"]{color:var(--accent);border-color:var(--accent)}
 .acts .why{grid-column:1/-1;font-size:var(--fs-sm);color:var(--muted)}
 .acts .why p{margin:var(--sp-1) 0 0}
-.acts .how{grid-column:1/-1;font-size:var(--fs-sm);color:var(--muted)}
-.acts .how ol{margin:var(--sp-2) 0 0;padding-left:var(--sp-4);display:flex;flex-direction:column;gap:var(--sp-1)}
+.acts .why .how-t{margin:var(--sp-2) 0 0;font-weight:600;color:var(--fg)}
+.acts .why ol{margin:var(--sp-1) 0 0;padding-left:var(--sp-4);display:flex;flex-direction:column;gap:var(--sp-1)}
 .ms>li{grid-template-columns:auto 1fr auto}
 .ms .how{grid-column:2/-1;font-size:var(--fs-sm);color:var(--muted)}
 .ms .how ol{margin:var(--sp-2) 0 0;padding-left:var(--sp-4);display:flex;flex-direction:column;gap:var(--sp-1)}
