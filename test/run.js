@@ -979,14 +979,17 @@ const DONNEUR = {
 t('une livraison plus rapide que la production est propos\u00e9e', () => {
   const r = runPage({ ...ASTRO, skin: DONNEUR });
   assert.ok(/Payable dans 6h 27m/.test(r.eta), r.eta);
-  assert.ok(/Ou fais livrer .*cristal depuis Caribou : 2 GT, 10m de vol/.test(r.eta), r.eta);
+  // la phrase courte dit d'où et en combien de temps, le survol dit tout
+  assert.ok(/^ou livré en 10m depuis Caribou$/m.test(r.eta), r.eta);
+  assert.ok(/^38.647 cristal depuis Caribou : 2 GT, 10m de vol$/.test(r.etaDetail), r.etaDetail);
 });
 
 t('l\'aller \u00e0 vide est compt\u00e9 et nomm\u00e9', () => {
   const loin = { ...DONNEUR, donors: { '33657643': [{ ...DONNEUR.donors['33657643'][0], out: [1200, 1500], base: 'Planète mère' }] } };
   const r = runPage({ ...ASTRO, skin: loin });
   // 600 de vol chargé + 1 200 à vide = 30 minutes en tout
-  assert.ok(/2 GT, 30m de vol — à envoyer d'abord à vide depuis Planète mère/.test(r.eta), r.eta);
+  assert.ok(/ou livré en 30m depuis Caribou, flotte venue à vide de Planète mère/.test(r.eta), r.eta);
+  assert.ok(/2 GT, 30m de vol — à envoyer d'abord à vide depuis Planète mère/.test(r.etaDetail), r.etaDetail);
 });
 
 t('le t\u00e9moin dit qui peut livrer', () => {
@@ -1003,7 +1006,28 @@ t('une livraison plus lente se dit, sans se faire passer pour mieux', () => {
   const lent = { ...DONNEUR, donors: { '33657643': [{ ...DONNEUR.donors['33657643'][0], sec: [40000, 50000] }] } };
   const r = runPage({ ...ASTRO, skin: lent });
   assert.ok(/Payable dans 6h 27m/.test(r.eta), r.eta);
-  assert.ok(/^Livraison plus lente que ta production : 38.647 cristal depuis Caribou/m.test(r.eta), r.eta);
+  assert.ok(/^livraison plus lente que ta production : 11h 07m depuis Caribou$/m.test(r.eta), r.eta);
+  assert.ok(/^38.647 cristal depuis Caribou/.test(r.etaDetail), r.etaDetail);
+});
+
+/* Le carburant prend sa place dans la soute. 38 647 de cristal tiennent dans
+   deux grands transporteurs à vide (50 000), mais pas si chacun doit garder
+   6 000 de deutérium pour voler : il en faut un troisième, sinon le jeu rogne
+   la charge du formulaire. */
+t('le plein du vol compte dans la soute des transporteurs', () => {
+  const plein = { ...DONNEUR, donors: { '33657643': [{ ...DONNEUR.donors['33657643'][0], lc: 5,
+    f: [6000, 1000], cp: '33601', vers: '1:142:8', mission: 3 }] } };
+  const r = runPage({ ...ASTRO, skin: plein });
+  assert.ok(/am203=3(&|$)/.test(r.etaLink), r.etaLink);
+});
+
+t('un donneur qui ne peut pas payer le plein ne livre pas', () => {
+  // 50 000 de deutérium en stock, aucun ne manque ici, mais trois vaisseaux
+  // à 20 000 chacun : le vol ne part pas.
+  const sec = { ...DONNEUR, donors: { '33657643': [{ ...DONNEUR.donors['33657643'][0], lc: 5,
+    f: [20000, 4000] }] } };
+  const r = runPage({ ...ASTRO, skin: sec });
+  assert.ok(!/livr/i.test(r.eta || ''), r.eta);
 });
 
 t('la ligne revient d\u00e8s que le jeu refait son panneau', () => {
@@ -1027,7 +1051,9 @@ t('la ligne m\u00e8ne au formulaire de flotte, d\u00e9j\u00e0 rempli', () => {
   assert.ok(/galaxy=1&system=142&position=8/.test(r.etaLink), r.etaLink);
   assert.ok(/mission=3/.test(r.etaLink), 'Transporter');
   assert.ok(/am203=2/.test(r.etaLink), 'les deux grands transporteurs retenus');
-  assert.equal(r.etaLinkText, '→ préparer la livraison');
+  // le bouton dit ce qu'il prépare, le survol le dit au chiffre près
+  assert.equal(r.etaLinkText, '→ Livrer 39K cristal · 2 GT');
+  assert.ok(/^38.647 cristal depuis Caribou : 2 GT/.test(r.etaLinkTitle), r.etaLinkTitle);
 });
 
 t('sans transporteur sur place, le lien fait d\'abord l\'aller \u00e0 vide', () => {
@@ -1035,7 +1061,7 @@ t('sans transporteur sur place, le lien fait d\'abord l\'aller \u00e0 vide', () 
   const r = runPage({ ...ASTRO, skin: vide });
   assert.ok(/mission=4/.test(r.etaLink), 'Stationner : sinon la flotte repart aussitôt');
   assert.ok(/galaxy=1&system=142&position=6/.test(r.etaLink), 'vers la planète qui donne, pas vers ici');
-  assert.equal(r.etaLinkText, '→ envoyer les transporteurs');
+  assert.equal(r.etaLinkText, '→ Envoyer 2 GT à Caribou, à vide');
 });
 
 /* ---------- ENH-145 : la page Flotte reçoit aussi la charge ---------- */
@@ -1135,7 +1161,7 @@ t('une donneuse sans identifiant de jeu ne pose pas de lien', () => {
   // avant la synchro, viser « cp=null » enverrait sur la mauvaise planète
   const r = runPage({ ...ASTRO, skin: DONNEUR });
   assert.equal(r.etaLink, null, 'pas de cp publié : pas de lien');
-  assert.ok(/Ou fais livrer/.test(r.eta), 'la phrase reste');
+  assert.ok(/ou livré en/.test(r.eta), 'la phrase reste : ' + r.eta);
 });
 
 t('le t\u00e9moin nomme la raison du silence', () => {
@@ -1163,7 +1189,8 @@ t('sans d\u00e9bit connu, la livraison parle quand m\u00eame', () => {
   // Le hangar ou une production nulle arrêtent la production locale, pas une
   // livraison : c'est justement là qu'elle vaut d'être dite.
   const r = runPage({ ...ASTRO, skin: { ...DONNEUR, rates: {} } });
-  assert.ok(/^Ou fais livrer /.test(r.eta), r.eta);
+  // seule, elle ne se dit plus « ou » : il n'y a rien d'autre à côté
+  assert.ok(/^Livré en 10m depuis Caribou$/.test(r.eta), r.eta);
 });
 
 t('le t\u00e9moin d\'\u00e9tat dit ce que la page a re\u00e7u', () => {
@@ -2195,6 +2222,15 @@ t('les donneurs voyagent avec les d\u00e9bits', () => {
   assert.ok(vers[0].lc > 0, 'les vaisseaux comptés sont ceux de la base');
   assert.equal(d[0].base, null, 'la mère a les siens sur place : pas d\'aller à vide');
   assert.deepEqual(d[0].out, [0, 0]);
+});
+
+t('chaque donneur publie le plein d\'un transporteur jusqu\'ici', () => {
+  // Le carburant voyage dans la soute : la page en a besoin pour compter
+  // assez de transporteurs, sinon le jeu rogne la charge du formulaire.
+  const g = app(relie);
+  const d = g.gameSkin([]).donors['33602'][0];
+  assert.ok(Array.isArray(d.f) && d.f[0] > 0 && d.f[1] > 0, JSON.stringify(d.f));
+  assert.equal(d.f[0], g.flight(g.S.planets[0].coords, g.S.planets[1].coords, { lc: 1 }, 100).fuel);
 });
 
 t('la soute publi\u00e9e est celle des transporteurs', () => {

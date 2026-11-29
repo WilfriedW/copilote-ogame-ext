@@ -89,6 +89,11 @@ export function donorsOf(){
       if(from === src && !own) continue;
       const f = from.ships || {};
       const vol = (a, b, k) => { const x = flight(a, b, {[k]:1}, 100); return x ? x.secs : 0; };
+      /* Le carburant d'un vaisseau pour la livraison. Il voyage dans la soute :
+         sans lui, la page comptait juste assez de transporteurs pour la charge,
+         et le jeu rognait les ressources du formulaire de ce qu'il fallait
+         pour voler. */
+      const plein = k => { const x = flight(src.coords, dst.coords, {[k]:1}, 100); return x ? x.fuel : 0; };
       // `cp` et la destination décrivent le premier trajet à faire : la
       // livraison elle-même quand les vaisseaux sont déjà sur place, sinon
       // l'aller à vide qui les y amène. Le jeu remplit son formulaire à
@@ -96,6 +101,7 @@ export function donorsOf(){
       // une fois les vaisseaux posés.
       list.push({n:src.name, st:stockNow(src).map(Math.floor), lc:f.lc||0, sc:f.sc||0,
         sec:[vol(src.coords, dst.coords, 'lc'), vol(src.coords, dst.coords, 'sc')],
+        f:[plein('lc'), plein('sc')],
         out:own ? [0,0] : [vol(from.coords, src.coords, 'lc'), vol(from.coords, src.coords, 'sc')],
         base:own ? null : from.name,
         cp:from.gid || null, vers:own ? dst.coords : src.coords, mission:own ? 3 : 4});
