@@ -113,6 +113,15 @@ export function profilLigne(){
   return [st.n, PROFILS.classes[classeVoulue()], PROFILS.activites[p.activite].n]
     .concat(f.length ? '+ ' + f.join(', ') : []).join(' · ');
 }
+/**
+ * ENH-239 : la question du mode mineur. Elle vit à côté du profil plutôt que
+ * dans le questionnaire : elle ne pèse pas les cartes, elle dit quelle flotte
+ * garder, et elle se change sans refaire les trois réponses.
+ */
+export function profilFlotteHtml(){
+  return `<label class="ligne-interrupteur"><input type="checkbox" class="interrupteur" data-pflotte="1" ${S.profil.flotteExpo ? 'checked' : ''}><span>Ma flotte de combat ne sert qu'à mes expéditions <b>(mode mineur)</b></span></label>
+    <p class="note">Coché, le copilote ne garde que les kits d'expédition, la soute, les sondes et les outils : le reste est du surplus, à brûler en remplissage d'expédition ou à vendre au ferrailleur (Outils › Flotte).</p>`;
+}
 /** Les six focus ponctuels en cases à cocher. */
 export function profilFocusHtml(){
   return Object.entries(PROFILS.focus).map(([k,f]) => {
