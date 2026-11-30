@@ -32,7 +32,10 @@ module.exports = ({ t, assert, app, SOIR }) => {
   });
 
   t('énergie lue positive : la mine revient', () => {
-    const g = app(ERABLIS);
+    /* ENH-245 : des satellites refusés ne justifient plus une mine. Ce test
+       porte sur l'énergie lue, pas sur eux : ils sont autorisés (décor adapté
+       avec l'accord de Wilfried, 2026-11-30). */
+    const g = app(s => { ERABLIS(s); s.settings.sats = true; });
     const p = g.S.planets[0];
     g.applyGame({ meta: { host: 's1-fr.ogame.gameforge.com' }, timers: [], moves: [],
       planets: { '101': { name: p.name, coords: p.coords, b: { deut: 24 }, energy: 2500 } } });
