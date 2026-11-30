@@ -2091,18 +2091,19 @@ width:auto !important;max-width:none !important;background-image:none !important
     nombreEtat = 'posee';
   }
 
-  /* ENH-240 — sous la barre de vitesse de la page Flotte, le vol à chaque
-     vitesse : durée, arrivée, retour, deutérium. Le briefing du jeu ne dit
-     que la vitesse choisie ; pour savoir à quel réglage la flotte rentre à
-     6 h ou à 8 h, le joueur cliquait les dix cases une à une. Rien n'est lu
-     ailleurs que dans ce que le jeu affiche (durée, consommation, case
-     choisie, temps d'expédition ou de stationnement), rien n'est écrit dans
-     ses champs : un encart à nous, refait quand le briefing change. */
+  /* ENH-240 — sous la case choisie de la barre de vitesse de la page Flotte,
+     une ligne : vol total, arrivée, retour, deutérium. Le briefing du jeu dit
+     tout cela plus haut, mais séparément et sans le temps d'expédition dans
+     la durée : le joueur qui clique une vitesse pour rentrer à 6 h ou à 8 h
+     lit la réponse là où il a cliqué. Rien n'est lu ailleurs que dans ce que
+     le jeu affiche (durée, consommation, case choisie, temps d'expédition ou
+     de stationnement), rien n'est écrit dans ses champs : une ligne à nous,
+     refaite quand le briefing change. */
   let volsErr = '', volsEl = null;
   const VOLS = { duree: 'duration', conso: 'consumption', barre: 'speedPercentage',
     expo: 'expeditiontime', tenue: 'holdingtime' };
   const MISSIONS_JEU = [1, 2, 3, 4, 5, 6, 7, 8, 9, 14, 15];
-  // Stationner et Coloniser ne reviennent pas : pas de colonne Retour.
+  // Stationner et Coloniser ne reviennent pas : pas de retour à annoncer.
   const SANS_RETOUR = [4, 7];
 
   /** « 1:02:03 h » ou « 1j 2:03:04 h » en secondes, ou null. */
@@ -2113,41 +2114,22 @@ width:auto !important;max-width:none !important;background-image:none !important
   /** Le premier nombre d'un texte du jeu (« 3.580 (1%) » → 3580), ou null. */
   const nombreDuJeu = txt => { const m = String(txt || '').match(/\d[\d.\s]*/); return m ? +m[0].replace(/\D/g, '') : null; };
 
-  /**
-   * Le vol à chaque vitesse, déduit de celui que le jeu affiche à la vitesse
-   * choisie. La durée suit l'inverse de la vitesse (les dix secondes fixes de
-   * la formule sont négligées : une seconde d'écart au plus) ; la consommation
-   * suit (vitesse + 1)², exacte pour une flotte d'une seule vitesse, une
-   * estimation pour une flotte mêlée — l'en-tête le dit.
-   */
-  function volsDeLaPage(o) {
-    return o.pcts.map(pct => {
-      const aller = Math.round(o.t0 * o.p0 / pct);
-      const total = o.retour ? 2 * aller + o.tenueH * 3600 : aller;
-      const fuel = Math.round(o.fuel0 * Math.pow((pct / 100 + 1) / (o.p0 / 100 + 1), 2));
-      return { pct, aller, total, fuel, arrivee: o.now + aller, retour: o.retour ? o.now + total : null };
-    });
-  }
-
   /** Ce que le briefing affiche, ou null tant qu'il n'y a pas de vol à lire. */
   function briefingLu() {
     const d = document.getElementById(VOLS.duree), barre = document.getElementById(VOLS.barre);
     if (!d || !barre) return null;
-    const t0 = dureeDuJeu(d.textContent);
-    const steps = Array.from(barre.querySelectorAll('.step'));
-    const pcts = steps.map(x => +String(x.textContent || '').trim()).filter(x => x > 0);
-    const choisie = steps.find(x => x.classList.contains('selected'));
-    const p0 = choisie ? +String(choisie.textContent || '').trim() : 0;
-    if (!t0 || !p0 || !pcts.length) return null;
+    const aller = dureeDuJeu(d.textContent);
+    const choisie = Array.from(barre.querySelectorAll('.step')).find(x => x.classList.contains('selected'));
+    if (!aller || !choisie) return null;
     let mission = 0;
     for (const n of MISSIONS_JEU) {
-      const b = document.getElementById('missionButton' + n);
-      if (b && b.classList.contains('selected')) { mission = n; break; }
+      const bt = document.getElementById('missionButton' + n);
+      if (bt && bt.classList.contains('selected')) { mission = n; break; }
     }
     const menu = mission === 15 ? document.getElementById(VOLS.expo) : mission === 5 ? document.getElementById(VOLS.tenue) : null;
     const c = document.getElementById(VOLS.conso);
-    return { t0, p0, pcts: pcts.sort((a, b) => b - a), mission, retour: SANS_RETOUR.indexOf(mission) < 0,
-      tenueH: menu ? Math.max(0, +menu.value || 0) : 0, fuel0: c ? nombreDuJeu(c.textContent) || 0 : 0,
+    return { aller, choisie, mission, retour: SANS_RETOUR.indexOf(mission) < 0,
+      tenueH: menu ? Math.max(0, +menu.value || 0) : 0, fuel: c ? nombreDuJeu(c.textContent) : null,
       hote: barre.parentNode };
   }
 
@@ -2164,37 +2146,51 @@ width:auto !important;max-width:none !important;background-image:none !important
     return (j ? j + 'j ' : '') + h + 'h' + d2(m);
   };
 
+  /** Les morceaux de la ligne, pour la vitesse choisie. */
+  function volsTexte(b, now, dec) {
+    const total = b.retour ? 2 * b.aller + b.tenueH * 3600 : b.aller;
+    const dont = b.tenueH ? ' (dont ' + b.tenueH + ' h ' + (b.mission === 15 ? 'd\'expédition' : 'sur place') + ')' : '';
+    return ['Vol ' + dureeCourte(total) + dont, 'arrivée ' + heureVol(now + b.aller, dec),
+      b.retour ? 'retour ' + heureVol(now + total, dec) : null,
+      b.fuel != null ? b.fuel.toLocaleString('fr-FR') + ' deut.' : null].filter(Boolean);
+  }
+
+  /* La ligne se centre sous la case choisie, sans sortir du cadre de la
+     barre : la case de 100 % est au bord. La flèche, elle, reste sur la case. */
+  function placeVols(el, ligne, b) {
+    if (!b.choisie.getBoundingClientRect || !el.getBoundingClientRect) return;
+    const rc = b.choisie.getBoundingClientRect(), re = el.getBoundingClientRect();
+    const centre = rc.left + rc.width / 2 - re.left, w = ligne.offsetWidth || 0, W = el.clientWidth || re.width;
+    const gauche = Math.max(0, Math.min(centre - w / 2, W - w));
+    const g = Math.round(gauche) + 'px', f = Math.round(centre - gauche) + 'px';
+    if (ligne.style.left !== g) ligne.style.left = g;
+    if (ligne.style.getPropertyValue && ligne.style.getPropertyValue('--cp-fleche') !== f) ligne.style.setProperty('--cp-fleche', f);
+  }
+
   function peintVols() {
     if (pageCourante() !== 'fleetdispatch') return;
     const b = briefingLu();
-    // Le jeu peut refaire son étape : un encart qu'il a sorti de la page est à reposer.
-    const vieux = volsEl && b && volsEl.parentNode === b.hote ? volsEl : null;
     if (!b || !b.hote) { if (volsEl) { volsEl.remove(); volsEl = null; } return; }
-    const hote = b.hote;
-    const dec = decalageServeur();
-    const v = volsDeLaPage(Object.assign({ now: Date.now() / 1000 }, b));
-    const lignes = v.map(r => [r.pct + ' %', dureeCourte(r.total), heureVol(r.arrivee, dec),
-      r.retour != null ? heureVol(r.retour, dec) : null, '≈ ' + r.fuel.toLocaleString('fr-FR')].filter(x => x != null));
-    const tete = ['Vitesse', b.tenueH && b.mission === 15 ? 'Vol total (dont ' + b.tenueH + ' h d\'expédition)' : b.tenueH ? 'Vol total (dont ' + b.tenueH + ' h sur place)' : 'Vol total',
-      'Arrivée', b.retour ? 'Retour' : null, 'Deutérium'].filter(Boolean);
-    // On ne refait l'encart que si ce qu'il dit change : la page ne bouge pas pour rien.
-    const cle = JSON.stringify([tete, lignes, b.p0]);
-    if (vieux && vieux.dataset.cle === cle) return;
-    if (volsEl) volsEl.remove();
-    const el = volsEl = hote.appendChild(document.createElement('div'));
-    el.className = 'copilote-vols';
-    el.dataset.cle = cle;
-    const t = el.appendChild(document.createElement('table'));
-    const ligne = (cells, th, choisie) => {
-      const tr = t.appendChild(document.createElement('tr'));
-      if (choisie) tr.className = 'cp-vol-choisi';
-      cells.forEach(x => { const c = tr.appendChild(document.createElement(th ? 'th' : 'td')); c.textContent = x; });
-    };
-    ligne(tete, true);
-    v.forEach((r, i) => ligne(lignes[i], false, r.pct === b.p0));
-    const note = el.appendChild(document.createElement('div'));
-    note.className = 'cp-vol-note';
-    note.textContent = 'Copilote : selon la vitesse, à partir de maintenant. Le deutérium est estimé ; le jeu fait foi pour la vitesse choisie.';
+    // Le jeu peut refaire son étape : une ligne qu'il a sortie de la page est à reposer.
+    const vieux = volsEl && volsEl.parentNode === b.hote ? volsEl : null;
+    const morceaux = volsTexte(b, Date.now() / 1000, decalageServeur());
+    // On ne refait la ligne que si ce qu'elle dit change : la page ne bouge pas pour rien.
+    const cle = morceaux.join(' · ');
+    if (!vieux || vieux.dataset.cle !== cle) {
+      if (volsEl) volsEl.remove();
+      const el = volsEl = b.hote.appendChild(document.createElement('div'));
+      el.className = 'copilote-vols';
+      el.dataset.cle = cle;
+      const ligne = el.appendChild(document.createElement('span'));
+      ligne.className = 'cp-vol-ligne';
+      ligne.title = 'Copilote : à la vitesse choisie, en partant maintenant';
+      morceaux.forEach((x, i) => {
+        const sp = ligne.appendChild(document.createElement('span'));
+        if (i === 0) sp.className = 'cp-vol-total';
+        sp.textContent = x;
+      });
+    }
+    placeVols(volsEl, volsEl.children[0], b);
   }
 
   /* ENH-207 — la page Flotte ouverte par le bouton Livrer demande au panneau
@@ -2754,14 +2750,13 @@ border:1px solid color-mix(in srgb,var(--cp-accent) 45%,transparent);border-left
 background:var(--cp-surface);box-shadow:0 2px 10px var(--cp-ombre-portee);
 color:var(--cp-texte);font:400 12px/1.5 Arial,sans-serif;text-shadow:none}
 .copilote-eta .cp-eta-quand{font-weight:700}
-.copilote-vols{clear:both;position:relative;z-index:2;margin:8px 20px;padding:6px 8px;border:1px solid color-mix(in srgb,var(--cp-accent) 45%,transparent);
-border-left:3px solid var(--cp-accent);border-radius:4px;background:var(--cp-surface);color:var(--cp-texte);font:400 12px/1.4 Arial,sans-serif;text-shadow:none}
-.copilote-vols table{border-collapse:collapse;width:100%}
-.copilote-vols th,.copilote-vols td{padding:2px 8px;text-align:right;white-space:nowrap}
-.copilote-vols th:first-child,.copilote-vols td:first-child{text-align:left}
-.copilote-vols th{color:var(--cp-doux);font-weight:400;border-bottom:1px solid color-mix(in srgb,var(--cp-accent) 30%,transparent)}
-.copilote-vols tr.cp-vol-choisi td{color:var(--cp-accent-vif);font-weight:700}
-.copilote-vols .cp-vol-note{margin-top:4px;color:var(--cp-doux);font-size:11px}
+.copilote-vols{clear:both;position:relative;z-index:2;height:30px;margin:4px 20px 0}
+.copilote-vols .cp-vol-ligne{position:absolute;top:6px;display:inline-flex;gap:10px;white-space:nowrap;padding:3px 8px;
+border:1px solid color-mix(in srgb,var(--cp-accent) 45%,transparent);border-radius:4px;background:var(--cp-surface);
+color:var(--cp-texte);font:400 12px/1.4 Arial,sans-serif;text-shadow:none}
+.copilote-vols .cp-vol-ligne::before{content:'';position:absolute;top:-6px;left:var(--cp-fleche,50%);margin-left:-6px;
+border:6px solid transparent;border-top:0;border-bottom-color:var(--cp-accent)}
+.copilote-vols .cp-vol-total{font-weight:700;color:var(--cp-accent-vif)}
 .copilote-eta .cp-eta-liv{color:var(--cp-doux)}
 .copilote-eta .copilote-go{margin-left:auto;padding:2px 8px;border-radius:3px;white-space:nowrap;
 background:var(--cp-accent);color:var(--cp-encre) !important;font-weight:700;text-decoration:none}
