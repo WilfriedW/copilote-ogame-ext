@@ -322,6 +322,40 @@ module.exports = ({ t, assert, app, lu, JOUR, SOIR, flotteDExpedition }) => {
     assert.match(h, /durée d'exploration est à choisir dans le jeu/, h.slice(-400));
   });
 
+  /* ---------- ENH-240 : la durée du vol selon la vitesse ---------- */
+
+  t("chaque vitesse donne son vol : plus lente, plus longue et moins gourmande (ENH-240)", () => {
+    const g = app(FLOTTE, JOUR);
+    const x = g.expoPropose(JOUR, 1)[0];
+    const v = g.expoVitesses(x.p.coords, x.tgt, x.f.ships, x.heures, JOUR);
+    assert.deepEqual(v.map(r => r.pct), [100, 90, 80, 70, 60, 50, 40, 30, 20, 10]);
+    for(const r of v){
+      assert.equal(r.total, 2 * r.aller + x.heures * 3600, 'aller, exploration, retour : ' + JSON.stringify(r));
+      assert.equal(r.arrivee, JOUR + r.aller * 1000, "l'arrivée sur place");
+      assert.equal(r.retour, JOUR + r.total * 1000, 'le retour');
+    }
+    for(let i = 1; i < v.length; i++){
+      assert.ok(v[i].aller > v[i-1].aller, `${v[i].pct} % vole plus longtemps que ${v[i-1].pct} %`);
+      assert.ok(v[i].fuel < v[i-1].fuel, `${v[i].pct} % brûle moins que ${v[i-1].pct} %`);
+    }
+    assert.equal(v[0].retour, x.retour, 'à 100 %, le retour que la carte annonce déjà');
+    assert.equal(v[0].fuel, x.fuel, 'et le même carburant');
+  });
+
+  t("la carte dit la durée totale du vol, l'arrivée et le retour, vitesse par vitesse (ENH-240)", () => {
+    const g = app(FLOTTE, JOUR);
+    const x = g.expoPropose(JOUR, 1)[0];
+    const v = g.expoVitesses(x.p.coords, x.tgt, x.f.ships, x.heures, JOUR);
+    const h = lu(g.expoHtml().html);
+    assert.ok(h.includes(`vol total ${g.dur(v[0].total)}`), 'la durée totale à pleine vitesse : ' + h.slice(0, 1500));
+    assert.ok(h.includes(`arrivée ${g.formatTime(v[0].arrivee)}`), "l'arrivée sur place");
+    assert.match(h, /Selon la vitesse/, 'le tableau des vitesses');
+    for(const r of [v[4], v[9]]){
+      const ligne = new RegExp(`<td>${r.pct} %</td><td class="n">${g.dur(r.total)}</td><td>${g.formatTime(r.arrivee)}</td><td>${g.formatTime(r.retour)}</td>`);
+      assert.match(h, ligne, `la ligne ${r.pct} % : ` + (h.match(/Selon la vitesse[\s\S]{0,1500}/) || [''])[0]);
+    }
+  });
+
   t('trois expéditions vers un système, et le plan va voir ailleurs', () => {
     const g = app(s => {
       FLOTTE(s);

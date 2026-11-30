@@ -690,6 +690,33 @@ export function expoDuree(volSecs, now){
   const tient = EXPO_DUREES.filter(h => now + (2*volSecs + h*3600)*1000 <= wake);
   return tient.length ? Math.max(...tient) : Math.max(def, ...EXPO_DUREES);
 }
+/* Les réglages de vitesse du formulaire Flotte, du plus rapide au plus lent :
+   ceux que tout joueur peut choisir, quelle que soit sa classe. */
+const EXPO_VITESSES = [100, 90, 80, 70, 60, 50, 40, 30, 20, 10];
+/**
+ * Le vol d'une expédition à chaque vitesse du jeu (ENH-240).
+ *
+ * La carte annonçait un retour à pleine vitesse seulement ; le joueur qui veut
+ * voir rentrer sa flotte à 6 h ou à 8 h ralentit le vol, et il lui faut
+ * l'heure que donne chaque réglage — avec le deutérium qu'il économise.
+ * @param {string} de coordonnées de départ
+ * @param {string} tgt coordonnées visées
+ * @param {object} ships la flotte
+ * @param {number} heures exploration visée
+ * @param {number} [now]
+ * @returns {Array<{pct:number, aller:number, total:number, fuel:number, arrivee:number, retour:number}>}
+ *   durées en secondes, heures en millisecondes
+ */
+export function expoVitesses(de, tgt, ships, heures, now){
+  now = now || Date.now();
+  const out = [];
+  for(const pct of EXPO_VITESSES){
+    const fl = flight(de, tgt, ships, pct); if(!fl) continue;
+    const total = 2*fl.secs + heures*3600;
+    out.push({pct, aller:fl.secs, total, fuel:Math.round(fl.fuel*2), arrivee:now + fl.secs*1000, retour:now + total*1000});
+  }
+  return out;
+}
 /**
  * Ce qui classe une planète de départ, et ce qui le justifie en clair.
  *
