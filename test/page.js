@@ -101,7 +101,7 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
   search = '?page=ingame&component=research', tiles = [], vieuxStyle = null, intruse = false,
   casesIntruses = false, planetList = true, menuMuet = false, champsFlotte = false,
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
-  prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [] }) {
+  prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [], briefing = null }) {
   const html = el('html');
   const head = el('head');
   const body = el('body');
@@ -325,6 +325,27 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
     menuExpo.recus = [];
     menuExpo.dispatchEvent = ev => { menuExpo.recus.push(ev.type + (ev.bubbles ? '' : ' sans remontée')); return true; };
     byId.expeditiontime = menuExpo;
+  }
+
+  /* Le briefing de la page Flotte et sa barre de vitesse (ENH-240), relevés
+     sur la vraie page : la durée et la consommation en texte, une case par
+     vitesse dont la choisie porte `selected`, le bouton de mission choisi,
+     et le menu du temps d'expédition ou de stationnement. L'encart du
+     copilote se pose dans le cadre de la barre. */
+  let cadreVitesse = null;
+  if (briefing) {
+    byId.duration = el('span', { id: 'duration', textContent: briefing.duree });
+    byId.consumption = el('span', { id: 'consumption', textContent: briefing.conso || '' });
+    cadreVitesse = el('div', { className: 'percentageBarWrapper' });
+    const barre = el('div', { id: 'speedPercentage', className: 'percentageBar' });
+    cadreVitesse.appendChild(barre);
+    const steps = (briefing.pcts || [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]).map(p =>
+      el('div', { className: 'step step2' + (p === briefing.pct ? ' selected' : ''), textContent: String(p) }));
+    barre.querySelectorAll = sel => { if (sel !== '.step') throw new Error('sélecteur non prévu par la barre : ' + sel); return steps; };
+    byId.speedPercentage = barre;
+    byId['missionButton' + briefing.mission] = el('a', { id: 'missionButton' + briefing.mission, className: 'selected' });
+    if (briefing.expo != null) { const m = el('select', { id: 'expeditiontime' }); m.value = String(briefing.expo); byId.expeditiontime = m; }
+    if (briefing.tenue != null) { const m = el('select', { id: 'holdingtime' }); m.value = String(briefing.tenue); byId.holdingtime = m; }
   }
 
   /* Le champ « Nombre » du panneau de détail d'une arme ou d'un vaisseau. Le
@@ -657,6 +678,23 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
     etapeRessources: () => { Object.values(champsCharge).forEach(c => { c.offsetParent = milieu; }); if (menuExpo) menuExpo.offsetParent = milieu; secousse && secousse(); },
     /** Le menu de durée d'expédition : valeur affichée et événements reçus. */
     expo: () => ({ valeur: menuExpo.value, recus: menuExpo.recus.slice() }),
+    /** L'encart des vols selon la vitesse (ENH-240) : ses lignes, cellule par cellule, et la ligne choisie. */
+    vols: () => {
+      const e = cadreVitesse && cadreVitesse.children.find(c => c.className === 'copilote-vols');
+      if (!e) return null;
+      const t = e.children.find(c => c.tagName === 'TABLE');
+      const lignes = t.children.map(tr => tr.children.map(c => c.textContent));
+      const choisie = t.children.findIndex(tr => tr.className === 'cp-vol-choisi');
+      return { lignes, choisie: choisie > 0 ? lignes[choisie][0] : null, n: cadreVitesse.children.filter(c => c.className === 'copilote-vols').length };
+    },
+    /** Le joueur change la vitesse, la durée ou le temps d'expédition : le jeu refait son briefing. */
+    briefing: o => {
+      if (o.duree) byId.duration.textContent = o.duree;
+      if (o.conso) byId.consumption.textContent = o.conso;
+      if (o.expo != null) byId.expeditiontime.value = String(o.expo);
+      if (o.pct) byId.speedPercentage.querySelectorAll('.step').forEach(x => { x.className = 'step step2' + (+x.textContent === o.pct ? ' selected' : ''); });
+      secousse && secousse();
+    },
     /** Le champ Nombre du panneau de détail : valeur et événements reçus. */
     nombre: () => ({ valeur: nombre.value, recus: nombre.recus.slice() }),
     /** Le joueur tape lui-même un nombre. */

@@ -2091,6 +2091,112 @@ width:auto !important;max-width:none !important;background-image:none !important
     nombreEtat = 'posee';
   }
 
+  /* ENH-240 — sous la barre de vitesse de la page Flotte, le vol à chaque
+     vitesse : durée, arrivée, retour, deutérium. Le briefing du jeu ne dit
+     que la vitesse choisie ; pour savoir à quel réglage la flotte rentre à
+     6 h ou à 8 h, le joueur cliquait les dix cases une à une. Rien n'est lu
+     ailleurs que dans ce que le jeu affiche (durée, consommation, case
+     choisie, temps d'expédition ou de stationnement), rien n'est écrit dans
+     ses champs : un encart à nous, refait quand le briefing change. */
+  let volsErr = '', volsEl = null;
+  const VOLS = { duree: 'duration', conso: 'consumption', barre: 'speedPercentage',
+    expo: 'expeditiontime', tenue: 'holdingtime' };
+  const MISSIONS_JEU = [1, 2, 3, 4, 5, 6, 7, 8, 9, 14, 15];
+  // Stationner et Coloniser ne reviennent pas : pas de colonne Retour.
+  const SANS_RETOUR = [4, 7];
+
+  /** « 1:02:03 h » ou « 1j 2:03:04 h » en secondes, ou null. */
+  function dureeDuJeu(txt) {
+    const m = String(txt || '').match(/(?:(\d+)\s*[jd]\s*)?(\d+):(\d{2}):(\d{2})/);
+    return m ? (+(m[1] || 0)) * 86400 + (+m[2]) * 3600 + (+m[3]) * 60 + (+m[4]) : null;
+  }
+  /** Le premier nombre d'un texte du jeu (« 3.580 (1%) » → 3580), ou null. */
+  const nombreDuJeu = txt => { const m = String(txt || '').match(/\d[\d.\s]*/); return m ? +m[0].replace(/\D/g, '') : null; };
+
+  /**
+   * Le vol à chaque vitesse, déduit de celui que le jeu affiche à la vitesse
+   * choisie. La durée suit l'inverse de la vitesse (les dix secondes fixes de
+   * la formule sont négligées : une seconde d'écart au plus) ; la consommation
+   * suit (vitesse + 1)², exacte pour une flotte d'une seule vitesse, une
+   * estimation pour une flotte mêlée — l'en-tête le dit.
+   */
+  function volsDeLaPage(o) {
+    return o.pcts.map(pct => {
+      const aller = Math.round(o.t0 * o.p0 / pct);
+      const total = o.retour ? 2 * aller + o.tenueH * 3600 : aller;
+      const fuel = Math.round(o.fuel0 * Math.pow((pct / 100 + 1) / (o.p0 / 100 + 1), 2));
+      return { pct, aller, total, fuel, arrivee: o.now + aller, retour: o.retour ? o.now + total : null };
+    });
+  }
+
+  /** Ce que le briefing affiche, ou null tant qu'il n'y a pas de vol à lire. */
+  function briefingLu() {
+    const d = document.getElementById(VOLS.duree), barre = document.getElementById(VOLS.barre);
+    if (!d || !barre) return null;
+    const t0 = dureeDuJeu(d.textContent);
+    const steps = Array.from(barre.querySelectorAll('.step'));
+    const pcts = steps.map(x => +String(x.textContent || '').trim()).filter(x => x > 0);
+    const choisie = steps.find(x => x.classList.contains('selected'));
+    const p0 = choisie ? +String(choisie.textContent || '').trim() : 0;
+    if (!t0 || !p0 || !pcts.length) return null;
+    let mission = 0;
+    for (const n of MISSIONS_JEU) {
+      const b = document.getElementById('missionButton' + n);
+      if (b && b.classList.contains('selected')) { mission = n; break; }
+    }
+    const menu = mission === 15 ? document.getElementById(VOLS.expo) : mission === 5 ? document.getElementById(VOLS.tenue) : null;
+    const c = document.getElementById(VOLS.conso);
+    return { t0, p0, pcts: pcts.sort((a, b) => b - a), mission, retour: SANS_RETOUR.indexOf(mission) < 0,
+      tenueH: menu ? Math.max(0, +menu.value || 0) : 0, fuel0: c ? nombreDuJeu(c.textContent) || 0 : 0,
+      hote: barre.parentNode };
+  }
+
+  /** Une heure dans le mode des heures, avec le jour quand ce n'est plus aujourd'hui. */
+  function heureVol(epoch, dec) {
+    const srv = heuresMode !== 'local' && dec != null;
+    const off = srv ? dec : -new Date(epoch * 1000).getTimezoneOffset() * 60;
+    const jours = Math.floor((epoch + off) / 86400) - Math.floor((Date.now() / 1000 + off) / 86400);
+    const h = srv ? heureServeur(Math.floor(epoch), dec, false) : heureIci(Math.floor(epoch), false);
+    return jours > 0 ? h + ' (+' + jours + ' j)' : h;
+  }
+  const dureeCourte = s => {
+    const j = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+    return (j ? j + 'j ' : '') + h + 'h' + d2(m);
+  };
+
+  function peintVols() {
+    if (pageCourante() !== 'fleetdispatch') return;
+    const b = briefingLu();
+    // Le jeu peut refaire son étape : un encart qu'il a sorti de la page est à reposer.
+    const vieux = volsEl && b && volsEl.parentNode === b.hote ? volsEl : null;
+    if (!b || !b.hote) { if (volsEl) { volsEl.remove(); volsEl = null; } return; }
+    const hote = b.hote;
+    const dec = decalageServeur();
+    const v = volsDeLaPage(Object.assign({ now: Date.now() / 1000 }, b));
+    const lignes = v.map(r => [r.pct + ' %', dureeCourte(r.total), heureVol(r.arrivee, dec),
+      r.retour != null ? heureVol(r.retour, dec) : null, '≈ ' + r.fuel.toLocaleString('fr-FR')].filter(x => x != null));
+    const tete = ['Vitesse', b.tenueH && b.mission === 15 ? 'Vol total (dont ' + b.tenueH + ' h d\'expédition)' : b.tenueH ? 'Vol total (dont ' + b.tenueH + ' h sur place)' : 'Vol total',
+      'Arrivée', b.retour ? 'Retour' : null, 'Deutérium'].filter(Boolean);
+    // On ne refait l'encart que si ce qu'il dit change : la page ne bouge pas pour rien.
+    const cle = JSON.stringify([tete, lignes, b.p0]);
+    if (vieux && vieux.dataset.cle === cle) return;
+    if (volsEl) volsEl.remove();
+    const el = volsEl = hote.appendChild(document.createElement('div'));
+    el.className = 'copilote-vols';
+    el.dataset.cle = cle;
+    const t = el.appendChild(document.createElement('table'));
+    const ligne = (cells, th, choisie) => {
+      const tr = t.appendChild(document.createElement('tr'));
+      if (choisie) tr.className = 'cp-vol-choisi';
+      cells.forEach(x => { const c = tr.appendChild(document.createElement(th ? 'th' : 'td')); c.textContent = x; });
+    };
+    ligne(tete, true);
+    v.forEach((r, i) => ligne(lignes[i], false, r.pct === b.p0));
+    const note = el.appendChild(document.createElement('div'));
+    note.className = 'cp-vol-note';
+    note.textContent = 'Copilote : selon la vitesse, à partir de maintenant. Le deutérium est estimé ; le jeu fait foi pour la vitesse choisie.';
+  }
+
   /* ENH-207 — la page Flotte ouverte par le bouton Livrer demande au panneau
      le chantier que cette livraison paie. Sans cela, la livraison arrivait et
      plus rien ne rappelait de lancer le chantier, ni ne gardait ses
@@ -2648,6 +2754,14 @@ border:1px solid color-mix(in srgb,var(--cp-accent) 45%,transparent);border-left
 background:var(--cp-surface);box-shadow:0 2px 10px var(--cp-ombre-portee);
 color:var(--cp-texte);font:400 12px/1.5 Arial,sans-serif;text-shadow:none}
 .copilote-eta .cp-eta-quand{font-weight:700}
+.copilote-vols{clear:both;position:relative;z-index:2;margin:8px 20px;padding:6px 8px;border:1px solid color-mix(in srgb,var(--cp-accent) 45%,transparent);
+border-left:3px solid var(--cp-accent);border-radius:4px;background:var(--cp-surface);color:var(--cp-texte);font:400 12px/1.4 Arial,sans-serif;text-shadow:none}
+.copilote-vols table{border-collapse:collapse;width:100%}
+.copilote-vols th,.copilote-vols td{padding:2px 8px;text-align:right;white-space:nowrap}
+.copilote-vols th:first-child,.copilote-vols td:first-child{text-align:left}
+.copilote-vols th{color:var(--cp-doux);font-weight:400;border-bottom:1px solid color-mix(in srgb,var(--cp-accent) 30%,transparent)}
+.copilote-vols tr.cp-vol-choisi td{color:var(--cp-accent-vif);font-weight:700}
+.copilote-vols .cp-vol-note{margin-top:4px;color:var(--cp-doux);font-size:11px}
 .copilote-eta .cp-eta-liv{color:var(--cp-doux)}
 .copilote-eta .copilote-go{margin-left:auto;padding:2px 8px;border-radius:3px;white-space:nowrap;
 background:var(--cp-accent);color:var(--cp-encre) !important;font-weight:700;text-decoration:none}
@@ -2792,6 +2906,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
     try { poseDureeExpo(); } catch (e) { dureeEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     try { poseNombre(); } catch (e) { nombreEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     try { demandePrioLivree(); } catch (e) { prioLivEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
+    try { peintVols(); volsErr = ''; } catch (e) { volsErr = String((e && e.message) || e).slice(0, 40); }
     /* Le témoin se lit après : une anomalie de la page ne doit pas emporter le
        seul moyen de savoir ce qui s'est passé. */
     try { peintBande(); bandeErr = ''; } catch (e) { bandeErr = String((e && e.message) || e).slice(0, 60); }
@@ -2811,6 +2926,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       // la charge d'un transport : `attend` tant que ses champs sont masqués
       'charge=' + chargeEtat,
       'expo=' + dureeEtat,
+      'vols=' + (volsErr || (volsEl ? 'posé' : '-')),
       // ENH-228 : le champ Nombre d'une case ouverte par Ressources en trop
       'nombre=' + nombreEtat,
       // ENH-207 : la priorité demandée par une page Flotte ouverte par Livrer
