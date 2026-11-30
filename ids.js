@@ -6,7 +6,7 @@ var OG_BUILD = {1:'metal', 2:'crystal', 3:'deut', 4:'solar', 12:'fusion', 14:'ro
    sous leurs identifiants habituels (ENH-184). */
 var OG_LUNE = {41:'lunarBase', 42:'phalanx', 43:'jumpGate', 14:'robot', 21:'shipyard', 22:'smetal', 23:'scrystal', 24:'sdeut'};
 
-var OG_TECH = {106:'espionage', 108:'computer', 109:'weapons', 110:'shielding', 111:'armour', 113:'energy', 114:'hyper', 115:'combustion', 117:'impulse', 118:'hyperdrive', 120:'laser', 121:'ion', 122:'plasma', 123:'irn', 124:'astro'};
+var OG_TECH = {106:'espionage', 108:'computer', 109:'weapons', 110:'shielding', 111:'armour', 113:'energy', 114:'hyper', 115:'combustion', 117:'impulse', 118:'hyperdrive', 120:'laser', 121:'ion', 122:'plasma', 123:'irn', 124:'astro', 199:'graviton'};
 
 /* Formes de vie : chaque race occupe deux séries, ses douze bâtiments puis ses
    dix-huit recherches. Le chiffre des milliers est la race — 111xx/112xx les
