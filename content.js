@@ -1997,6 +1997,8 @@ width:auto !important;max-width:none !important;background-image:none !important
     : Math.max(1, Math.ceil(secs / 60)) + 'm';
 
   const MUET = { txt: '', titre: '', bouton: '', href: '', mission: 0 };
+  // le champ « Nombre » du panneau de détail et son étiquette, sous lesquels se pose l'encart d'un lot (ENH-275)
+  const SEL_SAISIE = '.build_amount';
   const shipId = k => Object.keys(OG_SHIPS).find(id => OG_SHIPS[id] === k);
 
   /* Le jeu remplit lui-même son formulaire de flotte quand on arrive par un
@@ -2454,16 +2456,21 @@ width:auto !important;max-width:none !important;background-image:none !important
     // rognait la ligne sans rien laisser voir. Ici elle tombe dans le vide au
     // milieu du panneau de détail.
     /* Un lot de défense dit plus de choses, et la colonne du coût partage sa
-       hauteur avec le champ Nombre : l'encart le cachait (constaté par
-       Wilfried le 2026-11-30). Il va alors au pied du panneau, sous la
-       description, où le jeu laisse du vide. */
-    const host = lot ? det : costs.parentNode || costs;
-    const avant = lot ? null : costs;
+       hauteur avec le champ Nombre : l'encart le cachait. Le jeu place tout
+       son panneau en absolu (relevé sur la page le 2026-11-30 : `.content`
+       contient `.build_amount` en haut à droite, le coût et Construire à
+       130 px) ; la seule bande libre sur toute la largeur est juste sous la
+       saisie. L'encart s'y pose, calé sur la position que le jeu donne au
+       champ. Sans ce champ, il reste au-dessus du coût. */
+    const saisie = lot ? det.querySelector(SEL_SAISIE) : null;
+    const host = saisie && saisie.parentNode ? saisie.parentNode : costs.parentNode || costs;
+    const avant = saisie ? null : costs;
+    const haut = saisie ? (saisie.offsetTop || 0) + (saisie.offsetHeight || 0) + 2 + 'px' : '';
     // Tout se refait ensemble, d'un encart neuf : un morceau réécrit seul
     // laisserait l'encart dire deux choses à la fois.
     const cle = [modele, eta, liv.txt, liv.titre, liv.bouton, liv.href, (liv.parts || []).map(x => x.href).join(' ')].join('|');
     if (!vieux || vieux.dataset.cle !== cle) {
-      const el = host.insertBefore(document.createElement('div'), vieux && vieux.parentNode === host && !!vieux.dataset.lot === !!lot ? vieux : avant);
+      const el = host.insertBefore(document.createElement('div'), vieux && vieux.parentNode === host && !!vieux.dataset.sous === !!saisie ? vieux : avant);
       if (vieux) vieux.remove();
       el.className = 'copilote-eta';
       el.dataset.cle = cle;
@@ -2477,6 +2484,7 @@ width:auto !important;max-width:none !important;background-image:none !important
       // le lot que le modèle demande se dit avant ce qu'il coûte d'attendre
       morceau('cp-eta-modele', modele, lot ? `Modèle ${lot.nom} : ${qte(lot.au)} au sol ou en file, ${qte(lot.cible)} visés` : '');
       if (lot) el.dataset.lot = '1';
+      if (saisie) el.dataset.sous = '1';
       // L'attente se dit d'abord, la livraison la suit : c'est l'autre façon
       // d'avoir la même chose, pas une seconde nouvelle.
       morceau('cp-eta-quand', eta);
@@ -2493,6 +2501,9 @@ width:auto !important;max-width:none !important;background-image:none !important
         el.appendChild(a);
       }
     }
+    // le jeu peut déplacer son champ : la place se recale à chaque dessin
+    const pose = det.querySelector('.copilote-eta');
+    if (pose && saisie && pose.style.top !== haut) pose.style.top = haut;
   }
 
   /* La tournée : la même tuile sur les autres planètes. Monter un bâtiment sur
@@ -2881,6 +2892,7 @@ color:var(--cp-texte);font:400 12px/1.5 Arial,sans-serif;text-shadow:none}
 .copilote-eta .cp-eta-quand{font-weight:700}
 .copilote-eta .cp-eta-modele{flex-basis:100%;font-weight:700;color:var(--cp-accent-vif)}
 .copilote-eta[data-lot]{gap:0 8px;margin:2px 0;padding:2px 6px;font-size:11px;line-height:1.3}
+.copilote-eta[data-sous]{position:absolute;left:5px;right:5px;top:99px;margin:0;z-index:3}
 .copilote-eta[data-lot] .copilote-go{padding:1px 6px}
 .copilote-eta .copilote-go+.copilote-go{margin-left:0}
 .copilote-vols{clear:both;position:relative;z-index:2;height:30px;margin:4px 20px 0}
