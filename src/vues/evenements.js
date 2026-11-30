@@ -104,6 +104,11 @@ export function bind(){
     const f = new Set(S.profil.focus); el.checked ? f.add(k) : f.delete(k);
     S.profil.focus = [...f]; save(); render();
   }));
+  /* ENH-239 : le mode mineur change la flotte cible et ses cartes : la vue
+     se redessine. */
+  view.querySelectorAll('[data-pflotte]').forEach(el=>el.addEventListener('change',()=>{
+    S.profil.flotteExpo = !!el.checked; save(); render();
+  }));
   /* Refaire le questionnaire, c'est le rouvrir là où il s'ouvre : en tête
      d'Aujourd'hui, avec les réponses en place. */
   view.querySelectorAll('[data-refaire]').forEach(el=>el.addEventListener('click',()=>{

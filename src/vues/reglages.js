@@ -21,7 +21,7 @@ import { LIVRAISON, livraisonMode } from '../plan/palier.js';
 import { hhmmDe, heureTxt, nightLen } from '../plan/nuit.js';
 import { timeMode, srvOffSec, LOCAL_TZ, formatTime } from '../core/temps.js';
 import { FOCUS } from '../plan/priorites.js';
-import { planPoseParLeStyle, classeEcart, profilLigne, profilFocusHtml } from '../plan/profil.js';
+import { planPoseParLeStyle, classeEcart, profilLigne, profilFocusHtml, profilFlotteHtml } from '../plan/profil.js';
 import { REGLES_PAR_ID, NIVEAU_SEV, DOMAINES, regle, ignorerHeures, convoiSeuils, statutPill } from '../regles/moteur.js';
 import { REGLES_ERR } from '../regles/fichier.js';
 import { secu } from '../securite/securite.js';
@@ -155,6 +155,7 @@ settings(){
       ${S.profil.set ? `<div class="chips mt-2">${profilFocusHtml()}</div>
       ${aide('focus', '<p class="note">Les focus ponctuels remontent leurs cartes sans remplacer ton style. Les poids de chaque catégorie sont dans <code>profils.js</code>.</p>')}` : ''}
       ${ecart ? `<p class="note">${esc(ecart)}</p>` : ''}
+      <div class="mt-2">${profilFlotteHtml()}</div>
       <div class="row mb-3"><button class="btn sm ghost" data-refaire="1">Refaire le questionnaire</button></div>
       <div class="grid">
         <label class="f">Ce que le plan vise<select id="dFocus" data-day="focus">${Object.entries(FOCUS).map(([k,l])=>`<option value="${k}" ${d.focus===k?'selected':''}>${l}</option>`).join('')}</select>${planPoseParLeStyle() ? `<span class="note">Posé par ton style (${esc(PROFILS.styles[S.profil.style].n)}).</span>` : ''}</label>

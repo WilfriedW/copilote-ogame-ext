@@ -23,8 +23,8 @@ import { S } from '../core/etat.js';
 import { fmtLigne, fmt, esc, num, planetRef, fmtCourt } from '../core/format.js';
 import { dur, formatTime } from '../core/temps.js';
 import { production, mse, stockNow } from '../economie/production.js';
-import { EXPO_GROS, expoRes, expoFleet, expoCap } from './expeditions.js';
-import { modeMineur, mineurReglages, exposPrevues, partageSurplus } from './surplus.js';
+import { EXPO_GROS, EXPO_XP, expoRes, expoFleet, expoCap } from './expeditions.js';
+import { modeMineur, mineurReglages, exposPrevues, partageSurplus, valeurFerrailleur } from './surplus.js';
 import {
   SHIPS, souteUtile, shipStats, flight, shipList, SHIP_COURT, shipCourt,
   mcd, planeteEn, mouvements, aQuai
@@ -383,7 +383,11 @@ export function flotteCibleHtml(now){
     const c = t.carburant;
     const carb = c.coffre ? '<span class="note">coffre-fort</span>' : c.sansDest ? '<span class="note">—</span>' : c.ok ? '<span class="pill good">ok</span>'
       : `<span class="pill bad">manque ${fmtCourt(c.fuel - c.dispo)}</span>`;
+    /* Une planète sans flotte du soir n'a pas de vol : sans ce cas, son
+       infobulle lisait la destination d'un vol qui n'existe pas et le
+       tableau entier ne s'affichait plus. */
     const carbTitre = c.coffre ? 'Coffre-fort : la flotte y reste.' : c.sansDest ? 'Aucune destination : il faut une autre planète.'
+      : !c.vers ? 'Rien à mettre à l\'abri ce soir.'
       : `Vers ${c.vers.name} à ${c.pct} % : ${fmtLigne(c.fuel)} deutérium, ${fmtLigne(c.dispo)} prévus à ${formatTime(r.fen.heure)}`;
     return `<tr><td>${esc(p.name)}</td><td title="${esc(fcDetail(t.cible, a, ['pr', 'pf', r.gros].filter(Boolean)))}">${noyau}</td><td title="${esc(kitTitre)}">${kit}</td><td class="n" title="${esc(souteTitre)}">${soute}</td><td title="${esc(fcDetail(t.cible, a, combatTypes))}">${esc(ecart)}</td><td title="${esc(carbTitre)}">${carb}</td></tr>`;
   }).join('');
@@ -395,11 +399,41 @@ export function flotteCibleHtml(now){
   if(carbBas.length) notes.push(`<p class="note"><span class="pill bad">Carburant</span> ${carbBas.map(p => esc(p.name)).join(', ')} : pas assez de deutérium pour envoyer la flotte cible au coffre-fort ce soir.</p>`);
   return `<details class="card"${fold('fl:cible', true)}><summary data-fold="fl:cible">Flotte cible</summary>
     <p class="note">Ce que chaque planète devrait avoir pour lancer une expédition et lever son stock seule le soir.</p>
-    ${aide('flottecible', `<p class="note">${r.nKits} kit${r.nKits > 1 ? 's' : ''} complet${r.nKits > 1 ? 's' : ''} (un par emplacement d'expédition), soute calée sur le stock prévu à ${formatTime(r.fen.heure)}, combat restant à parts égales. Survole une case pour le détail.</p>`)}
+    ${aide('flottecible', `<p class="note">${r.nKits} kit${r.nKits > 1 ? 's' : ''} complet${r.nKits > 1 ? 's' : ''} (un par emplacement d'expédition), soute calée sur le stock prévu à ${formatTime(r.fen.heure)}, ${r.surplus ? 'le reste en surplus (mode mineur)' : 'combat restant à parts égales'}. Survole une case pour le détail.</p>`)}
     <div class="tbl-wrap"><table class="fc-tab"><thead><tr><th>Planète</th><th>Kit noyau</th><th>Kit complet</th><th class="n">Soute (cible / actuelle)</th><th>Combat (écart)</th><th>Carburant</th></tr></thead><tbody>${lignes}</tbody></table></div>
     ${notes.join('')}
     <div class="grid"><label class="f">Seuil de rééquilibrage (%)<input type="number" min="1" max="100" data-set="reeqSeuil" value="${fcSeuil()}"></label></div>
     <p class="note">Une carte Rééquilibrer sort quand la soute d'une planète tombe sous ce pourcentage de sa cible, ou qu'il lui manque son kit noyau. Le plancher de soute de chaque planète est la <b>Réserve de grands transporteurs</b>, dans Taille d'expédition ci-dessous.</p>
+  </details>${surplusFlotteHtml(r)}`;
+}
+
+/**
+ * ENH-239 : le bloc « Surplus de flotte » du mode mineur, planète par planète.
+ * Le surcoût en deutérium d'un remplissage lourd se dit sans rien bloquer :
+ * Wilfried l'a choisi ainsi le 2026-11-30.
+ */
+function surplusFlotteHtml(r){
+  const s = r.surplus; if(!s) return '';
+  const c = mineurReglages();
+  const avec = S.planets.filter(p => Object.keys(r.par[p.id].surplusSol || {}).length);
+  const lignes = avec.map(p => {
+    const t = r.par[p.id], f = Object.keys(t.ferrailleur).length ? valeurFerrailleur(t.ferrailleur) : null;
+    return `<tr><td>${esc(p.name)}</td><td>${esc(shipCourt(t.remplissage))}</td><td>${esc(shipCourt(t.ferrailleur))}</td>`
+      + `<td class="n"${f ? ` title="${esc(`${fmtLigne(f.m)} métal, ${fmtLigne(f.c)} cristal, ${fmtLigne(f.d)} deutérium`)}"` : ''}>${f ? fmtCourt(f.mse) : '—'}</td></tr>`;
+  }).join('');
+  const total = valeurFerrailleur(s.ferrailleur);
+  const notes = [`<p class="note">${fmtLigne(s.nExpos)} expédition${s.nExpos > 1 ? 's' : ''} attendue${s.nExpos > 1 ? 's' : ''} sur ${fmtLigne(c.jours)} jour${c.jours > 1 ? 's' : ''}, ${fmtLigne(s.places)} points de place chacune : de quoi emporter ${fmtLigne(s.capacite)} points de surplus en remplissage. Le reste est à vendre au ferrailleur, au taux de base de ${Math.round(c.tauxFerrailleur * 100)} %${Object.keys(s.ferrailleur).length ? ` : environ <b>${fmtCourt(total.mse)}</b> en équivalent métal` : ''}.</p>`];
+  /* Le carburant de base par point, rapporté à celui d'un Chasseur léger :
+     c'est l'ordre même du remplissage, et le surcoût que le joueur accepte. */
+  const parPt = k => shipStats(k).fuel / EXPO_XP[k], ref = parPt('lf');
+  const lourds = Object.keys(s.remplissage).filter(k => parPt(k) > ref * 1.05);
+  if(lourds.length) notes.push(`<p class="note"><span class="pill warn">Deutérium</span> ${lourds.map(k => `${esc(SHIPS[k].n)} : ${fmtLigne(Math.round(parPt(k) / ref * 10) / 10)} fois la consommation d'un Chasseur léger par point`).join(' · ')}. Le remplissage coûte plus de carburant, sans rien bloquer.</p>`);
+  if(Object.keys(s.enVol || {}).length) notes.push(`<p class="note">En vol : ${esc(shipCourt(s.enVol))}. Ces vaisseaux compteront une fois posés.</p>`);
+  notes.push('<p class="note">La vente se fait dans le jeu, page Ferrailleur, et reste ton clic. Le copilote ne propose jamais d\'antimatière pour négocier.</p>');
+  return `<details class="card"${fold('fl:surplus', true)}><summary data-fold="fl:surplus">Surplus de flotte <span class="note">mode mineur</span></summary>
+    ${lignes ? `<div class="tbl-wrap"><table class="fc-tab"><thead><tr><th>Planète</th><th>Remplissage d'expédition</th><th>Ferrailleur</th><th class="n">Valeur</th></tr></thead><tbody>${lignes}</tbody></table></div>`
+      : '<p class="note">Aucun surplus : toute ta flotte sert à tes expéditions et à ta soute.</p>'}
+    ${lignes ? notes.join('') : ''}
   </details>`;
 }
 

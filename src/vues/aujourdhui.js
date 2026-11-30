@@ -38,7 +38,7 @@ import {
 } from '../plan/priorites.js';
 import {
   classeSuggeree, classeEcart, catActe, catMission, profilLigne,
-  profilFocusHtml, profilEtape
+  profilFocusHtml, profilEtape, profilFlotteHtml
 } from '../plan/profil.js';
 import { surplusListe } from '../plan/surplus.js';
 import { NIVEAU_SEV, regleParam, publieCritiques, ignKey } from '../regles/moteur.js';
@@ -371,6 +371,7 @@ function profilBloc(){
     <div class="chips mt-2">${profilFocusHtml()}</div>
     <p class="note mt-2">Un focus remonte ses cartes sans remplacer ton style, et il y reste tant que tu ne le décoches pas. Les formes de vie n'en relèvent pas : leur place se règle dans Réglages.${ec ? ' ' + esc(ec) : ''}</p>
     <p class="note" id="pfMuets"></p>
+    <div class="mt-2">${profilFlotteHtml()}</div>
     <div class="row mt-2"><button class="btn sm ghost" data-refaire="1">Refaire le questionnaire</button></div>
   </details>`;
 }
