@@ -156,6 +156,30 @@ var OG_DEF = {401:'rl', 402:'ll', 403:'hl', 404:'gc', 405:'ic', 406:'pt', 407:'s
 
 var OG_MISSIONS = {1:'attaque', 2:'attaque groupée', 3:'transport', 4:'stationnement', 5:'stationnement allié', 6:'espionnage', 7:'colonisation', 8:'recyclage', 9:'destruction de lune', 15:'expédition', 18:'exploration'};
 
+/* Ce qui mérite un son (ENH-242) : une fin de minuteur qui
+   appelle un geste du joueur. Une flotte qui rentre de transport ou de
+   stationnement n'attend rien ; une expédition rentrée attend d'être relancée.
+   Un chantier fini ne demande rien si un autre le suit dans la même file. */
+var OG_MISSIONS_A_RELANCER = [15];
+
+/**
+ * Dit si la fin de ce minuteur du jeu demande une action du joueur (son,
+ * notification gardée) ou n'est qu'une information (silence).
+ * @param {object} t minuteur relevé ({type, end, planetId, mission, label})
+ * @param {object[]} timers tous les minuteurs connus, pour voir si la file a une suite
+ * @returns {boolean} vrai pour une action à faire
+ */
+function finDemandeAction(t, timers) {
+  if (!t) return false;
+  if (t.type === 'fleet') {
+    // Un minuteur relevé avant que la mission ne soit retenue n'a que son libellé.
+    if (t.mission != null) return OG_MISSIONS_A_RELANCER.includes(+t.mission);
+    return /exp[ée]dition/i.test(t.label || '');
+  }
+  const scope = u => u.type === 'research' ? 'g' : (u.planetId || 'g');
+  return !(timers || []).some(u => u !== t && u.type === t.type && scope(u) === scope(t) && u.end > t.end + 5);
+}
+
 var OG_CLASS = {0:'none', 1:'collector', 2:'general', 3:'explorer'};
 
 var OG_NAMES = {
