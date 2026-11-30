@@ -31,7 +31,7 @@ export const EXPO_LABELS = ['< 10 000','< 100 000','< 1 M','< 5 M','< 25 M','< 5
    wiki : l'usage tranchera. EXPO_PTS suit les tranches d'EXPO_CAPS, dont les
    deux premières partagent le même plafond, la table du framework ne
    distinguant pas « moins de 10 000 » de « moins de 100 000 ». */
-const EXPO_XP = {lf:20, hf:50, cr:135, bs:300, bc:350, bb:375, ds:550, rp:700, pf:115, sc:20, lc:60, pr:5};
+export const EXPO_XP = {lf:20, hf:50, cr:135, bs:300, bc:350, bb:375, ds:550, rp:700, pf:115, sc:20, lc:60, pr:5};
 const EXPO_PTS = [2500, 2500, 6000, 9000, 12000, 15000, 18000, 21000, 25000];
 /* Ce qu'une expédition peut trouver dépend du vaisseau le plus avancé envoyé :
    on en met un, le meilleur disponible, et un seul — le deuxième ne débloque
@@ -45,7 +45,7 @@ export const EXPO_GROS = ['rp','ds','bc','bs'];
    mais le deuxième et le troisième ne débloquent plus aucune trouvaille —
    seul le plus avancé ENVOYÉ compte, et il est déjà parti. L'aperçu en
    proposait trois quand un seul servait. */
-const EXPO_COMBAT = ['bc','lf','hf','bs','bb','cr','ds','rp'];
+export const EXPO_COMBAT = ['bc','lf','hf','bs','bb','cr','ds','rp'];
 /* Au-delà de cinq pour cent, le plafond est dépassé pour rien. */
 const EXPO_MARGE = 1.05;
 /* Durées d'exploration que le jeu propose. ponytail: supposées 1 à 4 heures,
@@ -184,6 +184,10 @@ export function expoFleet(avail, p){
   }
   if(!ships.lc && !ships.sc) return null;
 
+  /* ENH-239 : en mode mineur, la flotte cible compose ses kits sans
+     remplissage. Le combat est alors du surplus, et la place restante sous le
+     plafond dit combien chaque expédition peut en emporter. */
+  if(p && p.sansRemplissage) return {ships, cargo, cap:expoFind(pf), fret, pts:expoPoints(ships), ptsCap, plein:false};
   /* Puis le plafond, sans le dépasser : chaque type en prend autant qu'il en
      reste de place. Après cette boucle, l'écart qui reste est plus petit que
      tout ce qui pourrait encore partir. */
