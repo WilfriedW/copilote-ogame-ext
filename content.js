@@ -2424,10 +2424,11 @@ width:auto !important;max-width:none !important;background-image:none !important
             + (isFinite(eta) ? 'dans ' + bref(eta) : 'hors de portée');
         }
       }
-      /* ISS-209 : le Terraformeur demande une énergie que le bilan doit
+      /* ISS-209 : le Terraformeur demande une énergie que la production doit
          couvrir. Elle ne s'accumule pas avec le temps : attendre n'y fait
          rien, il faut une centrale. Le stock a beau payer, le jeu refuse. */
-      const ce = +((e.ce || {})[tuile]) || 0, manqueE = etat !== 'file' && ce > 0 && typeof e.eb === 'number' ? ce - e.eb : 0;
+      // ISS-226 : le jeu compare à la production d'énergie, pas au bilan.
+      const ce = +((e.ce || {})[tuile]) || 0, manqueE = etat !== 'file' && ce > 0 && typeof e.ep === 'number' ? ce - e.ep : 0;
       if (manqueE > 0) {
         etat = 'payer'; delai = Infinity;
         note = 'manque ' + court(manqueE) + ' énergie' + (note ? ' · ' + note : '');
