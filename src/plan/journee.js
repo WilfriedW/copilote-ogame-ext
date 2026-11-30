@@ -1198,7 +1198,7 @@ export function simulateDay(){
         // rien que cette planète puisse construire, donc elle attend vraiment.
         const bloque = but.kind === 'b' ? prioBloque(pp, but.k) : '';
         if(bloque){
-          waits.push({q:'Bâtiment · '+planetRef(pp), what:`${B[but.k].n} ${(pp.b[but.k]||0)+1}`, why:avant ? `${but.vise} ${bloque}` : bloque, eta:Infinity, miss:[0,0,0], kind:'b', k:but.k, p:pp.i});
+          waits.push({q:'Bâtiment · '+planetRef(pp), what:`${B[but.k].n} ${(pp.b[but.k]||0)+1}`, why:avant ? `${but.vise} ${bloque}` : bloque, eta:Infinity, miss:[0,0,0], kind:'b', k:but.k, lvl:(pp.b[but.k]||0)+1, p:pp.i});
           prioEtat.push({id, etat:avant ? `${but.vise} ${bloque}` : bloque});
           continue;
         }
@@ -1225,7 +1225,7 @@ export function simulateDay(){
         if(pas.k === 'lab' && sim.rq > Tm){
           const dit = `Le jeu ne monte aucun laboratoire tant qu'une recherche tourne : celle-ci finit à ${formatTime(sim.rq)}.`;
           waits.push({q:'Bâtiment · '+planetRef(pp), what:`${B.lab.n} ${pas.lvl}`, why:`${pas.why} ${dit}`,
-            eta:(sim.rq-Tm)/1000, miss:[0,0,0], kind:'b', k:'lab', p:pp.i});
+            eta:(sim.rq-Tm)/1000, miss:[0,0,0], kind:'b', k:'lab', lvl:pas.lvl, p:pp.i});
           prioEtat.push({id, etat:dit});
           continue;
         }
@@ -1238,7 +1238,7 @@ export function simulateDay(){
         if(chantierOccupe(pp, pas.k, Tm)){
           const dit = `Le jeu ne monte pas ${B[pas.k].n} tant que le chantier spatial produit : il finit à ${formatTime(pp.sq)}.`;
           waits.push({q:'Bâtiment · '+planetRef(pp), what:`${B[pas.k].n} ${pas.lvl}`, why:`${pas.why} ${dit}`,
-            eta:(pp.sq-Tm)/1000, miss:[0,0,0], kind:'b', k:pas.k, p:pp.i});
+            eta:(pp.sq-Tm)/1000, miss:[0,0,0], kind:'b', k:pas.k, lvl:pas.lvl, p:pp.i});
           prioEtat.push({id, etat:dit});
           continue;
         }
@@ -1282,7 +1282,7 @@ export function simulateDay(){
           if(isFinite(w)) g.deadline = Tm + w*1000 + iv*3600e3;
         }
         else {
-          waits.push({q:'Bâtiment · '+planetRef(pp), what:`${B[pas.k].n} ${pas.lvl}`, why:prioRien(pp, c), eta:Infinity, miss:missOf(pp,c), kind:'b', k:pas.k, p:pp.i});
+          waits.push({q:'Bâtiment · '+planetRef(pp), what:`${B[pas.k].n} ${pas.lvl}`, why:prioRien(pp, c), eta:Infinity, miss:missOf(pp,c), kind:'b', k:pas.k, lvl:pas.lvl, p:pp.i});
           prioEtat.push({id, etat:prioRien(pp, c)});
         }
       }
@@ -1764,7 +1764,7 @@ export function simulateDay(){
             acts.push({q:'Forme de vie · '+planetRef(p), what:`${ch.nom} ${ch.next}`, why:ch.why, src:ch.src, at:ch.at, cost:ch.cost, dur:ch.secs, end:Tm+ch.secs*1000, kind:'lf', id:ch.id, lvl:ch.next, p:p.i});
           } else {
             const eta = wait(p, ch.cost);
-            waits.push({q:'Forme de vie · '+planetRef(p), what:`${ch.nom} ${ch.next}${ch.src==='estimé' ? ' (prix et durée estimés)' : ''}`, src:ch.src, eta, cost:ch.cost, held:res.some(x=>x>0), heldBy:heldByOf(p,Tm), miss:missOf(p, ch.cost), kind:'lf', id:ch.id, p:p.i});
+            waits.push({q:'Forme de vie · '+planetRef(p), what:`${ch.nom} ${ch.next}${ch.src==='estimé' ? ' (prix et durée estimés)' : ''}`, src:ch.src, eta, cost:ch.cost, held:res.some(x=>x>0), heldBy:heldByOf(p,Tm), miss:missOf(p, ch.cost), kind:'lf', id:ch.id, lvl:ch.next, p:p.i});
             soft.push({p, cost:ch.cost, eta});
           }
         }
@@ -1798,7 +1798,7 @@ export function simulateDay(){
         else { const w=cands.map(x=>({x, eta:wait(p,levelCost(B[x.k],x.lvl))})).sort((a,b)=>a.eta-b.eta)[0];
           // `held` dira un jour « retenu : tu épargnes pour Labo 10 », et un
           // candidat que la réserve ne regarde pas ne doit pas le dire à tort.
-          waits.push({q:'Bâtiment · '+planetRef(p), what:`${B[w.x.k].n} ${w.x.lvl}`, eta:w.eta, cost:levelCost(B[w.x.k],w.x.lvl), held:(w.x.libre ? reserveOf(p,Tm,gPrio) : res).some(x=>x>0), heldBy:heldByOf(p,Tm,w.x.libre ? gPrio : null), miss:missOf(p,levelCost(B[w.x.k],w.x.lvl)), kind:'b', k:w.x.k, p:p.i}); soft.push({p, cost:levelCost(B[w.x.k],w.x.lvl), eta:w.eta}); }
+          waits.push({q:'Bâtiment · '+planetRef(p), what:`${B[w.x.k].n} ${w.x.lvl}`, eta:w.eta, cost:levelCost(B[w.x.k],w.x.lvl), held:(w.x.libre ? reserveOf(p,Tm,gPrio) : res).some(x=>x>0), heldBy:heldByOf(p,Tm,w.x.libre ? gPrio : null), miss:missOf(p,levelCost(B[w.x.k],w.x.lvl)), kind:'b', k:w.x.k, lvl:w.x.lvl, p:p.i}); soft.push({p, cost:levelCost(B[w.x.k],w.x.lvl), eta:w.eta}); }
         /* Une priorité qui n'a pas été servie cette session le dit elle-même.
            Elle n'est que le troisième candidat : un secours payable à chaque
            session la mangeait l'une après l'autre sans qu'une seule ligne le
@@ -1808,7 +1808,7 @@ export function simulateDay(){
         const lePas = cands.find(x=>x.prio);
         if(lePas && lePas !== ch && !waits.some(x=>x.p===p.i && x.k===lePas.k)){
           const c = levelCost(B[lePas.k], lePas.lvl);
-          waits.push({q:'Bâtiment · '+planetRef(p), what:`${B[lePas.k].n} ${lePas.lvl}`, why:lePas.why, eta:wait(p,c), cost:c, held:reserveOf(p,Tm,gPrio).some(x=>x>0), heldBy:heldByOf(p,Tm,gPrio), miss:missOf(p,c), kind:'b', k:lePas.k, p:p.i});
+          waits.push({q:'Bâtiment · '+planetRef(p), what:`${B[lePas.k].n} ${lePas.lvl}`, why:lePas.why, eta:wait(p,c), cost:c, held:reserveOf(p,Tm,gPrio).some(x=>x>0), heldBy:heldByOf(p,Tm,gPrio), miss:missOf(p,c), kind:'b', k:lePas.k, lvl:lePas.lvl, p:p.i});
         }
       }
       if(lfMode()==='after') lfPass(false);

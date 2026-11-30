@@ -12479,6 +12479,22 @@ t('ENH-236 : un bâtiment sans niveau garde la page nue ; une forme de vie mène
   assert.match(g.commandeUrl({ kind: 'lf', id: 11101, lvl: 3, p: 0 }) || '', /&openTech=11101&cpvise=3$/);
 });
 
+/* ISS-255 : un bâtiment proposé par Ressources en trop vient souvent des
+   attentes du plan, qui ne portaient pas leur niveau : le lien Ouvrir partait
+   sans `cpvise` et la case n'était pas entourée. */
+t('ISS-255 : une attente de bâtiment porte son niveau, et Ouvrir mène à sa case', () => {
+  const s = fixtureState(); s.planets.forEach(p => { p.stock = { m: 1000, c: 1000, d: 0, at: SOIR }; });
+  const g = loadApp(s, SOIR, ['simulateDay']);
+  const w = g.simulateDay().sessions.flatMap(x => x.waits || []).filter(a => a.kind === 'b');
+  assert.ok(w.length, 'le décor doit produire des attentes de bâtiment');
+  for (const a of w) assert.equal(a.lvl, +/(\d+)$/.exec(a.what)[1], a.what);
+  const h = appSurplus(s2 => { RELEVE(s2); s2.planets[0].stock.m = 3e5; s2.planets[0].stock.c = 1e9; });
+  const plan = planDe([{ kind: 'b', k: 'sdeut', lvl: 7, p: 0, what: 'Réservoir de deutérium 7', cost: [1e5, 1e5, 0], miss: [0, 0, 0] }]);
+  plan.constats = h.constats();
+  const html = lu(h.surplusHtml(plan).html);
+  assert.match(html, /data-prep="[^"]*component=supplies&cp=101&openTech=24&cpvise=7"/, 'une attente mène aussi à sa case');
+});
+
 /* ISS-192 : les entrées de Ressources en trop se lisaient en grille pastille |
    texte, solutions décalées et boutons empilés. Elles suivent maintenant la
    carte d'action (actHtml) : contexte, titre, raison, boutons à droite. */
