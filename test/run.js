@@ -11843,6 +11843,7 @@ require('./nanites-rentables.test')({ t, assert, app, SOIR });
 require('./mode-mineur.test')({ t, assert });
 require('./mode-mineur-vue.test')({ t, assert });
 require('./mode-mineur-retour.test')({ t, assert });
+require('./plafond-expedition.test')({ t, assert });
 require('./formes-de-vie-releve.test')({ t, assert, app, appRegles, SOIR });
 
 /* ---------- cartes en onglets : la bascule sur alerte critique ---------- */

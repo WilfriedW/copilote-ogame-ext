@@ -188,6 +188,9 @@ export function expoFleet(avail, p){
   for(const k of ['lc','sc']){
     const u = shipStats(k).cargoEff;
     if(!u || cargo >= fret) continue;
+    /* Un petit transporteur porte un cinquième d'un grand pour un tiers de
+       ses points : il ne vient qu'une fois les grands épuisés. */
+    if(k === 'sc' && libre('lc') > 0) continue;
     const n = Math.min(libre(k), Math.ceil((fret-cargo)/u), sous(k));
     if(n>0 && prendre(k, n)) cargo += n*u;
   }
