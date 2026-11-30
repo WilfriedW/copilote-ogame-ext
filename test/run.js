@@ -12320,6 +12320,25 @@ t('ISS-198 : une défense lancée (Lancé ou file du jeu) sort de Ressources en 
   }
 });
 
+/* ISS-229 : même chose pour un bâtiment lancé depuis Maintenant ; le hangar
+   non plus ne peut pas partir tant que la file tourne. */
+const PLAN_RESERVOIR = () => planDe([], [{ kind: 'b', k: 'sdeut', p: 0, what: 'Réservoir de deutérium 7', cost: [1e5, 1e5, 0] }]);
+t('ISS-229 : un bâtiment se propose tant que la file des bâtiments est libre', () => {
+  const g = appSurplus(s => { s.planets[0].stock.m = 3e5; s.planets[0].stock.c = 3e5; });
+  const d = g.depenseSurPlace(g.S.planets[0], 0, PLAN_RESERVOIR());
+  assert.ok(d && d.kind === 'b', JSON.stringify(d));
+});
+t('ISS-229 : un bâtiment lancé (Lancé ou file du jeu) sort de Ressources en trop, hangar compris', () => {
+  for (const tm of [{ id: 'm1', kind: 'b', k: 'sdeut', lvl: 7, pid: 'mere', end: SOIR + 3600e3, manual: true },
+    { id: 'g1', game: true, kind: 'b', k: 'sdeut', lvl: 7, queue: 'building', pid: 'mere', end: SOIR + 3600e3, done: false }]) {
+    const g = appSurplus(s => { s.planets[0].stock.m = 3e5; s.planets[0].stock.c = 1e9; s.timers = [tm]; s.__win = { __surplusLog: RECURRENT('mere', 1, 3) }; });
+    g.surplusNote(SOIR);
+    const d = g.depenseSurPlace(g.S.planets[0], 0, PLAN_RESERVOIR());
+    assert.ok(!d || d.kind !== 'b', (tm.game ? 'file du jeu' : 'Lancé') + ' : ' + JSON.stringify(d));
+    assert.ok(!g.solutionsSurplus(g.S.planets[0], 1, planDe([])).some(x => x.type === 'hangar'), 'pas de hangar tant que la file tourne');
+  }
+});
+
 /* ISS-192 : les entrées de Ressources en trop se lisaient en grille pastille |
    texte, solutions décalées et boutons empilés. Elles suivent maintenant la
    carte d'action (actHtml) : contexte, titre, raison, boutons à droite. */

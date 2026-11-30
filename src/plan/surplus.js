@@ -128,7 +128,9 @@ function utilesSurPlace(p, plan, dispo, k){
   /* Le plan ne propose rien au chantier tant qu'il tourne, mais ses sessions
      suivantes, chantier libéré, reprennent la même défense : la lire ici
      reproposait ce que le joueur venait de lancer depuis Maintenant (ISS-198). */
-  const chantier = chantierTourne(p), libre = kind => chantier ? !['def', 'shipbuild', 'ship', 'sats'].includes(kind) : true;
+  /* Même chose pour la file des bâtiments (ISS-229). */
+  const chantier = chantierTourne(p), file = fileBatimentsTourne(p);
+  const libre = kind => !(chantier && ['def', 'shipbuild', 'ship', 'sats'].includes(kind)) && !(file && kind === 'b');
   const out = [], pi = S.planets.indexOf(p), lab = labPlanet(), rech = rechercheEnCours();
   const ici = lab && lab.id === p.id, ailleurs = !ici && regleActive('RECH_FUND_ELSEWHERE');
   const rechOk = t => !rech && T[t] && (ici || (ailleurs && labOkPour(t, p)));
@@ -151,6 +153,11 @@ function utilesSurPlace(p, plan, dispo, k){
     if(n >= 1 && !refused(cardKey('def', p.id, l.k))) out.push({kind:'def', k:l.k, what:`Construire ${shipList({[l.k]:n})}`, cost:u.map(x => x * n)});
   }
   return out;
+}
+/** La file des bâtiments de `p` tourne : un bâtiment lancé (« Lancé » ou file lue dans le jeu). */
+function fileBatimentsTourne(p){
+  const now = Date.now();
+  return (S.timers || []).some(t => t && !t.done && t.end > now && t.pid === p.id && t.kind === 'b');
 }
 /** Le chantier spatial de `p` tourne : un lot lancé (« Lancé » ou file lue dans le jeu), ou un compte au sol pas encore relu. */
 function chantierTourne(p){
@@ -263,7 +270,9 @@ function solutionsSurplus(p, k, plan){
   if(d) out.push(d);
   const t = plan ? transfertVersBesoin(p, k, plan) : null;
   if(t) out.push(t);
-  const h = hangarSiJustifie(p, k);
+  /* Le hangar attend la fin du bâtiment en cours : le proposer maintenant,
+     c'est proposer ce que le jeu refuse (ISS-229). */
+  const h = fileBatimentsTourne(p) ? null : hangarSiJustifie(p, k);
   if(h) out.push(h);
   return out.slice(0, 3);
 }
