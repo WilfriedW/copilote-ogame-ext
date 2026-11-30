@@ -649,6 +649,11 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
     read,
     /** Les instantanés envoyés par la page. */
     envois: () => envois,
+    /** Les boutons de l'encart, tous : une livraison partagée en pose un par planète (ENH-275). */
+    liens: () => {
+      const e = det && det.children.find(c => c.className === 'copilote-eta');
+      return e ? e.children.filter(c => c.tagName === 'A').map(a => ({ href: a.href, txt: a.textContent, titre: a.title })) : [];
+    },
     /** Ce que fait le jeu en ouvrant une autre tuile : il refait son panneau. */
     efface: () => { const e = det && det.children.find(c => c.className === 'copilote-eta'); if (e) e.remove(); },
     /** Le panneau republie un envoi : les chiffres bougent, la page suit. */

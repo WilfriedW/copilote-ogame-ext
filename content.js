@@ -419,7 +419,7 @@
   /* Le panneau publie ce qu'il recommande ; on le montre sur la tuile. On
      n'ajoute qu'une classe et une étiquette inerte : rien n'est cliqué, rien
      n'est envoyé, et l'étiquette ne peut pas intercepter un clic. */
-  let prio = {}, asks = [], hints = {}, commande = {}, rates = {}, donors = {}, cargo = null, lean = false, tour = {}, rq = 0, band = {}, noshop = false, large = false, peau = false, clair = false, colonne = [], teintes = {}, liseres = {}, panneau = 'relief';
+  let prio = {}, asks = [], hints = {}, commande = {}, rates = {}, donors = {}, defLot = {}, cargo = null, lean = false, tour = {}, rq = 0, band = {}, noshop = false, large = false, peau = false, clair = false, colonne = [], teintes = {}, liseres = {}, panneau = 'relief';
   /* Chaque règle vise un bloc nommé, repéré sur la page, et ne fait que le
      masquer. Elles ne s'appliquent que si le joueur a coché « Épurer », et
      décocher les retire toutes d'un coup. */
@@ -2262,7 +2262,7 @@ width:auto !important;max-width:none !important;background-image:none !important
      lente que la production, elle se dit : c'est au joueur de trancher, lui
      seul sait ce que sa flotte a d'autre à faire.
      @returns {object} { txt, href, mission } — txt vide si personne ne peut livrer */
-  function delivery(miss, worst, chantier) {
+  function delivery(miss, worst, chantier, partager) {
     const d = donors[meta('planet-id')];
     const sum = miss.reduce((a, b) => a + b, 0);
     livNote = sum <= 0 ? 'rien ne manque' : !cargo ? 'charge ancienne' : !d ? 'aucune donneuse' : 'stock';
@@ -2270,32 +2270,16 @@ width:auto !important;max-width:none !important;background-image:none !important
     let best = null;
     for (const s of d) {
       if (miss.some((m, j) => m > s.st[j])) continue;
-      /* Le plein voyage dans la soute : chaque vaisseau emporte sa soute moins
-         son carburant. Compter la soute brute donnait juste assez de
-         transporteurs pour la charge, et le jeu rognait les ressources du
-         formulaire de ce qu'il fallait pour voler. Un panneau plus ancien ne
-         publie pas le plein : on compte alors comme avant. */
-      const f = Array.isArray(s.f) ? s.f.map(x => Math.max(0, +x || 0)) : [0, 0];
-      const net = [cargo[0] - f[0], cargo[1] - f[1]];
-      const lc = net[0] > 0 ? Math.min(s.lc, Math.ceil(sum / net[0])) : 0;
-      const reste = sum - lc * Math.max(0, net[0]);
-      const sc = reste > 0 && net[1] > 0 ? Math.min(s.sc, Math.ceil(reste / net[1])) : 0;
-      if (lc * Math.max(0, net[0]) + sc * Math.max(0, net[1]) < sum) { if (livNote === 'stock') livNote = 'soute trop petite'; continue; }
-      // et ce plein se paie sur le deutérium de la planète qui donne
-      if (miss[2] + lc * f[0] + sc * f[1] > s.st[2]) { if (livNote === 'stock') livNote = 'pas de quoi faire le plein'; continue; }
-      // Le vol dure celui du plus lent : un seul grand transporteur dans le
-      // lot et toute la flotte avance à son rythme. Et quand les vaisseaux ne
-      // sont pas encore sur la planète qui donne, l'aller à vide compte aussi.
-      const leg = t => Math.max(lc ? t[0] : 0, sc ? t[1] : 0);
-      const sec = leg(s.sec) + leg(s.out || [0, 0]);
-      if (!sec || (best && sec >= best.sec)) continue;
-      best = { sec, lc, sc, n: s.n, base: s.base, cp: s.cp, vers: s.vers, mission: s.mission, t: s.t };
+      const fl = flotteDe(s, miss);
+      if (!fl) continue;
+      if (!fl.sec || (best && fl.sec >= best.sec)) continue;
+      best = { ...fl, n: s.n, base: s.base, cp: s.cp, vers: s.vers, mission: s.mission, t: s.t };
     }
-    if (!best) return MUET;
+    if (!best) return partager ? partage(miss, worst, d) : MUET;
     livNote = hms(best.sec);
-    const flotte = [best.lc ? best.lc + ' GT' : '', best.sc ? best.sc + ' PT' : ''].filter(Boolean).join(' + ');
-    const charge = miss.map((m, j) => m > 0 ? qte(m) + ' ' + RES_NOMS[j] : '').filter(Boolean).join(', ');
-    const chargeCourte = miss.map((m, j) => m > 0 ? court(m) + ' ' + RES_NOMS[j] : '').filter(Boolean).join(', ');
+    const flotte = flotteTxt(best);
+    const charge = chargeTxt(miss, qte);
+    const chargeCourte = chargeTxt(miss, court);
     const vide = best.base ? ` — à envoyer d'abord à vide depuis ${best.base}` : '';
     /* Trois morceaux, chacun à sa place : la phrase courte dit d'où et en
        combien de temps, le bouton dit ce qu'il prépare, et le détail au chiffre
@@ -2312,6 +2296,94 @@ width:auto !important;max-width:none !important;background-image:none !important
       mission: best.mission
     };
   }
+  const flotteTxt = b => [b.lc ? b.lc + ' GT' : '', b.sc ? b.sc + ' PT' : ''].filter(Boolean).join(' + ');
+  const chargeTxt = (v, f) => v.map((m, j) => m > 0 ? f(m) + ' ' + RES_NOMS[j] : '').filter(Boolean).join(', ');
+
+  /* La flotte qu'une planète donneuse emploie pour porter `charge`, et la
+     durée du vol, ou null quand ses transporteurs ou son deutérium n'y
+     suffisent pas.
+     Le plein voyage dans la soute : chaque vaisseau emporte sa soute moins
+     son carburant. Compter la soute brute donnait juste assez de
+     transporteurs pour la charge, et le jeu rognait les ressources du
+     formulaire de ce qu'il fallait pour voler. Un panneau plus ancien ne
+     publie pas le plein : on compte alors comme avant. */
+  function flotteDe(s, charge) {
+    const sum = charge.reduce((a, b) => a + b, 0);
+    const f = Array.isArray(s.f) ? s.f.map(x => Math.max(0, +x || 0)) : [0, 0];
+    const net = [cargo[0] - f[0], cargo[1] - f[1]];
+    const lc = net[0] > 0 ? Math.min(s.lc, Math.ceil(sum / net[0])) : 0;
+    const reste = sum - lc * Math.max(0, net[0]);
+    const sc = reste > 0 && net[1] > 0 ? Math.min(s.sc, Math.ceil(reste / net[1])) : 0;
+    if (lc * Math.max(0, net[0]) + sc * Math.max(0, net[1]) < sum) { if (livNote === 'stock') livNote = 'soute trop petite'; return null; }
+    // et ce plein se paie sur le deutérium de la planète qui donne
+    if (charge[2] + lc * f[0] + sc * f[1] > s.st[2]) { if (livNote === 'stock') livNote = 'pas de quoi faire le plein'; return null; }
+    // Le vol dure celui du plus lent : un seul grand transporteur dans le
+    // lot et toute la flotte avance à son rythme. Et quand les vaisseaux ne
+    // sont pas encore sur la planète qui donne, l'aller à vide compte aussi.
+    const leg = t => Math.max(lc ? t[0] : 0, sc ? t[1] : 0);
+    return { lc, sc, sec: leg(s.sec) + leg(s.out || [0, 0]), net, f };
+  }
+
+  /* ENH-275 — un lot de défense coûte souvent plus que ce qu'une seule
+     planète a en stock : 780 lanceurs, c'est 1,5 million de métal. Quand
+     personne ne couvre seul, on partage entre les planètes qui ont leurs
+     transporteurs à quai, la plus proche d'abord : chacune donne ce qu'elle a
+     et ce que sa flotte porte. Une flotte qui doit d'abord voler à vide est
+     laissée de côté : la même flotte de base servirait deux fois.
+     @returns {object} comme delivery, avec `parts` : un lien par planète */
+  function partage(miss, worst, d) {
+    const reste = miss.slice();
+    const parts = [];
+    const proches = d.filter(s => !s.base && s.mission === 3)
+      .map(s => ({ s, sec: Math.min(...[s.lc ? s.sec[0] : Infinity, s.sc ? s.sec[1] : Infinity]) }))
+      .filter(x => isFinite(x.sec)).sort((a, b) => a.sec - b.sec);
+    for (const { s } of proches) {
+      if (reste.every(x => x <= 0)) break;
+      const fl0 = flotteDe({ ...s, st: [Infinity, Infinity, Infinity] }, [0, 0, 0]);
+      if (!fl0) continue;
+      const cap = s.lc * Math.max(0, fl0.net[0]) + s.sc * Math.max(0, fl0.net[1]);
+      let part = reste.map((r, j) => Math.max(0, Math.min(r, Math.floor(+s.st[j] || 0))));
+      // le plein de toute la flotte de la planète, au pire : il reste au sol
+      const plein = s.lc * fl0.f[0] + s.sc * fl0.f[1];
+      part[2] = Math.max(0, Math.min(part[2], Math.floor(s.st[2] - plein)));
+      const tot = part.reduce((a, b) => a + b, 0);
+      if (tot > cap) part = part.map(x => Math.floor(x * cap / tot));
+      if (part.every(x => x <= 0)) continue;
+      const fl = flotteDe(s, part);
+      if (!fl) continue;
+      part.forEach((x, j) => { reste[j] -= x; });
+      parts.push({ ...fl, n: s.n, cp: s.cp, vers: s.vers, mission: 3, t: s.t, charge: part });
+    }
+    if (!parts.length) return MUET;
+    const sec = Math.max(...parts.map(p => p.sec));
+    const noms = parts.map(p => p.n).join(' + ');
+    const manque = reste.map(x => Math.max(0, x));
+    const complet = manque.every(x => x <= 0);
+    livNote = (complet ? '' : 'en partie ') + hms(sec) + ' · ' + parts.length + ' planètes';
+    return {
+      txt: complet
+        ? (sec >= worst ? 'livraison plus lente que ta production : ' + hms(sec) : 'ou livré en ' + hms(sec)) + ' depuis ' + noms
+        : 'livrable en partie depuis ' + noms + ' (il manquerait encore ' + chargeTxt(manque, court) + ')',
+      titre: parts.map(p => `${chargeTxt(p.charge, qte)} depuis ${p.n} : ${flotteTxt(p)}, ${hms(p.sec)} de vol`).join('\n'),
+      bouton: '', href: '', mission: 3,
+      parts: parts.map(p => ({
+        bouton: '→ Livrer ' + chargeTxt(p.charge, court) + ' depuis ' + p.n + ' · ' + flotteTxt(p),
+        titre: `${chargeTxt(p.charge, qte)} depuis ${p.n} : ${flotteTxt(p)}, ${hms(p.sec)} de vol`,
+        href: fleetHref({ ...p, base: null })
+      }))
+    };
+  }
+
+  /* ENH-275 — le lot que le modèle de défense demande encore pour la case
+     ouverte : publié par le panneau (`defLot`), qui seul connaît le modèle,
+     ce qui est au sol et ce qui est en file.
+     @returns {{n:number, cible:number, au:number, nom:string}|null} */
+  function lotDefense(det) {
+    if (pageCourante() !== 'defenses') return null;
+    const l = defLot[meta('planet-id')];
+    const c = l && l.cases && l.cases[String((det && det.dataset.technologyId) || '')];
+    return c && +c.n > 0 ? { n: +c.n, cible: +c.cible || 0, au: +c.au || 0, nom: String(l.nom || '') } : null;
+  }
 
   /* Sous le coût d'un détail, le temps qu'il reste à attendre. Le jeu colore
      en rouge ce qui manque mais ne dit pas combien de temps ; le panneau,
@@ -2324,27 +2396,34 @@ width:auto !important;max-width:none !important;background-image:none !important
     if (!costs) { if (vieux) vieux.remove(); return; }
     const r = rates[meta('planet-id')];
     const have = [rawRes('metal'), rawRes('crystal'), rawRes('deuterium')];
-    const miss = [0, 0, 0];
+    /* ENH-275 : le jeu donne le coût d'une seule défense ; le modèle sait
+       combien il en manque. L'encart parle alors du lot entier. */
+    const lot = lotDefense(det);
+    const fois = lot ? lot.n : 1;
+    const miss = [0, 0, 0], prix = [0, 0, 0];
     let worst = 0;
     det.querySelectorAll('.costs li.resource[data-value]').forEach(li => {
       const j = lfRes(li.className);
-      if (j < 0 || have[j] == null) return;
-      miss[j] = Math.max(0, (+li.dataset.value || 0) - have[j]);
+      if (j < 0) return;
+      prix[j] = (+li.dataset.value || 0) * fois;
+      if (have[j] == null) return;
+      miss[j] = Math.max(0, prix[j] - have[j]);
       const eta = etaSecs(miss[j], r ? r[j] : 0);
       if (eta > worst) worst = eta;
     });
-    const eta = !r || worst <= 0 ? ''
+    const eta = !r || worst <= 0 ? (lot && miss.every(x => x <= 0) ? 'Lot payable maintenant' : '')
       : isFinite(worst) ? 'Payable dans ' + hms(worst)
       : 'Hors de portée au rythme actuel de cette planète';
-    const liv = delivery(miss, worst, chantierLivre(det));
-    if (!eta && !liv.txt) { if (vieux) vieux.remove(); return; }
+    const modele = lot ? `Modèle ${lot.nom} : ${qte(lot.n)} à construire pour ${qte(lot.cible)} · ${chargeTxt(prix, court) || 'gratuit'}` : '';
+    const liv = delivery(miss, worst, lot ? null : chantierLivre(det), !!lot);
+    if (!eta && !liv.txt && !modele) { if (vieux) vieux.remove(); return; }
     // Au-dessus de la boîte de coût, pas dedans : cette boîte a sa hauteur et
     // rognait la ligne sans rien laisser voir. Ici elle tombe dans le vide au
     // milieu du panneau de détail.
     const host = costs.parentNode || costs;
     // Tout se refait ensemble, d'un encart neuf : un morceau réécrit seul
     // laisserait l'encart dire deux choses à la fois.
-    const cle = [eta, liv.txt, liv.titre, liv.bouton, liv.href].join('|');
+    const cle = [modele, eta, liv.txt, liv.titre, liv.bouton, liv.href, (liv.parts || []).map(x => x.href).join(' ')].join('|');
     if (!vieux || vieux.dataset.cle !== cle) {
       const el = host.insertBefore(document.createElement('div'), vieux && vieux.parentNode === host ? vieux : costs);
       if (vieux) vieux.remove();
@@ -2357,17 +2436,21 @@ width:auto !important;max-width:none !important;background-image:none !important
         sp.textContent = txt;
         if (titre) sp.title = titre;
       };
+      // le lot que le modèle demande se dit avant ce qu'il coûte d'attendre
+      morceau('cp-eta-modele', modele, lot ? `${qte(lot.au)} au sol ou en file, ${qte(lot.cible)} visés` : '');
       // L'attente se dit d'abord, la livraison la suit : c'est l'autre façon
       // d'avoir la même chose, pas une seconde nouvelle.
       morceau('cp-eta-quand', eta);
       // seule, la livraison n'est plus « l'autre façon » : elle se dit à plat
       morceau('cp-eta-liv', eta ? liv.txt : liv.txt.replace(/^ou l/, 'L').replace(/^l/, 'L'), liv.titre);
-      if (liv.href) {
+      // un bouton par planète quand la livraison se partage (ENH-275)
+      for (const b of liv.parts || (liv.href ? [liv] : [])) {
+        if (!b.href) continue;
         const a = document.createElement('a');
         a.className = 'copilote-go';
-        a.href = liv.href;
-        a.textContent = liv.bouton;
-        a.title = liv.titre;
+        a.href = b.href;
+        a.textContent = b.bouton;
+        a.title = b.titre;
         el.appendChild(a);
       }
     }
@@ -2757,6 +2840,8 @@ border:1px solid color-mix(in srgb,var(--cp-accent) 45%,transparent);border-left
 background:var(--cp-surface);box-shadow:0 2px 10px var(--cp-ombre-portee);
 color:var(--cp-texte);font:400 12px/1.5 Arial,sans-serif;text-shadow:none}
 .copilote-eta .cp-eta-quand{font-weight:700}
+.copilote-eta .cp-eta-modele{flex-basis:100%;font-weight:700;color:var(--cp-accent-vif)}
+.copilote-eta .copilote-go+.copilote-go{margin-left:0}
 .copilote-vols{clear:both;position:relative;z-index:2;height:30px;margin:4px 20px 0}
 .copilote-vols .cp-vol-ligne{position:absolute;top:6px;display:inline-flex;gap:10px;white-space:nowrap;padding:3px 8px;
 border:1px solid color-mix(in srgb,var(--cp-accent) 45%,transparent);border-radius:4px;background:var(--cp-surface);
@@ -2962,6 +3047,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       prio = (skin && skin.prio) || {};
       rates = (skin && skin.rates) || {};
       donors = (skin && skin.donors) || {};
+      defLot = (skin && skin.defLot) || {};
       cargo = (skin && skin.cargo) || null;
       lean = !!(skin && skin.lean);
       noshop = !!(skin && skin.noshop);

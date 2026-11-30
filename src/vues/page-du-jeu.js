@@ -14,6 +14,7 @@ import { formatTime } from '../core/temps.js';
 import { production, stockNow } from '../economie/production.js';
 import { shipStats, flight } from '../flotte/vaisseaux.js';
 import { lfCost } from '../formes-de-vie/formes-de-vie.js';
+import { defPlan } from '../defense/defense.js';
 import { actGo, missionGo, BUILD_ID, planHints, chantierHints, prioHints } from '../jeu/liens.js';
 import { habillage } from './navigation.js';
 /**
@@ -126,6 +127,27 @@ export function donorsOf(){
   return out;
 }
 /**
+ * ENH-275 — ce que le modèle de défense demande encore à chaque planète, case
+ * par case du jeu. La page Défense ne donne que le coût d'une pièce ; le lot
+ * qui manque pour tenir le modèle (au sol et en file comptés) ne se sait
+ * qu'ici. Une pièce bloquée par ses prérequis n'est pas publiée : le jeu
+ * refuserait de la construire, la faire livrer ne servirait à rien.
+ * @returns {object} { [gid]: { nom, cases: { [case]: { n, cible, au } } } }
+ */
+export function defLots(){
+  const out = {};
+  const caseDe = Object.fromEntries(Object.entries(OG_DEF).map(([id, k])=>[k, id]));
+  for(const p of S.planets){
+    if(!/^\d+$/.test(String(p.gid || ''))) continue;
+    const d = defPlan(p);
+    if(!d) continue;
+    const cases = {};
+    for(const l of d.lignes) if(l.manque > 0 && l.ok && caseDe[l.k]) cases[caseDe[l.k]] = {n:l.manque, cible:l.cible, au:l.n + l.file};
+    if(Object.keys(cases).length) out[p.gid] = {nom:d.nom, cases};
+  }
+  return out;
+}
+/**
  * Ce que la page du jeu doit afficher de notre part : les repères, les débits
  * de chaque planète, de quoi annoncer une livraison, et si le joueur a demandé
  * qu'on allège sa mise en page.
@@ -232,7 +254,7 @@ export function gameSkin(acts, missions, waits){
      elle, une tournée de labos annonce « prête » une tuile qui ne partira pas.
      Une file sans planète se publie à part de la tournée, rangée par planète. */
   const rq = (S.timers || []).reduce((a,t)=> t.queue==='research' && !t.done && t.end>a ? t.end : a, 0);
-  return {hints: planHints(acts), commande: chantierHints(acts), prio: prioHints(), rates, donors: donorsOf(), tour: tourData(), rq, teintes, liseres,
+  return {hints: planHints(acts), commande: chantierHints(acts), prio: prioHints(), rates, donors: donorsOf(), defLot: defLots(), tour: tourData(), rq, teintes, liseres,
           band: bandData(acts, missions, waits),
           colonne: colonneData(acts, missions, waits),
           cargo: [shipStats('lc').cargoEff, shipStats('sc').cargoEff],
