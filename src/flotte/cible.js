@@ -10,7 +10,9 @@
    2. autant de kits complets que d'emplacements d'expédition, composés par
       `expoFleet` — jamais par une copie de ses règles ;
    3. la soute du soir, au prorata des besoins quand elle manque ;
-   4. le combat restant, à parts égales.
+   4. le combat restant, à parts égales ; en mode mineur (ENH-239), il reste
+      où il est et devient du surplus, partagé entre le remplissage des
+      prochaines expéditions et le ferrailleur.
 
    Module ES, comme src/meteo.js : il importe d'app.js (S, expoFleet,
    shipStats, mouvements…), qui l'importe en retour, et n'y touche qu'à l'appel.
@@ -22,6 +24,7 @@ import { fmtLigne, fmt, esc, num, planetRef, fmtCourt } from '../core/format.js'
 import { dur, formatTime } from '../core/temps.js';
 import { production, mse, stockNow } from '../economie/production.js';
 import { EXPO_GROS, expoRes, expoFleet, expoCap } from './expeditions.js';
+import { modeMineur, mineurReglages, exposPrevues, partageSurplus } from './surplus.js';
 import {
   SHIPS, souteUtile, shipStats, flight, shipList, SHIP_COURT, shipCourt,
   mcd, planeteEn, mouvements, aQuai
@@ -78,12 +81,16 @@ function fcRepartit(n, poids, rang){
  *   `ships` la flotte actuelle (au sol et en vol vers la planète), `prod` la
  *   production horaire en équivalent métal, `besoin` le stock prévu à l'heure
  *   de la mise à l'abri (M + C + D), `reserve` la réserve de grands transporteurs.
+ *   `sol` (facultatif) la part au sol de `ships` : seul le surplus posé se partage.
  * @param {number} empire.nKits emplacements d'expédition
  * @param {string} [empire.cls] la classe du joueur
- * @returns {{par:Object<string, object>, manqueGT:number, gros:string|null, nKits:number}}
+ * @param {{nExpos:number, margeEclaireurs:number}} [empire.mineur] le mode
+ *   mineur : expéditions attendues sur l'horizon réglé, éclaireurs gardés en
+ *   plus des kits par planète de départ. Absent, rien ne change.
+ * @returns {{par:Object<string, object>, manqueGT:number, gros:string|null, nKits:number, surplus:object|null}}
  */
 function fleetTarget(empire){
-  const P = empire.planets || [], nKits = Math.max(0, Math.floor(empire.nKits || 0));
+  const P = empire.planets || [], nKits = Math.max(0, Math.floor(empire.nKits || 0)), M = empire.mineur || null;
   const par = {};
   /* Le rang de production : il départage tous les manques. */
   const rangs = P.map((p, i) => i).sort((a, b) => (P[b].prod || 0) - (P[a].prod || 0) || a - b);
@@ -91,7 +98,7 @@ function fleetTarget(empire){
   let pool = {};
   for(const p of P) pool = fcPlus(pool, p.ships);
   const total = Object.assign({}, pool);
-  for(const p of P) par[p.id] = {noyau:{ships:{}, manque:[]}, kits:[], kitComplet:false, soute:{}, combat:{}, cible:{}, autres:{}};
+  for(const p of P) par[p.id] = {noyau:{ships:{}, manque:[]}, kits:[], kitComplet:false, soute:{}, combat:{}, cible:{}, autres:{}, surplus:{}};
 
   /* 1. Kit noyau. Le gros vaisseau est le plus avancé que l'empire possède,
      dans l'ordre de expoFleet : un seul type pour toutes les planètes. */
@@ -112,7 +119,7 @@ function fleetTarget(empire){
      type sert au classement ; chaque kit est ensuite recomposé par expoFleet
      sur ce qui reste vraiment, plus le noyau de sa planète. La réserve n'est
      pas déduite ici (expoRes 0) : elle est comptée dans la soute, en plus. */
-  const sansRes = {expoRes: 0};
+  const sansRes = M ? {expoRes: 0, sansRemplissage: true} : {expoRes: 0};
   const unNoyau = fcNet({pr: total.pr ? 1 : 0, pf: total.pf ? 1 : 0, [gros || 'x']: gros ? 1 : 0});
   const type = expoFleet(fcPlus(pool, unNoyau), sansRes);
   const manqueKit = p => type ? Object.entries(type.ships).reduce((a, [k, n]) => a + Math.max(0, n - ((p.ships || {})[k] || 0)), 0) : 0;
@@ -128,7 +135,8 @@ function fleetTarget(empire){
   }
   for(const p of P){
     const t = par[p.id];
-    t.kitComplet = t.kits.length > 0 && t.kits.every(k => k && k.plein && k.cargo >= k.fret);
+    /* En mode mineur, un kit part sans remplissage : il n'est pas « plein ». */
+    t.kitComplet = t.kits.length > 0 && t.kits.every(k => k && (k.plein || M) && k.cargo >= k.fret);
     t.kitShips = t.kits.reduce((a, k) => k ? fcPlus(a, k.ships) : a, {});
     t.noyauHorsKit = t.kits.length ? {} : t.noyau.ships;
   }
@@ -155,6 +163,9 @@ function fleetTarget(empire){
   });
   pool = fcMoins(pool, {lc: pool.lc || 0, sc: pool.sc || 0});
 
+  let surplus = null;
+  if(M){ surplus = fcMineur(P, par, pool, rang, M); pool = {}; }
+
   /* 4. Le reste, type par type, à parts égales ; le reste de la division aux
      plus productives. Recycleurs et vaisseaux de colonisation ne bougent pas. */
   for(const [k, n] of Object.entries(pool)){
@@ -167,11 +178,78 @@ function fleetTarget(empire){
   }
   for(const p of P){
     const t = par[p.id];
-    t.cible = [t.noyauHorsKit, t.kitShips, t.soute.ships, t.combat, t.autres].reduce(fcPlus, {});
+    /* Le surplus reste dans la cible : il ne doit pas partir d'une planète
+       vers une autre, et il se met à l'abri le soir comme le reste. */
+    t.cible = [t.noyauHorsKit, t.kitShips, t.soute.ships, t.combat, t.autres, t.surplus].reduce(fcPlus, {});
     /* Ce qui part le soir : tout sauf le kit d'expédition, qui est en l'air. */
-    t.soir = [t.noyauHorsKit, t.soute.ships, t.combat, t.autres].reduce(fcPlus, {});
+    t.soir = [t.noyauHorsKit, t.soute.ships, t.combat, t.autres, t.surplus].reduce(fcPlus, {});
   }
-  return {par, manqueGT, gros, nKits};
+  return {par, manqueGT, gros, nKits, surplus};
+}
+
+/** Ce qu'une planète vise déjà, étapes 1 à 3 et ce qui lui est laissé depuis. */
+function fcDeja(t){ return [t.noyauHorsKit, t.kitShips, t.soute.ships || {}, t.combat, t.autres, t.surplus].reduce(fcPlus, {}); }
+
+/**
+ * Laisse `n` vaisseaux de type `k` aux planètes qui en ont plus que ce
+ * qu'elles visent déjà, la plus chargée d'abord : ils ne bougent pas. Ce qui
+ * reste (vaisseaux en vol vers ailleurs) va aux plus productives.
+ * @returns {number[]} la part de chaque planète, dans l'ordre de P
+ */
+function fcLaisse(P, par, k, n, rang){
+  const exces = P.map(p => Math.max(0, ((p.ships || {})[k] || 0) - (fcDeja(par[p.id])[k] || 0)));
+  const out = P.map(() => 0);
+  const ordre = P.map((p, i) => i).sort((a, b) => exces[b] - exces[a] || rang[a] - rang[b]);
+  for(const i of ordre){ const g = Math.min(n, exces[i]); out[i] += g; n -= g; }
+  if(n > 0) fcRepartit(n, P.map(() => 1), rang).forEach((x, i) => out[i] += x);
+  return out;
+}
+
+/**
+ * Étape 4 du mode mineur (ENH-239). Sondes, recycleurs et vaisseaux de
+ * colonisation restent où ils sont ; chaque planète de départ garde la marge
+ * d'éclaireurs du réglage ; tout le reste est du surplus, laissé où il est.
+ * Le surplus se partage ensuite entre le remplissage des expéditions
+ * attendues et le ferrailleur, les planètes de départ remplissant d'abord.
+ */
+function fcMineur(P, par, pool, rang, M){
+  pool = Object.assign({}, pool);
+  for(const k of ['pr', ...FC_GARDE]){
+    if(!pool[k]) continue;
+    fcLaisse(P, par, k, pool[k], rang).forEach((x, i) => { if(x) par[P[i].id].autres[k] = (par[P[i].id].autres[k] || 0) + x; });
+    delete pool[k];
+  }
+  const depart = P.map((p, i) => i).filter(i => par[P[i].id].kits.some(Boolean));
+  for(const i of depart){
+    const g = Math.min(Math.max(0, M.margeEclaireurs || 0), pool.pf || 0);
+    if(g){ par[P[i].id].autres.pf = (par[P[i].id].autres.pf || 0) + g; pool.pf -= g; }
+  }
+  pool = fcNet(pool);
+  for(const [k, n] of Object.entries(pool))
+    fcLaisse(P, par, k, n, rang).forEach((x, i) => { if(x) par[P[i].id].surplus[k] = x; });
+  /* Un vaisseau en vol n'est pas encore du surplus : il le devient posé. Seul
+     ce qui est au sol se partage ; le reste attend dans la cible. */
+  let compte = {};
+  for(const p of P){
+    const t = par[p.id], sol = p.sol || p.ships || {}, vise = fcMoins(fcDeja(t), t.surplus), c = {};
+    for(const [k, n] of Object.entries(t.surplus)) c[k] = Math.min(n, Math.max(0, (sol[k] || 0) - (vise[k] || 0)));
+    t.surplusSol = fcNet(c);
+    compte = fcPlus(compte, t.surplusSol);
+  }
+
+  /* La place d'une expédition sous le plafond, une fois le kit composé. */
+  const kit = P.map(p => par[p.id].kits.find(Boolean)).find(Boolean);
+  const places = kit ? Math.max(0, kit.ptsCap - kit.pts) : 0;
+  const nExpos = Math.max(0, Math.floor(M.nExpos || 0));
+  const r = partageSurplus(compte, places, nExpos);
+  const ordre = P.map((p, i) => i).sort((a, b) => (depart.includes(b) - depart.includes(a)) || rang[a] - rang[b]);
+  for(const p of P) Object.assign(par[p.id], {remplissage: {}, ferrailleur: {}});
+  for(const [k, n0] of Object.entries(r.remplissage)){
+    let n = n0;
+    for(const i of ordre){ const t = par[P[i].id], g = Math.min(n, t.surplusSol[k] || 0); if(g){ t.remplissage[k] = g; n -= g; } }
+  }
+  for(const p of P){ const t = par[p.id]; t.ferrailleur = fcMoins(t.surplusSol, t.remplissage); }
+  return Object.assign({ships: compte, enVol: fcMoins(pool, compte), places, nExpos}, r);
 }
 
 /**
@@ -252,10 +330,12 @@ export function flotteCible(now){
   const actuels = fcActuels(now), fen = fcFenetre(now);
   const planets = S.planets.map(p => {
     const pr = production(p), st = projectResources(p, fen.heure);
-    return {id: p.id, ships: actuels.get(p.id) || {}, prod: mse(Math.max(0, pr.m), Math.max(0, pr.c), Math.max(0, pr.d)),
+    return {id: p.id, ships: actuels.get(p.id) || {}, sol: aQuai(p, now), prod: mse(Math.max(0, pr.m), Math.max(0, pr.c), Math.max(0, pr.d)),
       besoin: st[0] + st[1] + st[2], reserve: expoRes(p)};
   });
-  const r = fleetTarget({planets, nKits: S.tech.astro ? expoCap() : 0, cls: S.settings.cls});
+  const nKits = S.tech.astro ? expoCap() : 0;
+  const mineur = modeMineur() ? {nExpos: exposPrevues(nKits, now), margeEclaireurs: mineurReglages().margeEclaireurs} : null;
+  const r = fleetTarget({planets, nKits, cls: S.settings.cls, mineur});
   /* Carburant : la flotte du soir de chaque planète vers son coffre-fort, au
      cran que le plan de la nuit choisirait. Un coffre-fort ne part pas. */
   const coffres = new Set(secu().vaults);

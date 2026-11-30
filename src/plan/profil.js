@@ -33,6 +33,8 @@ export function profilSain(){
   S.profil.activite = profilConnu(PROFILS.activites, S.profil.activite) || def.activite;
   S.profil.focus = (Array.isArray(S.profil.focus) ? S.profil.focus : [])
     .map(k => profilConnu(PROFILS.focus, k)).filter(Boolean);
+  // ENH-239 : le mode mineur ne s'allume que sur un oui franc.
+  S.profil.flotteExpo = S.profil.flotteExpo === true;
   // Répondu sans style : le questionnaire n'a pas abouti, il se repose.
   S.profil.set = !!S.profil.set && !!S.profil.style;
 }
