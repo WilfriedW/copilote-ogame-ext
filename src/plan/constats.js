@@ -20,7 +20,8 @@ import {
 } from '../economie/chantiers.js';
 import { production, stockNow, upLabel, bridage } from '../economie/production.js';
 import { planeteRecherche, labPlanet, reqOk } from '../economie/centre.js';
-import { rechercheEnCours, nextResearch, casesBasses, casesLibres } from './journee.js';
+import { rechercheEnCours, nextResearch, casesBasses, casesLibres, derniereCase } from './journee.js';
+import { fmt } from '../core/format.js';
 import { energyOptions, energyLine } from './missions.js';
 import { prios } from './priorites.js';
 import { rankUpgrades } from './vocations.js';
@@ -113,8 +114,11 @@ EVAL.fieldsFull = p => {
   const libres = casesLibres(p);
   if(libres === 0) return [{valeur:0, vars:{sev:'bad', titre:'Plus un emplacement libre',
     detail:`${p.cases.max} emplacements, tous pris. Le jeu refuse toute construction ici, Terraformeur compris. Démolis un bâtiment que tu ne sers pas — un hangar surdimensionné, le Dépôt de ravitaillement — pour en rendre un.`}}];
+  /* ISS-226 : ce qui manque au Terraformeur se chiffre, en satellites. */
+  const dc = libres === 1 ? derniereCase(p) : null;
+  const manque = dc && dc.manque > 0 ? ` Terraformeur ${dc.lvl} : il manque ${fmt(dc.manque)} d'énergie, soit ${dc.n} satellites.` : '';
   if(libres === 1) return [{valeur:1, vars:{sev:'warn', titre:'Un seul emplacement libre',
-    detail:`${p.cases.pris} sur ${p.cases.max}. La prochaine construction prend le dernier, et plus rien ne se posera ensuite. Le Terraformeur en agrandit la planète, mais il lui faut cet emplacement-là pour être construit : garde-le-lui si tu le vises.`}}];
+    detail:`${p.cases.pris} sur ${p.cases.max}. La prochaine construction prend le dernier, et plus rien ne se posera ensuite. Le Terraformeur en agrandit la planète, mais il lui faut cet emplacement-là pour être construit : garde-le-lui si tu le vises.${manque}`}}];
   return [];
 };
 /* ENH-184 : une lune connue par la liste du jeu, jamais ouverte. Sans ses
