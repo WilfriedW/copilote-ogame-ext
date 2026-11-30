@@ -18,7 +18,7 @@ import { DEF, defMixList } from '../defense/defense.js';
 import { debordeTexte } from '../economie/debordements.js';
 import { production, mse, stockNow } from '../economie/production.js';
 import { labPlanet, reqOk } from '../economie/centre.js';
-import { flotteCible, reequilibreCartes, flotteAjout } from '../flotte/cible.js';
+import { flotteCible, reequilibreCartes, flotteAjout, retourTrouvesCartes } from '../flotte/cible.js';
 import { expoFleet, expoCap, astroForExpo, expoWanted } from '../flotte/expeditions.js';
 import {
   SHIPS, parseC, shipStats, flight, shipList, planeteEn, fleetSlots,
@@ -333,6 +333,8 @@ export function dailyMissions(){
      la carte « Ramène » disait pour la même planète : on n'en garde qu'une. */
   const fcR = flotteCible(now), reeq = reequilibreCartes(now, fcR);
   out.push(...reeq);
+  // ENH-239 : en mode mineur, une expédition qui ramène des vaisseaux dit où ils vont.
+  out.push(...retourTrouvesCartes(now, fcR));
   const reeqVers = new Set(reeq.map(m => m.dstId));
   /* « Ramène… » était critique dès midi pour un vol de 25 minutes : la carte
      passait devant les constructions avec dix heures d'avance. Elle ne
