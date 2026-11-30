@@ -221,6 +221,17 @@ module.exports = ({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeW
     assert.ok(!blocs[r.findIndex(x => x.p.name === 'Poutinia')].includes('Mettre à l\'abri'), 'un coffre-fort ne se met pas à l\'abri');
   });
 
+  t('plan de la nuit : rappel et réveil dans le fuseau affiché, comme le reste de la carte', () => {
+    /* Un serveur à trois heures du navigateur : en mode heure serveur, la
+       ligne des réglages recopiait l'heure locale pendant que le titre et les
+       transports parlaient en heure serveur. */
+    const g = appSecu(s => { s.srvTz = { off: -new Date(SOIR).getTimezoneOffset() * 60 + 3 * 3600, ok: true }; });
+    const x = g.planSecurite('routine', SOIR, [])[0];
+    const h = lu(g.securiteHtml([]).bloc);
+    assert.ok(h.includes(`Rappel ${g.formatTime(x.rappel)} · réveil ${g.formatTime(x.wake)}`), 'les deux heures en heure affichée');
+    assert.ok(h.includes(`réveil ${g.formatTime(x.wake)}</span>`), 'le titre dit la même heure');
+  });
+
   t('les transports suggérés partent en Transport, même avec un ancien « Préférer Stationner » en sauvegarde', () => {
     const g = appSecu(s => { s.settings.secu.stationner = true; });
     const x = g.planSecurite('routine', SOIR, []).find(e => e.p.name === 'Tourtierion');
