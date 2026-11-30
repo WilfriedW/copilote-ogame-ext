@@ -8068,6 +8068,24 @@ t('ENH-228 : un nombre déjà tapé, un lien tordu ou sans cpnombre laissent le 
   }
 });
 
+/* ---------- ENH-236 : un bâtiment ouvert par Ressources en trop ---------- */
+
+t('ENH-236 : arrivé par le lien, la tuile du bâtiment est entourée avec son niveau visé', () => {
+  const base = { search: '?page=ingame&component=supplies&cp=33701&openTech=2&cpvise=10', planetId: '33701', tiles: [1, 2],
+    niveaux: { 1: 14, 2: 9 }, noms: { 1: 'Mine de métal', 2: 'Mine de cristal' } };
+  const p = runPage({ ...base, skin: {} });
+  assert.ok(p.tuile(2).marquee, 'la tuile du lien est entourée');
+  assert.match(p.tuile(2).pastille, /10/);
+  assert.ok(!p.tuile(1).marquee);
+  const ailleurs = runPage({ ...base, planetId: '33702', skin: {} });
+  assert.ok(!ailleurs.tuile(2).marquee, 'le lien vise une autre planète');
+  const prio = runPage({ ...base, skin: { prio: { 33701: { 2: 12 } } } });
+  assert.match(prio.tuile(2).pastille, /12/, 'ta priorité passe devant');
+  assert.match(prio.tuile(2).infobulle, /ta priorité/i);
+  const tordu = runPage({ ...base, search: base.search.replace('cpvise=10', 'cpvise=x'), skin: {} });
+  assert.ok(!tordu.tuile(2).marquee, 'un niveau illisible : rien');
+});
+
 /* ---------- les deux marquages sur la tuile ---------- */
 
 /* Deux tuiles de ressources : la 1 à 14, la 2 à 9. */
@@ -12410,6 +12428,27 @@ t('ENH-228 : sans quantité lisible, ou avec deux sortes, le lien reste la page 
   assert.ok(deux && !/openTech|cpnombre/.test(deux), deux);
   assert.match(g.commandeUrl({ kind: 'shipbuild', ships: { lc: 3 }, p: 0 }), /component=shipyard&cp=\d+&openTech=203&cpnombre=3$/);
   assert.ok(!/cpnombre/.test(g.commandeUrl({ kind: 'b', k: 'metal', p: 0 }) || ''), 'un bâtiment n\'a pas de nombre');
+});
+
+/* ENH-236 : une dépense en bâtiment mène à sa case, et dit au jeu le niveau
+   visé (`cpvise`) : la page l'entoure comme une cible du plan. */
+t('ENH-236 : le bouton Ouvrir d\'une dépense en bâtiment ouvre la case et porte le niveau visé', () => {
+  const g = appSurplus(s => { RELEVE(s); s.planets[0].stock.m = 3e5; s.planets[0].stock.c = 1e9; });
+  const plan = planDe([], [{ kind: 'b', k: 'sdeut', lvl: 7, p: 0, what: 'Réservoir de deutérium 7', cost: [1e5, 1e5, 0] }]);
+  plan.constats = g.constats();
+  const d = g.depenseSurPlace(g.S.planets[0], 1, plan);
+  assert.equal(d && d.lvl, 7, JSON.stringify(d));
+  const h = lu(g.surplusHtml(plan).html), i = h.indexOf('<b>Dépenser sur place</b>');
+  assert.ok(i >= 0, h.slice(0, 600));
+  const li = h.slice(h.lastIndexOf('<li', i), h.indexOf('</li>', i));
+  assert.match(li, /data-prep="https:\/\/s1-fr\.ogame\.gameforge\.com\/game\/index\.php\?page=ingame&component=supplies&cp=101&openTech=24&cpvise=7"/, li);
+});
+t('ENH-236 : un bâtiment sans niveau garde la page nue ; une forme de vie mène à sa case', () => {
+  const g = app(relie);
+  const nu = g.commandeUrl({ kind: 'b', k: 'robot', p: 0 });
+  assert.ok(nu && !/openTech|cpvise/.test(nu), nu);
+  assert.match(g.commandeUrl({ kind: 'b', k: 'robot', lvl: 5, p: 0 }), /component=facilities&cp=\d+&openTech=14&cpvise=5$/);
+  assert.match(g.commandeUrl({ kind: 'lf', id: 11101, lvl: 3, p: 0 }) || '', /&openTech=11101&cpvise=3$/);
 });
 
 /* ISS-192 : les entrées de Ressources en trop se lisaient en grille pastille |

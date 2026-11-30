@@ -138,7 +138,7 @@ function utilesSurPlace(p, plan, dispo, k){
     for(const x of plan.sessions || []) for(const a of (x.acts || []).concat(x.waits || [])){
       if(!a || !Array.isArray(a.cost)) continue;
       if(a.kind === 't'){ if(rechOk(a.k)) out.push({kind:'t', k:a.k, what:a.what, cost:a.cost, depuis:!ici}); }
-      else if(a.p === pi && ['b', 'lf', 'def', 'shipbuild'].includes(a.kind) && libre(a.kind)) out.push({kind:a.kind, k:a.k, id:a.id, ships:a.ships, what:a.what, cost:a.cost});
+      else if(a.p === pi && ['b', 'lf', 'def', 'shipbuild'].includes(a.kind) && libre(a.kind)) out.push({kind:a.kind, k:a.k, id:a.id, lvl:a.lvl, ships:a.ships, what:a.what, cost:a.cost});
     }
   } else {
     for(const d of depensesPayables(p, k, dispo)) if(!d.puits && d.kind !== 't' && libre(d.kind)) out.push(d);
@@ -191,8 +191,9 @@ function depenseSurPlace(p, k, plan){
   /* `k`, `id` et `p` mènent le bouton Ouvrir à la page du jeu (actGo) : une
      recherche se lance depuis la planète qui a le stock, pas depuis le labo.
      `ships` dit combien en construire : la page ouvre la case et pose ce
-     nombre dans le champ du jeu (ENH-228). */
-  return {type:'depense', kind:c.kind, k:c.k, id:c.id, ships:c.ships, p:S.planets.indexOf(p), what:quoi, cost:c.cost};
+     nombre dans le champ du jeu (ENH-228) ; `lvl`, le niveau visé d'un
+     bâtiment, que la page entoure (ENH-236). */
+  return {type:'depense', kind:c.kind, k:c.k, id:c.id, lvl:c.lvl, ships:c.ships, p:S.planets.indexOf(p), what:quoi, cost:c.cost};
 }
 
 /**
