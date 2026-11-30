@@ -1149,6 +1149,21 @@ t('ni une case qui se compte, ni un aller à vide, ni une priorité plus haute n
   assert.ok(haute.etaLink && !/cpprio=/.test(haute.etaLink), 'viser 11 baisserait la cible 15 : ' + haute.etaLink);
 });
 
+/* ENH-238 : une installation de lune se fait livrer comme un bâtiment de planète. */
+t('ENH-238 : le bouton Livrer d\'une lune vise la lune et porte son chantier', () => {
+  const LUNE = '33700001';
+  const vers = { ...PRET.donors['33657643'][0], t: 3 };
+  const r = runPage({ ...ASTRO, planetId: LUNE, skin: { ...PRET, rates: {}, donors: { [LUNE]: [vers] } },
+    search: '?page=ingame&component=facilities', tiles: [41], niveaux: { 41: 2 } });
+  r.detailArrive(41, MONTANTS);
+  const l = r.read();
+  assert.ok(/[?&]type=3(&|$)/.test(l.etaLink || ''), 'cible lune : ' + l.etaLink);
+  assert.ok(/[?&]cpprio=33700001-41-3(&|$)/.test(l.etaLink), l.etaLink);
+  assert.ok(/^Livré en 10m depuis Caribou$/m.test(l.eta), 'la lune ne produit rien, la livraison se dit seule : ' + l.eta);
+  // sans `t`, une planète reste une planète
+  assert.ok(/[?&]type=1(&|$)/.test(livrePage().etaLink));
+});
+
 const FLOTTE_PRIO = FLOTTE_CHARGEE + '&cpprio=33657643-14-11';
 
 t('la page Flotte ouverte par Livrer demande la priorité, une fois', () => {

@@ -1979,7 +1979,8 @@ width:auto !important;max-width:none !important;background-image:none !important
     const c = String(b.vers || '').match(/^(\d+):(\d+):(\d+)$/);
     if (!b.cp || !c || !b.mission) return '';
     const q = ['page=ingame', 'component=fleetdispatch', 'cp=' + b.cp,
-      'galaxy=' + c[1], 'system=' + c[2], 'position=' + c[3], 'type=1', 'mission=' + b.mission];
+      // ENH-238 : `t` vaut 3 quand la livraison vise une lune
+      'galaxy=' + c[1], 'system=' + c[2], 'position=' + c[3], 'type=' + (b.t === 3 ? 3 : 1), 'mission=' + b.mission];
     if (b.lc) q.push('am' + shipId('lc') + '=' + b.lc);
     if (b.sc) q.push('am' + shipId('sc') + '=' + b.sc);
     // l'aller à vide ne porte rien : la charge part au voyage suivant
@@ -2179,7 +2180,7 @@ width:auto !important;max-width:none !important;background-image:none !important
       const leg = t => Math.max(lc ? t[0] : 0, sc ? t[1] : 0);
       const sec = leg(s.sec) + leg(s.out || [0, 0]);
       if (!sec || (best && sec >= best.sec)) continue;
-      best = { sec, lc, sc, n: s.n, base: s.base, cp: s.cp, vers: s.vers, mission: s.mission };
+      best = { sec, lc, sc, n: s.n, base: s.base, cp: s.cp, vers: s.vers, mission: s.mission, t: s.t };
     }
     if (!best) return MUET;
     livNote = hms(best.sec);
