@@ -11094,6 +11094,12 @@ const CALME = s => {
   // deux planètes pour deux places : aucune colonie à proposer (RECH_ASTRO_COLONY)
   s.tech.astro = 1;
 };
+/* ISS-219 : une file vide que rien de payable ne remplit est baissée à
+   l'orange (ISS-166), et la météo le suit désormais. Les vérifications du
+   rouge se font donc sur une colonie qui peut payer son chantier ; une
+   recherche, elle, se paie avec le reste de l'empire. */
+const PAYABLE = (s, ps = [s.planets[1]]) => ps.forEach(p => { p.stock = { m: STOCK_PAYABLE, c: STOCK_PAYABLE, d: STOCK_PAYABLE, at: SOIR }; });
+const STOCK_PAYABLE = 5000;
 function meteo(modifier, ext) {
   const s = fixtureState();
   s.planets.forEach(p => { p.stock.at = SOIR; });
@@ -11133,7 +11139,7 @@ t('météo : un empire sans alerte est au soleil, quatre pastilles vertes', () =
 });
 
 t('météo : une file vide met Activité au rouge, la planète et l\'empire en Orage', () => {
-  const g = meteo(s => { s.timers = s.timers.filter(t => t.id !== 'b2'); });
+  const g = meteo(s => { s.timers = s.timers.filter(t => t.id !== 'b2'); PAYABLE(s); });
   const el = g.meteoElements();
   assert.equal(g.domainColor(el, 'colo', 'act'), 'bad');
   assert.equal(g.planetWeather(el, 'colo'), 2);
@@ -11151,7 +11157,7 @@ t('météo : un hangar bientôt plein met Économie à l\'orange, planète Nuage
 });
 
 t('météo : une alerte ignorée ne dégrade plus la météo', () => {
-  const g = meteo(s => { s.timers = s.timers.filter(t => t.id !== 'b2'); });
+  const g = meteo(s => { s.timers = s.timers.filter(t => t.id !== 'b2'); PAYABLE(s); });
   assert.equal(rangDe(g, 'colo'), 2);
   const c = g.constats().find(x => x.regle === 'INST_QUEUE_EMPTY' && x.pid === 'colo');
   g.ignore(c);
@@ -11284,7 +11290,7 @@ t('météo : un style qui met la défense à 0 ne la compte pas', () => {
 });
 
 t('météo : la recherche à l\'arrêt va sur la planète d\'où la dernière est partie', () => {
-  const g = meteo(s => { s.timers = s.timers.filter(t => t.kind !== 't'); s.rechPid = 'colo'; s.planets[1].b.lab = 1; });
+  const g = meteo(s => { s.timers = s.timers.filter(t => t.kind !== 't'); s.rechPid = 'colo'; s.planets[1].b.lab = 1; PAYABLE(s, s.planets); });
   const el = g.meteoElements();
   // RECH_LAB_IDLE est critique depuis les règles du moteur (vague 1)
   assert.equal(g.domainColor(el, 'colo', 'act'), 'bad', JSON.stringify(el));
