@@ -424,7 +424,7 @@ today(){
       const dst = S.planets.find(p => p.coords === a.dest), aj = flotteAjout(fcR, S.planets[a.p], dst);
       if(aj) a0[i] = Object.assign({}, a, {why: [a.why, aj].filter(Boolean).join(' ')}); });
   }
-  const missions = dailyMissions().filter(m=>!missionDone(m) && !refused('m:'+m.id));
+  const missions = dailyMissions(night ? undefined : plan).filter(m=>!missionDone(m) && !refused('m:'+m.id));
   /* La page du jeu surligne ce que le plan recommande et pose la bande du bas.
      Elle n'en fait rien d'autre : aucun clic, aucun envoi, ce sont des repères.
      Publié ici, après les missions, parce que la bande les porte. */
