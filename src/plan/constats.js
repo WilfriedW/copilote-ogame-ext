@@ -15,12 +15,12 @@ import { S } from '../core/etat.js';
 import { B, B_SHORT, T, levelCost } from '../core/formules.js';
 import { hyperCargoPct } from '../core/serveur.js';
 import {
-  fileDe, enCours, fileBat, mineEnRetard, signe, naniteRetard,
+  fileDe, enCours, fileBat, mineEnRetard, signe, naniteRetard, naniteRentable,
   robotsOuNanites, laboEnRetard, labOkPour, profilVise, robotsEnRetard
 } from '../economie/chantiers.js';
 import { production, stockNow, upLabel, bridage } from '../economie/production.js';
 import { planeteRecherche, labPlanet, reqOk } from '../economie/centre.js';
-import { rechercheEnCours, nextResearch, casesBasses, casesLibres, derniereCase } from './journee.js';
+import { rechercheEnCours, nextResearch, casesBasses, casesLibres, derniereCase, nanitesVars } from './journee.js';
 import { fmt } from '../core/format.js';
 import { energyOptions, energyLine } from './missions.js';
 import { prios } from './priorites.js';
@@ -84,6 +84,12 @@ EVAL.mineBalanceTarget = p => {
 EVAL.nanitesLagging = p => {
   const r = naniteRetard(p); if(!r) return [];
   return [{valeur:`${r.n}:${r.max}`, cost:levelCost(B.nanite, r.n + 1), repond:{kinds:['b'], ks:['nanite']}, vars:{niveau:r.n, max:r.max}}];
+};
+// Le retard sur les autres planètes dit déjà de monter les nanites : un second constat doublerait la carte.
+EVAL.nanitesPayback = p => {
+  if(naniteRetard(p)) return [];
+  const r = naniteRentable(p); if(!r) return [];
+  return [{valeur:`${r.vise}`, cost:levelCost(B.nanite, r.vise), repond:{kinds:['b'], ks:['nanite']}, vars:nanitesVars(r)}];
 };
 EVAL.nanitesOverRobots = p => {
   const pr = prios().find(x => x.kind === 'b' && x.pid === p.id && x.k === 'robot');
