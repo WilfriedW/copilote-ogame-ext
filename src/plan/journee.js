@@ -14,7 +14,7 @@
 import { planetIndexById } from '../core/planetes.js';
 import {
   DEF_ORDER, defRatio, computeDefenseGap, DEF, defPropositions, defPhrase,
-  defBloqueTexte
+  defBloqueTexte, defsAuSol
 } from '../defense/defense.js';
 import {
   tournee, hubIndex, centreIndex, POURQUOI_LABO, centreNote, labPlanet,
@@ -56,6 +56,7 @@ import { poseHeure, isNight } from './nuit.js';
 import { prios, prioOf, prioDevant, FOCUS, FOCUS_FLOTTE } from './priorites.js';
 import { poidsCat, catActe } from './profil.js';
 import { stationnersEnRoute } from '../flotte/stationner.js';
+import { sortisDepuisSol, calendrier, dansFileLue } from '../flotte/file-chantier.js';
 import { palierDe, besoinPalier, placePalier, choisirSources, livraisonMode, LIVRAISON, flotteLibre, soutePour, surplusMin } from './palier.js';
 import { planetAlerts } from '../../app.js';
 
@@ -509,7 +510,13 @@ function needsOwnCargo(p, hub){
  */
 export function chantierFlou(p){
   if(!p || (p.b||{}).shipyard < 1) return false;
-  return (p.flotteFloue||0) > (p.shipsAt||0) || (p.defFloue||0) > (p.defsAt||0);
+  return floueSans(p, 'ships') || floueSans(p, 'defs');
+}
+/* Un lot vu au minuteur après la dernière lecture du sol, que la file lue
+   dans l'encadré du chantier ne permet pas de compter (ISS-246). */
+function floueSans(p, cat){
+  const floue = cat === 'ships' ? (p.flotteFloue||0) > (p.shipsAt||0) : (p.defFloue||0) > (p.defsAt||0);
+  return floue && !sortisDepuisSol(p, cat);
 }
 /**
  * Ce chantier flou vaut-il qu'on aille relire sa page, maintenant ?
@@ -523,8 +530,8 @@ export function chantierFlou(p){
 export function chantierARelire(p){
   if(!chantierFlou(p)) return false;
   const now = Date.now();
-  return ((p.flotteFloue||0) > (p.shipsAt||0) && (p.flotteFloue||0) <= now)
-      || ((p.defFloue||0) > (p.defsAt||0) && (p.defFloue||0) <= now);
+  return (floueSans(p, 'ships') && (p.flotteFloue||0) <= now)
+      || (floueSans(p, 'defs') && (p.defFloue||0) <= now);
 }
 /* ---------- ce qu'une priorité demande à une planète ---------- */
 /* Le copilote obéit, et il chiffre. Une priorité que rien n'empêche devient un
@@ -911,10 +918,28 @@ export function simulateDay(){
      formes de vie entre autres) voyage avec la copie. Sans lui, la journée
      simulée recalculait un bilan positif sur une planète que le jeu montre en
      négatif, et proposait une mine au lieu de la centrale. */
-  const P = S.planets.map((p,i)=>({i, id:p.id, name:p.name, coords:p.coords, tmax:p.tmax, cases:p.cases, sats:p.sats, eAdj:p.eAdj, b:Object.assign({},p.b), ships:flotteAuSol(p, now), st:projectResources(p, now), liv:livraisons(p).filter(l=>l.at>now), bq:now, bqKey:null, sq:now, flou:chantierFlou(p), lf:Object.assign({},p.lf||{}), lfq:{lfbuilding:now, lfresearch:now}, gid:p.gid, crawlers:p.crawlers, overload:p.overload, satsOk:p.satsOk, def:p.def, defs:p.defs ? Object.assign({},p.defs) : p.defs, defModele:p.defModele, defPalier:p.defPalier, regOff:p.regOff, race:p.race}));
+  const P = S.planets.map((p,i)=>({i, id:p.id, name:p.name, coords:p.coords, tmax:p.tmax, cases:p.cases, sats:p.sats, eAdj:p.eAdj, b:Object.assign({},p.b), ships:flotteAuSol(p, now), st:projectResources(p, now), liv:livraisons(p).filter(l=>l.at>now), bq:now, bqKey:null, sq:now, flou:chantierFlou(p), lf:Object.assign({},p.lf||{}), lfq:{lfbuilding:now, lfresearch:now}, gid:p.gid, crawlers:p.crawlers, overload:p.overload, satsOk:p.satsOk, def:p.def, defs:p.defs ? Object.assign({},defsAuSol(p, now)) : p.defs, defModele:p.defModele, defPalier:p.defPalier, regOff:p.regOff, race:p.race}));
   const expoBusy = [], expoDeja = {};
   const fleetReturns = (S.timers||[]).filter(t=>t.kind==='x' && (t.k==='fleet'||t.k==='expo') && !t.done && t.end>now).map(t=>t.end).sort((a,b)=>a-b);
   const sim = {tech:Object.assign({},S.tech), rq:now, ev:[], colShip:colBuilt(), colReady:colBuilt()?now:Infinity, colSent:colSentNow(), rSince:{}, away:{}, paliers:new Set()};
+  /* La file lue dans l'encadré du chantier (ISS-246) : le minuteur du jeu ne
+     dit que la fin du lot en cours, la file va jusqu'au dernier. Chaque lot
+     arrive au sol à sa fin ; le chantier reste occupé jusque-là. */
+  S.planets.forEach((rp, i)=>{
+    const p = P[i];
+    if(!p || p.flou || !rp.fileChantier) return;
+    p.fileLots = [];
+    for(const lot of calendrier(rp, rp.fileChantier).lots){
+      if(lot.fin <= now) continue;
+      p.sq = Math.max(p.sq, lot.fin);
+      if(!lot.piece) continue;
+      const fait = now < lot.premiere ? 0 : Math.min(lot.n, 1 + Math.floor((now - lot.premiere) / Math.max(1, lot.u)));
+      const reste = lot.n - fait;
+      if(reste <= 0) continue;
+      p.fileLots.push({cat:lot.piece.cat, k:lot.piece.k, n:reste, fin:lot.fin});
+      sim.ev.push({at:lot.fin, fn:()=>addBuilt(p, {[lot.piece.k]:reste})});
+    }
+  });
   const busy = [];
   for(const t of S.timers||[]){
     if(t.done || t.end<=now) continue;
@@ -927,7 +952,7 @@ export function simulateDay(){
          au départ faisait reproposer l'envoi à vide sitôt lancé. Leur
          arrivée se crédite avec `stationnersEnRoute`, plus bas. */
       if(!(t.mission === 4 && t.dest)) sim.ev.push({at:t.end, fn:()=>{ for(const [k,n] of Object.entries(t.ships)) p.ships[k]=(p.ships[k]||0)+n; }}); } }
-    else if(t.kind==='x' && t.k!=='sats' && (t.k==='shipyard' || t.queue==='shipyard') && P[pi]){ const p=P[pi]; p.sq=Math.max(p.sq,t.end); busy.push({q:'Chantier spatial · '+planetRef(p), what:timerLabel(t), end:t.end, p:pi}); if(t.manual && t.ships) sim.ev.push({at:t.end, fn:()=>addBuilt(p, t.ships)}); }
+    else if(t.kind==='x' && t.k!=='sats' && (t.k==='shipyard' || t.queue==='shipyard') && P[pi]){ const p=P[pi]; p.sq=Math.max(p.sq,t.end); busy.push({q:'Chantier spatial · '+planetRef(p), what:timerLabel(t), end:t.end, p:pi}); if(t.manual && t.ships && !(p.fileLots && dansFileLue(S.planets[pi], t))) sim.ev.push({at:t.end, fn:()=>addBuilt(p, t.ships)}); }
     else if(t.kind==='x' && (t.queue==='lfbuilding' || t.queue==='lfresearch') && P[pi]){ const p=P[pi]; p.lfq[t.queue]=Math.max(p.lfq[t.queue],t.end); busy.push({q:'Forme de vie · '+planetRef(p), what:timerLabel(t), end:t.end, p:pi}); }
     else if(t.kind==='x' && t.k==='sats' && P[pi]){ const p=P[pi]; p.sq=Math.max(p.sq,t.end); p.satPending=t.end; busy.push({q:'Chantier spatial · '+planetRef(p), what:timerLabel(t), end:t.end, p:pi}); sim.ev.push({at:t.end, fn:()=>{ p.sats+=t.n||0; p.satPending=0; }}); }
     else if(t.kind==='x' && t.k==='colship'){ const p=P[planetIndexById(S.colo.fromId)]||P[0]; p.sq=t.end; sim.colShip=true; sim.colReady=t.end; busy.push({q:'Chantier spatial', what:'Vaisseau de colonisation', end:t.end, p:pi}); }
@@ -1829,6 +1854,15 @@ export function simulateDay(){
           const props = defPropositions(p);
           if(props && props.ordre.length)
             waits.push({q:'Défense · '+planetRef(p), what:'Défense', why:`Chantier bloqué par ${p.bqKey === 'nanite' ? "l'Usine de nanites" : 'le Chantier spatial'} jusqu'à ${formatTime(p.bq)}`, eta:p.bq, kind:'def', p:p.i});
+        }
+        else if(p.b.shipyard>=1 && p.sq>Tm && !p.flou && (p.fileLots||[]).length){
+          /* Chantier occupé par la file lue (ISS-246) : la défense qui manque
+             encore une fois la file sortie attend sa fin, et le dit. */
+          const enFile = {};
+          for(const l of p.fileLots) if(l.cat === 'defs' && l.fin > Tm) enFile[l.k] = (enFile[l.k]||0) + l.n;
+          const props = defPropositions(p, {enFile});
+          if(props && props.ordre.length && !waits.some(w=>w.kind==='def' && w.p===p.i))
+            waits.push({q:'Défense · '+planetRef(p), what:'Défense', why:`Chantier occupé jusqu'à ${formatTime(p.sq)}, puis ${props.ordre.map(l=>`${fmt(l.manque)} ${l.manque > 1 ? DEF[l.k].p : DEF[l.k].o}`).join(', ')}`, eta:p.sq, kind:'def', p:p.i});
         }
         else if(p.b.shipyard>=1 && p.sq<=Tm && !p.flou){
           const total = k=>P.reduce((a,q)=>a+(q.ships[k]||0),0) + (sim.away[k]||0);
