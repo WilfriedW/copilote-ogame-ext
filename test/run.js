@@ -1414,7 +1414,7 @@ t('un manque en millions se dit en millions', () => {
 /* ISS-209 : le Terraformeur demande aussi de l'énergie, un seuil que le bilan
    de la planète doit couvrir. Sans elle, le jeu refuse le bouton. */
 const sansEnergie = { ...TOUR, tour: { ...TOUR.tour,
-  '102': { ...TOUR.tour['102'], ce: { '21': 16000 }, eb: 812 } } };
+  '102': { ...TOUR.tour['102'], ce: { '21': 16000 }, ep: 812 } } };
 t('ISS-209 : une planète sans l\'énergie de la tuile est à payer', () => {
   const r = runPage({ ...ARRIVEE, skin: sansEnergie });
   const p = pins(r.tour)['Colonie'];
@@ -1424,7 +1424,7 @@ t('ISS-209 : une planète sans l\'énergie de la tuile est à payer', () => {
 });
 t('ISS-209 : assez d\'énergie, la planète reste prête', () => {
   const assez = { ...TOUR, tour: { ...TOUR.tour,
-    '102': { ...TOUR.tour['102'], ce: { '21': 16000 }, eb: 16000 } } };
+    '102': { ...TOUR.tour['102'], ce: { '21': 16000 }, ep: 16000 } } };
   const p = pins(runPage({ ...ARRIVEE, skin: assez }).tour)['Colonie'];
   assert.equal(p.grisee, false, p.titre);
 });
