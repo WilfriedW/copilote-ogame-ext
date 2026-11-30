@@ -50,6 +50,10 @@ export const T = {
   weapons:   {n:'Technologie Armes', c:[800,200,0], f:2, req:{lab:4}},
   shielding: {n:'Technologie Bouclier', c:[200,600,0], f:2, req:{lab:6,t:{energy:3}}},
   armour:    {n:'Protection des vaisseaux', c:[1000,0,0], f:2, req:{lab:2}},
+  /* ENH-245 : aucune ressource, seulement l'énergie de la planète qui la lance,
+     triplée à chaque niveau. Le plan ne la vise que posée en priorité : elle
+     n'est dans aucune feuille de route. */
+  graviton:  {n:'Technologie Graviton', c:[0,0,0], e:300000, f:3, req:{lab:12}},
 };
 
 /* ISS-209 : le Terraformeur demande aussi une énergie que le bilan de la

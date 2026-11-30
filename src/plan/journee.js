@@ -837,9 +837,51 @@ export function derniereCase(p){
   if(l == null || l < 1 || l > garde) return null;
   if(!regleActive('INST_FIELDS_FULL') || (p.regOff || {}).INST_FIELDS_FULL) return null;
   if(reqOk(B.terra.req, p).length) return null;
-  const lvl = (p.b.terra || 0) + 1, requis = energieRequise(B.terra, lvl);
+  return seuilEnergie(p, B.terra, (p.b.terra || 0) + 1);
+}
+/**
+ * ENH-245 : l'énergie qu'un niveau exige et ce qui manque à la production de la
+ * planète pour l'atteindre, en satellites. La production, pas le bilan : c'est
+ * elle que le jeu compare au lancement (ISS-226).
+ */
+export function seuilEnergie(p, def, lvl){
+  const requis = energieRequise(def, lvl);
   const manque = Math.max(0, Math.ceil(requis - production(p).eProd));
   return {lvl, requis, manque, n:satsPourEnergie(p, manque)};
+}
+/**
+ * ENH-245 : la planète d'où lancer une recherche qui exige de l'énergie (la
+ * Graviton). Le jeu vérifie l'énergie de la planète qui la lance, pas celle de
+ * l'empire : parmi celles dont le labo la permet, celle à qui il manque le
+ * moins de satellites, en général la plus chaude. Null si aucun labo ne suffit.
+ */
+export function planeteEnergie(k, lvl, planets){
+  let best = null;
+  for(const p of planets || S.planets){
+    if(!labOkPour(k, p)) continue;
+    const s = seuilEnergie(p, T[k], lvl);
+    if(!best || s.n < best.n || (s.n === best.n && s.manque < best.manque)) best = Object.assign({p}, s);
+  }
+  return best;
+}
+/**
+ * ENH-245 : le seuil d'énergie ponctuel que vise cette planète, s'il y en a un.
+ * La dernière case (ISS-226), un Terraformeur que le joueur a mis en priorité,
+ * ou la Graviton en priorité quand cette planète est la mieux placée pour la
+ * lancer. Le plan ne vise jamais de lui-même ni l'un ni l'autre.
+ * @returns {{k:string, nom:string, lvl:number, requis:number, manque:number, n:number}|null}
+ */
+export function seuilPonctuel(p, planets){
+  const dc = derniereCase(p);
+  if(dc) return Object.assign({k:'terra', nom:B.terra.n}, dc);
+  const pr = prios();
+  if(pr.some(x => x.kind === 'b' && x.k === 'terra' && x.pid === p.id) && !reqOk(B.terra.req, p).length)
+    return Object.assign({k:'terra', nom:B.terra.n}, seuilEnergie(p, B.terra, (p.b.terra || 0) + 1));
+  if(pr.some(x => x.kind === 't' && x.k === 'graviton')){
+    const g = planeteEnergie('graviton', (S.tech.graviton || 0) + 1, planets);
+    if(g && g.p.id === p.id) return {k:'graviton', nom:T.graviton.n, lvl:g.lvl, requis:g.requis, manque:g.manque, n:g.n};
+  }
+  return null;
 }
 /** Les chiffres d'une montée de nanites rentable, tels que la carte les dit. */
 export function nanitesVars(np){
@@ -1037,6 +1079,19 @@ export function simulateDay(){
         if(sim.rq>Tm || !nr.k || labBusy) return;
         const R = nr.list[0], key='t:'+R.k+R.lvl, c = levelCost(T[R.k],R.lvl), mine = goals.find(g=>g.key===key);
         if(phase==='pre' && !R.crit && !mine) return;
+        /* ENH-245 : une recherche qui exige de l'énergie (la Graviton) ne coûte
+           rien, elle part de la planète dont la production couvre le seuil.
+           Tant qu'aucune ne le couvre, les satellites passent d'abord
+           (`seuilPonctuel`) et le labo sert à une autre recherche. */
+        const eReq = energieRequise(T[R.k], R.lvl);
+        if(eReq){
+          if(phase==='pre') return;
+          const q = P.find(x => labOkPour(R.k, x) && !(x.bq>Tm && x.bqKey==='lab') && production(x).eProd >= eReq && can(x, c, reserveOf(x,Tm)));
+          if(q){ launchR(R, `Depuis ${q.name} : sa production d'énergie couvre les ${fmt(eReq)} exigés.`, q); dropGoal(key); delete sim.rSince[key]; return; }
+          for(const F of nr.list.slice(1))
+            if(!energieRequise(T[F.k], F.lvl) && can(labP, levelCost(T[F.k],F.lvl), reserveOf(labP,Tm))){ launchR(F, `En attendant l'énergie de ${T[R.k].n} ${R.lvl}`); break; }
+          return;
+        }
         const sr = phase==='post' ? softRes(labP) : [0,0,0], rr = reserveOf(labP,Tm,mine).map((x,j)=>x+sr[j]);
         if(can(labP,c,rr)){ launchR(R, mine ? `Économisée depuis ${formatTime(mine.since)}` : ''); dropGoal(key); delete sim.rSince[key]; return; }
         /* RECH_FUND_ELSEWHERE : le centre ne peut pas, une autre planète le
@@ -1625,16 +1680,20 @@ export function simulateDay(){
            part en débris au premier raid et l'énergie retombe le jour où on en a
            le plus besoin. Ce risque-là ne se calcule pas — il se choisit, dans
            les Réglages. planetAlerts dit pourquoi quand le choix est non. */
-        if(!satsOk(p)) continue;
         if(refused(cardKey('sats', p.id, ''))) continue;
         if(wantColony && p===dep && !sim.colShip && sim.tech.impulse>=3 && p.b.shipyard>=4) continue;
-        /* ISS-226 : la dernière case attend un Terraformeur que la production
-           d'énergie ne couvre pas. Des satellites le débloquent sans prendre de
-           case, et le jeu ne vérifie l'énergie qu'au lancement. */
-        const dc = derniereCase(p);
-        if(dc && dc.manque > 0 && dc.n > 0 && !refused(cardKey('b', p.id, 'terra'))){
-          const n = dc.n, c = SAT_COST.map(x=>x*n), what = `${n} Satellites solaires, puis Terraformeur ${dc.lvl}`;
-          const why = `Il manque ${fmt(dc.manque)} d'énergie au Terraformeur ${dc.lvl} (${fmt(dc.requis)} exigés) pour la dernière case libre. L'énergie n'est vérifiée qu'au lancement : des satellites détruits plus tard n'annulent rien.`;
+        /* ISS-226, ENH-245 : un seuil ponctuel (le Terraformeur à la dernière
+           case ou en priorité, la Graviton en priorité) que la production ne
+           couvre pas. Des satellites le débloquent sans prendre de case, et le
+           jeu ne vérifie l'énergie qu'au lancement : ce cas passe donc avant le
+           refus des satellites, qui vaut pour l'énergie de base. */
+        const dc = seuilPonctuel(p, P);
+        if(dc && dc.manque > 0 && dc.n > 0 && !refused(cardKey(dc.k === 'terra' ? 'b' : 't', dc.k === 'terra' ? p.id : '', dc.k))){
+          const n = dc.n, c = SAT_COST.map(x=>x*n), what = `${n} Satellites solaires, puis ${dc.k === 'terra' ? 'Terraformeur' : dc.nom} ${dc.lvl}`;
+          const pour = dc.k === 'graviton' ? `sur ${p.name}, la planète au labo suffisant à qui il en manque le moins : lance-la depuis là`
+            : casesLibres(p) === 1 ? 'pour la dernière case libre' : 'que tu as mis en priorité';
+          const exception = satsOk(p) ? '' : 'Exception : seuil ponctuel. Les satellites sont refusés comme énergie de base, mais utiles ici le temps du lancement. ';
+          const why = `${exception}Il manque ${fmt(dc.manque)} d'énergie ${dc.k === 'terra' ? 'au Terraformeur' : 'à la ' + dc.nom} ${dc.lvl} (${fmt(dc.requis)} exigés) ${pour}. L'énergie n'est vérifiée qu'au lancement : des satellites détruits plus tard n'annulent rien.`;
           if(can(p,c,reserveOf(p,Tm))){
             pay(p,c); const d = n*2000/(2500*(1+p.b.shipyard)*Math.pow(2,p.b.nanite)*ecoSpeed())*3600, pp=p, fin=Tm+d*1000;
             pp.sq=fin; pp.satPending=fin; sim.ev.push({at:fin, fn:()=>{ pp.sats+=n; pp.satPending=0; }});
@@ -1642,6 +1701,9 @@ export function simulateDay(){
           } else { const e=wait(p,c); soft.push({p, cost:c, eta:e}); waits.push({q:'Chantier spatial · '+planetRef(p), what, why, eta:e, cost:c, miss:missOf(p,c), kind:'sats', p:p.i}); }
           continue;
         }
+        /* Le prix n'est pas le seul critère (plus haut) : sans l'accord du
+           joueur, pas de satellites comme énergie de base. */
+        if(!satsOk(p)) continue;
         const pr = production(p), best = rankUpgrades(p).find(u=>u.payback<Infinity);
         const satE = satEnergy(p.tmax) * (1 + (S.settings.cls==='collector'?.1:0) + (S.settings.eng?.1:0));
         let need = pr.factor<1 ? pr.eCons-pr.eProd : 0;
