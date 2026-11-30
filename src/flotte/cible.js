@@ -437,6 +437,48 @@ function surplusFlotteHtml(r){
   </details>`;
 }
 
+/* ---------- mode mineur : ce que rapporte une expédition ---------- */
+
+/** Les retours d'expédition plus vieux ne font plus de carte : le surplus les a déjà comptés. */
+const RETOUR_CARTE_MS = 24 * 3600e3;
+
+/**
+ * ENH-239 : une carte par expédition rentrée depuis moins d'un jour avec des
+ * vaisseaux trouvés, en mode mineur seulement. Les vaisseaux trouvés sont les
+ * derniers arrivés : ils passent les premiers au ferrailleur, puis au
+ * remplissage ; ce qui reste sert la flotte utile (un éclaireur manquant…).
+ * @returns {Array<object>} des missions du jour, au format de dailyMissions
+ */
+export function retourTrouvesCartes(now, r){
+  now = now || Date.now();
+  if(!r || !r.surplus) return [];
+  const out = [];
+  for(const e of S.expoLog || []){
+    if(!e || e.evenement !== 'vaisseaux' || !e.trouves || !e.retour || !e.retour.at) continue;
+    if(e.retour.at > now || now - e.retour.at > RETOUR_CARTE_MS) continue;
+    const p = planeteEn(e.de), t = p && r.par[p.id]; if(!t) continue;
+    const ferr = {}, rempl = {}, garde = {};
+    for(const [k, n] of Object.entries(e.trouves)){
+      const f = Math.min(n, (t.ferrailleur || {})[k] || 0), rr = Math.min(n - f, (t.remplissage || {})[k] || 0);
+      if(f) ferr[k] = f; if(rr) rempl[k] = rr; if(n - f - rr) garde[k] = n - f - rr;
+    }
+    const nb = o => Object.values(o).reduce((a, n) => a + n, 0);
+    const N = nb(e.trouves), R = nb(rempl), F = nb(ferr), G = nb(garde);
+    if(!N) continue;
+    const parts = [];
+    if(R) parts.push(`${fmtLigne(R)} ${R > 1 ? 'serviront' : 'servira'} de remplissage aux prochaines expéditions`);
+    if(F) parts.push(`${fmtLigne(F)} ${F > 1 ? 'sont' : 'est'} à vendre au ferrailleur (environ ${fmtCourt(valeurFerrailleur(ferr).mse)} en équivalent métal)`);
+    if(G) parts.push(`${fmtLigne(G)} ${G > 1 ? 'rejoignent' : 'rejoint'} ta flotte utile`);
+    out.push({id: 'expo-trouves:' + e.cle, info: true, q: 'Exploration', every: 24 * 7, sev: 'info', tags: [planetRef(p)],
+      what: `Expédition depuis ${p.name} : ${fmtLigne(N)} vaisseau${N > 1 ? 'x' : ''} trouvé${N > 1 ? 's' : ''} (${shipCourt(e.trouves)})`,
+      why: `Mode mineur : dont ${parts.length > 1 ? parts.slice(0, -1).join(', ') + ' et ' + parts[parts.length - 1] : parts[0]}.`,
+      how: [R ? 'Le remplissage se fait seul : les prochaines expéditions préparées les emportent.' : null,
+        F ? 'La vente se fait dans le jeu, page Ferrailleur, et reste ton clic. Jamais d\'antimatière pour négocier.' : null,
+        'Le détail, planète par planète : Outils › Flotte › Surplus de flotte.'].filter(Boolean)});
+  }
+  return out;
+}
+
 /* ---------- faire tendre vers la cible ---------- */
 
 /**
