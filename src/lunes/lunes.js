@@ -115,7 +115,12 @@ export function luneCases(p, b){
   const enPlus = Math.max(0, (+niv.lunarBase || 0) - (+(L.b || {}).lunarBase || 0)) * CASES_PAR_BASE;
   const max = (lu ? lu.max : 1 + CASES_PAR_BASE * (+(L.b || {}).lunarBase || 0)) + enPlus;
   const pris = Math.max(lu ? lu.pris : 0, somme);
-  return {pris, max, libres:Math.max(0, max - pris)};
+  /* Le jeu ne compte pas un chantier en cours dans ses cases (vu en jeu : base
+     lunaire 1 en construction, « (0/1) »). Des cases du jeu au-dessus des
+     niveaux connus, chantier compris, disent donc que des niveaux ont été
+     montés depuis la dernière lecture de la lune (ISS-220). */
+  const perime = !!lu && lu.pris > somme;
+  return {pris, max, libres:Math.max(0, max - pris), perime, connus:somme};
 }
 
 /** Les priorités posées sur une lune, dans l'ordre de pose : {pid, k, lvl}. */
@@ -165,6 +170,8 @@ export function luneProchain(p, seuil, now = Date.now()){
   const ec = luneEnCours(p, now);
   if(ec) b[ec.k] = Math.max(b[ec.k] || 0, ec.lvl);
   const cases = luneCases(p, b);
+  // des niveaux en retard sur le jeu : conseiller serait deviner (ISS-220)
+  if(cases.perime) return null;
   const pas = (k, cible, source, pour) => ({k, lvl:(b[k] || 0) + 1, cible, source, pour:pour || null, cases, enCours:ec});
   if(cases.libres <= seuil) return pas('lunarBase', (b.lunarBase || 0) + 1, 'cases');
   /* Une installation qui attend un prérequis de la lune fait monter le
