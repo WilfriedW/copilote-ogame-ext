@@ -2320,8 +2320,9 @@ width:auto !important;max-width:none !important;background-image:none !important
         : 'ou livré en ' + hms(best.sec)) + ' depuis ' + best.n
         + (best.base ? ', flotte venue à vide de ' + best.base : ''),
       titre: `${charge} depuis ${best.n} : ${flotte}, ${hms(best.sec)} de vol${vide}`,
+      // pour un lot de défense, la charge est déjà dite au-dessus : le bouton reste court
       bouton: best.mission === 4 ? '→ Envoyer ' + flotte + ' à ' + best.n + ', à vide'
-        : '→ Livrer ' + chargeCourte + ' · ' + flotte,
+        : '→ Livrer ' + (partager ? '' : chargeCourte + ' ') + '· ' + flotte,
       href: fleetHref({ ...best, charge: miss, prio: chantier }),
       mission: best.mission
     };
@@ -2397,7 +2398,7 @@ width:auto !important;max-width:none !important;background-image:none !important
       titre: parts.map(p => `${chargeTxt(p.charge, qte)} depuis ${p.n} : ${flotteTxt(p)}, ${hms(p.sec)} de vol`).join('\n'),
       bouton: '', href: '', mission: 3,
       parts: parts.map(p => ({
-        bouton: '→ Livrer ' + chargeTxt(p.charge, court) + ' depuis ' + p.n + ' · ' + flotteTxt(p),
+        bouton: '→ Livrer depuis ' + p.n + ' · ' + flotteTxt(p),
         titre: `${chargeTxt(p.charge, qte)} depuis ${p.n} : ${flotteTxt(p)}, ${hms(p.sec)} de vol`,
         href: fleetHref({ ...p, base: null })
       }))
@@ -2444,7 +2445,9 @@ width:auto !important;max-width:none !important;background-image:none !important
     const eta = !r || worst <= 0 ? (lot && miss.every(x => x <= 0) ? 'Lot payable maintenant' : '')
       : isFinite(worst) ? 'Payable dans ' + hms(worst)
       : 'Hors de portée au rythme actuel de cette planète';
-    const modele = lot ? `Modèle ${lot.nom} : ${qte(lot.n)} à construire pour ${qte(lot.cible)} · ${chargeTxt(prix, court) || 'gratuit'}` : '';
+    /* Sur trois lignes, l'encart débordait sur le champ Nombre du jeu
+       (constaté par Wilfried le 2026-11-30) : le nom du modèle passe au survol. */
+    const modele = lot ? `${qte(lot.n)} à construire pour ${qte(lot.cible)} · ${chargeTxt(prix, court) || 'gratuit'}` : '';
     const liv = delivery(miss, worst, lot ? null : chantierLivre(det), !!lot);
     if (!eta && !liv.txt && !modele) { if (vieux) vieux.remove(); return; }
     // Au-dessus de la boîte de coût, pas dedans : cette boîte a sa hauteur et
@@ -2467,7 +2470,8 @@ width:auto !important;max-width:none !important;background-image:none !important
         if (titre) sp.title = titre;
       };
       // le lot que le modèle demande se dit avant ce qu'il coûte d'attendre
-      morceau('cp-eta-modele', modele, lot ? `${qte(lot.au)} au sol ou en file, ${qte(lot.cible)} visés` : '');
+      morceau('cp-eta-modele', modele, lot ? `Modèle ${lot.nom} : ${qte(lot.au)} au sol ou en file, ${qte(lot.cible)} visés` : '');
+      if (lot) el.dataset.lot = '1';
       // L'attente se dit d'abord, la livraison la suit : c'est l'autre façon
       // d'avoir la même chose, pas une seconde nouvelle.
       morceau('cp-eta-quand', eta);
@@ -2871,6 +2875,8 @@ background:var(--cp-surface);box-shadow:0 2px 10px var(--cp-ombre-portee);
 color:var(--cp-texte);font:400 12px/1.5 Arial,sans-serif;text-shadow:none}
 .copilote-eta .cp-eta-quand{font-weight:700}
 .copilote-eta .cp-eta-modele{flex-basis:100%;font-weight:700;color:var(--cp-accent-vif)}
+.copilote-eta[data-lot]{gap:0 8px;margin:2px 0;padding:2px 6px;font-size:11px;line-height:1.3}
+.copilote-eta[data-lot] .copilote-go{padding:1px 6px}
 .copilote-eta .copilote-go+.copilote-go{margin-left:0}
 .copilote-vols{clear:both;position:relative;z-index:2;height:30px;margin:4px 20px 0}
 .copilote-vols .cp-vol-ligne{position:absolute;top:6px;display:inline-flex;gap:10px;white-space:nowrap;padding:3px 8px;

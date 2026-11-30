@@ -58,8 +58,9 @@ module.exports = ({ t, assert, app, relie, runPage }) => {
   t('ENH-275 : la case ouverte dit le lot du modèle et son coût', () => {
     const r = defensePage(SKIN).read();
     // 180 × 6 000 = 1,08 M métal, 180 × 2 000 = 360 K cristal
-    assert.ok(/^Modèle Framework : 180 à construire pour 200 · 1\.1M métal, 360K cristal$/m.test(r.eta), r.eta);
+    assert.ok(/^180 à construire pour 200 · 1\.1M métal, 360K cristal$/m.test(r.eta), r.eta);
     // il manque 980 000 métal à 12 000/h et 310 000 cristal à 6 000/h : 81h40
+    assert.ok(/^Modèle Framework : 20 au sol ou en file, 200 visés$/.test(defensePage(SKIN).read().etaTitres || ''), 'le modèle se lit au survol');
     assert.ok(/^Payable dans 3j 9h 40m$|^Payable dans 81h 40m$/m.test(r.eta), r.eta);
   });
 
@@ -70,6 +71,7 @@ module.exports = ({ t, assert, app, relie, runPage }) => {
     // 980 000 + 310 000 = 1 290 000 : 52 grands transporteurs
     assert.ok(/[?&]cpcharge=980000-310000-0(&|$)/.test(r.etaLink), r.etaLink);
     assert.ok(/am203=52(&|$)/.test(r.etaLink), r.etaLink);
+    assert.equal(r.etaLinkText, '→ Livrer · 52 GT', 'le coût est déjà dit au-dessus : le bouton reste court');
     assert.ok(!/cpprio=/.test(r.etaLink), 'une défense se compte : pas de priorité de niveau');
     assert.ok(!/component=defenses/.test(r.etaLink), 'le lien prépare la flotte, rien d\'autre');
   });
@@ -89,7 +91,8 @@ module.exports = ({ t, assert, app, relie, runPage }) => {
     // la plus proche d'abord, tout son métal ; la suivante, le reste
     assert.ok(/cp=33603/.test(det[0].href) && /cpcharge=500000-0-0(&|$)/.test(det[0].href), det[0].href);
     assert.ok(/cp=33602/.test(det[1].href) && /cpcharge=480000-310000-0(&|$)/.test(det[1].href), det[1].href);
-    assert.equal(det[0].txt, '→ Livrer 500K métal depuis Proche · 20 GT');
+    assert.equal(det[0].txt, '→ Livrer depuis Proche · 20 GT', 'la charge se lit au survol');
+    assert.ok(/^500.000 métal depuis Proche/.test(det[0].titre), det[0].titre);
     assert.ok(det.every(x => /mission=3/.test(x.href)));
   });
 
@@ -109,11 +112,11 @@ module.exports = ({ t, assert, app, relie, runPage }) => {
 
   t('ENH-275 : lot tenu ou autre page, l\'encart reste celui d\'une pièce', () => {
     const r = defensePage({ ...SKIN, defLot: {} }).read();
-    assert.ok(!/Modèle/.test(r.eta || ''), r.eta);
+    assert.ok(!/à construire/.test(r.eta || ''), r.eta);
     const ailleurs = runPage({ planetId: ICI, skin: SKIN, search: '?page=ingame&component=shipyard', tiles: [403],
       niveaux: { 403: { nombre: 20 } }, stock: [0, 0, 0] });
     ailleurs.detailArrive(403, LOURD);
-    assert.ok(!/Modèle/.test(ailleurs.read().eta || ''), 'le lot ne vaut que sur la page Défense');
+    assert.ok(!/à construire/.test(ailleurs.read().eta || ''), 'le lot ne vaut que sur la page Défense');
   });
 
   t('ENH-275 : le lot payable se dit, sans livraison', () => {

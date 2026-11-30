@@ -641,6 +641,8 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
       eta: eta ? eta.children.filter(c => c.tagName !== 'A').map(c => c.textContent).join('\n') : null,
       etaLinkTitle: lien ? lien.title : null,
       /** Le détail au chiffre près, que la phrase courte garde pour le survol. */
+      /** Le survol de la ligne du lot de défense (ENH-275). */
+      etaTitres: eta ? ((eta.children.find(c => c.className === 'cp-eta-modele') || {}).title || '') : null,
       etaDetail: eta ? ((eta.children.find(c => c.className === 'cp-eta-liv') || {}).title || '') : null,
       etaLink: lien ? lien.href : null,
       etaLinkText: lien ? lien.textContent : null,
