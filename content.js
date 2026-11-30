@@ -2453,12 +2453,17 @@ width:auto !important;max-width:none !important;background-image:none !important
     // Au-dessus de la boîte de coût, pas dedans : cette boîte a sa hauteur et
     // rognait la ligne sans rien laisser voir. Ici elle tombe dans le vide au
     // milieu du panneau de détail.
-    const host = costs.parentNode || costs;
+    /* Un lot de défense dit plus de choses, et la colonne du coût partage sa
+       hauteur avec le champ Nombre : l'encart le cachait (constaté par
+       Wilfried le 2026-11-30). Il va alors au pied du panneau, sous la
+       description, où le jeu laisse du vide. */
+    const host = lot ? det : costs.parentNode || costs;
+    const avant = lot ? null : costs;
     // Tout se refait ensemble, d'un encart neuf : un morceau réécrit seul
     // laisserait l'encart dire deux choses à la fois.
     const cle = [modele, eta, liv.txt, liv.titre, liv.bouton, liv.href, (liv.parts || []).map(x => x.href).join(' ')].join('|');
     if (!vieux || vieux.dataset.cle !== cle) {
-      const el = host.insertBefore(document.createElement('div'), vieux && vieux.parentNode === host ? vieux : costs);
+      const el = host.insertBefore(document.createElement('div'), vieux && vieux.parentNode === host && !!vieux.dataset.lot === !!lot ? vieux : avant);
       if (vieux) vieux.remove();
       el.className = 'copilote-eta';
       el.dataset.cle = cle;

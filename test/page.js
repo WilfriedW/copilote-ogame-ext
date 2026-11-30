@@ -654,6 +654,8 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
     read,
     /** Les instantanés envoyés par la page. */
     envois: () => envois,
+    /** La classe du dernier enfant du panneau de détail : ce qui s'y pose en bas. */
+    dernierDuDetail: () => (det && det.children.length ? det.children[det.children.length - 1].className : null),
     /** Les boutons de l'encart, tous : une livraison partagée en pose un par planète (ENH-275). */
     liens: () => {
       const e = det && det.children.find(c => c.className === 'copilote-eta');

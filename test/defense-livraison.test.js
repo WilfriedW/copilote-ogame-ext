@@ -64,6 +64,17 @@ module.exports = ({ t, assert, app, relie, runPage }) => {
     assert.ok(/^Payable dans 3j 9h 40m$|^Payable dans 81h 40m$/m.test(r.eta), r.eta);
   });
 
+  t('ENH-275 : l\'encart d\'un lot se pose au pied du panneau, loin du champ Nombre', () => {
+    const r = defensePage(SKIN, { champNombre: { valeur: '' } });
+    assert.equal(r.read().etaParent, 'technologydetails');
+    assert.equal(r.dernierDuDetail(), 'copilote-eta', 'après la description, pas avant le coût');
+    const bat = runPage({ planetId: ICI, skin: SKIN, search: '?page=ingame&component=defenses', tiles: [403],
+      niveaux: { 403: { nombre: 20 } }, stock: [0, 0, 0] });
+    bat.detailArrive(403, LOURD.map(([c]) => [c, 1]));
+    bat.majSkin({ ...SKIN, defLot: {} });
+    assert.equal(bat.dernierDuDetail(), 'costs', 'une pièce seule garde sa place, au-dessus du coût');
+  });
+
   t('ENH-275 : une planète qui couvre le lot le livre, charge du lot pré-remplie', () => {
     const skin = { ...SKIN, donors: { [ICI]: [donneuse('Caribou', [2e6, 1e6, 1e5], 60)] } };
     const r = defensePage(skin).read();
