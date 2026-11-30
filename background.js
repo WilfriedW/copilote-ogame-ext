@@ -266,6 +266,7 @@ async function merge(s) {
   game.at = now;
   for (const m of s.moves || []) if (m.mission === 18 && m.dest) { game.explored = game.explored || {}; game.explored[m.dest] = now; }
   await chrome.storage.local.set({ game });
+  await sonneAttaques(game.moves, now);
   const { api } = await chrome.storage.local.get('api');
   if (!api || !api.at || api.host !== game.meta.host) apiRefresh(false);
 }
@@ -371,13 +372,52 @@ chrome.storage.onChanged.addListener(async (ch, area) => {
   if (area !== 'local') return;
   if (BADGE_CLES.some(k => ch[k])) badge().catch(e => console.error('Copilote : badge', e));
   if (!ch.pendingAlerts || (ch.pendingAlerts.newValue || []).length) return;
-  chrome.notifications.getAll(all => Object.keys(all || {}).forEach(id => chrome.notifications.clear(id)));
+  // Le « OK » des fins de file n'acquitte pas une attaque : elle garde sa notification.
+  chrome.notifications.getAll(all => Object.keys(all || {}).filter(id => id.startsWith('tm|')).forEach(id => chrome.notifications.clear(id)));
 });
 
-/* Le corps d'une notification de file finie vaut « OK, vu ». */
-chrome.notifications.onClicked.addListener(() => {
-  chrome.storage.local.set({ pendingAlerts: [] });
+/* Le corps d'une notification de file finie vaut « OK, vu » ; celui d'une
+   attaque ne ferme qu'elle. */
+chrome.notifications.onClicked.addListener(id => {
+  if (String(id).startsWith('tm|')) chrome.storage.local.set({ pendingAlerts: [] });
+  else chrome.notifications.clear(id);
 });
+
+/**
+ * Les attaques à annoncer : celles qui viennent, moins celles déjà sonnées.
+ * Pur, pour pouvoir le vérifier sans navigateur.
+ * @param {object[]} moves mouvements connus
+ * @param {string[]} deja clés des attaques déjà annoncées
+ * @param {number} now heure courante (ms)
+ * @returns {{cles:string[], neuves:object[]}} les attaques en cours et celles à sonner
+ */
+function attaquesNeuves(moves, deja, now) {
+  const att = (moves || []).filter(m => estAttaque(m, now));
+  const cles = att.map(cleMouvement);
+  return { cles, neuves: att.filter((m, i) => !(deja || []).includes(cles[i])) };
+}
+
+/* Une attaque entrante est l'alerte qui demande le plus vite un geste : elle
+   sonne une fois, à sa détection, et sa notification reste jusqu'au clic. Les
+   relevés suivants la revoient sans la ressonner. */
+async function sonneAttaques(moves, now) {
+  const { attaquesSonnees = [], muet } = await chrome.storage.local.get(['attaquesSonnees', 'muet']);
+  const { cles, neuves } = attaquesNeuves(moves, attaquesSonnees, now);
+  if (cles.join('\n') !== attaquesSonnees.join('\n')) await chrome.storage.local.set({ attaquesSonnees: cles });
+  for (const m of neuves) {
+    const heure = new Date(m.arrival * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const cible = [m.destName, m.dest && `[${m.dest}]`].filter(Boolean).join(' ');
+    chrome.notifications.create('att|' + cleMouvement(m), {
+      type: 'basic',
+      iconUrl: 'icon128.png',
+      title: 'OGame : attaque entrante',
+      message: `${OG_MISSIONS[m.mission] || 'attaque'} sur ${cible || 'une de tes planètes'}, arrivée à ${heure}`,
+      silent: !!muet,
+      requireInteraction: true,
+      priority: 2
+    });
+  }
+}
 /* L'ancienne question du coucher : son alarme, posée par une version d'avant,
    survit à la mise à jour dans le navigateur. On l'efface une fois pour toutes,
    avec une éventuelle réponse restée en attente. */
@@ -448,12 +488,17 @@ chrome.alarms.onAlarm.addListener(async alarm => {
   if (!t) return;
   const planet = t.planetId && (game.planets?.[t.planetId]?.name || (game.moons?.[t.planetId] && (game.moons[t.planetId].name || 'Lune')));
   const text = t.label + (planet ? ` · ${planet}` : '');
+  /* Une information (transport rentré, chantier suivi d'un autre) ne sonne
+     plus : la liste des minuteurs du panneau la montre, sans bruit. Seule une
+     fin qui appelle un geste notifie, et la notification reste jusqu'au clic. */
+  if (!finDemandeAction(t, game.timers)) return;
   chrome.notifications.create(alarm.name, {
     type: 'basic',
     iconUrl: 'icon128.png',
-    title: 'OGame : terminé',
+    title: 'OGame : à faire',
     message: text,
     silent: !!muet,
+    requireInteraction: true,
     priority: 2
   });
   await showAlertWindow(text);
