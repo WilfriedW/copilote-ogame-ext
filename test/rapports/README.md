@@ -25,3 +25,11 @@ marchand, retard…) et non des phrases du jeu. La règle est la même que pour
 l'espionnage : un texte qui ne contient aucun mot connu donne « autre », jamais
 une supposition. Le jour où de vrais rapports arrivent, ils s'ajoutent ici et
 les tests les lisent.
+
+# Encadré du chantier spatial
+
+- **`file-chantier.html` — réel.** L'encadré `#productionboxshipyardcomponent`
+  de la page Chantier spatial, enregistrée par Wilfried le 30 novembre 2026
+  pendant un lot de 547 grands transporteurs suivi de 7 lanceurs de missiles
+  (ISS-246). Images retirées. Il prouve où le jeu écrit la pièce en cours, son
+  reste, les deux comptes à rebours et les lots suivants (nom seul).

@@ -205,8 +205,82 @@ var OG_SHIP_NOMS = {
   'etoile de la mort':'rip', 'traqueur':'bc', 'faucheur':'rp', 'eclaireur':'pf',
   'satellite solaire':'sat', 'foreuse':'crawl'
 };
+/* Les noms de défenses tels que le client français les écrit sous la file du
+   chantier : la file n'y porte aucun identifiant, seulement l'image et son
+   texte. Mêmes clés que `OG_DEF`, normalisées par `ogNorm`. */
+var OG_DEF_NOMS = {
+  'lanceur de missiles':'rl', 'artillerie laser legere':'ll', 'artillerie laser lourde':'hl', 'canon de gauss':'gc',
+  'artillerie a ions':'ic', 'lanceur de plasma':'pt', 'petit bouclier':'sd', 'grand bouclier':'ld'
+};
 function ogNorm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
 
+/**
+ * Durée ISO-8601 du jeu, jours compris (« P2DT17H41M20S »), en secondes.
+ * @param {string|null} iso attribut datetime
+ * @returns {number|null} secondes, null si illisible
+ */
+function ogDuree(iso){
+  const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(String(iso || '').trim());
+  if (!m || iso === 'P' || iso === 'PT') return null;
+  return (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0);
+}
+/**
+ * Un compte à rebours tel que le jeu l'écrit en clair (« 2j 17h 40m », « 1m 17s »).
+ * Le texte est tenu à jour par le jeu, l'attribut datetime ne l'est pas.
+ * @param {string} txt texte affiché
+ * @returns {number|null} secondes, null si illisible
+ */
+function ogDureeTexte(txt){
+  const t = String(txt || '').toLowerCase();
+  let s = 0, vu = false;
+  for (const m of t.matchAll(/(\d+)\s*(sem|j|d|h|m|s)\b/g)) {
+    vu = true;
+    s += +m[1] * ({ sem: 604800, j: 86400, d: 86400, h: 3600, m: 60, s: 1 })[m[2]];
+  }
+  return vu ? s : null;
+}
+/**
+ * La file du chantier spatial, telle que l'encadré « Chantier spatial » l'écrit
+ * sur la Vue d'ensemble, le Chantier et la Défense (pages enregistrées par
+ * Wilfried, ISS-246) : la pièce en cours avec son identifiant et ce qu'il en
+ * reste, puis les lots suivants, sans identifiant — le nom seul.
+ *
+ * Lu comme du texte, sans DOM. Un lot dont le nom n'est pas reconnu garde
+ * `id: null` : le panneau sait alors que la file contient quelque chose qu'il
+ * ne sait pas compter.
+ * @param {string} html contenu de `#productionboxshipyardcomponent`
+ * @returns {{lots:{id:number|null, nom:string, n:number}[], unite:number|null,
+ *   uniteIso:number|null, file:number|null}|null} null si l'encadré ne construit rien.
+ *   `unite`/`file` : restes affichés (texte), `uniteIso` : reste au chargement.
+ */
+function ogFileChantier(html){
+  const h = String(html || '');
+  const cons = /<table[^>]*class="[^"]*\bconstruction\b[^"]*"[^>]*>([\s\S]*?)<\/table>/i.exec(h);
+  if (!cons) return null;
+  const c = cons[1];
+  const id = /openTech=(\d+)/.exec(c), n = /class="[^"]*\bshipSumCount\b[^"]*"[^>]*>\s*([\d.\s]+)</.exec(c);
+  if (!id || !n) return null;
+  const nom = /<th[^>]*>([\s\S]*?)<\/th>/i.exec(c);
+  const tUnite = /<time[^>]*class="[^"]*\bshipyardCountdownUnit\b[^"]*"[^>]*datetime="([^"]*)"[^>]*>([^<]*)</i.exec(c);
+  const tFile = /<time[^>]*class="[^"]*\bshipyardCountdown\b(?!Unit)[^"]*"[^>]*datetime="([^"]*)"[^>]*>([^<]*)</i.exec(c);
+  const lots = [{ id: +id[1], nom: nom ? nom[1].replace(/<[^>]*>/g, '').trim() : '', n: +n[1].replace(/\D/g, '') }];
+  const q = /<table[^>]*class="[^"]*\bqueue\b[^"]*"[^>]*>([\s\S]*?)<\/table>/i.exec(h);
+  if (q) for (const td of q[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)) {
+    const alt = /<img[^>]*\balt="([^"]*)"/i.exec(td[1]);
+    const k = /(\d[\d.\s]*)\s*$/.exec(td[1].replace(/<[^>]*>/g, ' ').trim());
+    if (!alt || !k) continue;
+    const cle = ogNorm(alt[1]);
+    const ship = Object.keys(OG_SHIPS).find(i => OG_SHIPS[i] === OG_SHIP_NOMS[cle]);
+    const def = Object.keys(OG_DEF).find(i => OG_DEF[i] === OG_DEF_NOMS[cle]);
+    const sat = cle === 'satellite solaire' ? 212 : cle === 'foreuse' ? 217 : null;
+    lots.push({ id: ship ? +ship : def ? +def : sat, nom: alt[1], n: +k[1].replace(/\D/g, '') });
+  }
+  return {
+    lots,
+    unite: tUnite ? ogDureeTexte(tUnite[2]) : null, uniteIso: tUnite ? ogDuree(tUnite[1]) : null,
+    file: tFile ? ogDuree(tFile[1]) : null
+  };
+}
 /**
  * Le détail d'une flotte, tel que le jeu l'écrit dans l'infobulle d'un
  * mouvement (encart des événements) ou dans le tableau `fleetinfo` de la page
