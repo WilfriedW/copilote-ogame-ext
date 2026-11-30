@@ -359,6 +359,12 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
     nombre.recus = [];
     nombre.dispatchEvent = ev => { nombre.recus.push(ev.type + (ev.bubbles ? '' : ' sans remontée')); return true; };
     byId.build_amount = nombre;
+    /* Relevé sur le vrai jeu (2026-11-30) : le champ porte
+       `onfocus="clearInput(this)"`, et le jeu lui donne le focus en ouvrant
+       le panneau. Quand la fenêtre revient au premier plan, le navigateur
+       rend le focus au champ, et le jeu le vide : Construire lisait alors
+       `'' || 1`, une seule pièce. */
+    nombre.blur = () => { nombre.floute = (nombre.floute || 0) + 1; if (document.activeElement === nombre) document.activeElement = body; };
   }
 
   // Sélecteurs exacts employés par content.js, et ce que la vraie page y répond.
@@ -438,6 +444,7 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
      les clics, et une sur l'arrivée d'un script plus neuf. */
   const ecoutes = {};
   const document = {
+    activeElement: champNombre && champNombre.focus ? nombre : body,
     documentElement: html,
     head, body,
     title: '',
@@ -694,6 +701,9 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
     },
     /** Le champ Nombre du panneau de détail : valeur et événements reçus. */
     nombre: () => ({ valeur: nombre.value, recus: nombre.recus.slice() }),
+    /** La fenêtre revient au premier plan : le champ qui avait le focus le
+        reprend, et le jeu le vide (`clearInput`). */
+    revientSurLaPage: () => { if (document.activeElement === nombre) nombre.value = ''; },
     /** Le joueur tape lui-même un nombre. */
     tapeNombre: v => { nombre.value = String(v); },
     /** Le joueur choisit lui-même une durée. */
