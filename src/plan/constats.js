@@ -26,7 +26,7 @@ import { prios } from './priorites.js';
 import { rankUpgrades } from './vocations.js';
 import { EVAL, HANGARS, regleActive } from '../regles/moteur.js';
 import { aSoi } from '../regles/fichier.js';
-import { LUNE_B, luneNomDe, luneOrdre, luneProchain, lunePage, luneUrl } from '../lunes/lunes.js';
+import { LUNE_B, luneCases, luneEnCours, luneNomDe, luneOrdre, luneProchain, lunePage, luneUrl } from '../lunes/lunes.js';
 /* L'option satellites est respectée par energyOptions : un satellite écarté
    ne sort pas comme la solution, il se dit à part dans planetAlerts. */
 EVAL.energyBalance = p => {
@@ -121,8 +121,19 @@ EVAL.fieldsFull = p => {
    niveaux, conseiller un chantier lunaire serait deviner : on demande d'abord
    de l'ouvrir, d'un clic du joueur. */
 EVAL.luneNonLue = p => {
-  if(!p.lune || p.lune.bLu) return [];
-  return [{valeur:p.lune.gid, vars:{lune:luneNomDe(p), url:luneUrl(p, 'facilities')}}];
+  const L = p.lune;
+  if(!L) return [];
+  const vars = {lune:luneNomDe(p), url:luneUrl(p, 'facilities')};
+  if(!L.bLu) return [{valeur:L.gid, vars:Object.assign(vars, {titre:`Ouvre une fois ${vars.lune}`,
+    detail:'Le copilote voit ta lune dans la liste du jeu, mais pas encore ses installations. Ouvre sa page Installations : il lira ses niveaux et te dira quoi y construire.'})}];
+  /* ISS-220 : des niveaux lus avant que d'autres soient montés. Le chantier
+     en cours compte comme connu : le jeu ne le met pas dans ses cases. */
+  const ec = luneEnCours(p), b = Object.assign({}, L.b);
+  if(ec) b[ec.k] = Math.max(b[ec.k] || 0, ec.lvl);
+  const c = luneCases(p, b);
+  if(!c || !c.perime) return [];
+  return [{valeur:`${L.gid}:${c.pris}`, vars:Object.assign(vars, {titre:`Rouvre ${vars.lune}`,
+    detail:`Le jeu y compte ${c.pris} cases prises, le copilote n'en connaît que ${c.connus} : des installations ont été montées depuis sa dernière lecture. Ouvre sa page Installations, il conseillera la suite.`})}];
 };
 /* ENH-184 : le prochain chantier de la lune. Une lune ne produit rien : le
    plan du jour ne la sert pas, ce conseil est sa seule voix. Son coût se

@@ -230,4 +230,31 @@ module.exports = ({ t, assert, loadApp, fixtureState, runPage, lu, SOIR }) => {
     assert.match(h, /Lune de Planète mère <span class="note">1\/4 cases<\/span>/);
     assert.match(h, /Base lunaire : niveau relevé/);
   });
+
+  t('ISS-220 : le jeu compte plus de cases que les niveaux connus, le copilote demande de rouvrir la lune', () => {
+    const g = charge(s => { s.host = HOST; });
+    // niveaux lus hier : base 1 (une case) ; le jeu dit aujourd'hui 4 cases prises sur 7
+    g.applyGame(releve({ cases: { pris: 4, max: 7 }, b: { ...B0, lunarBase: 1 } }));
+    assert.ok(!conseil(g, 'LUNE_PROCHAIN'), 'pas de chantier deviné sur des niveaux périmés');
+    const c = conseil(g, 'LUNE_A_LIRE');
+    assert.ok(c, 'la relecture est demandée');
+    assert.match(c.what, /Rouvre Lune de Planète mère/);
+    assert.match(c.why, /4 cases prises/);
+    assert.match(c.why, /n'en connaît que 1/);
+    assert.equal(c.vars.url, `https://${HOST}/game/index.php?page=ingame&component=facilities&cp=${LUNE}`);
+  });
+
+  t('ISS-220 : un chantier en cours ne fait pas croire à des niveaux périmés', () => {
+    const g = charge();
+    const end = Math.round(SOIR / 1000) + 3600;
+    // le jeu ne compte pas le chantier en cours : base 1 en construction, infobulle (0/1)
+    g.applyGame(releve({ cases: { pris: 0, max: 1 }, b: B0, timers: [{ end, techId: '41', type: 'building', label: 'Base lunaire', planetId: LUNE }] }));
+    assert.ok(!conseil(g, 'LUNE_A_LIRE'));
+    assert.ok(conseil(g, 'LUNE_PROCHAIN'));
+    // et des cases égales aux niveaux connus ne disent rien non plus
+    const g2 = charge();
+    g2.applyGame(releve({ cases: { pris: 1, max: 4 }, b: { ...B0, lunarBase: 1 } }));
+    assert.ok(!conseil(g2, 'LUNE_A_LIRE'));
+    assert.equal(conseil(g2, 'LUNE_PROCHAIN').valeur, 'phalanx1');
+  });
 };
