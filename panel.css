@@ -492,12 +492,14 @@ details.vitesses tr.choisie td{color:var(--fg);font-weight:600}
 /* Disposition des cartes. Empilées, l'enveloppe d'une carte ne compte pas
    dans la mise en page : la pile reste exactement celle d'avant. En onglets,
    seule la carte de l'onglet actif s'affiche, et elle reste dépliée — son
-   titre n'est plus un bouton. */
+   titre n'est plus un bouton. Seul le premier volet fait la carte : ceux
+   qui le suivent dans le même bloc (Flottes en vol sous Plan de la nuit)
+   restent des volets qu'on ouvre et qu'on ferme. */
 .carte{display:contents}
 .carte[hidden]{display:none}
-.en-onglets>.carte>details.card>summary,.en-onglets>.carte>div>details.card>summary{pointer-events:none;cursor:default;list-style:none}
-.en-onglets>.carte>details.card>summary::-webkit-details-marker,.en-onglets>.carte>div>details.card>summary::-webkit-details-marker{display:none}
-.en-onglets>.carte>details.card>summary::after,.en-onglets>.carte>div>details.card>summary::after{content:none}
+.en-onglets>.carte>details.card:first-child>summary,.en-onglets>.carte>div>details.card:first-child>summary{pointer-events:none;cursor:default;list-style:none}
+.en-onglets>.carte>details.card:first-child>summary::-webkit-details-marker,.en-onglets>.carte>div>details.card:first-child>summary::-webkit-details-marker{display:none}
+.en-onglets>.carte>details.card:first-child>summary::after,.en-onglets>.carte>div>details.card:first-child>summary::after{content:none}
 /* Une carte pliable reste repliable seule dans son onglet (ENH-75) : Maintenant fermé laisse voir Tes priorités. */
 .en-onglets>.carte>details.card.pliable>summary{pointer-events:auto;cursor:pointer}
 .en-onglets>.carte>details.card.pliable>summary::after{content:"+"}

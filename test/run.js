@@ -7060,6 +7060,18 @@ t('ISS-171 : les onglets passent à la ligne au lieu de se cacher à droite', ()
   assert.doesNotMatch(css, /\.seg\{[^}]*border-radius:999px/);
 });
 
+t('ISS-266 : en onglets, seul le volet qui fait la carte perd son titre cliquable', () => {
+  /* Sécurité dessine Plan de la nuit puis Flottes en vol dans le même bloc
+     #tdSecu : la règle « titre inerte » prenait tous les volets du bloc, et
+     Flottes en vol restait fermé sans qu'aucun clic ne l'ouvre. Seul le
+     premier volet est tenu ouvert par cartesSync (carteDetails). */
+  const css = CSS();
+  const regles = css.match(/[^{}]*\.en-onglets>\.carte>[^{}]*\{[^}]*pointer-events:none[^}]*\}/g) || [];
+  assert.ok(regles.length, 'la règle existe');
+  for(const r of regles) for(const sel of r.split('{')[0].split(','))
+    assert.match(sel, /details\.card:first-child>summary/, `le premier volet seulement : ${sel.trim()}`);
+});
+
 t('la case du centre tient sur une ligne, hors du gabarit des champs', () => {
   /* label.f empile un titre au-dessus d'un champ : la case y partait seule sur
      sa ligne, étirée par input{width:100%}, et son libellé tombait dessous. */
