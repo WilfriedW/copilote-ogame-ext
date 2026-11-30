@@ -164,11 +164,20 @@ export function expoFleet(avail, p){
   const pf = prendre('pf', 1) ? 1 : 0;
   const gros = EXPO_GROS.find(k => libre(k) > 0);
   if(gros) prendre(gros, 1);
+  /* ISS-247 : au-delà du plafond, l'expédition ne trouve rien de plus, et
+     pirates et aliens se mesurent à la flotte envoyée. Rien ne le dépasse,
+     transporteurs compris. */
+  const plafond = ptsCap*EXPO_MARGE;
+  const sous = k => Math.max(0, Math.floor((plafond - expoPoints(ships))/EXPO_XP[k]));
+  /* « Au moins un éclaireur, de préférence plusieurs » : les suivants passent
+     avant le fret, jusqu'au nombre visé. */
+  if(pf) prendre('pf', Math.min(Math.max(1, expoReglages().eclaireursVises) - 1, sous('pf')));
 
-  /* Le fret d'abord : c'est lui qui ramène. Le plafond de points ne le borne
-     pas — au facteur par défaut, les transporteurs qu'il demande en consomment
-     toujours moins que le plafond n'en offre.
-     Ce qui le borne, c'est la trouvaille maximale : embarquer plus que ce
+  /* Le fret d'abord : c'est lui qui ramène, borné par le plafond de points.
+     ISS-247 : on le croyait toujours sous le plafond ; c'est vrai à la vitesse
+     économie 1, faux au-delà, où le fret visé grandit et pas la soute d'un
+     transporteur (40 M demandaient 56 000 points de grands transporteurs).
+     Ce qui le borne aussi, c'est la trouvaille maximale : embarquer plus que ce
      qu'une expédition peut rapporter brûle du deutérium pour une soute qui
      revient à moitié vide. Les deux modèles tombent d'accord dès la deuxième
      tranche — 2,4 M pour 12 000 points, ce sont bien les 200 ressources par
@@ -179,7 +188,7 @@ export function expoFleet(avail, p){
   for(const k of ['lc','sc']){
     const u = shipStats(k).cargoEff;
     if(!u || cargo >= fret) continue;
-    const n = Math.min(libre(k), Math.ceil((fret-cargo)/u));
+    const n = Math.min(libre(k), Math.ceil((fret-cargo)/u), sous(k));
     if(n>0 && prendre(k, n)) cargo += n*u;
   }
   if(!ships.lc && !ships.sc) return null;
@@ -203,7 +212,7 @@ export function expoFleet(avail, p){
       .find(k=>pts + EXPO_XP[k] <= ptsCap*EXPO_MARGE);
     if(k && prendre(k, 1)) pts += EXPO_XP[k];
   }
-  return {ships, cargo:soute(), cap:expoFind(pf), fret, pts, ptsCap, plein: pts >= ptsCap};
+  return {ships, cargo:soute(), cap:expoFind(pf), fret, pts, ptsCap, plein: pts >= ptsCap, depasse: Math.max(0, pts - Math.floor(plafond))};
 }
 /* How long a reading of the in-flight expedition count stays trustworthy.
    The cap is never expired by expoCap(), because it only moves with
@@ -283,7 +292,8 @@ export function expoSys(p){ const c = parseC(p && p.coords); return c ? `${c[0]}
 function expoReglages(){
   const r = REGLES.expeditions && typeof REGLES.expeditions === 'object' ? REGLES.expeditions : {};
   const lit = (v, d, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= 0 && +v <= max ? +v : d;
-  return {poidsSoute:lit(r.poidsSoute, 3, 100), voisinMax:Math.floor(lit(r.voisinMax, 5, 50))};
+  return {poidsSoute:lit(r.poidsSoute, 3, 100), voisinMax:Math.floor(lit(r.voisinMax, 5, 50)),
+    eclaireursVises:Math.floor(lit(r.eclaireursVises, 10, 1000))};
 }
 /**
  * Où envoyer l'expédition d'une planète : la position 16 de son système, ou,
@@ -745,7 +755,9 @@ export function expoScore(f, coords, now, deja, cible){
   score += expoReglages().poidsSoute * part;
   if(part >= 1) pourquoi.push('soute au fret visé');
   if(cible && cible.deplace) pourquoi.push(`${cible.deplace} déjà visé, cible déplacée en ${cible.sys}`);
-  if(f.ships.pf){ score += 1; pourquoi.push('éclaireur à bord'); }
+  if(f.ships.pf){ score += 1; pourquoi.push(f.ships.pf > 1 ? `${f.ships.pf} éclaireurs à bord` : 'éclaireur à bord'); }
+  /* ISS-247 : au-dessus du plafond, la soute en trop ne rapporte rien. */
+  if(f.depasse){ score -= expoReglages().poidsSoute; pourquoi.push(`au-dessus du plafond de ${f.depasse} points`); }
   if(vus){ score -= vus; pourquoi.push(`${vus} expédition${vus>1?'s':''} déjà vers ${sys} en 24 h`); }
   return {score, pourquoi};
 }
@@ -776,8 +788,11 @@ function expoCandidats(now, flottes, deja){
     out.push({p, i, f, fl, tgt, sys, fuel, heures, deut, score, pourquoi, pos, deplace:cible.deplace,
       retour: now + (2*fl.secs + heures*3600)*1000});
   }
-  const entiers = out.filter(x=>x.f.plein && x.deut), payables = out.filter(x=>x.deut);
-  const choix = entiers.length ? entiers : payables.length ? payables : out;
+  /* ISS-247 : tenir le plafond sans le dépasser est la troisième condition ;
+     une flotte au-dessus ne sort que si aucune autre ne le tient. */
+  const sous = out.filter(x=>!x.f.depasse);
+  const entiers = sous.filter(x=>x.f.plein && x.deut), payables = sous.filter(x=>x.deut);
+  const choix = entiers.length ? entiers : payables.length ? payables : sous.length ? sous : out;
   return choix.sort((a,b)=>b.score-a.score || b.f.cargo-a.f.cargo);
 }
 /**
