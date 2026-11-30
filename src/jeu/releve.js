@@ -74,7 +74,7 @@ export function fondReleve(g){
   S.prio = prioIn(S.prio);
   S.timers = (S.timers || []).filter(t=>!t.game);
   for(const t of (g.timers || [])){
-    const tm = {id:'g'+t.end+(t.techId||t.type)+(t.planetId||''), game:true, queue:t.type, end:t.end*1000, done:t.end*1000 <= Date.now()};
+    const tm = {id:'g'+t.end+(t.techId||t.type)+(t.planetId||''), game:true, queue:t.type, end:t.end*1000, done:t.end*1000 <= Date.now(), action:finDemandeAction(t, g.timers)};
     const pi = S.planets.findIndex(p=>p.gid===t.planetId);
     /* Un chantier de lune a sa propre file : rangé comme un chantier de la
        planète, il aurait bloqué la planète, qui construit en même temps. */

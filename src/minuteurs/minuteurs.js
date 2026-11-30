@@ -60,7 +60,12 @@ export function finishTimer(tm){
   if(tm.kind==='x' && tm.k==='sats' && cible && !tm.game) cible.sats += tm.n||0;
   if(tm.kind==='x' && tm.k==='shipyard' && tm.ships && cible && !tm.game) addBuilt(cible, tm.ships);
   if(tm.kind==='b' && cible && cible.b[tm.k] < tm.lvl) cible.b[tm.k] = tm.lvl;
-  save(); chime(); flashTitle(timerLabel(tm));
+  save();
+  /* Une fin du jeu qui n'appelle aucun geste (un transport rentré) se tait :
+     trop de carillons, et celui qui compte ne s'entend plus. Un minuteur posé à
+     la main sonne toujours : le joueur l'a voulu. */
+  if(tm.game && tm.action === false) return;
+  chime(); flashTitle(timerLabel(tm));
   const extHandles = tm.game && window.chrome && chrome.runtime && chrome.runtime.id;
   if(!extHandles) showBigAlert(timerLabel(tm));
 }

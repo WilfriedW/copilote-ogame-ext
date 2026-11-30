@@ -17,6 +17,12 @@ const failures = [];
 function t(name, fn) {
   try { fn(); passed++; } catch (e) { failures.push([name, e]); }
 }
+/* Une vérification asynchrone (le service worker n'avance qu'à coups
+   d'`await`) : son verdict est attendu avant le bilan. */
+const asynchrones = [];
+function ta(name, fn) {
+  asynchrones.push(Promise.resolve().then(fn).then(() => { passed++; }, e => { failures.push([name, e]); }));
+}
 
 /* 22 h 30 : la nuit commence à 23 h et finit à 7 h dans l'état de test. */
 const SOIR = new Date(2026, 10, 8, 22, 30, 0).getTime();
@@ -11152,6 +11158,7 @@ function chargeWorker() {
 const fs = require('fs'), path = require('path');
 
 require('./securite.test')({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeWorker });
+require('./notifications.test')({ t, ta, assert, app, JOUR });
 require('./meteo-navigation.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 
 /* ---------- la météo de l'empire ---------- */
@@ -12816,9 +12823,11 @@ t('ENH-136 : les raisons du plan viennent de rules.json (champ « plan »)', () 
   assert.equal(c && c.why, 'Courant coupé');
 });
 
-if (failures.length) {
-  for (const [name, e] of failures) console.error('ÉCHEC  ' + name + '\n       ' + e.message);
-  console.error('\n' + failures.length + ' échec(s), ' + passed + ' réussite(s)');
-  process.exit(1);
-}
-console.log(passed + ' vérifications passées');
+Promise.all(asynchrones).then(() => {
+  if (failures.length) {
+    for (const [name, e] of failures) console.error('ÉCHEC  ' + name + '\n       ' + e.message);
+    console.error('\n' + failures.length + ' échec(s), ' + passed + ' réussite(s)');
+    process.exit(1);
+  }
+  console.log(passed + ' vérifications passées');
+});
