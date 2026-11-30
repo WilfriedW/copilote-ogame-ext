@@ -28,6 +28,7 @@ import {
   stockNow, production, mse, NOM_RES, storageNote, upLabel
 } from '../economie/production.js';
 import { LF_MODE, lfMode } from './place-formes-de-vie.js';
+import { remplacementSats, satsReglages } from './satellites.js';
 import { rankUpgrades, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
   HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, convoiSeuils,
@@ -685,7 +686,10 @@ function pickBuildings(p, ctx){
      La priorité du joueur, plus bas, ne passe pas par `add` : elle ne peut pas
      s'écarter elle-même. */
   const add = (k, why, libre)=>{ if(!out.some(o=>o.k===k) && !refused(cardKey('b', p.id, k)) && !chantierOccupe(p, k, ctx.T)) out.push({k, lvl:p.b[k]+1, why, libre:!!libre}); };
-  const ranked = rankUpgrades(p).filter(u=>u.payback<Infinity && B[u.key]);
+  /* ENH-245 : satellites refusés, ceux qui sont au sol ne justifient plus une
+     mine. Le plan travaille comme si le prochain raid les emportait ; la
+     production affichée, elle, reste celle du jeu (choix de Wilfried). */
+  const ranked = rankUpgrades(satsOk(p) ? p : Object.assign({}, p, {sats:0})).filter(u=>u.payback<Infinity && B[u.key]);
   const satsSoon = p.satPending && p.satPending > ctx.T;
   if(pr.factor<1 && !satsSoon && regleActive('RES_ENERGY_NEGATIVE')) add('solar', regleTexte('RES_ENERGY_NEGATIVE', 'plan', 'Énergie négative : tes mines tournent au ralenti'), true);
   const plafond = regleParam('RES_STORAGE_FULL', 'seuil', .98), plafondOn = regleActive('RES_STORAGE_FULL'), bientotOn = regleActive('RES_STORAGE_SOON');
@@ -756,6 +760,13 @@ function pickBuildings(p, ctx){
     if(deja){ deja.why = deja.why ? `${pas.why} ${deja.why}.` : pas.why; deja.prio = true; }
     else out.push({k:pas.k, lvl:pas.lvl, why:pas.why, libre:true, prio:true});
   }
+  /* ENH-245 : satellites refusés, ceux qui sont au sol (un seuil franchi, un
+     raid qui les a épargnés) sont un pont, pas une centrale. Celle qui couvre
+     la consommation sans eux, marge comprise, passe avant le classement par
+     amortissement ; la priorité du joueur reste devant. Autorisés, ils restent
+     l'énergie de base que le joueur a choisie. */
+  const rs = satsOk(p) ? null : remplacementSats(p);
+  if(rs) add(rs.k, `Remplace les ${fmt(p.sats)} satellites solaires : sans eux, il manquerait ${fmt(rs.manque)} d'énergie, marge de ${Math.round(satsReglages().margeEnergie * 100)} % comprise. ${B[rs.k].n} ${rs.vise} ${rs.couvre ? 'les couvre' : 'en comble ' + fmt(rs.gain)}, le moins cher par point d'énergie`);
   const best = ranked[0];
   if(best){ const bc = best.extraSolar ? levelCost(B.solar,p.b.solar+1) : levelCost(B[best.key],best.lvl); for(let j=0;j<3;j++) if(bc[j]>pr.cap[j]) add(sk[j], regleTexte('RES_MINE_BLOCKED_BY_STORAGE', 'raison', 'Hangar trop petit pour la suite', {mine:upLabel(best)})); }
   for(const g of ctx.goals||[]) if(g.p===p) for(let j=0;j<3;j++) if(g.cost[j]>pr.cap[j]) add(sk[j], `Hangar trop petit pour ${g.label}`);
