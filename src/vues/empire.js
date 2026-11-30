@@ -8,7 +8,7 @@
    à app.js le rendu et les calculs qui n'ont pas de module : ce cycle-là est
    toléré tant qu'app.js existe, et rien n'y est lu au chargement. */
 import { S } from '../core/etat.js';
-import { fmtLigne, fmt, esc, num, costHtml, planetRef } from '../core/format.js';
+import { fmtLigne, fmt, esc, num, costHtml, planetRef, PLANET_COLORS } from '../core/format.js';
 import {
   B, B_SHORT, T, levelCost, rangeCost, crawlerMax, crawlerBonus
 } from '../core/formules.js';
@@ -203,7 +203,7 @@ planets(){
     ${S.sample ? `<div class="example">Données d'exemple : remplace-les par tes niveaux réels (planète mère, mine de métal 1). Les cases se sauvegardent dans ce navigateur.</div>` : ''}
     ${carteHtml('empireProd', 'Empire · production / heure', `<div class="row"><span id="empireFactor"></span></div><div class="res" id="empireRes"></div><details class="volet"${fold('mix', false)}><summary data-fold="mix">Pourquoi ce classement</summary><p class="note mt-2" id="empireMix"></p></details>`, {ouvert:true})}
     ${(()=>{ const voc = vocations(), ci = centreIndex(), auto = centreIndex(true); return S.planets.map((p,i)=>`
-    <details class="card ligne" data-pi="${i}"${fold('pl:' + p.id, false)}${meteoVoit(p.id) ? '' : ' hidden'}>
+    <details class="card ligne" data-pi="${i}" style="--pc:var(--p${i % PLANET_COLORS})"${fold('pl:' + p.id, false)}${meteoVoit(p.id) ? '' : ' hidden'}>
       <summary data-fold="pl:${p.id}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords)}</span><span class="mono" id="psum-${i}"></span></summary>
       <div class="planet-head">
         <input id="pn-${p.id}" data-p="name" value="${esc(p.name)}" aria-label="Nom de la planète">

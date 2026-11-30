@@ -7,7 +7,7 @@ module.exports = ({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeW
   /* ---------- flottes en mouvement et plan de sécurité ---------- */
   const SECU = ['S', 'ogFleetDetail', 'mouvements', 'livraisons', 'projectResources', 'whenAffordable', 'statutFinancement',
     'attaquesEntrantes', 'espionnagesEntrants', 'coffreFortPour', 'transportSuggere', 'planSecurite', 'securiteHtml',
-    'production', 'formatTime', 'simulateDay', 'wakeTime', 'RESUMES', 'sessionTimes', 'dayValue', 'isNight', 'hhmmDe', 'heureTxt', 'syncApply', 'secu', 'secuCard', 'armeRappel', 'fsRappelVu', 'shipCourt', 'VIEWS', 'REFRESH', 'flight', 'shipStats'];
+    'production', 'formatTime', 'simulateDay', 'wakeTime', 'RESUMES', 'sessionTimes', 'dayValue', 'isNight', 'hhmmDe', 'heureTxt', 'syncApply', 'secu', 'secuCard', 'armeRappel', 'fsRappelVu', 'shipCourt', 'VIEWS', 'REFRESH', 'flight', 'shipStats', 'fmtK'];
   const H = 3600e3;
   /** Un empire à trois planètes : Tourtierion (source, G1), Poutinia (G1) et Erablis (G2), coffres-forts. */
   function empireSecu(s) {
@@ -213,12 +213,40 @@ module.exports = ({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeW
     const g = appSecu();
     const r = g.planSecurite('routine', SOIR, []);
     const h = lu(g.securiteHtml([]).bloc);
-    const blocs = h.split('<section class="nuit-pl"').slice(1);
+    const blocs = h.split('<details class="card ligne nuit-pl').slice(1);
     assert.equal(blocs.length, r.length, 'autant de blocs que de planètes au plan');
-    r.forEach((x, i) => assert.ok(blocs[i].includes(`>${x.p.name}</span>`), `bloc ${i} : ${x.p.name} en tête`));
+    r.forEach((x, i) => assert.ok(blocs[i].includes(`<b>${x.p.name}</b>`), `bloc ${i} : ${x.p.name} en tête`));
     const tour = blocs[r.findIndex(x => x.p.name === 'Tourtierion')];
     assert.ok(tour.includes('Mettre à l\'abri') && tour.includes('class="route"'), 'le transport vit dans le bloc de sa planète');
     assert.ok(!blocs[r.findIndex(x => x.p.name === 'Poutinia')].includes('Mettre à l\'abri'), 'un coffre-fort ne se met pas à l\'abri');
+  });
+
+  t('plan de la nuit au format Empire : une ligne repliable par planète, à sa couleur, résumé à droite', () => {
+    const g = appSecu();
+    const r = g.planSecurite('routine', SOIR, []);
+    const h = lu(g.securiteHtml([]).bloc);
+    r.forEach((x, i) => {
+      const m = h.match(new RegExp(`<details class="card ligne nuit-pl[^"]*" style="--pc:var\\(--p(\\d)\\)"[^>]*>\\s*<summary data-fold="nuit:${x.p.id}" class="plsum"><b>${x.p.name}</b> <span class="note">${x.p.coords}</span><span class="mono" title="[^"]*">([^<]|<[^/]|</[^s])*`));
+      assert.ok(m, `ligne repliable de ${x.p.name}`);
+      assert.equal(+m[1], i % 6, 'la couleur de sa pastille');
+    });
+    const tour = h.split('data-fold="nuit:')[1 + r.findIndex(x => x.p.name === 'Tourtierion')];
+    const t0 = r.find(x => x.p.name === 'Tourtierion'), som = tour.split('</summary>')[0];
+    assert.ok(som.includes(g.fmtK(t0.expose.reduce((a, b) => a + b, 0)).replace(/ /g, '\u00a0')), 'le résumé dit l\'exposé : ' + som);
+    assert.ok(som.includes(`→\u00a0${t0.transport.dest.name}`), 'et où va la flotte');
+    const pout = h.split('data-fold="nuit:')[1 + r.findIndex(x => x.p.name === 'Poutinia')];
+    assert.ok(pout.split('</summary>')[0].includes('coffre\u2011fort'), 'un coffre-fort se dit dans le résumé');
+  });
+
+  t('plan de la nuit : rappel et réveil dans le fuseau affiché, comme le reste de la carte', () => {
+    /* Un serveur à trois heures du navigateur : en mode heure serveur, la
+       ligne des réglages recopiait l'heure locale pendant que le titre et les
+       transports parlaient en heure serveur. */
+    const g = appSecu(s => { s.srvTz = { off: -new Date(SOIR).getTimezoneOffset() * 60 + 3 * 3600, ok: true }; });
+    const x = g.planSecurite('routine', SOIR, [])[0];
+    const h = lu(g.securiteHtml([]).bloc);
+    assert.ok(h.includes(`Rappel ${g.formatTime(x.rappel)} · réveil ${g.formatTime(x.wake)}`), 'les deux heures en heure affichée');
+    assert.ok(h.includes(`réveil ${g.formatTime(x.wake)}</span>`), 'le titre dit la même heure');
   });
 
   t('les transports suggérés partent en Transport, même avec un ancien « Préférer Stationner » en sauvegarde', () => {

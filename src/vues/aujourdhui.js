@@ -228,24 +228,33 @@ function securiteHtml(acts){
 
   const r = planSecurite('routine', now, acts);
   const on = fsRappelActif();
-  /* Une planète, un bloc à sa couleur (ENH-258) : empilées sans séparation,
-     ses files, ses convois et son transport se lisaient comme ceux de la
-     planète d'à côté. */
+  /* Une planète, une ligne repliable comme dans Empire, à la couleur de sa
+     pastille (ENH-258) : empilées sans séparation, ses files, ses convois et
+     son transport se lisaient comme ceux de la planète d'à côté. Repliée, la
+     ligne dit l'essentiel : ce qui reste exposé et où part la flotte. */
   const ligne = x => {
     const hue = planetHue(planetRef(x.p));
     const parts = [];
     for(const f of x.files) parts.push(`<li><span class="pill warn">File libre</span> <b>${f.file}</b> · ${f.libre <= now ? 'vide maintenant' : `se vide à ${formatTime(f.libre)}`} <span class="note">${f.lance ? `À lancer : ${esc(f.lance)}` : 'Rien de finançable à y mettre.'}</span></li>`);
     for(const v of x.nuit) parts.push(`<li><span class="pill info">Convoi de nuit</span>${mouvementLigne(v).replace(/^<li>|<\/li>$/g, '')}</li>`);
-    return `<section class="nuit-pl"${hue == null ? '' : ` style="--pc:var(--p${hue})"`}>
-      <div class="nuit-tete">${planetTag(planetRef(x.p))} <span class="mono note">${esc(x.p.coords || '')}</span>${x.coffre ? ' <span class="pill info">coffre-fort</span>' : ''}</div>
+    const total = x.expose.reduce((a, b) => a + (b || 0), 0);
+    /* Chaque morceau du résumé reste d'un bloc : « coffre- / fort » ou
+       « HQ 88 / 4 » coupés en fin de ligne ne se lisaient plus. */
+    const resume = [fmtK(total), x.transport ? `→ ${esc(planetRef(x.transport.dest))}` : x.coffre ? 'coffre\u2011fort' : '',
+      x.files.length ? `${x.files.length} file${x.files.length > 1 ? 's' : ''}` : ''].filter(Boolean).map(t => t.replace(/ /g, '\u00a0')).join(' · ');
+    return `<details class="card ligne nuit-pl${x.coffre ? ' coffre' : ''}"${hue == null ? '' : ` style="--pc:var(--p${hue})"`}${fold('nuit:' + x.p.id, false)}>
+      <summary data-fold="nuit:${esc(x.p.id)}" class="plsum"><b>${esc(x.p.name)}</b> <span class="note">${esc(x.p.coords || '')}</span><span class="mono" title="Ressources exposées · où part la flotte · files qui se vident avant le réveil">${resume}</span></summary>
       <dl class="nuit-faits"><dt>Exposé</dt><dd class="mono">${mcd(x.expose)}</dd><dt>À quai</dt><dd>${esc(shipCourt(x.aQuai)) || 'aucun vaisseau'}</dd></dl>
       ${parts.length ? `<ul class="nuit-liste">${parts.join('')}</ul>` : ''}
       ${x.transport ? `<div class="nuit-abri"><h4>Mettre à l'abri</h4>${transportHtml(x.transport)}</div>` : ''}
-    </section>`;
+    </details>`;
   };
+  /* Les heures des Réglages sont locales ; la carte les écrit comme toutes
+     ses autres heures, dans le fuseau affiché. En heure serveur, la ligne
+     recopiait 21:00 pendant que le titre et les transports disaient 08:00. */
   const w = r[0] ? r[0].wake : null;
   const routine = `<details class="card${on ? ' secu-on' : ''}"${on ? ' open' : fold('secu', false)}><summary data-fold="secu" data-fsvu="1">Plan de la nuit ${on ? '<span class="pill warn">Rappel</span>' : ''}<span class="note">${w ? `réveil ${formatTime(w)}` : ''}</span></summary>
-    <p class="note">Rappel ${esc(secu().rappel)} · réveil ${esc(secu().reveil)} · ${secu().vaults.length ? 'coffres-forts : ' + secu().vaults.map(id => esc((planetById(id)||{}).name || '')).join(', ') : 'aucun coffre-fort déclaré'} <button class="btn sm ghost" data-goto="settings:defense">Modifier</button></p>
+    <p class="note" title="${esc(`Réglés en heure locale du navigateur : rappel ${secu().rappel}, réveil ${secu().reveil}.`)}">Rappel ${r[0] ? formatTime(r[0].rappel) : esc(secu().rappel)} · réveil ${w ? formatTime(w) : esc(secu().reveil)} · ${secu().vaults.length ? 'coffres-forts : ' + secu().vaults.map(id => esc((planetById(id)||{}).name || '')).join(', ') : 'aucun coffre-fort déclaré'} <button class="btn sm ghost" data-goto="settings:defense">Modifier</button></p>
     ${r.map(ligne).join('')}</details>`;
   const mv = mouvements().filter(v => v.arrivee > now);
   const vol = `<details class="card"${fold('vols', false)}><summary data-fold="vols">Flottes en vol <span class="note">${mv.length}</span></summary>${mv.length ? `<ul class="advice">${mv.map(mouvementLigne).join('')}</ul>` : '<p class="note">Aucune flotte en vol vue. Ouvre l\'encart des événements ou la page Mouvements de flotte : le copilote ne lit que ce que le jeu affiche.</p>'}</details>`;
