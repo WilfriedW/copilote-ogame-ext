@@ -296,7 +296,7 @@ function expoReglages(){
   const r = REGLES.expeditions && typeof REGLES.expeditions === 'object' ? REGLES.expeditions : {};
   const lit = (v, d, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= 0 && +v <= max ? +v : d;
   return {poidsSoute:lit(r.poidsSoute, 3, 100), voisinMax:Math.floor(lit(r.voisinMax, 5, 50)),
-    eclaireursVises:Math.floor(lit(r.eclaireursVises, 10, 1000))};
+    eclaireursVises:Math.floor(lit(r.eclaireursVises, 1, 1000))};
 }
 /**
  * Où envoyer l'expédition d'une planète : la position 16 de son système, ou,
