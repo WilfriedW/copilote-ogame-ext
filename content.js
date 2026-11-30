@@ -2306,6 +2306,7 @@ width:auto !important;max-width:none !important;background-image:none !important
      retombe sur le plan. Une seule union pour la tuile du jeu et pour la carte. */
   function marques(gid) {
     const m = {};
+    const v = viseDuLien();
     const ids = new Set([...Object.keys(hints[gid] || {}), ...Object.keys(prio[gid] || {}),
       ...(Array.isArray(asks) ? asks : []).filter(x => x && String(x.gid) === String(gid)).map(x => String(x.tech))
       // la valeur vient du stockage et entre dans un sélecteur : un entier, ou rien
@@ -2315,7 +2316,20 @@ width:auto !important;max-width:none !important;background-image:none !important
       if (v != null) m[id] = { lvl: v, src: demandeDe(asks, gid, id) ? 'attente' : 'prio' };
       else if ((hints[gid] || {})[id] !== undefined) m[id] = { lvl: hints[gid][id], src: 'plan' };
     }
+    /* ENH-236 : la tuile d'un lien Ressources en trop, quand rien d'autre ne
+       la marque : le bâtiment conseillé n'est pas toujours dans le plan du
+       moment, et le joueur doit le retrouver d'un coup d'œil. */
+    if (v && String(gid) === String(meta('planet-id')) && !m[v.id]) m[v.id] = { lvl: v.lvl, src: 'plan' };
     return m;
+  }
+  /** La tuile et le niveau visé que porte un lien Ressources en trop (ENH-236), ou null : { id, lvl }. */
+  function viseDuLien() {
+    const q = new URLSearchParams(location.search);
+    const id = q.get('openTech') || '', lvl = q.get('cpvise') || '', cp = q.get('cp');
+    // l'identifiant entre dans un sélecteur et le niveau dans le texte : des entiers, ou rien
+    if (!/^\d+$/.test(id) || !/^\d{1,3}$/.test(lvl) || !(+lvl > 0)) return null;
+    if (cp != null && String(cp) !== String(meta('planet-id'))) return null;
+    return { id, lvl: +lvl };
   }
   const MARQUE = {
     plan: { cls: '', titre: n => 'Copilote : monter au niveau ' + n },

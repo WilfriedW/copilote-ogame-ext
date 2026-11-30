@@ -200,11 +200,15 @@ export function chantierHints(acts){
  * la page Défense ou Chantier spatial, la case ouverte par le jeu
  * (`openTech`), et la quantité sous un nom à nous (`cpnombre`) que la page
  * pose dans le champ Nombre. Une seule sorte : le champ n'en reçoit qu'une.
- * Sinon, l'adresse ordinaire de la carte.
+ * Un bâtiment (ou une forme de vie) porte sa case et son niveau visé
+ * (`cpvise`), que la page entoure (ENH-236). Sinon, l'adresse ordinaire de
+ * la carte.
  * @returns {string|null}
  */
 export function commandeUrl(a){
   const url = actGo(a);
+  const tuile = a && (a.kind === 'b' ? BUILD_ID[a.k] : a.kind === 'lf' ? a.id : null);
+  if(url && tuile && /^\d+$/.test(String(tuile)) && Number.isInteger(a.lvl) && a.lvl >= 1) return `${url}&openTech=${tuile}&cpvise=${a.lvl}`;
   const l = Object.entries((a && a.ships) || {}).filter(([k, n]) => CASE_ID[k] && n >= 1);
   if(!url || !a || !['def', 'shipbuild'].includes(a.kind) || l.length !== 1) return url;
   return `${url}&openTech=${CASE_ID[l[0][0]]}&cpnombre=${Math.floor(l[0][1])}`;
