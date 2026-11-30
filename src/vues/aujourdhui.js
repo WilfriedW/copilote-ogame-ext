@@ -228,20 +228,26 @@ function securiteHtml(acts){
 
   const r = planSecurite('routine', now, acts);
   const on = fsRappelActif();
-  /* Une planète, un bloc à sa couleur (ENH-258) : empilées sans séparation,
-     ses files, ses convois et son transport se lisaient comme ceux de la
-     planète d'à côté. */
+  /* Une planète, une ligne repliable comme dans Empire, à la couleur de sa
+     pastille (ENH-258) : empilées sans séparation, ses files, ses convois et
+     son transport se lisaient comme ceux de la planète d'à côté. Repliée, la
+     ligne dit l'essentiel : ce qui reste exposé et où part la flotte. */
   const ligne = x => {
     const hue = planetHue(planetRef(x.p));
     const parts = [];
     for(const f of x.files) parts.push(`<li><span class="pill warn">File libre</span> <b>${f.file}</b> · ${f.libre <= now ? 'vide maintenant' : `se vide à ${formatTime(f.libre)}`} <span class="note">${f.lance ? `À lancer : ${esc(f.lance)}` : 'Rien de finançable à y mettre.'}</span></li>`);
     for(const v of x.nuit) parts.push(`<li><span class="pill info">Convoi de nuit</span>${mouvementLigne(v).replace(/^<li>|<\/li>$/g, '')}</li>`);
-    return `<section class="nuit-pl"${hue == null ? '' : ` style="--pc:var(--p${hue})"`}>
-      <div class="nuit-tete">${planetTag(planetRef(x.p))} <span class="mono note">${esc(x.p.coords || '')}</span>${x.coffre ? ' <span class="pill info">coffre-fort</span>' : ''}</div>
+    const total = x.expose.reduce((a, b) => a + (b || 0), 0);
+    /* Chaque morceau du résumé reste d'un bloc : « coffre- / fort » ou
+       « HQ 88 / 4 » coupés en fin de ligne ne se lisaient plus. */
+    const resume = [fmtK(total), x.transport ? `→ ${esc(planetRef(x.transport.dest))}` : x.coffre ? 'coffre\u2011fort' : '',
+      x.files.length ? `${x.files.length} file${x.files.length > 1 ? 's' : ''}` : ''].filter(Boolean).map(t => t.replace(/ /g, '\u00a0')).join(' · ');
+    return `<details class="card ligne nuit-pl${x.coffre ? ' coffre' : ''}"${hue == null ? '' : ` style="--pc:var(--p${hue})"`}${fold('nuit:' + x.p.id, false)}>
+      <summary data-fold="nuit:${esc(x.p.id)}" class="plsum"><b>${esc(x.p.name)}</b> <span class="note">${esc(x.p.coords || '')}</span><span class="mono" title="Ressources exposées · où part la flotte · files qui se vident avant le réveil">${resume}</span></summary>
       <dl class="nuit-faits"><dt>Exposé</dt><dd class="mono">${mcd(x.expose)}</dd><dt>À quai</dt><dd>${esc(shipCourt(x.aQuai)) || 'aucun vaisseau'}</dd></dl>
       ${parts.length ? `<ul class="nuit-liste">${parts.join('')}</ul>` : ''}
       ${x.transport ? `<div class="nuit-abri"><h4>Mettre à l'abri</h4>${transportHtml(x.transport)}</div>` : ''}
-    </section>`;
+    </details>`;
   };
   /* Les heures des Réglages sont locales ; la carte les écrit comme toutes
      ses autres heures, dans le fuseau affiché. En heure serveur, la ligne

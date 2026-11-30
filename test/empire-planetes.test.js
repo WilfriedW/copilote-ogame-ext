@@ -13,6 +13,13 @@ module.exports = ({ t, assert, app, lu, SOIR }) => {
     assert.ok(!s.includes(g.fmtLigne(pr.m)), 'la production reste dans le détail : ' + s);
   });
 
+  t('Empire : chaque ligne de planète porte la couleur de sa pastille', () => {
+    const g = app();
+    const h = lu(g.VIEWS.planets());
+    g.S.planets.forEach((p, i) => assert.match(h, new RegExp(`<details class="card ligne" data-pi="${i}" style="--pc:var\\(--p${i % 6}\\)"`), p.name));
+    assert.match(h, /<details class="card ligne"[^>]*>\s*<summary data-fold="pl:total"/, 'le total reste sans couleur');
+  });
+
   t('ENH-74 : l\'infobulle date le relevé et dit que le stock est projeté', () => {
     const g = app();
     assert.match(lu(resume(g)), /title="Stock relevé à \d\d:\d\d, projeté à maintenant"/);

@@ -593,11 +593,15 @@ details.aide>.note+.note{margin-top:var(--sp-2)}
 .ligne-interrupteur{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--sp-1) var(--sp-3);align-items:start;width:100%;cursor:pointer}
 .ligne-interrupteur>input.interrupteur{grid-column:2;grid-row:1}
 .ligne-interrupteur>span{grid-column:1;grid-row:1;min-width:0}
-/* Plan de la nuit : une planète par bloc, liseré à sa couleur (ENH-258).
-   Sans séparation, les files et transports d'une planète se lisaient comme
-   ceux de la suivante. */
-.nuit-pl{--pc:var(--accent);background:var(--surface-2);border-left:3px solid var(--pc);border-radius:var(--r-sm);padding:var(--sp-2) var(--sp-3);margin-top:var(--sp-3)}
-.nuit-tete{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-1)}
+/* La couleur d'une planète sur sa ligne repliable, dans Empire comme dans le
+   plan de la nuit (ENH-258) : la teinte de sa pastille, pour la reconnaître
+   d'un coup d'œil d'une vue à l'autre. Le titre et sa barre la prennent. */
+details.card.ligne[style*="--pc"]>summary.plsum{color:var(--pc)}
+details.card.ligne[style*="--pc"]>summary.plsum>b{color:inherit}
+/* Un nom de planète ne se coupe pas : « HQ / 88 4 » sur deux lignes ne se lit plus. */
+summary.plsum>b,summary.plsum>.note{white-space:nowrap}
+summary.plsum>.mono{text-align:right}
+details.card.ligne[style*="--pc"][open]{border-left:3px solid var(--pc)}
 .nuit-faits{display:grid;grid-template-columns:auto 1fr;gap:0 var(--sp-2);margin:0;font-size:var(--fs-sm)}
 .nuit-faits dt{color:var(--muted)}
 .nuit-faits dd{margin:0}
