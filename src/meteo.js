@@ -22,7 +22,7 @@ import { planetById } from './core/planetes.js';
 import { formatTime } from './core/temps.js';
 import { DEF, DEF_ABR, defPlan } from './defense/defense.js';
 import { poidsCat } from './plan/profil.js';
-import { SEV_NIVEAU, constatsVus } from './regles/moteur.js';
+import { SEV_NIVEAU, constatsVus, niveauRetenu } from './regles/moteur.js';
 import { simulateDay } from './plan/journee.js';
 import { SURPLUS_REGLES } from './plan/surplus.js';
 import { tab } from './vues/navigation.js';
@@ -124,11 +124,13 @@ function meteoHostiles(){
  */
 function meteoElements(){
   const out = [], ps = S.planets || [];
-  // 1. Les constats du moteur de règles, ignorés retirés.
+  /* 1. Les constats du moteur de règles, ignorés retirés, au niveau que le
+     plan a retenu : une file vide sans rien de payable n'est plus rouge
+     (ISS-219). */
   try{
     for(const c of constatsVus()){
       const dom = METEO_DE_REGLE[c.domaine];
-      if(dom) out.push({pid:c.pid, dom, niveau:c.niveau, regle:c.regle, txt:meteoCourt(c.what, c.vars && c.vars.sur)});
+      if(dom) out.push({pid:c.pid, dom, niveau:niveauRetenu(c), regle:c.regle, txt:meteoCourt(c.what, c.vars && c.vars.sur)});
     }
   }catch(e){ meteoErreur('constats', e); }
   // 2. Les alertes qui ne viennent pas d'une règle (emplacements, bridage…).

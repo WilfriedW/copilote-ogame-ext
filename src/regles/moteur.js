@@ -264,15 +264,24 @@ let _critPub = null;
 /* ISS-166 : les constats que le dernier plan a baissés d'un cran (file vide
    sans solution). Appelée sans plan, sur les constats bruts, la publication
    les compterait encore critiques et le badge remonterait à chaque relevé. */
-let _abaisses = new Set();
+let _abaisses = new Map();
 export function publieCritiques(cs){
+  /* Retenus même hors extension : la météo les lit aussi (ISS-219). */
+  if(cs) _abaisses = new Map(cs.filter(c => c.abaisse).map(c => [ignKey(c), c.niveau]));
   if(!IS_EXT) return;
-  if(cs) _abaisses = new Set(cs.filter(c => c.abaisse).map(ignKey));
-  const n = constatsVus(cs).filter(c => c.niveau === 'critique' && !_abaisses.has(ignKey(c))).length;
+  const n = constatsVus(cs).filter(c => niveauRetenu(c) === 'critique').length;
   if(_critPub && _critPub.n === n && Date.now() - _critPub.at < 5 * 60e3) return;
   _critPub = {n, at:Date.now()};
   try{ chrome.storage.local.set({critiques:_critPub}); }catch(e){}
 }
+/**
+ * Le niveau d'un constat brut tel que le dernier plan l'a retenu : une file
+ * vide sans chantier payable y est baissée d'un cran (ISS-166). Le badge et la
+ * météo lisent ce niveau-là, pour dire la même chose que les cartes (ISS-219).
+ * @param {Object} c un constat de constats()
+ * @returns {string} critique, important ou conseil
+ */
+export function niveauRetenu(c){ return _abaisses.get(ignKey(c)) || c.niveau; }
 /** La clé d'« Ignorer » : la règle, la planète en identifiant du jeu (`daily`
     voyage), et la valeur de la condition. */
 export function ignKey(c){
