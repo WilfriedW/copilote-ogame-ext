@@ -2050,6 +2050,46 @@ width:auto !important;max-width:none !important;background-image:none !important
     dureeEtat = 'posee';
   }
 
+  /* ENH-228 — troisième écriture permise, choisie par le joueur le 2026-11-30.
+     Une carte Ressources en trop qui conseille « Construire 121 lasers
+     lourds » ouvre la page Défense (ou Chantier spatial) sur la case
+     (`openTech`, que le jeu sait ouvrir) avec la quantité sous un nom à nous
+     (`cpnombre`). La case est entourée comme celles du plan, et le champ
+     « Nombre » de son panneau reçoit la quantité, comme une saisie. Le cadre
+     est étroit exprès : ces deux pages, la planète du lien, la case du lien,
+     ce seul champ, une seule fois, et seulement s'il est vide. Aucun clic :
+     construire reste un geste du joueur. */
+  const CHAMP_NOMBRE = 'build_amount';
+  const PAGES_NOMBRE = ['defenses', 'shipyard'];
+  /** La case et la quantité que porte le lien, ou null : { id, n }. */
+  function commandeDuLien() {
+    if (PAGES_NOMBRE.indexOf(pageCourante()) < 0) return null;
+    const q = new URLSearchParams(location.search);
+    const id = q.get('openTech') || '', n = q.get('cpnombre') || '', cp = q.get('cp');
+    // l'identifiant entre dans un sélecteur et le nombre dans un champ : des entiers, ou rien
+    if (!/^\d+$/.test(id) || !/^\d{1,9}$/.test(n) || !(+n > 0)) return null;
+    // le lien nomme sa planète : changer de planète garde l'URL, pas la commande
+    if (cp != null && String(cp) !== String(meta('planet-id'))) return null;
+    return { id, n: +n };
+  }
+  let nombreEtat = '-';
+  function poseNombre() {
+    if (nombreEtat !== '-' && nombreEtat !== 'attend') return;
+    const l = commandeDuLien();
+    if (!l) return;
+    /* Le panneau de détail arrive après la page, et le joueur peut en ouvrir
+       un autre entre-temps : le champ n'est celui de la case qu'une fois le
+       panneau de cette case affiché. */
+    const det = document.getElementById('technologydetails');
+    const champ = document.getElementById(CHAMP_NOMBRE);
+    if (!det || String(det.dataset.technologyId) !== l.id || !champ || champ.offsetParent === null) { nombreEtat = 'attend'; return; }
+    if (+String(champ.value || '').replace(/\D/g, '') > 0) { nombreEtat = 'au joueur'; return; }
+    champ.value = String(l.n);
+    champ.dispatchEvent(new Event('input', { bubbles: true }));
+    champ.dispatchEvent(new Event('change', { bubbles: true }));
+    nombreEtat = 'posee';
+  }
+
   /* ENH-207 — la page Flotte ouverte par le bouton Livrer demande au panneau
      le chantier que cette livraison paie. Sans cela, la livraison arrivait et
      plus rien ne rappelait de lancer le chantier, ni ne gardait ses
@@ -2287,8 +2327,12 @@ width:auto !important;max-width:none !important;background-image:none !important
      La clé entre dans un sélecteur et la valeur dans le texte : un entier, ou rien. */
   function aCommander(gid) {
     const m = {};
+    /* ENH-228 : la case du lien suivi passe devant le plan : c'est la carte
+       que le joueur vient de cliquer. */
+    const l = commandeDuLien();
+    if (l && String(gid) === String(meta('planet-id'))) m[l.id] = l.n;
     for (const [id, n] of Object.entries(commande[gid] || {})) {
-      if (/^\d+$/.test(id) && Number.isInteger(n) && n > 0) m[id] = n;
+      if (/^\d+$/.test(id) && Number.isInteger(n) && n > 0 && !(id in m)) m[id] = n;
     }
     return m;
   }
@@ -2713,8 +2757,8 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
     }
     /* ENH-214 : une arme ou un vaisseau se commande par quantité. La case est
        entourée comme une tuile de bâtiment, et la pastille dit combien en
-       commander. Le champ de quantité du jeu n'est jamais rempli : seule la
-       page Flotte a reçu ce droit (ENH-145, ISS-164). */
+       commander. Le champ de quantité n'est rempli que pour la case d'un lien
+       qui porte `cpnombre` (ENH-228, poseNombre). */
     for (const [tech, n] of Object.entries(aFaire)) {
       if (dit[tech]) continue;
       const li = document.querySelector(`li.technology[data-technology="${tech}"]`);
@@ -2730,6 +2774,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
     paintEta();
     try { poseCharge(); } catch (e) { chargeEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     try { poseDureeExpo(); } catch (e) { dureeEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
+    try { poseNombre(); } catch (e) { nombreEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     try { demandePrioLivree(); } catch (e) { prioLivEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     /* Le témoin se lit après : une anomalie de la page ne doit pas emporter le
        seul moyen de savoir ce qui s'est passé. */
@@ -2750,6 +2795,8 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       // la charge d'un transport : `attend` tant que ses champs sont masqués
       'charge=' + chargeEtat,
       'expo=' + dureeEtat,
+      // ENH-228 : le champ Nombre d'une case ouverte par Ressources en trop
+      'nombre=' + nombreEtat,
       // ENH-207 : la priorité demandée par une page Flotte ouverte par Livrer
       'prio-livree=' + prioLivEtat,
       /* Une barre absente a trois causes : la tournée n'est pas publiée (le
@@ -3051,11 +3098,12 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
      que l'observateur voie, et le battement de cinq secondes laissait le
      joueur devant des cases vides. Tant que la charge attend, on regarde
      plus souvent, puis on cesse. */
-  if (chargeEtat === 'attend' || dureeEtat === 'attend') {
+  if (chargeEtat === 'attend' || dureeEtat === 'attend' || nombreEtat === 'attend') {
     const veille = setInterval(() => {
-      if (!vivant || (chargeEtat !== 'attend' && dureeEtat !== 'attend')) { clearInterval(veille); return; }
+      if (!vivant || (chargeEtat !== 'attend' && dureeEtat !== 'attend' && nombreEtat !== 'attend')) { clearInterval(veille); return; }
       try { poseCharge(); } catch (e) { chargeEtat = 'erreur'; }
       try { poseDureeExpo(); } catch (e) { dureeEtat = 'erreur'; }
+      try { poseNombre(); } catch (e) { nombreEtat = 'erreur'; }
       try { demandePrioLivree(); } catch (e) { prioLivEtat = 'erreur'; }
     }, 400);
   }

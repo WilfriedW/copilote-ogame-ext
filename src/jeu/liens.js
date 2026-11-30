@@ -196,6 +196,20 @@ export function chantierHints(acts){
   return out;
 }
 /**
+ * L'adresse d'une carte de chantier qui sait combien construire (ENH-228) :
+ * la page Défense ou Chantier spatial, la case ouverte par le jeu
+ * (`openTech`), et la quantité sous un nom à nous (`cpnombre`) que la page
+ * pose dans le champ Nombre. Une seule sorte : le champ n'en reçoit qu'une.
+ * Sinon, l'adresse ordinaire de la carte.
+ * @returns {string|null}
+ */
+export function commandeUrl(a){
+  const url = actGo(a);
+  const l = Object.entries((a && a.ships) || {}).filter(([k, n]) => CASE_ID[k] && n >= 1);
+  if(!url || !a || !['def', 'shipbuild'].includes(a.kind) || l.length !== 1) return url;
+  return `${url}&openTech=${CASE_ID[l[0][0]]}&cpnombre=${Math.floor(l[0][1])}`;
+}
+/**
  * Ce que le joueur a posé, rangé comme `planHints` : { [planète du jeu]: { [tuile]: niveau visé } }.
  * Ce canal existe à côté de `hints` et ne s'y réduit pas : `hints` vient des
  * actions de la session en cours, or une priorité qui épargne sans être encore

@@ -93,6 +93,7 @@ function el(tag, attrs = {}) {
  * @param {object[]} opts.msgsJeu messages de la messagerie : `{ id, titre, date, texte }`, la date en heure serveur
  * @param {object} opts.chargeFlotte les champs de ressources de la page Flotte : `{ visibles, valeurs }` ; absent, la page n'en a pas
  * @param {object} opts.dureeExpo le menu « Temps d'expédition » de la page Flotte : `{ visible, valeur, options }` ; absent, la page n'en a pas
+ * @param {object} opts.champNombre le champ « Nombre » du panneau de détail (Défense, Chantier spatial) : `{ valeur, visible }` ; absent, la page n'en a pas
  * @param {object[]} opts.planetes tuiles de la liste des planètes : `{ id, nom, coords, tip, lune: { href, tip } }`
  * @returns {object} { html, eta, dataset }
  */
@@ -100,7 +101,7 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
   search = '?page=ingame&component=research', tiles = [], vieuxStyle = null, intruse = false,
   casesIntruses = false, planetList = true, menuMuet = false, champsFlotte = false,
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
-  prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, planetes = [] }) {
+  prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [] }) {
   const html = el('html');
   const head = el('head');
   const body = el('body');
@@ -324,6 +325,19 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
     menuExpo.recus = [];
     menuExpo.dispatchEvent = ev => { menuExpo.recus.push(ev.type + (ev.bubbles ? '' : ' sans remontée')); return true; };
     byId.expeditiontime = menuExpo;
+  }
+
+  /* Le champ « Nombre » du panneau de détail d'une arme ou d'un vaisseau. Le
+     jeu le pose avec le panneau ; il garde les événements reçus, c'est par
+     eux que le jeu apprend qu'il a changé (ENH-228). */
+  let nombre = null;
+  if (champNombre) {
+    nombre = el('input', { id: 'build_amount' });
+    nombre.value = String(champNombre.valeur ?? '');
+    nombre.offsetParent = champNombre.visible === false ? null : milieu;
+    nombre.recus = [];
+    nombre.dispatchEvent = ev => { nombre.recus.push(ev.type + (ev.bubbles ? '' : ' sans remontée')); return true; };
+    byId.build_amount = nombre;
   }
 
   // Sélecteurs exacts employés par content.js, et ce que la vraie page y répond.
@@ -643,6 +657,10 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
     etapeRessources: () => { Object.values(champsCharge).forEach(c => { c.offsetParent = milieu; }); if (menuExpo) menuExpo.offsetParent = milieu; secousse && secousse(); },
     /** Le menu de durée d'expédition : valeur affichée et événements reçus. */
     expo: () => ({ valeur: menuExpo.value, recus: menuExpo.recus.slice() }),
+    /** Le champ Nombre du panneau de détail : valeur et événements reçus. */
+    nombre: () => ({ valeur: nombre.value, recus: nombre.recus.slice() }),
+    /** Le joueur tape lui-même un nombre. */
+    tapeNombre: v => { nombre.value = String(v); },
     /** Le joueur choisit lui-même une durée. */
     choisitDuree: h => { menuExpo.value = String(h); },
     /** Le joueur tape dans un champ de ressource. */

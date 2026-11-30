@@ -28,7 +28,7 @@ import { envoiEnAttente } from '../flotte/envois.js';
 import { LF_NAMES } from '../formes-de-vie/cases.js';
 import { LUNE_B, luneNomDe, priosLune } from '../lunes/lunes.js';
 import { routeHtml } from './itineraire.js';
-import { fleetUrl, missionGo, coordLink, goAttr, actGo, goUrl } from '../jeu/liens.js';
+import { fleetUrl, missionGo, coordLink, goAttr, actGo, goUrl, commandeUrl } from '../jeu/liens.js';
 import { meteoVoit } from '../meteo.js';
 import { simulateDay, statutFinancement, refused } from '../plan/journee.js';
 import { dailyMissions, missionKey, missionDone } from '../plan/missions.js';
@@ -146,7 +146,7 @@ function surplusHtml(plan){
     if(s.type === 'depense'){
       /* Une recherche payée ailleurs se lance depuis la planète qui paie :
          actGo mènerait au labo, qui n'a pas le stock. */
-      const url = s.kind === 't' ? goUrl('research', s.p) : actGo(s);
+      const url = s.kind === 't' ? goUrl('research', s.p) : commandeUrl(s);
       return `<li title="${esc(`${fmt(s.cost[x.k])} de ${NOM_RES[x.k]} d'un coup, déjà dans ton plan.`)}"><span><b>Dépenser sur place</b> · ${esc(s.what)}</span> ${costHtml(s.cost)}${url ? ` <button class="btn sm" data-prep="${esc(url)}" title="Ouvre la page du jeu où le lancer">Ouvrir</button>` : ''}</li>`;
     }
     /* Un transfert est un envoi de flotte : il se lit comme une carte Flotte
