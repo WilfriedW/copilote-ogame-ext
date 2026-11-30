@@ -352,7 +352,7 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
   /* Le champ « Nombre » du panneau de détail d'une arme ou d'un vaisseau. Le
      jeu le pose avec le panneau ; il garde les événements reçus, c'est par
      eux que le jeu apprend qu'il a changé (ENH-228). */
-  let nombre = null;
+  let nombre = null, blocNombre = null;
   if (champNombre) {
     nombre = el('input', { id: 'build_amount' });
     nombre.value = String(champNombre.valeur ?? '');
@@ -360,6 +360,12 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
     nombre.recus = [];
     nombre.dispatchEvent = ev => { nombre.recus.push(ev.type + (ev.bubbles ? '' : ' sans remontée')); return true; };
     byId.build_amount = nombre;
+    if (det) {
+      blocNombre = el('div', { className: 'build_amount' });
+      blocNombre.offsetTop = 51; blocNombre.offsetHeight = 46;
+      blocNombre.appendChild(nombre);
+      det.appendChild(blocNombre);
+    }
     /* Relevé sur le vrai jeu (2026-11-30) : le champ porte
        `onfocus="clearInput(this)"`, et le jeu lui donne le focus en ouvrant
        le panneau. Quand la fenêtre revient au premier plan, le navigateur
@@ -381,6 +387,8 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
     '#middle .maincontent': () => principal,
     'meta[name="ogame-planet-id"]': () => metaEl,
     '.costs': () => costsBox,
+    // le bloc du champ Nombre, placé par le jeu à 51 px du haut du panneau, 46 px de haut (relevé le 2026-11-30)
+    '.build_amount': () => blocNombre,
     '.copilote-eta': () => (det ? det.children.find(c => c.className === 'copilote-eta') || null : null),
     '.costs li.resource[data-value]': () => costEls,
     'li.technology.copilote-next': () => tuiles.filter(t => t.classList.contains('copilote-next')),
@@ -655,7 +663,14 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
     /** Les instantanés envoyés par la page. */
     envois: () => envois,
     /** La classe du dernier enfant du panneau de détail : ce qui s'y pose en bas. */
-    dernierDuDetail: () => (det && det.children.length ? det.children[det.children.length - 1].className : null),
+    /** L'encart : son cadre, s'il se pose sous la saisie, sa hauteur, et ce qui le suit dans le cadre (ENH-275). */
+    encart: () => {
+      const e = det && det.querySelector('.copilote-eta');
+      if (!e) return null;
+      const fr = e.parentNode.children, i = fr.indexOf(e);
+      return { parent: e.parentNode.id || e.parentNode.className, sous: e.dataset.sous, top: e.style.top,
+        suivant: fr[i + 1] ? fr[i + 1].className : null };
+    },
     /** Les boutons de l'encart, tous : une livraison partagée en pose un par planète (ENH-275). */
     liens: () => {
       const e = det && det.children.find(c => c.className === 'copilote-eta');

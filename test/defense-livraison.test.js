@@ -64,15 +64,16 @@ module.exports = ({ t, assert, app, relie, runPage }) => {
     assert.ok(/^Payable dans 3j 9h 40m$|^Payable dans 81h 40m$/m.test(r.eta), r.eta);
   });
 
-  t('ENH-275 : l\'encart d\'un lot se pose au pied du panneau, loin du champ Nombre', () => {
+  t('ENH-275 : l\'encart d\'un lot se pose sous le champ Nombre, calé sur lui', () => {
     const r = defensePage(SKIN, { champNombre: { valeur: '' } });
-    assert.equal(r.read().etaParent, 'technologydetails');
-    assert.equal(r.dernierDuDetail(), 'copilote-eta', 'après la description, pas avant le coût');
-    const bat = runPage({ planetId: ICI, skin: SKIN, search: '?page=ingame&component=defenses', tiles: [403],
-      niveaux: { 403: { nombre: 20 } }, stock: [0, 0, 0] });
-    bat.detailArrive(403, LOURD.map(([c]) => [c, 1]));
-    bat.majSkin({ ...SKIN, defLot: {} });
-    assert.equal(bat.dernierDuDetail(), 'costs', 'une pièce seule garde sa place, au-dessus du coût');
+    const e = r.encart();
+    assert.equal(e.parent, 'technologydetails', 'dans le cadre du champ');
+    assert.equal(e.sous, '1');
+    assert.equal(e.top, '99px', '51 + 46 + 2 : juste sous la saisie');
+    // sans champ Nombre (prérequis manquants), il reste au-dessus du coût
+    const sans = defensePage(SKIN).encart();
+    assert.equal(sans.sous, undefined);
+    assert.equal(sans.suivant, 'costs');
   });
 
   t('ENH-275 : une planète qui couvre le lot le livre, charge du lot pré-remplie', () => {
