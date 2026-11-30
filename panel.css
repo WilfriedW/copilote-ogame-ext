@@ -295,6 +295,9 @@ summary.plsum .st-warn{color:var(--warn)} summary.plsum .st-bad{color:var(--bad)
 .acts .but{font-size:var(--fs-sm);line-height:1.35;color:var(--muted);overflow-wrap:anywhere;margin-top:var(--sp-05)}
 .acts .btns{display:flex;gap:var(--sp-2);align-items:center}
 .acts .m{grid-column:1/-1;display:flex;gap:var(--sp-2);flex-wrap:wrap;align-items:center;font-size:var(--fs-sm);color:var(--muted)}
+/* ENH-240 : le tableau des vitesses tient dans la carte et défile, plutôt que de la déborder. */
+.acts details.vitesses{grid-column:1/-1;min-width:0;font-size:var(--fs-sm);color:var(--muted)}
+.acts details.vitesses :is(th,td){padding:var(--sp-1) var(--sp-1)}
 .acts li.wait{background:transparent;border:1px dashed var(--line)}
 .acts li.busy{background:transparent;border:1px solid var(--line)}
 .acts li.task{border-left:3px solid var(--accent)}

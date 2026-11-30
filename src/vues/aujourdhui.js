@@ -22,7 +22,7 @@ import { dur, formatTime } from '../core/temps.js';
 import { surplusNote, surplusCompte } from '../economie/debordements.js';
 import { NOM_RES } from '../economie/production.js';
 import { flotteCible, flotteAjout } from '../flotte/cible.js';
-import { EXPO_LABELS, top1Tier, expoPts, expoRes, expoPropose, expoEtat } from '../flotte/expeditions.js';
+import { EXPO_LABELS, top1Tier, expoPts, expoRes, expoPropose, expoEtat, expoVitesses } from '../flotte/expeditions.js';
 import { shipList, shipCourt, mcd, mouvements, aQuai } from '../flotte/vaisseaux.js';
 import { envoiEnAttente } from '../flotte/envois.js';
 import { LF_NAMES } from '../formes-de-vie/cases.js';
@@ -264,6 +264,22 @@ function securiteHtml(acts){
  * vérifier la durée avant d'envoyer.
  * @returns {{sum:string, html:string}} le résumé du titre replié, et le corps
  */
+/**
+ * La durée du vol d'une expédition, à pleine vitesse puis réglage par réglage
+ * (ENH-240). Le temps de transport seul ne disait pas quand la flotte rentre :
+ * il manquait l'exploration et le vol retour, et l'effet d'un vol ralenti.
+ */
+function vitessesHtml(x){
+  const v = expoVitesses(x.p.coords, x.tgt, x.f.ships, x.heures, Date.now());
+  if(!v.length) return '';
+  const p = v[0];
+  const lignes = v.map(r=>`<tr><td>${r.pct} %</td><td class="n">${dur(r.total)}</td><td>${formatTime(r.arrivee)}</td><td>${formatTime(r.retour)}</td><td class="n">${fmt(r.fuel)}</td></tr>`).join('');
+  return `<div class="m"><span>vol total ${dur(p.total)} (aller ${dur(p.aller)}, exploration ${x.heures} h, retour ${dur(p.aller)})</span><span>arrivée ${formatTime(p.arrivee)}</span></div>
+      <details class="vitesses"><summary>Selon la vitesse</summary>
+        <div class="tbl-wrap"><table><thead><tr><th>Vitesse</th><th class="n">Vol</th><th>Arrivée</th><th>Retour</th><th class="n">Deut.</th></tr></thead><tbody>${lignes}</tbody></table></div>
+        <p class="note">La vitesse se règle dans le formulaire Flotte du jeu : le copilote ne la pose pas.</p>
+      </details>`;
+}
 function expoHtml(){
   const now = Date.now(), e = expoEtat(now);
   if(!S.tech.astro) return {sum:'Astrophysique 1 les débloque',
@@ -300,6 +316,7 @@ function expoHtml(){
       </div>
       <span class="btns">${url ? `<button class="btn sm primary" data-prep="${esc(url)}" data-expoprep="${esc(JSON.stringify({de:x.p.coords, dest:x.tgt, ships:x.f.ships}))}">Préparer</button>` : ''}<button class="btn sm" data-launch='${esc(JSON.stringify(lance))}'>Lancé</button></span>
       <div class="m"><span>vers ${coordLink(x.tgt)}</span><span>exploration visée ${x.heures} h</span><span>retour vers ${formatTime(x.retour)}</span></div>
+      ${vitessesHtml(x)}
       <div class="m"><span>${fmt(x.f.pts)} / ${fmt(x.f.ptsCap)} points</span><span>fret ${fmt(x.f.cargo)} pour ${fmt(x.f.fret)} visés</span><span>carburant ${fmt(x.fuel)} deutérium</span></div>
       ${ennuis.length ? `<div class="m">⚠ ${esc(ennuis.join(' · '))}</div>` : ''}
       ${x.pourquoi.length ? `<div class="m">${esc(x.pourquoi.join(' · '))}</div>` : ''}
