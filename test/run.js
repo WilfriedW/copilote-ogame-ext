@@ -1214,6 +1214,50 @@ t('une durée que le menu n\'offre pas laisse la valeur affichée, mais le jeu l
   assert.deepEqual(zero.expo().recus, ['change']);
 });
 
+/* ENH-240 : sous la barre de vitesse, le vol à chaque vitesse. */
+const FLOTTE_NUE = '?page=ingame&component=fleetdispatch&cp=33601';
+
+t('la page Flotte dit, sous la barre, le vol total, l\'arrivée, le retour et le deutérium à chaque vitesse (ENH-240)', () => {
+  const r = runPage({ search: FLOTTE_NUE, briefing: { duree: '0:12:34 h', conso: '62 (1%)', pct: 100, mission: 15, expo: 2 } });
+  const v = r.vols();
+  assert.ok(v, 'l\'encart est posé : ' + r.dataset.copilote);
+  assert.deepEqual(v.lignes[0], ['Vitesse', 'Vol total (dont 2 h d\'expédition)', 'Arrivée', 'Retour', 'Deutérium']);
+  assert.equal(v.lignes.length, 11, 'dix vitesses');
+  assert.equal(v.lignes[1][0], '100 %');
+  assert.equal(v.lignes[1][1], '2h25', 'aller 12 min 34, deux heures, retour');
+  assert.equal(v.lignes[6][0], '50 %');
+  assert.equal(v.lignes[6][1], '2h50', 'à 50 %, l\'aller et le retour doublent');
+  assert.match(v.lignes[1][2], /^\d\d:\d\d/, 'une heure d\'arrivée');
+  assert.match(v.lignes[1][3], /^\d\d:\d\d/, 'une heure de retour');
+  assert.equal(v.lignes[1][4], '≈ 62', 'à la vitesse choisie, la consommation du jeu');
+  assert.equal(v.lignes[10][4], '≈ 19', 'à 10 %, (1,1 / 2)² de celle-ci');
+  assert.equal(v.choisie, '100 %', 'la vitesse choisie ressort');
+});
+
+t('l\'encart suit la vitesse et le temps d\'expédition que le joueur change (ENH-240)', () => {
+  const r = runPage({ search: FLOTTE_NUE, briefing: { duree: '0:12:34 h', conso: '62 (1%)', pct: 100, mission: 15, expo: 1 } });
+  assert.equal(r.vols().lignes[1][1], '1h25');
+  r.briefing({ expo: 3 });
+  assert.equal(r.vols().lignes[1][1], '3h25', 'trois heures d\'expédition');
+  r.briefing({ pct: 50, duree: '0:25:08 h', conso: '35 (1%)' });
+  const v = r.vols();
+  assert.equal(v.choisie, '50 %');
+  assert.equal(v.lignes[1][1], '3h25', 'le vol à 100 % ne bouge pas quand on lit depuis 50 %');
+  assert.equal(v.n, 1, 'un seul encart, refait sur place');
+});
+
+t('un Stationner n\'a pas de colonne Retour ; sans durée lue, pas d\'encart (ENH-240)', () => {
+  const r = runPage({ search: FLOTTE_NUE, briefing: { duree: '0:21:16 h', conso: '3.580 (1%)', pct: 100, mission: 4 } });
+  const v = r.vols();
+  assert.deepEqual(v.lignes[0], ['Vitesse', 'Vol total', 'Arrivée', 'Deutérium']);
+  assert.equal(v.lignes[1][1], '0h21');
+  assert.equal(v.lignes[1][3], '≈ ' + (3580).toLocaleString('fr-FR'));
+  const vide = runPage({ search: FLOTTE_NUE, briefing: { duree: '-', pct: 100, mission: 4 } });
+  assert.equal(vide.vols(), null);
+  const ailleurs = runPage({ search: '?page=ingame&component=galaxy', briefing: { duree: '0:21:16 h', pct: 100, mission: 4 } });
+  assert.equal(ailleurs.vols(), null, 'hors de la page Flotte');
+});
+
 t('sans cpexpo, hors expédition ou hors de la page Flotte, le menu n\'est pas touché', () => {
   const sans = runPage({ search: FLOTTE_EXPO.replace(/&cpexpo=[^&]*/, ''), dureeExpo: { visible: true } });
   assert.deepEqual(sans.expo(), { valeur: '1', recus: [] });
@@ -11861,6 +11905,7 @@ require('./mode-mineur-retour.test')({ t, assert });
 require('./plafond-expedition.test')({ t, assert });
 require('./seuils-satellites.test')({ t, assert, app, SOIR });
 require('./pont-satellites.test')({ t, assert });
+require('./marge-satellites.test')({ t, assert });
 require('./formes-de-vie-releve.test')({ t, assert, app, appRegles, SOIR });
 
 /* ---------- cartes en onglets : la bascule sur alerte critique ---------- */

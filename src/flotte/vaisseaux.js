@@ -70,6 +70,37 @@ export function flight(from, to, ships, pct){
   return {D, V, secs:Math.round(secs), fuel, cargo:souteUtile(list.reduce((x,s)=>x+s.n*s.cargoEff,0), fuel), slowest:SHIPS[list.find(s=>s.speedEff===V).k].n};
 }
 
+/* Les réglages de vitesse du formulaire Flotte, du plus rapide au plus lent :
+   ceux que tout joueur peut choisir, quelle que soit sa classe. */
+export const VITESSES = [100, 90, 80, 70, 60, 50, 40, 30, 20, 10];
+/**
+ * Un vol à chaque vitesse du jeu (ENH-240, étendu à toute la flotte).
+ *
+ * Une carte annonçait une heure à une seule vitesse ; le joueur qui veut voir
+ * arriver ou rentrer sa flotte à une heure donnée ralentit le vol, et il lui
+ * faut l'heure que donne chaque réglage, avec le deutérium qu'il économise.
+ * @param {string} de coordonnées de départ
+ * @param {string} dest coordonnées visées
+ * @param {object} ships la flotte
+ * @param {{depart?:number, retour?:boolean, tenue?:number}} [o] `depart` en
+ *   millisecondes (maintenant par défaut) ; `retour` pour une mission qui
+ *   revient (Transporter, Attaquer, Expédition) ; `tenue` en heures sur place
+ * @returns {Array<{pct:number, aller:number, total:number, fuel:number, arrivee:number, retour:number|null}>}
+ *   durées en secondes, heures en millisecondes ; `fuel` couvre l'aller, et le
+ *   retour quand il y en a un
+ */
+export function volsSelonVitesse(de, dest, ships, o){
+  o = o || {};
+  const depart = o.depart || Date.now(), tenue = (+o.tenue || 0)*3600, out = [];
+  for(const pct of VITESSES){
+    const fl = flight(de, dest, ships || {}, pct); if(!fl) continue;
+    const total = o.retour ? 2*fl.secs + tenue : fl.secs;
+    out.push({pct, aller:fl.secs, total, fuel:Math.round(fl.fuel*(o.retour ? 2 : 1)),
+      arrivee:depart + fl.secs*1000, retour:o.retour ? depart + total*1000 : null});
+  }
+  return out;
+}
+
 export const SHIP_PLURAL = {crawl:'foreuses', sc:'petits transporteurs', lc:'grands transporteurs', pf:'éclaireurs', lf:'chasseurs légers', hf:'chasseurs lourds', cr:'croiseurs', bs:'vaisseaux de bataille', bc:'traqueurs', bb:'bombardiers', ds:'destructeurs', rp:'faucheurs', rec:'recycleurs', col:'vaisseaux de colonisation', pr:"sondes d'espionnage"};
 /* DEF complète ces deux tables avec les noms de la défense. */
 export const SHIP_ONE = {crawl:'foreuse'};

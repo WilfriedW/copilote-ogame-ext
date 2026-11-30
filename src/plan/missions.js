@@ -33,7 +33,10 @@ import {
 import { coordLink } from '../jeu/liens.js';
 import { constatsDe } from '../regles/moteur.js';
 import { raidTargets, raidPlan } from '../pillage/pillage.js';
-import { astroForPlanet, nextResearch, chantierARelire, satsOk, cardKey } from './journee.js';
+import { astroForPlanet, nextResearch, chantierARelire, satsOk, cardKey, simulateDay } from './journee.js';
+import { remplacementSats, satsReglages } from './satellites.js';
+import { mineurReglages } from '../flotte/surplus.js';
+import { moonDf } from '../flotte/lune.js';
 import { poseHeure, heureTxt, isNight, nightLen, absenceJour, wakeTime } from './nuit.js';
 import { poidsCat, catMission } from './profil.js';
 import {
@@ -104,8 +107,52 @@ export function energyLine(o){
   return `${o.label} (${coutTexte(o.cost)}, +${Math.round(o.gain)} d'énergie${o.note ? `, ${o.note}` : ''})`;
 }
 
+/**
+ * ENH-245, 3e étape : des satellites refusés que les centrales ont rendus
+ * superflus. Ils se vendent au ferrailleur quand ce qu'il rend avance un
+ * besoin en attente sur la planète d'au moins `gainMinH` heures ; sinon ils
+ * restent en marge, jamais comptés pour justifier une mine. La vente reste un
+ * clic du joueur dans le jeu.
+ * @param {object} [plan] le plan du jour déjà calculé ; recalculé au besoin
+ */
+export function satsMargeCartes(plan){
+  const cand = S.planets.filter(p => p.sats > 0 && !satsOk(p) && !remplacementSats(p));
+  if(!cand.length) return [];
+  const waits = (((plan || simulateDay()).sessions || [])[0] || {}).waits || [];
+  const taux = mineurReglages().tauxFerrailleur, minH = satsReglages().gainMinH;
+  /* L'attente d'un manque se compte à la production de la planète, la plus
+     longue des trois ressources : c'est elle qui fixe le départ. */
+  const heures = (miss, r) => Math.max(0, ...miss.map((x, j) => x > 0 ? (r[j] > 0 ? x / r[j] : Infinity) : 0));
+  return cand.map(p => {
+    const n = p.sats, i = S.planets.indexOf(p), pr = production(p), r = [pr.m, pr.c, pr.d];
+    const rendu = SAT_COST.map(x => Math.floor(x * taux * n));
+    const energie = Math.round(pr.eProd - production(Object.assign({}, p, {sats:0})).eProd);
+    const debris = Math.floor(SAT_COST[1] * n * moonDf() / 100);
+    let best = null;
+    for(const w of waits){
+      if(w.p !== i || !Array.isArray(w.miss)) continue;
+      const avant = heures(w.miss, r), apres = heures(w.miss.map((x, j) => x - rendu[j]), r);
+      const gain = avant === Infinity ? (apres === Infinity ? 0 : Infinity) : avant - apres;
+      if(gain > 0 && (!best || gain > best.gain)) best = {w, gain};
+    }
+    const risque = `Au premier raid, ils partent en débris : ${fmt(debris)} de cristal pour qui te pille.`;
+    if(best && best.gain >= minH){
+      const tot = best.gain === Infinity ? 'le rend possible' : `le fait partir ${dur(best.gain * 3600)} plus tôt`;
+      return {id:'sats-ferraille:' + p.id, q:'Énergie · ' + planetRef(p), every:24, sev:'info',
+        what:`Vendre ${fmt(n)} satellites solaires au ferrailleur`,
+        why:`Tes centrales couvrent la consommation sans eux. Le ferrailleur rend environ ${coutTexte(rendu)} (${Math.round(taux * 100)} %), et ${best.w.what} ${tot}. ${risque}`,
+        how:[`Marchand › Ferrailleur, depuis ${p.name} : vends les ${fmt(n)} satellites solaires.`, `Ils apportaient ${fmt(energie)} d'énergie que le plan ne comptait plus.`]};
+    }
+    const peu = best ? `Les vendre ne ferait partir ${best.w.what} que ${dur(best.gain * 3600)} plus tôt, sous le seuil de ${fmt(minH)} h.` : 'Aucun besoin en attente ici ne gagnerait à les vendre.';
+    return {id:'sats-marge:' + p.id, info:true, q:'Énergie · ' + planetRef(p), every:24*7, sev:'info',
+      what:`Marge satellites : +${fmt(energie)} d'énergie, non comptée`,
+      why:`Tes centrales couvrent la consommation sans les ${fmt(n)} satellites : ils restent en marge, jamais comptés pour justifier une mine. ${peu} ${risque}`,
+      how:['Rien à faire : garde-les tant qu\'un raid ne les emporte pas.']};
+  });
+}
+
 /** Context-aware to-do items that sit outside the build and research queues. */
-export function dailyMissions(){
+export function dailyMissions(plan){
   const now = Date.now(), out = [], h = new Date(now).getHours();
   const target = coloTarget(), lfCible = c => LIFEFORMS[lfPourPos((parseC(c)||[])[2]||0)].n;
   const colMove = (S.moves||[]).find(m=>m.mission===7 && !m.ret && m.arrival*1000>now);
@@ -335,6 +382,7 @@ export function dailyMissions(){
   out.push(...reeq);
   // ENH-239 : en mode mineur, une expédition qui ramène des vaisseaux dit où ils vont.
   out.push(...retourTrouvesCartes(now, fcR));
+  out.push(...satsMargeCartes(plan));
   const reeqVers = new Set(reeq.map(m => m.dstId));
   /* « Ramène… » était critique dès midi pour un vol de 25 minutes : la carte
      passait devant les constructions avec dix heures d'avance. Elle ne
@@ -416,7 +464,7 @@ export function dailyMissions(){
         every:24, sev:'warn', tags:[planetRef(r.from)],
         what:`${quand} : envoie ${shipList(r.ships)} de ${planetRef(r.from)} en mission ${FS_MISSION_N[r.mission]} vers ${r.dest}`,
         whatHtml:`${esc(quand)} · ${esc(FS_MISSION_N[r.mission])} à ${r.pct} %` + routeHtml({src:r.from, dest:r.dest, ships:r.ships,
-          res:partAbri(st, porte, r.fuel), dur:(r.arrive - now)/1000, end:r.arrive, retour:r.back}),
+          res:partAbri(st, porte, r.fuel), dur:(r.arrive - now)/1000, end:r.arrive, retour:r.back, pct:r.pct}),
         ships:r.ships, dest:r.dest, p:S.planets.indexOf(r.from), mission:FS_MISSION[r.mission],
         /* Les trois nombres à taper dans le formulaire de chargement, en
            pastilles copiables : c'est la seule chose que le lien ne prépare

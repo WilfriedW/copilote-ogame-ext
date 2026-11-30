@@ -3,7 +3,7 @@
   "ignorerHeures": 24,
   "expeditions": {"poidsSoute": 3, "voisinMax": 5, "eclaireursVises": 1},
   "modeMineur": {"jours": 2, "exposParJour": 3, "tauxFerrailleur": 0.35, "margeEclaireurs": 1},
-  "satellites": {"margeEnergie": 0.05},
+  "satellites": {"margeEnergie": 0.05, "gainMinH": 2},
   "rapatriement": {"convoiMin": 500000, "carburantMax": 0.05, "placeMax": 0.95},
   "lune": {"ordre": [{"k": "phalanx", "lvl": 1}, {"k": "robot", "lvl": 2}, {"k": "shipyard", "lvl": 1}, {"k": "jumpGate", "lvl": 1}]},
   "lfPlafonds": {"11201": {"niveau": 1, "portee": "compte", "source": "https://forum.origin.ogame.gameforge.com/forum/thread/153-lifeforms-faq/"}},

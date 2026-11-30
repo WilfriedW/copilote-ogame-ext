@@ -11,12 +11,13 @@ import { reqOk } from '../economie/centre.js';
 
 /**
  * Les réglages, lus dans `satellites` de rules.json. Une valeur illisible ou
- * hors bornes reprend celle de l'issue : 5 % de marge sur la consommation.
+ * hors bornes reprend celle de l'issue : 5 % de marge sur la consommation, et
+ * une vente au ferrailleur qui doit faire gagner au moins 2 h à un besoin.
  */
 export function satsReglages(){
   const r = REGLES.satellites && typeof REGLES.satellites === 'object' ? REGLES.satellites : {};
   const lit = (v, d, min, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= min && +v <= max ? +v : d;
-  return {margeEnergie: lit(r.margeEnergie, 0.05, 0, 1)};
+  return {margeEnergie: lit(r.margeEnergie, 0.05, 0, 1), gainMinH: lit(r.gainMinH, 2, 0, 168)};
 }
 
 /**
