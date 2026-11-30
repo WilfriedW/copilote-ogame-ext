@@ -56,9 +56,9 @@ export function tourData(){
       const c = lfCost(v, lvl + 1);
       if(c && c.src === 'lu') cost[id] = c.cost;
     }
-    /* ISS-209 : le seuil d'énergie se compare au bilan, lu dans le jeu quand
-       il l'a dit (`eAdj`, #144), pas à une ressource qui s'accumule. */
-    out[p.gid] = {n: planetRef(p), b, cost, ce, eb: Math.round(production(p).eBal), bq: fin(p, 'building'), lfq: fin(p, 'lfbuilding'),
+    /* ISS-209, ISS-226 : le seuil d'énergie se compare à la production de la
+       planète (écart lu dans le jeu compris, #144), pas à son bilan. */
+    out[p.gid] = {n: planetRef(p), b, cost, ce, ep: Math.round(production(p).eProd), bq: fin(p, 'building'), lfq: fin(p, 'lfbuilding'),
                   lfr: fin(p, 'lfresearch'), at: Date.now(),
                   st: stockNow(p).map(x=>Math.round(x))};
   }

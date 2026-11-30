@@ -250,7 +250,7 @@
       "niveau": "critique",
       "condition": "fieldsFull",
       "effet": "signaler",
-      "parametres": {},
+      "parametres": {"garde": 1},
       "message": "{titre}{sur}",
       "raison": "{detail}",
       "action": "",

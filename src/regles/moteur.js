@@ -49,7 +49,7 @@ const REGLES_SECOURS = {};
     message:'Rétablir l\'énergie{sur}',
     raison:'Tes mines tournent à {pct} %. {options}', plan:'Énergie négative : tes mines tournent au ralenti',
     action:'{quoi}', source:'https://ogame.fandom.com/wiki/Buildings', statut:'valide'},
-  {id:'INST_FIELDS_FULL', nom:'Plus de case libre', domaine:'installations', cat:'infra', niveau:'critique', condition:'fieldsFull', parametres:{}, effet:'signaler',
+  {id:'INST_FIELDS_FULL', nom:'Plus de case libre', domaine:'installations', cat:'infra', niveau:'critique', condition:'fieldsFull', parametres:{garde:1}, effet:'signaler',
     message:'{titre}{sur}', raison:'{detail}', action:'', source:'https://ogame.fandom.com/wiki/Terraformer', statut:'valide'},
 ].forEach((r, i) => { if(!aSoi(REGLES_PAR_ID, r.id)) REGLES_SECOURS[r.id] = Object.assign({actif_par_defaut:true}, r,{rang:REGLES.regles.length + i}); });
 /** La définition d'une règle : le fichier, sinon le repli, sinon null. */

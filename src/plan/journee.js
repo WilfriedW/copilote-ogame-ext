@@ -794,10 +794,46 @@ function pickBuildings(p, ctx){
     else if(u.extraSolar) add('solar', regleTexte('RES_ENERGY_NEXT_MINE', 'raison', 'Énergie pour {mine}', {mine:`${B_SHORT[u.key]} ${u.lvl}`}));
     else add(u.key, `Meilleur rendement : amorti en ${dur(u.payback*3600)}${mineWhy(p, u.key)}`);
   }
-  /* ISS-209 : un niveau dont l'énergie dépasse le bilan, le jeu refuse de le
-     lancer, priorité du joueur comprise. L'annoncer enverrait le joueur
-     devant un bouton rouge. */
-  return out.filter(o => { const e = energieRequise(B[o.k], o.lvl); return !e || e <= pr.eBal; });
+  /* ISS-209 : un niveau dont l'énergie dépasse ce que la planète produit, le
+     jeu refuse de le lancer, priorité du joueur comprise. ISS-226 : c'est la
+     production qui compte, pas le bilan — le jeu a lancé un Terraformeur 5 à
+     16 000 avec 16 288 produits et un bilan de +3 886. */
+  const permis = out.filter(o => { const e = energieRequise(B[o.k], o.lvl); return !e || e <= pr.eProd; });
+  /* ISS-226 : la dernière case libre est celle du Terraformeur. Tout autre
+     bâtiment la prendrait, et la planète resterait pleine pour de bon. Seule
+     une priorité du joueur passe, et elle le dit. Sans l'énergie du niveau, le
+     Terraformeur attend les satellites (simulateDay) et rien ne prend sa case. */
+  const dc = derniereCase(p);
+  if(dc && !refused(cardKey('b', p.id, 'terra'))){
+    const garde = permis.filter(o => o.prio && o.k !== 'terra')
+      .map(o => Object.assign(o, {why:`${o.why} Ce bâtiment prend la dernière case : plus de Terraformeur possible ensuite.`}));
+    if(!dc.manque && !chantierOccupe(p, 'terra', ctx.T))
+      garde.unshift(permis.find(o => o.k === 'terra') || {k:'terra', lvl:dc.lvl, libre:true,
+        why:`Dernière case libre : le Terraformeur ${dc.lvl} en ajoute, tout autre bâtiment la prendrait pour de bon`});
+    return garde;
+  }
+  return permis;
+}
+/** Les satellites solaires qui apportent `besoin` d'énergie sur cette planète, bonus compris. */
+export function satsPourEnergie(p, besoin){
+  if(!(besoin > 0)) return 0;
+  const satE = satEnergy(p.tmax) * (1 + (S.settings.cls==='collector'?.1:0) + (S.settings.eng?.1:0));
+  return Math.ceil(besoin / satE - 1e-9);
+}
+/**
+ * ISS-226 : la planète n'a plus que sa dernière case (seuil `garde` de
+ * INST_FIELDS_FULL) et le Terraformeur y est permis. Rend le niveau visé, son
+ * énergie, ce qui manque à la production et les satellites qui le comblent ;
+ * null sinon.
+ */
+export function derniereCase(p){
+  const l = casesLibres(p), garde = regleParam('INST_FIELDS_FULL', 'garde', 1);
+  if(l == null || l < 1 || l > garde) return null;
+  if(!regleActive('INST_FIELDS_FULL') || (p.regOff || {}).INST_FIELDS_FULL) return null;
+  if(reqOk(B.terra.req, p).length) return null;
+  const lvl = (p.b.terra || 0) + 1, requis = energieRequise(B.terra, lvl);
+  const manque = Math.max(0, Math.ceil(requis - production(p).eProd));
+  return {lvl, requis, manque, n:satsPourEnergie(p, manque)};
 }
 /** Simulates the day: production, queues, and what to launch at each connection. */
 export function simulateDay(){
@@ -1581,6 +1617,20 @@ export function simulateDay(){
         if(!satsOk(p)) continue;
         if(refused(cardKey('sats', p.id, ''))) continue;
         if(wantColony && p===dep && !sim.colShip && sim.tech.impulse>=3 && p.b.shipyard>=4) continue;
+        /* ISS-226 : la dernière case attend un Terraformeur que la production
+           d'énergie ne couvre pas. Des satellites le débloquent sans prendre de
+           case, et le jeu ne vérifie l'énergie qu'au lancement. */
+        const dc = derniereCase(p);
+        if(dc && dc.manque > 0 && dc.n > 0 && !refused(cardKey('b', p.id, 'terra'))){
+          const n = dc.n, c = SAT_COST.map(x=>x*n), what = `${n} Satellites solaires, puis Terraformeur ${dc.lvl}`;
+          const why = `Il manque ${fmt(dc.manque)} d'énergie au Terraformeur ${dc.lvl} (${fmt(dc.requis)} exigés) pour la dernière case libre. L'énergie n'est vérifiée qu'au lancement : des satellites détruits plus tard n'annulent rien.`;
+          if(can(p,c,reserveOf(p,Tm))){
+            pay(p,c); const d = n*2000/(2500*(1+p.b.shipyard)*Math.pow(2,p.b.nanite)*ecoSpeed())*3600, pp=p, fin=Tm+d*1000;
+            pp.sq=fin; pp.satPending=fin; sim.ev.push({at:fin, fn:()=>{ pp.sats+=n; pp.satPending=0; }});
+            acts.push({q:'Chantier spatial · '+planetRef(p), what, why, cost:c, dur:d, end:fin, kind:'sats', n, p:p.i});
+          } else { const e=wait(p,c); soft.push({p, cost:c, eta:e}); waits.push({q:'Chantier spatial · '+planetRef(p), what, why, eta:e, cost:c, miss:missOf(p,c), kind:'sats', p:p.i}); }
+          continue;
+        }
         const pr = production(p), best = rankUpgrades(p).find(u=>u.payback<Infinity);
         const satE = satEnergy(p.tmax) * (1 + (S.settings.cls==='collector'?.1:0) + (S.settings.eng?.1:0));
         let need = pr.factor<1 ? pr.eCons-pr.eProd : 0;
