@@ -23,11 +23,13 @@ module.exports = ({ t, assert, app }) => {
     assert.equal(g.energieRequise(g.B.metal, 5), 0, 'une mine n\'a pas de seuil d\'énergie');
   });
 
-  t('ISS-209 : la tournée publie le seuil d\'énergie et le bilan de la planète', () => {
+  t('ISS-209 : la tournée publie le seuil d\'énergie et la production de la planète', () => {
     const g = POUTINIA(812)(app(base));
     const e = g.tourData()['101'];
     assert.equal(e.ce['33'], 16000, 'Terraformeur 5 demande 16 000');
-    assert.equal(e.eb, 812);
+    // ISS-226 : le seuil se compare à la production (données adaptées avec l'accord de Wilfried)
+    assert.equal(e.ep, Math.round(g.production(g.S.planets[0]).eProd));
+    assert.ok(e.ep < 16000);
     assert.ok(!('1' in e.ce), 'une mine n\'a pas de seuil publié');
   });
 
