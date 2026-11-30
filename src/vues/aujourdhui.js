@@ -27,7 +27,7 @@ import { shipList, shipCourt, mcd, mouvements, aQuai } from '../flotte/vaisseaux
 import { envoiEnAttente } from '../flotte/envois.js';
 import { LF_NAMES } from '../formes-de-vie/cases.js';
 import { LUNE_B, luneNomDe, priosLune } from '../lunes/lunes.js';
-import { routeHtml } from './itineraire.js';
+import { routeHtml, vitessesHtml } from './itineraire.js';
 import { fleetUrl, missionGo, coordLink, goAttr, actGo, goUrl, commandeUrl } from '../jeu/liens.js';
 import { meteoVoit } from '../meteo.js';
 import { simulateDay, statutFinancement, refused } from '../plan/journee.js';
@@ -197,7 +197,7 @@ function transportHtml(t){
      (ENH-145). Sans elle, le joueur retapait les quantités à la main. */
   const url = fleetUrl({dest: t.dest.coords, mission: t.mission, ships: t.ships, p: t.pi, res: t.charge});
   const chips = copyChips({res: t.charge});
-  return `${routeHtml({src: t.p, dest: t.dest.coords, ships: t.ships, res: t.charge, mission: t.missionNom, dur: (t.arrivee - t.depart) / 1000, end: t.arrivee, retour: t.retour})}
+  return `${routeHtml({src: t.p, dest: t.dest.coords, ships: t.ships, res: t.charge, mission: t.missionNom, dur: (t.arrivee - t.depart) / 1000, end: t.arrivee, retour: t.retour, pct: t.pct})}
     <p class="note"${t.aide ? ` title="${esc(t.aide)}"` : ''}>À ${t.pct} % · ${fmt(t.fuel)} deutérium · ${esc(t.pourquoi)}${t.note ? ' ' + esc(t.note) : ''}${t.gt ? ` Il faut ${fmtLigne(t.gt)} GT pour tout lever.` : ''}</p>
     ${url || chips ? `<div class="row envoi">${url ? `<button class="btn sm primary" data-prep="${esc(url)}"${t.type === 'transfert' ? ` data-envoi="${esc(JSON.stringify({de:t.p.coords, dest:t.dest.coords, mission:t.mission, ships:t.ships, charge:t.charge}))}"` : ''} title="Ouvre le formulaire de flotte du jeu, vaisseaux, cible, mission et ressources posés. La vitesse reste à régler, l'envoi reste ton clic.">Préparer</button>` : ''}${chips}</div>` : ''}`;
 }
@@ -277,16 +277,12 @@ function securiteHtml(acts){
  * (ENH-240). Le temps de transport seul ne disait pas quand la flotte rentre :
  * il manquait l'exploration et le vol retour, et l'effet d'un vol ralenti.
  */
-function vitessesHtml(x){
+function expoVolHtml(x){
   const v = expoVitesses(x.p.coords, x.tgt, x.f.ships, x.heures, Date.now());
   if(!v.length) return '';
   const p = v[0];
-  const lignes = v.map(r=>`<tr><td>${r.pct} %</td><td class="n">${dur(r.total)}</td><td>${formatTime(r.arrivee)}</td><td>${formatTime(r.retour)}</td><td class="n">${fmt(r.fuel)}</td></tr>`).join('');
   return `<div class="m"><span>vol total ${dur(p.total)} (aller ${dur(p.aller)}, exploration ${x.heures} h, retour ${dur(p.aller)})</span><span>arrivée ${formatTime(p.arrivee)}</span></div>
-      <details class="vitesses"><summary>Selon la vitesse</summary>
-        <div class="tbl-wrap"><table><thead><tr><th>Vitesse</th><th class="n">Vol</th><th>Arrivée</th><th>Retour</th><th class="n">Deut.</th></tr></thead><tbody>${lignes}</tbody></table></div>
-        <p class="note">La vitesse se règle dans le formulaire Flotte du jeu : le copilote ne la pose pas.</p>
-      </details>`;
+      ${vitessesHtml(v)}`;
 }
 function expoHtml(){
   const now = Date.now(), e = expoEtat(now);
@@ -324,7 +320,7 @@ function expoHtml(){
       </div>
       <span class="btns">${url ? `<button class="btn sm primary" data-prep="${esc(url)}" data-expoprep="${esc(JSON.stringify({de:x.p.coords, dest:x.tgt, ships:x.f.ships}))}">Préparer</button>` : ''}<button class="btn sm" data-launch='${esc(JSON.stringify(lance))}'>Lancé</button></span>
       <div class="m"><span>vers ${coordLink(x.tgt)}</span><span>exploration visée ${x.heures} h</span><span>retour vers ${formatTime(x.retour)}</span></div>
-      ${vitessesHtml(x)}
+      ${expoVolHtml(x)}
       <div class="m"><span>${fmt(x.f.pts)} / ${fmt(x.f.ptsCap)} points</span><span>fret ${fmt(x.f.cargo)} pour ${fmt(x.f.fret)} visés</span><span>carburant ${fmt(x.fuel)} deutérium</span></div>
       ${ennuis.length ? `<div class="m">⚠ ${esc(ennuis.join(' · '))}</div>` : ''}
       ${x.pourquoi.length ? `<div class="m">${esc(x.pourquoi.join(' · '))}</div>` : ''}
