@@ -2088,6 +2088,13 @@ width:auto !important;max-width:none !important;background-image:none !important
     champ.value = String(l.n);
     champ.dispatchEvent(new Event('input', { bubbles: true }));
     champ.dispatchEvent(new Event('change', { bubbles: true }));
+    /* ISS-272 : le jeu vide ce champ dès qu'il reprend le focus
+       (`onfocus="clearInput(this)"`), et il le lui donne en ouvrant le
+       panneau. Revenir sur la page rendait le focus au champ, le vidait, et
+       Construire lisait `'' || 1` : une seule pièce. Le champ garde son
+       nombre s'il n'a plus le focus ; le joueur qui clique dedans pour taper
+       le vide comme avant. */
+    if (document.activeElement === champ) champ.blur();
     nombreEtat = 'posee';
   }
 
