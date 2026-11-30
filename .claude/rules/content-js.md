@@ -17,8 +17,8 @@ paths:
   sans cela le jeu garde une durée à 0 et refuse l'envoi.
   **Troisième exception** (ENH-228, choisie par Wilfried le 2026-11-30) : sur `defenses` ou `shipyard`, quand le lien
   porte `openTech=<case>&cpnombre=<n>` et nomme la planète ouverte, `poseNombre` écrit une fois `n` dans le champ
-  « Nombre » (`#build_amount`) du panneau de cette case, s'il est vide, et lui envoie `input` et `change`.
-  Jamais de clic sur Construire, aucun autre champ.
+  « Nombre » (`#build_amount`) du panneau de cette case, s'il est vide, et lui envoie `input` et `change`, puis lui
+  retire le focus (ISS-272 : le jeu vide ce champ quand il reprend le focus). Jamais de clic sur Construire, aucun autre champ.
 - Seules écritures permises : les marquages et masquages déjà prévus (classes, éléments ajoutés par le Copilote, préfixés).
   Exemple : la ligne `.copilote-vols` sous la case choisie de la barre de vitesse de la page Flotte (ENH-240), qui lit le briefing et n'écrit dans aucun champ.
 - Aucune requête `fetch`/XHR vers le serveur du jeu au nom du joueur.

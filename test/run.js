@@ -8101,6 +8101,17 @@ t('ENH-228 : arrivé par le lien, la case est entourée avec sa quantité, sans 
   assert.equal(peau.carte(406).pastille, '+121', 'la peau le dit aussi');
 });
 
+/* ISS-272 : le jeu vide le champ Nombre quand il reprend le focus
+   (`onfocus="clearInput(this)"`), et il le lui donne en ouvrant le panneau.
+   Un retour sur la page effaçait le nombre posé : Construire n'en lançait qu'un. */
+t('ISS-272 : le nombre posé survit au retour sur la page', () => {
+  const p = runPage({ ...DEFENSE_LIEN, skin: {}, champNombre: { valeur: '', focus: true } });
+  p.detailArrive(406);
+  assert.equal(p.nombre().valeur, '121');
+  p.revientSurLaPage();
+  assert.equal(p.nombre().valeur, '121', 'le champ n\'a plus le focus : le jeu ne le vide pas');
+});
+
 t('ENH-228 : le champ Nombre reçoit la quantité une fois le panneau de la case ouvert', () => {
   const p = runPage({ ...DEFENSE_LIEN, skin: {}, champNombre: { valeur: '' } });
   assert.deepEqual(p.nombre().recus, [], 'pas de panneau de cette case : on attend');
