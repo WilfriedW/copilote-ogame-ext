@@ -149,12 +149,10 @@ var PROFILS = {
 
      Une carte qui demande d'ouvrir une page du jeu n'est pas un conseil : elle
      remplit ce que le copilote ne sait pas encore, et ce qu'elle rapporte sert
-     bien au-delà de sa rubrique. `defseen` en est l'exemple : sans la page
-     Défense lue, `p.def` reste nul, et c'est lui qui commande aussi les
-     satellites solaires. La ranger sous « Défense » la faisait disparaître
-     chez le raideur, qui perdait du même coup son énergie la moins chère.
-     Ces cartes-là gardent donc leur rubrique — « Sécurité », donc `abri` —
-     et aucun style ne peut les masquer. */
+     bien au-delà de sa rubrique. Ces cartes-là gardent donc leur rubrique —
+     « Sécurité », donc `abri` — et aucun style ne peut les masquer. Celles de
+     la page Défense et du Chantier spatial sont parties dans le bouton
+     Actualiser (ISS-268), qu'aucun style ne masque. */
   missions: {
     q: {'Sécurité':'abri', 'Lune':'abri', 'Exploration':'expo', 'Pillage':'espio',
       'Flotte':'espio', 'Colonie':'techeco', 'Chantier':'cargo'},

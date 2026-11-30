@@ -298,7 +298,8 @@ t('le bouton du haut lance le relevé', () => {
 
 t('le bouton se montre en rouge, et seulement quand il se montre', () => {
   // il ne sort que si le plan se fie à des chiffres périmés : il doit se voir
-  const frais = app(RELEVE, SOIR, null, true);
+  // ISS-268 : une défense jamais lue fait sortir le bouton ; ici tout est lu
+  const frais = app(s => { RELEVE(s); s.planets.forEach(p => { p.def = 0; }); }, SOIR, null, true);
   assert.ok(frais.el('majBtn').hidden, 'rien à relever');
   assert.ok(!frais.el('majBtn').classList.contains('bad'));
   const vieux = app(s => { RELEVE(s); PERIME(s); }, SOIR, null, true);
@@ -6730,17 +6731,6 @@ t('une planète dont aucun lot n\'a été vu reste bavarde', () => {
     'un compte vieux n\'est pas un compte faux : on ne se tait pas sans raison');
 });
 
-t('la carte de lecture dit quelle page ouvrir, et laquelle', () => {
-  /* Le lot est sorti il y a vingt minutes : c'est à ce moment-là, et pas
-     avant, qu'aller relire la page apprend quelque chose. */
-  const g = app(chantierPret, JOUR);
-  publieLot(g, '203', -1200);
-  const m = g.dailyMissions().find(x => x.id === 'chantierlu');
-  assert.ok(m, 'une carte réclame la lecture');
-  assert.ok(/Planète mère/.test(m.what), 'elle nomme la planète : ' + m.what);
-  assert.ok(/shipyard/.test(g.missionGo(m)), 'et mène au chantier spatial');
-});
-
 t('des satellites annoncés par le jeu évitent une centrale de plus', () => {
   const g = app(chantierPret, JOUR);
   publieLot(g, '212', 1800);                      // satellites solaires
@@ -10277,19 +10267,6 @@ t('refaire le questionnaire ne reprend pas un plan que le joueur a posé', () =>
   assert.equal(g.S.day.focus, 'eco', 'et à un changement de style');
 });
 
-/* Une carte qui demande d'ouvrir une page du jeu remplit ce que le copilote ne
-   sait pas : la masquer prive le joueur de bien plus que sa rubrique. `defseen`
-   commande `p.def`, dont dépendent aussi les satellites solaires — un raideur
-   qui ne la voit plus perd son énergie la moins chère, et garde l'alerte
-   « Satellites écartés » qui le renvoie vers une carte disparue. */
-t('aucun style ne masque la carte qui fait lire la page Défense', () => {
-  for (const style of Object.keys(app().PROFILS.styles)) {
-    const g = app(PROFIL(style));
-    assert.ok(g.dailyMissions().some(m => m.id === 'defseen'),
-      `le style ${style} fait disparaître « Ouvrir la page Défense »`);
-  }
-});
-
 t('les Réglages disent quand le modèle de défense vient du profil', () => {
   const h = lu(app(s => {
     s.settings.defModele = 'turtle';
@@ -11098,9 +11075,8 @@ t('une carte à itinéraire ne répète pas sa planète en pastille', () => {
 });
 
 t('une carte sans itinéraire garde sa pastille de planète', () => {
-  const g = app(chantierPret, JOUR);
-  publieLot(g, '203', -1200);
-  const m = g.dailyMissions().find(x => x.id === 'chantierlu');
+  const g = app(s => { relie(s); s.syncAt = SOIR; s.timers = []; s.planets.forEach(p => { p.lf = { 11101: { lvl: 24, state: 'ok' } }; }); }, SOIR, null, true);
+  const m = g.dailyMissions().find(x => x.id === 'lfb');
   assert.ok(m && m.tags.length && !/class="route"/.test(m.whatHtml || ''), 'préalable : une carte étiquetée sans itinéraire');
   g.REFRESH.today();
   const carte = carteDe(g.html().tdNow, g.missionKey(m));

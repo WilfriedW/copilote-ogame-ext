@@ -40,12 +40,12 @@ module.exports = ({ t, assert, app, relie, lu, SOIR }) => {
     s.planets[0].b.shipyard = 6;
   };
 
-  t('page Défense jamais ouverte : rien n\'est proposé, mais on la réclame', () => {
+  /* ISS-268 : plus de carte « Ouvrir la page Défense » ; c'est le bouton
+     Actualiser qui la réclame (test/en-tete.test.js). */
+  t('page Défense jamais ouverte : rien n\'est proposé, et aucune carte ne réclame la page', () => {
     const { g, act } = defense(null);
     assert.equal(act, undefined, 'sans lecture, proposer doublerait ce qui existe');
-    const m = g.dailyMissions().find(x => x.id === 'defseen');
-    assert.ok(m, 'la carte réclamant la page manque');
-    assert.match(g.missionGo(m), /component=defenses/, 'la carte mène à la page Défense');
+    assert.ok(!g.dailyMissions().some(x => /Ouvrir la page Défense/.test(x.what || '')), 'le bouton Actualiser s\'en charge');
   });
 
   t('aucune défense : des lanceurs entrent dans le plan, sur la page Défense', () => {

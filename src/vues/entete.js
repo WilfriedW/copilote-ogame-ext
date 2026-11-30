@@ -14,11 +14,11 @@ import {
   poseModeHeure
 } from '../core/temps.js';
 import { S } from '../core/etat.js';
-import { esc } from '../core/format.js';
+import { esc, planetRef } from '../core/format.js';
 import { lfAOuvrirCase, lfCost } from '../formes-de-vie/formes-de-vie.js';
 import { goUrl } from '../jeu/liens.js';
 import { wakeTime, nuitAutoCle } from '../plan/nuit.js';
-import { simulateDay } from '../plan/journee.js';
+import { simulateDay, chantierARelire } from '../plan/journee.js';
 import { carteSur } from '../meteo.js';
 import { REGLES, REGLES_ERR } from '../regles/fichier.js';
 import { syncFailed, save } from '../synchro/synchro.js';
@@ -55,19 +55,42 @@ function cartePlanetes(plan){
  * calcule que si une planète est entre les deux seuils : c'est le seul cas où
  * il départage.
  * @param {object} [plan] le plan du jour, calculé ici s'il n'est pas donné (un test le pose)
- * @returns {{sort:boolean, age:number}} `age` : celui de la planète qui fait sortir le bouton
+ * Un chantier qui a sorti un lot non recompté, ou une défense jamais lue, le
+ * font sortir aussi, quel que soit l'âge du stock : c'est le relevé qui les
+ * lit. Des cartes « Ouvrir la page Chantier spatial / Défense » le
+ * réclamaient, à côté d'un bouton qui le fait (ISS-268).
+ * @returns {{sort:boolean, age:number, chantier:string[], defense:string[]}}
+ *   `age` : celui de la planète qui fait sortir le bouton ; `chantier` : les
+ *   planètes à recompter ; `defense` : celles dont la défense n'a jamais été lue
  */
 function releveARelire(plan){
   const frais = releveFraisMs(), now = Date.now();
+  const chantier = S.planets.filter(p => p.gid && chantierARelire(p)).map(planetRef);
+  /* Sans la page Défense, `def` reste nul : le plan ne propose ni défense ni
+     satellites sur cette planète. */
+  const defense = S.planets.filter(p => p.gid && p.def == null && (p.b||{}).shipyard >= 1).map(planetRef);
+  const aLire = chantier.length + defense.length > 0;
   const ages = S.planets.filter(p => p.gid).map(p => ({p, age: p.bNeuve || !(p.stock && p.stock.at) ? Infinity : now - p.stock.at}));
   const tropVieux = ages.filter(x => x.age > 3 * frais);
-  if(tropVieux.length) return {sort:true, age:Math.max(...tropVieux.map(x => x.age))};
+  if(tropVieux.length) return {sort:true, age:Math.max(...tropVieux.map(x => x.age)), chantier, defense};
   const vieux = ages.filter(x => x.age > frais);
-  if(!vieux.length) return {sort:false, age:0};
+  const seul = {sort:aLire, age:0, chantier, defense, seulChantier:aLire};
+  if(!vieux.length) return seul;
   let avec;
-  try{ avec = cartePlanetes(plan || simulateDay()); }catch(e){ return {sort:true, age:Math.max(...vieux.map(x => x.age))}; }
+  try{ avec = cartePlanetes(plan || simulateDay()); }catch(e){ return {sort:true, age:Math.max(...vieux.map(x => x.age)), chantier, defense}; }
   const ici = vieux.filter(x => avec.has(x.p));
-  return ici.length ? {sort:true, age:Math.max(...ici.map(x => x.age))} : {sort:false, age:0};
+  return ici.length ? {sort:true, age:Math.max(...ici.map(x => x.age)), chantier, defense} : seul;
+}
+/* Les pages qui recomptent un chantier. Quand rien d'autre n'a vieilli, le
+   relevé s'y borne : six arrêts à trois planètes au lieu d'une vingtaine. */
+const RELEVE_CHANTIER = ['shipyard', 'defenses'];
+/**
+ * Les pages que le bouton relira : toutes, ou seulement celles du chantier.
+ * @returns {string[]|undefined} le filtre de `faitLeReleve`, ou rien pour tout relire
+ */
+function releveDemande(){
+  const ar = releveARelire();
+  return ar.seulChantier ? RELEVE_CHANTIER : undefined;
 }
 /**
  * L'âge du relevé le plus vieux de l'empire, en ms.
@@ -330,7 +353,7 @@ export async function faitLeReleve(filtre){
 /** Le bouton : lance le relevé, ou l'arrête s'il tourne. */
 export function boutonMaj(){
   if(releveEnCours){ releveEnCours = null; scanEcran = false; render(); return; }
-  faitLeReleve();
+  faitLeReleve(releveDemande());
 }
 /* Le bouton du haut : caché tant que le relevé est frais, et le seul moyen
    d'arrêter un relevé en route — à huit planètes il y a cinquante arrêts, et
@@ -353,7 +376,17 @@ function majBouton(){
        vivait dans l'en-tête, se lit ici : elle date la page sous les yeux,
        le bouton parle de la planète la moins souvent vue. */
     const vieux = !Number.isFinite(ar.age) || ar.age > 7*864e5 ? 'Relevé jamais fait' : `Relevé vieux de ${dur(ar.age/1000)}`;
-    b.title = `${vieux} : ${n} page${n>1?'s':''} à relire pour tout savoir.${S.syncAt ? ` Dernière synchro ${formatTime(S.syncAt)}.` : ''}`;
+    const synchro = S.syncAt ? ` Dernière synchro ${formatTime(S.syncAt)}.` : '';
+    /* Le jeu dit ce que son chantier construit, jamais combien : après un lot,
+       seule la page relue redonne le compte. Le bouton dit pourquoi il sort,
+       puisque ce n'est pas l'âge du stock. */
+    const chantier = ar.chantier && ar.chantier.length
+      ? `Chantier à recompter (${ar.chantier.join(', ')}) : un lot est sorti, le jeu ne dit pas combien. ` : '';
+    const defense = ar.defense && ar.defense.length
+      ? `Défense jamais lue (${ar.defense.join(', ')}) : ni défense ni satellites proposés d'ici là. ` : '';
+    b.title = ar.seulChantier
+      ? `${chantier}${defense}Le relevé repasse par Chantier spatial et Défense.${synchro}`
+      : `${chantier}${defense}${vieux} : ${n} page${n>1?'s':''} à relire pour tout savoir.${synchro}`;
   }
 }
 export function header(){

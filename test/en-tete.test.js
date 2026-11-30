@@ -4,13 +4,14 @@
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   const W = ['S', 'header', 'render', 'VIEWS', 'simulateDay', 'releveARelire', 'FRAIS_MS', 'cartePlanetes', 'carteSur',
     'nuitAuto', 'nuitAutoCle', 'modeNuit', 'finDeNuit', 'renderMeteo', 'meteoHtml', 'meteoElements', 'meteoOuvre', 'meteoFerme',
-    'meteoDehors', 'meteoTouche', 'meteoFiltre', 'REGLES_ERR', 'APP_VERSION'];
+    'meteoDehors', 'meteoTouche', 'meteoFiltre', 'REGLES_ERR', 'APP_VERSION', 'dailyMissions', 'releveDemande'];
   const MIN = 60e3;
   /** Deux planètes que le jeu nomme, relevées à SOIR. */
   const charge = (mod, now, rules) => {
     const s = fixtureState();
     s.host = 's1-fr.ogame.gameforge.com';
-    s.planets.forEach((p, i) => { p.stock.at = SOIR; p.gid = String(101 + i); });
+    /* Défense lue (ISS-268) : jamais lue, elle fait sortir Actualiser à elle seule. */
+    s.planets.forEach((p, i) => { p.stock.at = SOIR; p.gid = String(101 + i); p.def = 0; });
     if (mod) mod(s);
     return loadApp(s, now == null ? SOIR : now, W, null, null, null, rules);
   };
@@ -92,6 +93,51 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     const g = charge(s => { s.syncAt = SOIR - 2 * MIN; s.planets.forEach(p => { p.stock.at = SOIR - 200 * MIN; }); });
     g.header();
     assert.match(g.el('majBtn').title, /synchro \d\d:\d\d/);
+  });
+
+  /* Un lot sorti du chantier : le jeu dit ce qu'il construit, jamais combien.
+     Une carte « Ouvrir la page Chantier spatial » demandait d'aller relire la
+     page à côté du bouton qui le fait ; c'est le bouton qui le dit. */
+  const lotSorti = (age, mod) => charge(s => {
+    s.planets.forEach(p => { p.b.shipyard = Math.max(p.b.shipyard || 0, 2); });
+    s.planets[0].shipsAt = SOIR - 2 * 3600e3;
+    s.planets[0].flotteFloue = SOIR - age;
+    if (mod) mod(s);
+  });
+
+  t('chantier à recompter : pas de carte « Ouvrir la page », le bouton Actualiser sort', () => {
+    const g = lotSorti(10 * MIN);
+    assert.ok(!g.dailyMissions().some(m => /Ouvrir la page Chantier/.test(m.what || '')), 'plus de carte de lecture');
+    const ar = g.releveARelire();
+    assert.equal(ar.sort, true, 'stock frais, mais chantier à recompter');
+    assert.equal(ar.chantier.length, 1);
+    g.header();
+    assert.ok(!g.el('majBtn').hidden);
+    assert.match(g.el('majBtn').title, /Chantier à recompter/);
+  });
+
+  t('chantier à recompter seul : le relevé se borne au chantier et à la défense', () => {
+    assert.deepEqual(lotSorti(10 * MIN).releveDemande(), ['shipyard', 'defenses']);
+    const vieux = lotSorti(10 * MIN, s => { s.planets.forEach(p => { p.stock.at = SOIR - 200 * MIN; }); });
+    assert.equal(vieux.releveDemande(), undefined, 'stock trop vieux : tout se relit');
+  });
+
+  t('un lot encore en route ne fait pas sortir le bouton', () => {
+    const g = lotSorti(-10 * MIN);
+    assert.equal(g.releveARelire().sort, false, 'la page dirait le même compte qu\'avant');
+  });
+
+  t('défense jamais lue : pas de carte « Ouvrir la page Défense », le bouton Actualiser sort', () => {
+    const g = charge(s => { s.planets.forEach(p => { p.b.shipyard = Math.max(p.b.shipyard || 0, 2); p.def = 0; }); s.planets[1].def = null; });
+    assert.ok(!g.dailyMissions().some(m => /Ouvrir la page Défense/.test(m.what || '')), 'plus de carte de lecture');
+    const ar = g.releveARelire();
+    assert.equal(ar.sort, true);
+    assert.equal(ar.defense.length, 1);
+    assert.deepEqual(g.releveDemande(), ['shipyard', 'defenses']);
+    g.header();
+    assert.match(g.el('majBtn').title, /Défense jamais lue/);
+    const lue = charge(s => { s.planets.forEach(p => { p.b.shipyard = Math.max(p.b.shipyard || 0, 2); p.def = 0; }); });
+    assert.equal(lue.releveARelire().sort, false, 'toutes lues, stock frais : rien à relire');
   });
 
   t('ENH-77 : une carte se reconnaît à sa planète, quelle que soit sa façon de la dire', () => {
