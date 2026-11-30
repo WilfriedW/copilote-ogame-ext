@@ -138,7 +138,7 @@ function utilesSurPlace(p, plan, dispo, k){
     for(const x of plan.sessions || []) for(const a of (x.acts || []).concat(x.waits || [])){
       if(!a || !Array.isArray(a.cost)) continue;
       if(a.kind === 't'){ if(rechOk(a.k)) out.push({kind:'t', k:a.k, what:a.what, cost:a.cost, depuis:!ici}); }
-      else if(a.p === pi && ['b', 'lf', 'def', 'shipbuild'].includes(a.kind) && libre(a.kind)) out.push({kind:a.kind, k:a.k, id:a.id, what:a.what, cost:a.cost});
+      else if(a.p === pi && ['b', 'lf', 'def', 'shipbuild'].includes(a.kind) && libre(a.kind)) out.push({kind:a.kind, k:a.k, id:a.id, ships:a.ships, what:a.what, cost:a.cost});
     }
   } else {
     for(const d of depensesPayables(p, k, dispo)) if(!d.puits && d.kind !== 't' && libre(d.kind)) out.push(d);
@@ -150,7 +150,7 @@ function utilesSurPlace(p, plan, dispo, k){
   const props = defsOf(p) && !chantier ? defPropositions(p) : null;
   for(const l of (props && props.ordre) || []){
     const u = DEF[l.k].c, n = Math.min(l.manque, ...u.map((x, j) => x > 0 ? Math.floor(Math.max(0, dispo[j]) / x) : Infinity));
-    if(n >= 1 && !refused(cardKey('def', p.id, l.k))) out.push({kind:'def', k:l.k, what:`Construire ${shipList({[l.k]:n})}`, cost:u.map(x => x * n)});
+    if(n >= 1 && !refused(cardKey('def', p.id, l.k))) out.push({kind:'def', k:l.k, ships:{[l.k]:n}, what:`Construire ${shipList({[l.k]:n})}`, cost:u.map(x => x * n)});
   }
   return out;
 }
@@ -189,8 +189,10 @@ function depenseSurPlace(p, k, plan){
   if(!c) return null;
   const quoi = c.kind === 't' ? `Lancer ${c.what}${c.depuis && S.planets.length > 1 ? ` depuis ${p.name}` : ''}` : c.kind === 'def' || /^Construire /.test(c.what) ? c.what : `Lancer ${c.what}`;
   /* `k`, `id` et `p` mènent le bouton Ouvrir à la page du jeu (actGo) : une
-     recherche se lance depuis la planète qui a le stock, pas depuis le labo. */
-  return {type:'depense', kind:c.kind, k:c.k, id:c.id, p:S.planets.indexOf(p), what:quoi, cost:c.cost};
+     recherche se lance depuis la planète qui a le stock, pas depuis le labo.
+     `ships` dit combien en construire : la page ouvre la case et pose ce
+     nombre dans le champ du jeu (ENH-228). */
+  return {type:'depense', kind:c.kind, k:c.k, id:c.id, ships:c.ships, p:S.planets.indexOf(p), what:quoi, cost:c.cost};
 }
 
 /**

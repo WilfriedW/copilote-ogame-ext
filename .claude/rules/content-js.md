@@ -15,6 +15,10 @@ paths:
   **Deuxième exception** (ISS-164, choisie par Wilfried le 2026-11-28) : sur `fleetdispatch` en mission 15, quand le lien
   porte `cpexpo=<h>`, `poseDureeExpo` règle une fois `#expeditiontime` sur `h` (si le menu l'offre) et lui envoie `change` :
   sans cela le jeu garde une durée à 0 et refuse l'envoi.
+  **Troisième exception** (ENH-228, choisie par Wilfried le 2026-11-30) : sur `defenses` ou `shipyard`, quand le lien
+  porte `openTech=<case>&cpnombre=<n>` et nomme la planète ouverte, `poseNombre` écrit une fois `n` dans le champ
+  « Nombre » (`#build_amount`) du panneau de cette case, s'il est vide, et lui envoie `input` et `change`.
+  Jamais de clic sur Construire, aucun autre champ.
 - Seules écritures permises : les marquages et masquages déjà prévus (classes, éléments ajoutés par le Copilote, préfixés).
 - Aucune requête `fetch`/XHR vers le serveur du jeu au nom du joueur.
 - La page ne modifie pas l'état du panneau : elle **demande** dans le stockage (ex. `prioAsk`), le panneau reste le seul écrivain.
