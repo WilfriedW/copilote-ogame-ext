@@ -209,6 +209,18 @@ module.exports = ({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeW
     assert.ok(h.includes('Plan de la nuit') && h.includes('Convoi de nuit') && h.includes('File libre'));
   });
 
+  t('plan de la nuit : un bloc par planète, son transport dedans (ENH-258)', () => {
+    const g = appSecu();
+    const r = g.planSecurite('routine', SOIR, []);
+    const h = lu(g.securiteHtml([]).bloc);
+    const blocs = h.split('<section class="nuit-pl"').slice(1);
+    assert.equal(blocs.length, r.length, 'autant de blocs que de planètes au plan');
+    r.forEach((x, i) => assert.ok(blocs[i].includes(`>${x.p.name}</span>`), `bloc ${i} : ${x.p.name} en tête`));
+    const tour = blocs[r.findIndex(x => x.p.name === 'Tourtierion')];
+    assert.ok(tour.includes('Mettre à l\'abri') && tour.includes('class="route"'), 'le transport vit dans le bloc de sa planète');
+    assert.ok(!blocs[r.findIndex(x => x.p.name === 'Poutinia')].includes('Mettre à l\'abri'), 'un coffre-fort ne se met pas à l\'abri');
+  });
+
   t('les transports suggérés partent en Transport, même avec un ancien « Préférer Stationner » en sauvegarde', () => {
     const g = appSecu(s => { s.settings.secu.stationner = true; });
     const x = g.planSecurite('routine', SOIR, []).find(e => e.p.name === 'Tourtierion');

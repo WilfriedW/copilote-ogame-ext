@@ -12,7 +12,7 @@ import { LF_MODE, lfMode } from '../plan/place-formes-de-vie.js';
 import { lfCandidates } from '../formes-de-vie/formes-de-vie.js';
 import { EXPO_FRET, S } from '../core/etat.js';
 import {
-  fmtLigne, fmt, esc, num, costHtml, planetRef, planetTag, qHtml, fmtK,
+  fmtLigne, fmt, esc, num, costHtml, planetRef, planetTag, planetHue, qHtml, fmtK,
   majus
 } from '../core/format.js';
 import { B, B_SHORT, T } from '../core/formules.js';
@@ -228,12 +228,20 @@ function securiteHtml(acts){
 
   const r = planSecurite('routine', now, acts);
   const on = fsRappelActif();
+  /* Une planète, un bloc à sa couleur (ENH-258) : empilées sans séparation,
+     ses files, ses convois et son transport se lisaient comme ceux de la
+     planète d'à côté. */
   const ligne = x => {
+    const hue = planetHue(planetRef(x.p));
     const parts = [];
-    parts.push(`<li><span class="what">${esc(x.p.name)}${x.coffre ? ' <span class="pill info">coffre-fort</span>' : ''}</span><span class="why">Exposé ${mcd(x.expose)} · à quai ${esc(shipCourt(x.aQuai))}</span></li>`);
-    for(const f of x.files) parts.push(`<li><span class="pill warn">File libre</span><span class="what">${f.file} · ${f.libre <= now ? 'vide maintenant' : `se vide à ${formatTime(f.libre)}`}</span><span class="why">${f.lance ? `À lancer : ${esc(f.lance)}` : 'Rien de finançable à y mettre.'}</span></li>`);
+    for(const f of x.files) parts.push(`<li><span class="pill warn">File libre</span> <b>${f.file}</b> · ${f.libre <= now ? 'vide maintenant' : `se vide à ${formatTime(f.libre)}`} <span class="note">${f.lance ? `À lancer : ${esc(f.lance)}` : 'Rien de finançable à y mettre.'}</span></li>`);
     for(const v of x.nuit) parts.push(`<li><span class="pill info">Convoi de nuit</span>${mouvementLigne(v).replace(/^<li>|<\/li>$/g, '')}</li>`);
-    return `<ul class="advice">${parts.join('')}</ul>${x.transport ? transportHtml(x.transport) : ''}`;
+    return `<section class="nuit-pl"${hue == null ? '' : ` style="--pc:var(--p${hue})"`}>
+      <div class="nuit-tete">${planetTag(planetRef(x.p))} <span class="mono note">${esc(x.p.coords || '')}</span>${x.coffre ? ' <span class="pill info">coffre-fort</span>' : ''}</div>
+      <dl class="nuit-faits"><dt>Exposé</dt><dd class="mono">${mcd(x.expose)}</dd><dt>À quai</dt><dd>${esc(shipCourt(x.aQuai)) || 'aucun vaisseau'}</dd></dl>
+      ${parts.length ? `<ul class="nuit-liste">${parts.join('')}</ul>` : ''}
+      ${x.transport ? `<div class="nuit-abri"><h4>Mettre à l'abri</h4>${transportHtml(x.transport)}</div>` : ''}
+    </section>`;
   };
   const w = r[0] ? r[0].wake : null;
   const routine = `<details class="card${on ? ' secu-on' : ''}"${on ? ' open' : fold('secu', false)}><summary data-fold="secu" data-fsvu="1">Plan de la nuit ${on ? '<span class="pill warn">Rappel</span>' : ''}<span class="note">${w ? `réveil ${formatTime(w)}` : ''}</span></summary>
