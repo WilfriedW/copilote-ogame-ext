@@ -78,6 +78,9 @@ export function actGo(a){
 /** URL où se fait une mission du jour, ou null. */
 export function missionGo(m){
   if(!m) return null;
+  /* Une carte qui sait où elle mène (la lune, ENH-223) : son adresse est
+     construite par le panneau, jamais lue dans la page. */
+  if(typeof m.url === 'string' && m.url.startsWith(`https://${S.host}/game/`)) return m.url;
   const tag = (m.tags || [])[0];
   const prep = fleetUrl(m); if(prep) return prep;
   const url = goUrl(GO_MISSION[m.id], tag ? S.planets.findIndex(p=>planetRef(p) === tag) : centreOrHub());

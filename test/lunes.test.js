@@ -7,7 +7,7 @@ const path = require('path');
 module.exports = ({ t, assert, loadApp, fixtureState, runPage, lu, SOIR }) => {
   const W = ['S', 'applyGame', 'constats', 'constatsDe', 'conseilHtml', 'luneLien', 'luneNom', 'casesTuile', 'luneProchain',
     'luneCases', 'prioDrain', 'prioRecoit', 'prioDemandes', 'prioClean', 'prioHints', 'prioRetire', 'prioPose', 'prioLvl',
-    'priosLune', 'prios', 'simulateDay', 'VIEWS', 'prioHtml'];
+    'priosLune', 'prios', 'simulateDay', 'VIEWS', 'prioHtml', 'dailyMissions', 'missionGo', 'conseilLignes', 'reglePose'];
   const LUNE = '33700001';
   const HOST = 's1-fr.ogame.gameforge.com';
   /** Ce que le service worker garde : la mère porte une lune, `moons` ce que la page de lune a dit. */
@@ -256,5 +256,40 @@ module.exports = ({ t, assert, loadApp, fixtureState, runPage, lu, SOIR }) => {
     g2.applyGame(releve({ cases: { pris: 1, max: 4 }, b: { ...B0, lunarBase: 1 } }));
     assert.ok(!conseil(g2, 'LUNE_A_LIRE'));
     assert.equal(conseil(g2, 'LUNE_PROCHAIN').valeur, 'phalanx1');
+  });
+
+  t('ENH-223 : le chantier de lune payable devient une carte de Maintenant, qui mène à la lune', () => {
+    const g = charge(s => { s.host = HOST; });
+    g.applyGame(releve({ cases: { pris: 1, max: 4 }, b: { ...B0, lunarBase: 1 }, stock: { m: 260000, c: 220000, d: 184717 } }));
+    const m = g.dailyMissions().find(x => x.q === 'Lune');
+    assert.ok(m, 'la carte sort');
+    assert.match(m.what, /Lune de Planète mère : Phalange de capteurs 1/);
+    assert.equal(g.missionGo(m), `https://${HOST}/game/index.php?page=ingame&component=facilities&cp=${LUNE}`);
+    assert.ok(!g.conseilLignes(g.simulateDay()).some(l => l.regle === 'LUNE_PROCHAIN'), 'pas redite dans les Conseils');
+    g.reglePose('LUNE_PROCHAIN', { on: false });
+    assert.ok(!g.dailyMissions().some(x => x.q === 'Lune'), 'règle éteinte, plus de carte');
+  });
+
+  t('ENH-223 : un chantier que la lune ne paie pas reste un conseil', () => {
+    const g = charge(s => { s.host = HOST; });
+    g.applyGame(releve({ cases: { pris: 1, max: 4 }, b: { ...B0, lunarBase: 1 }, stock: { m: 0, c: 0, d: 0 } }));
+    assert.ok(!g.dailyMissions().some(x => x.q === 'Lune'));
+    assert.ok(g.conseilLignes(g.simulateDay()).some(l => l.regle === 'LUNE_PROCHAIN'));
+  });
+
+  t('ENH-223 : une lune à ouvrir ou à relire fait une carte de Maintenant', () => {
+    const g = charge(s => { s.host = HOST; });
+    g.applyGame(releve({ cases: { pris: 4, max: 7 }, b: { ...B0, lunarBase: 1 } }));
+    const m = g.dailyMissions().find(x => x.q === 'Lune');
+    assert.ok(m, 'la carte sort');
+    assert.equal(m.sev, 'warn');
+    assert.match(m.what, /Rouvre Lune de Planète mère/);
+    assert.equal(g.missionGo(m), `https://${HOST}/game/index.php?page=ingame&component=facilities&cp=${LUNE}`);
+    assert.ok(!g.conseilLignes(g.simulateDay()).some(l => l.regle === 'LUNE_A_LIRE'));
+  });
+
+  t('ENH-223 : une adresse de carte qui ne mène pas au jeu n\'est pas suivie', () => {
+    const g = charge(s => { s.host = HOST; });
+    assert.notEqual(g.missionGo({ id: 'x', url: 'https://evil.example/game/index.php' }), 'https://evil.example/game/index.php');
   });
 };

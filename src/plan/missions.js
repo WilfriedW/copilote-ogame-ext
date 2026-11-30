@@ -31,6 +31,7 @@ import {
   lfConseilPlanete
 } from '../formes-de-vie/formes-de-vie.js';
 import { coordLink } from '../jeu/liens.js';
+import { constatsDe } from '../regles/moteur.js';
 import { raidTargets, raidPlan } from '../pillage/pillage.js';
 import { astroForPlanet, nextResearch, chantierARelire, satsOk, cardKey } from './journee.js';
 import { poseHeure, heureTxt, isNight, nightLen, absenceJour, wakeTime } from './nuit.js';
@@ -473,6 +474,7 @@ export function dailyMissions(){
     out.push(m);
     for(const r of (fs && fs.rest) || []) out.push(carteLot(r, false));
   }
+  out.push(...missionsLune());
   /* Le profil décide ici aussi de ce qui sort : une carte de défense n'a rien
      à dire à un raideur, un focus Expéditions remonte les siennes. */
   const tri = out.filter(m => poidsCat(catMission(m)) > 0)
@@ -562,6 +564,38 @@ export function noLabel(key, miss){
   else if(kind === 'sats') nom = '';
   // transfer, fleet, expo : la destination se lit telle quelle.
   return [NO_NOM[kind] || kind, p ? planetRef(p) : (pid || ''), nom].filter(Boolean).join(' · ');
+}
+/* ---------- les cartes de lune ----------
+   Une lune ne produit rien, et le plan du jour ne la sert pas : ses deux
+   constats (LUNE_A_LIRE, LUNE_PROCHAIN) étaient sa seule voix, une ligne au
+   bas des Conseils que personne n'ouvrait. Ils deviennent des cartes de
+   Maintenant — la relecture toujours, le chantier dès que la lune peut le
+   payer. Un chantier qu'elle ne paie pas reste un conseil : une carte qu'on
+   ne peut pas lancer n'a rien à faire dans Maintenant. Les règles gardent la
+   main : éteintes, plus de carte. */
+/** Le constat de lune est-il porté par une carte de Maintenant ? */
+export function luneEnCarte(c){
+  if(!c || !c.vars) return false;
+  if(c.regle === 'LUNE_A_LIRE') return true;
+  if(c.regle !== 'LUNE_PROCHAIN' || !Array.isArray(c.vars.stock) || !Array.isArray(c.cost)) return false;
+  return c.cost.every((x, j) => x <= (+c.vars.stock[j] || 0));
+}
+/** Les cartes de lune de l'empire, une par lune au plus. */
+export function missionsLune(){
+  const out = [];
+  for(const p of S.planets || []){
+    if(!p.lune) continue;
+    const c = constatsDe(p, 'LUNE_A_LIRE').concat(constatsDe(p, 'LUNE_PROCHAIN')).find(luneEnCarte);
+    if(!c) continue;
+    const lire = c.regle === 'LUNE_A_LIRE';
+    /* L'identifiant porte le chantier : « Fait » ne met de côté que celui-là,
+       le suivant revient seul. Le pid après les deux-points, comme ailleurs. */
+    out.push({id:`lune-${String(c.valeur).replace(/[^\w]/g, '')}:${p.id}`, q:'Lune', every:24, sev:lire ? 'warn' : 'info',
+      what:c.what, why:c.why, url:lire ? c.vars.url : c.vars.go, tags:[planetRef(p)],
+      how:lire ? ['Ouvre la page Installations de la lune : le copilote y lit ses niveaux.']
+        : [`Coût : ${coutTexte(c.cost)}, payé sur le stock de la lune.`, 'Lance-le depuis la page de la lune, puis « Fait ».']});
+  }
+  return out;
 }
 export function missionDone(m){
   /* Une marque périmée est une marque morte : la carte est revenue, et c'est
