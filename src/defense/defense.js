@@ -15,6 +15,7 @@ import { IS_EXT } from '../core/serveur.js';
 import { mse, stockNow } from '../economie/production.js';
 import { SHIP_COST, SHIP_REQ, shipReqOk } from '../flotte/coques.js';
 import { SHIP_PLURAL, SHIP_ONE, shipList } from '../flotte/vaisseaux.js';
+import { sortisDepuisSol, enFileLue, dansFileLue } from '../flotte/file-chantier.js';
 
 /* Un tas d'un seul type ne défend rien, quelle que soit la somme dépensée :
    le croiseur tire dix fois par lanceur de missiles et pas une fois par laser
@@ -140,6 +141,23 @@ export function defLigne(m){ return `${formatRecipe(m)} · ${packText(packCost(m
    laisse ce sens plutôt que de le jeter, sinon une défense déjà construite
    disparaît le jour de la mise à jour et le plan la redemande. */
 export const defsOf = p => p.defs || (p.def == null ? null : {rl:p.def});
+/**
+ * La défense au sol à cet instant : la dernière lecture, plus ce que la file
+ * du chantier a sorti depuis (ISS-246). `defsOf` reste la lecture brute : le
+ * plan simulé y ajoute ses propres lots.
+ * @param {object} p planète
+ * @param {number} [now]
+ * @returns {object|null} null quand la défense n'a jamais été relevée
+ */
+export function defsAuSol(p, now = Date.now()){
+  const d = p && defsOf(p);
+  if(!d) return d;
+  const plus = sortisDepuisSol(p, 'defs', now);
+  if(!plus || !Object.keys(plus).length) return d;
+  const o = Object.assign({}, d);
+  for(const [k, n] of Object.entries(plus)) o[k] = (o[k] || 0) + n;
+  return o;
+}
 /** Le modèle que cette planète suit : le sien d'abord, celui des réglages
     ensuite. @returns {string} une clé de DEF_MODELES */
 /* Un réglage venu d'ailleurs (sauvegarde, autre poste) peut nommer un modèle
@@ -174,9 +192,14 @@ function defPlancherDe(){
     une carte et dont le chantier n'a pas encore rendu la main. Sans elle, la
     carte suivante redemanderait le lot en cours. */
 function defEnFile(p, now = Date.now()){
-  const out = {};
+  /* La file lue dans l'encadré du chantier (ISS-246) contient aussi les lots
+     lancés depuis une carte : un minuteur « Lancé » antérieur à la lecture y
+     est déjà, le compter en plus le doublerait. */
+  const lue = enFileLue(p, 'defs', now);
+  const out = Object.assign({}, lue || {});
   for(const t of S.timers || []){
     if(t.done || t.end <= now || t.pid !== p.id || !t.ships) continue;
+    if(lue && dansFileLue(p, t)) continue;
     for(const [k, n] of Object.entries(t.ships)) if(DEF[k]) out[k] = (out[k] || 0) + num(n, 0);
   }
   return out;
@@ -201,7 +224,7 @@ function defEnFile(p, now = Date.now()){
  *   null quand la défense n'a jamais été relevée : zéro et inconnu diffèrent.
  */
 export function computeDefenseGap(p, o = {}){
-  const have = o.have || (p && defsOf(p));
+  const have = o.have || (p && defsAuSol(p));
   if(!have) return null;
   const enFile = o.enFile || {};
   const k = o.modele || resolveActiveModel(p), r = defRatio(k) || {}, ancre = defAncre(r);

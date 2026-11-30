@@ -10,6 +10,7 @@ import { newPlanet, S } from '../core/etat.js';
 import { parseProdPanel, production, calePlanete } from '../economie/production.js';
 import { expoJournal, expoMessages } from '../flotte/expeditions.js';
 import { envoisSuivis } from '../flotte/envois.js';
+import { suisLaFile } from '../flotte/file-chantier.js';
 import { lfMetEnCommun, lfMerge, lfNomsRetiens } from '../formes-de-vie/formes-de-vie.js';
 import { casesSaines } from '../plan/journee.js';
 import { prioRecoit } from '../plan/priorites.js';
@@ -60,6 +61,8 @@ export function fondReleve(g){
     if(gp.defsAt) p.defsAt = gp.defsAt;
     if(gp.energy != null){ p.eAdj = 0; p.eAdj = gp.energy - production(p).eBal; }
     if(gp.ships){ p.ships = Object.assign({}, gp.ships); p.shipsAt = gp.shipsAt || 0; }
+    /* Après le sol : une lecture du sol remet le compte du chantier à zéro. */
+    suisLaFile(p, gp.fileChantier || null);
     if(gp.stock && gp.stock.m != null && gp.stock.at !== p.stockGameAt){ p.stock = {...gp.stock}; p.stockGameAt = gp.stock.at; }
     /* ENH-184 : la lune suit la liste du jeu, qui la redit à chaque page. Une
        planète dont la tuile n'a plus de lien de lune n'en a plus. */

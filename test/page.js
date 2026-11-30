@@ -94,6 +94,7 @@ function el(tag, attrs = {}) {
  * @param {object} opts.chargeFlotte les champs de ressources de la page Flotte : `{ visibles, valeurs }` ; absent, la page n'en a pas
  * @param {object} opts.dureeExpo le menu « Temps d'expédition » de la page Flotte : `{ visible, valeur, options }` ; absent, la page n'en a pas
  * @param {object} opts.champNombre le champ « Nombre » du panneau de détail (Défense, Chantier spatial) : `{ valeur, visible }` ; absent, la page n'en a pas
+ * @param {string} opts.fileChantier contenu de l'encadré « Chantier spatial » (`#productionboxshipyardcomponent`) ; absent, la page ne le porte pas
  * @param {object[]} opts.planetes tuiles de la liste des planètes : `{ id, nom, coords, tip, lune: { href, tip } }`
  * @returns {object} { html, eta, dataset }
  */
@@ -101,7 +102,7 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
   search = '?page=ingame&component=research', tiles = [], vieuxStyle = null, intruse = false,
   casesIntruses = false, planetList = true, menuMuet = false, champsFlotte = false,
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
-  prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [], briefing = null }) {
+  prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [], briefing = null, fileChantier = null }) {
   const html = el('html');
   const head = el('head');
   const body = el('body');
@@ -402,6 +403,8 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
     '#eventContent': () => null,
     '#attack_alert': () => null,
     '#planetList .smallplanet': () => tuilesPlanetes,
+    // l'encadré du chantier spatial : son contenu se lit comme du texte
+    '#productionboxshipyardcomponent': () => (fileChantier != null ? Object.assign(el('div'), { innerHTML: fileChantier }) : null),
     // le lien du jeu vers le paramétrage de la production, quand la page en porte un
     'a[href*="esourcesettings" i]': () => (prodHref ? Object.assign(el('a'), { href: prodHref }) : null)
   };

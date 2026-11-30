@@ -11,7 +11,7 @@
    chargement. */
 import { LUNE_DF, S } from '../core/etat.js';
 import { srv } from '../core/serveur.js';
-import { DEF, defsOf } from '../defense/defense.js';
+import { DEF, defsAuSol } from '../defense/defense.js';
 import { SHIP_COST } from './coques.js';
 import { SHIPS } from './vaisseaux.js';
 
@@ -126,7 +126,7 @@ export function luneMorts(p, k, n, bouLvl = 0){
 
     Le +5 % par niveau d'Armes et de Bouclier vient du wiki, pas de la revue. */
 function luneDefense(p, k, bouLvl = 0){
-  const have = p && defsOf(p);
+  const have = p && defsAuSol(p);
   if(!have) return null;
   let brut = 0, tirs = 0;
   for(const j of Object.keys(DEF)){

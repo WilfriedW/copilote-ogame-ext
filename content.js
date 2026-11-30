@@ -57,6 +57,8 @@
      son identifiant de jeu, son infobulle son nom et ses cases. Lue sur toutes
      les pages, elle dit qu'une lune existe sans qu'on l'ait ouverte (ENH-184). */
   const SEL_LUNE = 'a.moonlink';
+  /* L'encadré du chantier spatial, présent sur la Vue d'ensemble, le Chantier et la Défense. */
+  const SEL_FILE_CHANTIER = '#productionboxshipyardcomponent';
   function luneDeTuile(sp) {
     const a = sp.querySelector(SEL_LUNE);
     if (!a) return null;
@@ -379,7 +381,35 @@
          connu et le dit. */
       srvOff: (() => { try { return decalageServeur(); } catch (e) { return null; } })(),
       slots,
+      /* La file du chantier, avec ses quantités (ISS-246) : le minuteur seul
+         dit ce qui se construit, jamais combien. */
+      fileChantier: lireFileChantier(),
       timers: unique
+    };
+  }
+
+  /**
+   * L'encadré « Chantier spatial » de la page affichée, en heures absolues.
+   * Le reste de l'unité en cours se lit dans le texte, que le jeu tient à
+   * jour ; le reste de la file dans l'attribut, figé à la naissance de la page.
+   * @returns {{lots:object[], uniteFin:number, fileFin:number|null}|{lots:[]}|null}
+   *   null quand la page ne porte pas l'encadré ; `lots` vide quand il ne construit rien.
+   */
+  function lireFileChantier() {
+    const box = document.querySelector(SEL_FILE_CHANTIER);
+    if (!box) return null;
+    const f = ogFileChantier(box.innerHTML || '');
+    if (!f) return { lots: [] };
+    const meta = document.querySelector('meta[name="ogame-timestamp"]');
+    const naissance = meta && Number(meta.content) ? Number(meta.content) * 1000 : Date.now() - performance.now();
+    const unite = f.unite != null ? f.unite : f.uniteIso;
+    if (unite == null) return null;
+    return {
+      lots: f.lots,
+      /* Arrondie à dix secondes : la page renvoie son relevé quand il change, et
+         le texte du jeu et l'horloge du poste ne tournent pas à la même seconde. */
+      uniteFin: Math.round((Date.now() + unite * 1000) / 1e4) * 1e4,
+      fileFin: f.file != null ? naissance + f.file * 1000 : null
     };
   }
 

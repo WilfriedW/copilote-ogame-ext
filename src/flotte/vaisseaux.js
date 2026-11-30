@@ -12,6 +12,7 @@
 import { S } from '../core/etat.js';
 import { fmtLigne } from '../core/format.js';
 import { API, fleetSpeed, fuelFactor, hyperCargoPct } from '../core/serveur.js';
+import { sortisDepuisSol } from './file-chantier.js';
 
 export const SHIPS = {
   sc:  {n:'Petit transporteur', cargo:5000, speed:5000, drive:'combustion', fuel:10, transporter:true, bou:10},
@@ -200,6 +201,8 @@ export function posesDepuisReleve(p, now){
 export function flotteAuSol(p, now){
   const o = Object.assign({}, (p && p.ships) || {});
   for(const [k, n] of Object.entries(posesDepuisReleve(p, now))) o[k] = (o[k] || 0) + n;
+  /* Ce que le chantier a sorti depuis la lecture, compté sur sa file (ISS-246). */
+  for(const [k, n] of Object.entries(sortisDepuisSol(p, 'ships', now) || {})) o[k] = (o[k] || 0) + n;
   return o;
 }
 /** Les vaisseaux à quai qui peuvent voler (satellites et foreuses restent au sol). */

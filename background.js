@@ -231,6 +231,9 @@ async function merge(s) {
     // chantier, c'est elle qui dit si la défense affichée est encore la vraie.
     if (s.def != null) { cur.def = s.def; cur.defsAt = s.at; }
     if (s.defs) cur.defs = s.defs;
+    /* L'encadré du chantier, sur les pages qui le portent (ISS-246). Une page
+       sans encadré ne dit rien de la file : on garde la lecture d'avant. */
+    if (s.fileChantier) cur.fileChantier = { ...s.fileChantier, at: s.at };
   }
   for (const [id, lvl] of Object.entries(s.levels)) if (OG_TECH[id]) game.tech[OG_TECH[id]] = lvl;
 
