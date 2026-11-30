@@ -20,7 +20,7 @@ paths:
   « Nombre » (`#build_amount`) du panneau de cette case, s'il est vide, et lui envoie `input` et `change`.
   Jamais de clic sur Construire, aucun autre champ.
 - Seules écritures permises : les marquages et masquages déjà prévus (classes, éléments ajoutés par le Copilote, préfixés).
-  Exemple : l'encart `.copilote-vols` sous la barre de vitesse de la page Flotte (ENH-240), qui lit le briefing et n'écrit dans aucun champ.
+  Exemple : la ligne `.copilote-vols` sous la case choisie de la barre de vitesse de la page Flotte (ENH-240), qui lit le briefing et n'écrit dans aucun champ.
 - Aucune requête `fetch`/XHR vers le serveur du jeu au nom du joueur.
 - La page ne modifie pas l'état du panneau : elle **demande** dans le stockage (ex. `prioAsk`), le panneau reste le seul écrivain.
 - Tout sélecteur du jeu va dans `config/hide-selectors.json` ou une constante nommée : le jeu change ses classes sans prévenir.

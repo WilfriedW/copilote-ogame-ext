@@ -678,14 +678,11 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
     etapeRessources: () => { Object.values(champsCharge).forEach(c => { c.offsetParent = milieu; }); if (menuExpo) menuExpo.offsetParent = milieu; secousse && secousse(); },
     /** Le menu de durée d'expédition : valeur affichée et événements reçus. */
     expo: () => ({ valeur: menuExpo.value, recus: menuExpo.recus.slice() }),
-    /** L'encart des vols selon la vitesse (ENH-240) : ses lignes, cellule par cellule, et la ligne choisie. */
+    /** La ligne du vol sous la case choisie (ENH-240) : ses morceaux, et combien d'encarts sont posés. */
     vols: () => {
       const e = cadreVitesse && cadreVitesse.children.find(c => c.className === 'copilote-vols');
       if (!e) return null;
-      const t = e.children.find(c => c.tagName === 'TABLE');
-      const lignes = t.children.map(tr => tr.children.map(c => c.textContent));
-      const choisie = t.children.findIndex(tr => tr.className === 'cp-vol-choisi');
-      return { lignes, choisie: choisie > 0 ? lignes[choisie][0] : null, n: cadreVitesse.children.filter(c => c.className === 'copilote-vols').length };
+      return { morceaux: e.children[0].children.map(c => c.textContent), n: cadreVitesse.children.filter(c => c.className === 'copilote-vols').length };
     },
     /** Le joueur change la vitesse, la durée ou le temps d'expédition : le jeu refait son briefing. */
     briefing: o => {
