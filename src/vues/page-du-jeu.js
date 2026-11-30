@@ -76,18 +76,27 @@ export function tourData(){
  * dans la durée annoncée.
  * ponytail: les vaisseaux datent de la dernière visite de leur planète, et le
  * deutérium du vol n'est pas déduit ; ajouter si ça trompe à l'usage.
- * @returns {object} { [planetId destination]: [{n, st, lc, sc, sec, out, base, cp, vers, mission}] }
+ * @returns {object} { [gid destination, planète ou lune]: [{n, st, lc, sc, sec, out, base, cp, vers, mission, t?}] }
  */
 export function donorsOf(){
   const cargoOf = p => { const sh = p.ships || {}; return (sh.lc||0)*25000 + (sh.sc||0)*5000; };
   const base = S.planets.reduce((a,p)=>(cargoOf(p) > (a ? cargoOf(a) : 0) ? p : a), null);
   if(!base || !base.coords || !cargoOf(base)) return {};
   const out = {};
-  for(const dst of S.planets){
+  /* ENH-238 : une lune se fait livrer comme une planète. Elle n'est pas dans
+     `S.planets` (ENH-184) : on la décrit par sa planète — mêmes coordonnées,
+     son gid à elle — et le jeu la vise avec `type=3`. Sa propre planète est
+     une donneuse comme les autres, à quelques secondes de vol. */
+  const cibles = [];
+  for(const p of S.planets){
+    cibles.push({gid:p.gid, coords:p.coords, p});
+    if(p.lune && p.lune.gid) cibles.push({gid:p.lune.gid, coords:p.coords, p:null, lune:true});
+  }
+  for(const dst of cibles){
     if(!dst.gid || !dst.coords) continue;
     const list = [];
     for(const src of S.planets){
-      if(src === dst || !src.coords) continue;
+      if(src === dst.p || !src.coords) continue;
       const sh = src.ships || {}, own = (sh.lc||0) + (sh.sc||0) > 0;
       const from = own ? src : base;
       if(from === src && !own) continue;
@@ -108,7 +117,9 @@ export function donorsOf(){
         f:[plein('lc'), plein('sc')],
         out:own ? [0,0] : [vol(from.coords, src.coords, 'lc'), vol(from.coords, src.coords, 'sc')],
         base:own ? null : from.name,
-        cp:from.gid || null, vers:own ? dst.coords : src.coords, mission:own ? 3 : 4});
+        cp:from.gid || null, vers:own ? dst.coords : src.coords, mission:own ? 3 : 4,
+        // l'aller à vide se pose sur la planète qui donne : seule la livraison vise la lune
+        ...(own && dst.lune ? {t:3} : {})});
     }
     if(list.length) out[dst.gid] = list;
   }

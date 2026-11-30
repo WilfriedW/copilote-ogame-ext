@@ -7,7 +7,7 @@ const path = require('path');
 module.exports = ({ t, assert, loadApp, fixtureState, runPage, lu, SOIR }) => {
   const W = ['S', 'applyGame', 'constats', 'constatsDe', 'conseilHtml', 'luneLien', 'luneNom', 'casesTuile', 'luneProchain',
     'luneCases', 'prioDrain', 'prioRecoit', 'prioDemandes', 'prioClean', 'prioHints', 'prioRetire', 'prioPose', 'prioLvl',
-    'priosLune', 'prios', 'simulateDay', 'VIEWS', 'prioHtml', 'dailyMissions', 'missionGo', 'conseilLignes', 'reglePose'];
+    'priosLune', 'prios', 'simulateDay', 'VIEWS', 'prioHtml', 'dailyMissions', 'missionGo', 'conseilLignes', 'reglePose', 'donorsOf'];
   const LUNE = '33700001';
   const HOST = 's1-fr.ogame.gameforge.com';
   /** Ce que le service worker garde : la mère porte une lune, `moons` ce que la page de lune a dit. */
@@ -291,5 +291,23 @@ module.exports = ({ t, assert, loadApp, fixtureState, runPage, lu, SOIR }) => {
   t('ENH-223 : une adresse de carte qui ne mène pas au jeu n\'est pas suivie', () => {
     const g = charge(s => { s.host = HOST; });
     assert.notEqual(g.missionGo({ id: 'x', url: 'https://evil.example/game/index.php' }), 'https://evil.example/game/index.php');
+  });
+  t('ENH-238 : une lune reçoit ses donneuses, sa planète comprise, et la livraison vise la lune', () => {
+    const g = charge();
+    g.applyGame(releve({ b: B0 }));
+    const d = g.donorsOf()[LUNE];
+    assert.ok(Array.isArray(d), 'la page de lune trouve de quoi se faire livrer');
+    const mere = d.find(x => x.n === 'Planète mère'), colo = d.find(x => x.n === 'Colonie');
+    assert.ok(mere && colo, 'chaque planète peut livrer sa lune : ' + d.map(x => x.n).join(','));
+    // la mère a ses transporteurs : livraison directe, vers la lune
+    assert.equal(mere.mission, 3);
+    assert.equal(mere.vers, '1:142:8');
+    assert.equal(mere.t, 3, 'la cible est la lune, pas la planète aux mêmes coordonnées');
+    assert.ok(mere.sec[0] > 0 && mere.sec[0] < colo.sec[0] + colo.out[0], 'la planète de la lune est la plus proche');
+    // la colonie n'a pas de transporteurs : l'aller à vide vise la colonie, une planète
+    assert.equal(colo.mission, 4);
+    assert.notEqual(colo.t, 3, 'l\'aller à vide se pose sur la planète qui donne');
+    // les planètes, elles, ne changent pas de cible
+    assert.ok(!(g.donorsOf()['1002'] || []).some(x => x.t === 3));
   });
 };
