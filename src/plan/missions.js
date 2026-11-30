@@ -416,7 +416,7 @@ export function dailyMissions(){
         every:24, sev:'warn', tags:[planetRef(r.from)],
         what:`${quand} : envoie ${shipList(r.ships)} de ${planetRef(r.from)} en mission ${FS_MISSION_N[r.mission]} vers ${r.dest}`,
         whatHtml:`${esc(quand)} · ${esc(FS_MISSION_N[r.mission])} à ${r.pct} %` + routeHtml({src:r.from, dest:r.dest, ships:r.ships,
-          res:partAbri(st, porte, r.fuel), dur:(r.arrive - now)/1000, end:r.arrive, retour:r.back}),
+          res:partAbri(st, porte, r.fuel), dur:(r.arrive - now)/1000, end:r.arrive, retour:r.back, pct:r.pct}),
         ships:r.ships, dest:r.dest, p:S.planets.indexOf(r.from), mission:FS_MISSION[r.mission],
         /* Les trois nombres à taper dans le formulaire de chargement, en
            pastilles copiables : c'est la seule chose que le lien ne prépare
