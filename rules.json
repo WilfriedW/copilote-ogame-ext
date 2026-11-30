@@ -210,6 +210,23 @@
       "actif_par_defaut": true
     },
     {
+      "id": "INST_NANITES_PAYBACK",
+      "nom": "Nanites rentables",
+      "domaine": "installations",
+      "cat": "infra",
+      "niveau": "conseil",
+      "condition": "nanitesPayback",
+      "effet": "pousser",
+      "parametres": { "horizon": 3, "facteurGain": 1, "facteurCout": 5 },
+      "message": "Usine de nanites {vise} : rentable sur tes prochaines mines{sur}",
+      "raison": "Nanites {vise} : {tNan} de chantier, environ {gain} gagnées sur {mines}.",
+      "plan": "Nanites {vise} : {tNan} de chantier, environ {gain} gagnées sur {mines}",
+      "action": "Usine de nanites {vise}",
+      "source": "https://ogame.fandom.com/wiki/Nanite_Factory",
+      "statut": "heuristique",
+      "actif_par_defaut": true
+    },
+    {
       "id": "INST_NANITES_OVER_ROBOTS",
       "nom": "Nanites plutôt que robots",
       "domaine": "installations",

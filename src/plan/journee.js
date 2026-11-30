@@ -21,7 +21,7 @@ import {
   labLevel, researchTime, reqOk
 } from '../economie/centre.js';
 import {
-  addBuilt, mineEnRetard, signe, naniteRetard, robotsOuNanites, laboEnRetard, robotsEnRetard,
+  addBuilt, mineEnRetard, signe, naniteRetard, naniteRentable, robotsOuNanites, laboEnRetard, robotsEnRetard,
   labOkPour, reglesRecherche
 } from '../economie/chantiers.js';
 import {
@@ -780,6 +780,12 @@ function pickBuildings(p, ctx){
   const nr8 = regleActive('INST_NANITES_LAGGING') && naniteRetard(p);
   if(nr8 && borne(levelCost(B.nanite, nr8.n + 1), regleParam('INST_NANITES_LAGGING', 'facteurCout', 5)))
     add('nanite', regleTexte('INST_NANITES_LAGGING', 'plan', 'Nanites {n} ici, {max} ailleurs : chaque niveau divise par deux le temps des chantiers de la planète', nr8));
+  /* ENH-227 : la règle du retard ne regarde que les autres planètes ; celle-ci
+     regarde ce que la montée fait gagner ici. L'une ou l'autre suffit, et
+     `add` n'en garde qu'une carte. */
+  const np = !nr8 && regleActive('INST_NANITES_PAYBACK') && naniteRentable(p);
+  if(np && borne(levelCost(B.nanite, np.vise), regleParam('INST_NANITES_PAYBACK', 'facteurCout', 5)))
+    add('nanite', regleTexte('INST_NANITES_PAYBACK', 'plan', 'Nanites {vise} : {tNan} de chantier, environ {gain} gagnées sur {mines}', nanitesVars(np)));
   const lr = regleActive('INST_LAB_NETWORK') && !ctx.researchRunning && laboEnRetard(p);
   if(lr && borne(levelCost(B.lab, lr.niveau + 1), regleParam('INST_LAB_NETWORK', 'facteurCout', 3)))
     add('lab', regleTexte('INST_LAB_NETWORK', 'plan', 'Laboratoire {niveau} pour {centre} au centre : avec le Réseau, ce labo compte dans la vitesse de tes recherches', lr));
@@ -834,6 +840,11 @@ export function derniereCase(p){
   const lvl = (p.b.terra || 0) + 1, requis = energieRequise(B.terra, lvl);
   const manque = Math.max(0, Math.ceil(requis - production(p).eProd));
   return {lvl, requis, manque, n:satsPourEnergie(p, manque)};
+}
+/** Les chiffres d'une montée de nanites rentable, tels que la carte les dit. */
+export function nanitesVars(np){
+  return {vise:np.vise, tNan:dur(np.tNan), gain:dur(np.gain),
+    mines:np.mines.map(m => `${B_SHORT[m.k]} ${m.lvl}`).join(', ')};
 }
 /** Simulates the day: production, queues, and what to launch at each connection. */
 export function simulateDay(){

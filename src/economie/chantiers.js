@@ -12,6 +12,8 @@
 import { DEF, defsOf } from '../defense/defense.js';
 import { S } from '../core/etat.js';
 import { B, T } from '../core/formules.js';
+import { buildTime } from '../core/serveur.js';
+import { rankUpgrades } from '../plan/vocations.js';
 import { labPlanet, reqOk } from './centre.js';
 import { parseC } from '../flotte/vaisseaux.js';
 import { REGLES_PAR_ID, regle, regleActive, regleParam } from '../regles/moteur.js';
@@ -63,6 +65,32 @@ export const signe = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
 export function naniteRetard(p){
   const max = Math.max(0, ...S.planets.map(x => x.b.nanite || 0)), n = p.b.nanite || 0;
   return n < max - regleParam('INST_NANITES_LAGGING', 'ecart', 2) && !reqOk(B.nanite.req, p).length ? {n, max} : null;
+}
+/**
+ * ENH-227 : l'Usine de nanites N+1 se paie quand elle fait gagner plus de
+ * temps sur les prochaines mines qu'elle n'en coûte. Chaque niveau divise par
+ * deux le temps des chantiers : le gain est la moitié des durées des `horizon`
+ * prochains niveaux de mines, pris dans l'ordre du classement du plan, sans
+ * compter un niveau déjà en construction. Rend la montée, son temps, le gain
+ * et les mines comptées ; null si la montée ne se paie pas.
+ */
+export function naniteRentable(p){
+  if(reqOk(B.nanite.req, p).length) return null;
+  const K = Math.max(1, Math.floor(regleParam('INST_NANITES_PAYBACK', 'horizon', 3)));
+  const facteur = regleParam('INST_NANITES_PAYBACK', 'facteurGain', 1);
+  const MINES = ['metal', 'crystal', 'deut'], b = Object.assign({}, p.b);
+  for(const t of fileDe(p, t => fileBat(t) && enCours(t)))
+    if(MINES.includes(t.k) && t.lvl) b[t.k] = Math.max(b[t.k] || 0, t.lvl);
+  const q = Object.assign({}, p, {b}), mines = [];
+  for(let i = 0; i < K; i++){
+    const u = rankUpgrades(q).find(x => MINES.includes(x.key) && x.payback < Infinity);
+    if(!u) break;
+    mines.push({k:u.key, lvl:u.lvl, secs:buildTime(u.key, u.lvl, q)});
+    q.b = Object.assign({}, q.b, {[u.key]:u.lvl});
+  }
+  if(!mines.length) return null;
+  const n = p.b.nanite || 0, tNan = buildTime('nanite', n + 1, p), gain = mines.reduce((a, m) => a + m.secs, 0) / 2;
+  return gain >= facteur * tNan ? {n, vise:n + 1, tNan, gain, mines} : null;
 }
 /* Le plan ne propose jamais de robots au-delà de 10 : ce cas ne naît que d'une
    priorité du joueur. Le copilote la sert, et chiffre l'autre chemin. */
