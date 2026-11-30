@@ -590,7 +590,7 @@ export function missionsLune(){
     const lire = c.regle === 'LUNE_A_LIRE';
     /* L'identifiant porte le chantier : « Fait » ne met de côté que celui-là,
        le suivant revient seul. Le pid après les deux-points, comme ailleurs. */
-    out.push({id:`lune-${String(c.valeur).replace(/[^\w]/g, '')}:${p.id}`, q:'Lune', every:24, sev:lire ? 'warn' : 'info',
+    out.push({id:`chantier-lune-${String(c.valeur).replace(/[^\w]/g, '')}:${p.id}`, q:'Installations', rubrique:'Lune', every:24, sev:lire ? 'warn' : 'info',
       what:c.what, why:c.why, url:lire ? c.vars.url : c.vars.go, tags:[planetRef(p)],
       how:lire ? ['Ouvre la page Installations de la lune : le copilote y lit ses niveaux.']
         : [`Coût : ${coutTexte(c.cost)}, payé sur le stock de la lune.`, 'Lance-le depuis la page de la lune, puis « Fait ».']});

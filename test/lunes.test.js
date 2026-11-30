@@ -261,26 +261,26 @@ module.exports = ({ t, assert, loadApp, fixtureState, runPage, lu, SOIR }) => {
   t('ENH-223 : le chantier de lune payable devient une carte de Maintenant, qui mène à la lune', () => {
     const g = charge(s => { s.host = HOST; });
     g.applyGame(releve({ cases: { pris: 1, max: 4 }, b: { ...B0, lunarBase: 1 }, stock: { m: 260000, c: 220000, d: 184717 } }));
-    const m = g.dailyMissions().find(x => x.q === 'Lune');
+    const m = g.dailyMissions().find(x => x.rubrique === 'Lune');
     assert.ok(m, 'la carte sort');
     assert.match(m.what, /Lune de Planète mère : Phalange de capteurs 1/);
     assert.equal(g.missionGo(m), `https://${HOST}/game/index.php?page=ingame&component=facilities&cp=${LUNE}`);
     assert.ok(!g.conseilLignes(g.simulateDay()).some(l => l.regle === 'LUNE_PROCHAIN'), 'pas redite dans les Conseils');
     g.reglePose('LUNE_PROCHAIN', { on: false });
-    assert.ok(!g.dailyMissions().some(x => x.q === 'Lune'), 'règle éteinte, plus de carte');
+    assert.ok(!g.dailyMissions().some(x => x.rubrique === 'Lune'), 'règle éteinte, plus de carte');
   });
 
   t('ENH-223 : un chantier que la lune ne paie pas reste un conseil', () => {
     const g = charge(s => { s.host = HOST; });
     g.applyGame(releve({ cases: { pris: 1, max: 4 }, b: { ...B0, lunarBase: 1 }, stock: { m: 0, c: 0, d: 0 } }));
-    assert.ok(!g.dailyMissions().some(x => x.q === 'Lune'));
+    assert.ok(!g.dailyMissions().some(x => x.rubrique === 'Lune'));
     assert.ok(g.conseilLignes(g.simulateDay()).some(l => l.regle === 'LUNE_PROCHAIN'));
   });
 
   t('ENH-223 : une lune à ouvrir ou à relire fait une carte de Maintenant', () => {
     const g = charge(s => { s.host = HOST; });
     g.applyGame(releve({ cases: { pris: 4, max: 7 }, b: { ...B0, lunarBase: 1 } }));
-    const m = g.dailyMissions().find(x => x.q === 'Lune');
+    const m = g.dailyMissions().find(x => x.rubrique === 'Lune');
     assert.ok(m, 'la carte sort');
     assert.equal(m.sev, 'warn');
     assert.match(m.what, /Rouvre Lune de Planète mère/);
