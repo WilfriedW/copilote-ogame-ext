@@ -55,25 +55,31 @@ function cartePlanetes(plan){
  * calcule que si une planète est entre les deux seuils : c'est le seul cas où
  * il départage.
  * @param {object} [plan] le plan du jour, calculé ici s'il n'est pas donné (un test le pose)
- * Un chantier qui a sorti un lot non recompté le fait sortir aussi, quel que
- * soit l'âge du stock : c'est le relevé qui le recompte. Une carte « Ouvrir la
- * page Chantier spatial » le réclamait, à côté d'un bouton qui le fait.
- * @returns {{sort:boolean, age:number, chantier:string[]}} `age` : celui de la
- *   planète qui fait sortir le bouton ; `chantier` : les planètes à recompter
+ * Un chantier qui a sorti un lot non recompté, ou une défense jamais lue, le
+ * font sortir aussi, quel que soit l'âge du stock : c'est le relevé qui les
+ * lit. Des cartes « Ouvrir la page Chantier spatial / Défense » le
+ * réclamaient, à côté d'un bouton qui le fait (ISS-268).
+ * @returns {{sort:boolean, age:number, chantier:string[], defense:string[]}}
+ *   `age` : celui de la planète qui fait sortir le bouton ; `chantier` : les
+ *   planètes à recompter ; `defense` : celles dont la défense n'a jamais été lue
  */
 function releveARelire(plan){
   const frais = releveFraisMs(), now = Date.now();
   const chantier = S.planets.filter(p => p.gid && chantierARelire(p)).map(planetRef);
+  /* Sans la page Défense, `def` reste nul : le plan ne propose ni défense ni
+     satellites sur cette planète. */
+  const defense = S.planets.filter(p => p.gid && p.def == null && (p.b||{}).shipyard >= 1).map(planetRef);
+  const aLire = chantier.length + defense.length > 0;
   const ages = S.planets.filter(p => p.gid).map(p => ({p, age: p.bNeuve || !(p.stock && p.stock.at) ? Infinity : now - p.stock.at}));
   const tropVieux = ages.filter(x => x.age > 3 * frais);
-  if(tropVieux.length) return {sort:true, age:Math.max(...tropVieux.map(x => x.age)), chantier};
+  if(tropVieux.length) return {sort:true, age:Math.max(...tropVieux.map(x => x.age)), chantier, defense};
   const vieux = ages.filter(x => x.age > frais);
-  const seul = {sort:chantier.length > 0, age:0, chantier, seulChantier:chantier.length > 0};
+  const seul = {sort:aLire, age:0, chantier, defense, seulChantier:aLire};
   if(!vieux.length) return seul;
   let avec;
-  try{ avec = cartePlanetes(plan || simulateDay()); }catch(e){ return {sort:true, age:Math.max(...vieux.map(x => x.age)), chantier}; }
+  try{ avec = cartePlanetes(plan || simulateDay()); }catch(e){ return {sort:true, age:Math.max(...vieux.map(x => x.age)), chantier, defense}; }
   const ici = vieux.filter(x => avec.has(x.p));
-  return ici.length ? {sort:true, age:Math.max(...ici.map(x => x.age)), chantier} : seul;
+  return ici.length ? {sort:true, age:Math.max(...ici.map(x => x.age)), chantier, defense} : seul;
 }
 /* Les pages qui recomptent un chantier. Quand rien d'autre n'a vieilli, le
    relevé s'y borne : six arrêts à trois planètes au lieu d'une vingtaine. */
@@ -376,9 +382,11 @@ function majBouton(){
        puisque ce n'est pas l'âge du stock. */
     const chantier = ar.chantier && ar.chantier.length
       ? `Chantier à recompter (${ar.chantier.join(', ')}) : un lot est sorti, le jeu ne dit pas combien. ` : '';
+    const defense = ar.defense && ar.defense.length
+      ? `Défense jamais lue (${ar.defense.join(', ')}) : ni défense ni satellites proposés d'ici là. ` : '';
     b.title = ar.seulChantier
-      ? `${chantier}Le relevé repasse par Chantier spatial et Défense.${synchro}`
-      : `${chantier}${vieux} : ${n} page${n>1?'s':''} à relire pour tout savoir.${synchro}`;
+      ? `${chantier}${defense}Le relevé repasse par Chantier spatial et Défense.${synchro}`
+      : `${chantier}${defense}${vieux} : ${n} page${n>1?'s':''} à relire pour tout savoir.${synchro}`;
   }
 }
 export function header(){

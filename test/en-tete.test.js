@@ -10,7 +10,8 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   const charge = (mod, now, rules) => {
     const s = fixtureState();
     s.host = 's1-fr.ogame.gameforge.com';
-    s.planets.forEach((p, i) => { p.stock.at = SOIR; p.gid = String(101 + i); });
+    /* Défense lue (ISS-268) : jamais lue, elle fait sortir Actualiser à elle seule. */
+    s.planets.forEach((p, i) => { p.stock.at = SOIR; p.gid = String(101 + i); p.def = 0; });
     if (mod) mod(s);
     return loadApp(s, now == null ? SOIR : now, W, null, null, null, rules);
   };
@@ -124,6 +125,19 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   t('un lot encore en route ne fait pas sortir le bouton', () => {
     const g = lotSorti(-10 * MIN);
     assert.equal(g.releveARelire().sort, false, 'la page dirait le même compte qu\'avant');
+  });
+
+  t('défense jamais lue : pas de carte « Ouvrir la page Défense », le bouton Actualiser sort', () => {
+    const g = charge(s => { s.planets.forEach(p => { p.b.shipyard = Math.max(p.b.shipyard || 0, 2); p.def = 0; }); s.planets[1].def = null; });
+    assert.ok(!g.dailyMissions().some(m => /Ouvrir la page Défense/.test(m.what || '')), 'plus de carte de lecture');
+    const ar = g.releveARelire();
+    assert.equal(ar.sort, true);
+    assert.equal(ar.defense.length, 1);
+    assert.deepEqual(g.releveDemande(), ['shipyard', 'defenses']);
+    g.header();
+    assert.match(g.el('majBtn').title, /Défense jamais lue/);
+    const lue = charge(s => { s.planets.forEach(p => { p.b.shipyard = Math.max(p.b.shipyard || 0, 2); p.def = 0; }); });
+    assert.equal(lue.releveARelire().sort, false, 'toutes lues, stock frais : rien à relire');
   });
 
   t('ENH-77 : une carte se reconnaît à sa planète, quelle que soit sa façon de la dire', () => {

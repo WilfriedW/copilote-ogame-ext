@@ -23,7 +23,7 @@ export const GO_KIND = {t:'research', ship:'shipyard', shipbuild:'shipyard', sat
   transfer:'fleetdispatch', fleet:'fleetdispatch', expo:'fleetdispatch', raid:'galaxy'};
 export const GO_MISSION = {lfb:'lfbuildings', lfr:'lfresearch', artefacts:'lfresearch',
   discovery:'galaxy', raid:'galaxy', inactive:'galaxy', 'raid-go':'galaxy', 'colo-taken':'galaxy',
-  expomax:'research', expocargo:'shipyard', fleetslots:'movement', 'colo-fly':'movement', 'colo-eval':'overview', night:'fleetdispatch', defseen:'defenses'};
+  expomax:'research', expocargo:'shipyard', fleetslots:'movement', 'colo-fly':'movement', 'colo-eval':'overview', night:'fleetdispatch'};
 /* Les bâtiments se répartissent sur deux pages ; les hangars sont côté Ressources. */
 export const GO_FACILITIES = new Set(['robot','shipyard','lab','nanite']);
 

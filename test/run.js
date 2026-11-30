@@ -298,7 +298,8 @@ t('le bouton du haut lance le relevé', () => {
 
 t('le bouton se montre en rouge, et seulement quand il se montre', () => {
   // il ne sort que si le plan se fie à des chiffres périmés : il doit se voir
-  const frais = app(RELEVE, SOIR, null, true);
+  // ISS-268 : une défense jamais lue fait sortir le bouton ; ici tout est lu
+  const frais = app(s => { RELEVE(s); s.planets.forEach(p => { p.def = 0; }); }, SOIR, null, true);
   assert.ok(frais.el('majBtn').hidden, 'rien à relever');
   assert.ok(!frais.el('majBtn').classList.contains('bad'));
   const vieux = app(s => { RELEVE(s); PERIME(s); }, SOIR, null, true);
@@ -10264,19 +10265,6 @@ t('refaire le questionnaire ne reprend pas un plan que le joueur a posé', () =>
   assert.equal(g.S.day.focus, 'eco', 'le plan du joueur survit à une réponse identique');
   g.styleRepose('mineur', 'turtle');
   assert.equal(g.S.day.focus, 'eco', 'et à un changement de style');
-});
-
-/* Une carte qui demande d'ouvrir une page du jeu remplit ce que le copilote ne
-   sait pas : la masquer prive le joueur de bien plus que sa rubrique. `defseen`
-   commande `p.def`, dont dépendent aussi les satellites solaires — un raideur
-   qui ne la voit plus perd son énergie la moins chère, et garde l'alerte
-   « Satellites écartés » qui le renvoie vers une carte disparue. */
-t('aucun style ne masque la carte qui fait lire la page Défense', () => {
-  for (const style of Object.keys(app().PROFILS.styles)) {
-    const g = app(PROFIL(style));
-    assert.ok(g.dailyMissions().some(m => m.id === 'defseen'),
-      `le style ${style} fait disparaître « Ouvrir la page Défense »`);
-  }
 });
 
 t('les Réglages disent quand le modèle de défense vient du profil', () => {
