@@ -11213,6 +11213,20 @@ t('ISS-166 : la file vide sans solution nomme le chantier attendu et ouvre la pl
   assert.ok(l.includes(`component=overview&cp=${gid}"`), l);
 });
 
+/* ISS-219 : le plan baisse d'un cran la file vide qu'aucun chantier payable ne
+   remplit (ISS-166). La météo lisait le constat brut et restait au rouge sur
+   toutes les planètes, quoi que le joueur fasse : elle doit dire ce que les
+   cartes disent. */
+t('ISS-219 : la météo suit le niveau que le plan a baissé', () => {
+  const g = conseilColo();
+  const c = g.simulateDay().constats.find(x => x.regle === 'INST_QUEUE_EMPTY' && x.pid === 'colo');
+  assert.ok(c && c.abaisse && c.niveau === 'important', 'le plan a baissé la file vide');
+  const el = g.meteoElements().filter(e => e.pid === 'colo' && e.dom === 'act' && e.regle === 'INST_QUEUE_EMPTY');
+  assert.equal(el.length, 1, 'la file vide colore toujours');
+  assert.equal(el[0].niveau, 'important');
+  assert.equal(g.domainColor(g.meteoElements(), 'colo', 'act'), 'warn', 'Activité orange, pas rouge');
+});
+
 t('ENH-126 : sans chantier, la carte ouvre la planète ; plus aucun lien source', () => {
   const g = conseilColo();
   const plan = g.simulateDay();
