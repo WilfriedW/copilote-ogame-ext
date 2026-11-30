@@ -6730,17 +6730,6 @@ t('une planète dont aucun lot n\'a été vu reste bavarde', () => {
     'un compte vieux n\'est pas un compte faux : on ne se tait pas sans raison');
 });
 
-t('la carte de lecture dit quelle page ouvrir, et laquelle', () => {
-  /* Le lot est sorti il y a vingt minutes : c'est à ce moment-là, et pas
-     avant, qu'aller relire la page apprend quelque chose. */
-  const g = app(chantierPret, JOUR);
-  publieLot(g, '203', -1200);
-  const m = g.dailyMissions().find(x => x.id === 'chantierlu');
-  assert.ok(m, 'une carte réclame la lecture');
-  assert.ok(/Planète mère/.test(m.what), 'elle nomme la planète : ' + m.what);
-  assert.ok(/shipyard/.test(g.missionGo(m)), 'et mène au chantier spatial');
-});
-
 t('des satellites annoncés par le jeu évitent une centrale de plus', () => {
   const g = app(chantierPret, JOUR);
   publieLot(g, '212', 1800);                      // satellites solaires
@@ -11086,9 +11075,8 @@ t('une carte à itinéraire ne répète pas sa planète en pastille', () => {
 });
 
 t('une carte sans itinéraire garde sa pastille de planète', () => {
-  const g = app(chantierPret, JOUR);
-  publieLot(g, '203', -1200);
-  const m = g.dailyMissions().find(x => x.id === 'chantierlu');
+  const g = app(s => { relie(s); s.syncAt = SOIR; s.timers = []; s.planets.forEach(p => { p.lf = { 11101: { lvl: 24, state: 'ok' } }; }); }, SOIR, null, true);
+  const m = g.dailyMissions().find(x => x.id === 'lfb');
   assert.ok(m && m.tags.length && !/class="route"/.test(m.whatHtml || ''), 'préalable : une carte étiquetée sans itinéraire');
   g.REFRESH.today();
   const carte = carteDe(g.html().tdNow, g.missionKey(m));
