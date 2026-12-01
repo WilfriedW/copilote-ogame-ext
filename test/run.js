@@ -12563,6 +12563,35 @@ t('ENH-228 : sans quantité lisible, ou avec deux sortes, le lien reste la page 
   assert.ok(!/cpnombre/.test(g.commandeUrl({ kind: 'b', k: 'metal', p: 0 }) || ''), 'un bâtiment n\'a pas de nombre');
 });
 
+/* Demande de Wilfried (2026-12-01) : une carte de Maintenant qui dit
+   « Construire 7 canons de Gauss » ouvre la page comme Ressources en trop :
+   la case ouverte, la quantité posée dans Nombre. */
+const GAUSS_7 = { kind: 'def', k: 'gc', ships: { gc: 7 }, p: 0, q: 'Défense · HQ', what: 'Construire 7 canons de Gauss', cost: [1.4e5, 1.05e5, 1.4e4] };
+t('Maintenant : une carte de défense ouvre la case et porte la quantité', () => {
+  const g = app(relie);
+  const h = lu(g.actHtml(GAUSS_7, true));
+  assert.match(h, /data-go="[^"]*component=defenses&cp=\d+&openTech=404&cpnombre=7"/, h.slice(0, 300));
+});
+t('Maintenant : une carte de satellites ouvre la case et porte leur nombre', () => {
+  const g = app(relie);
+  assert.match(g.commandeUrl({ kind: 'sats', n: 12, p: 0 }), /component=shipyard&cp=\d+&openTech=212&cpnombre=12$/);
+  assert.match(lu(g.actHtml({ kind: 'sats', n: 12, p: 0, q: 'Chantier spatial · HQ', what: '12 Satellites solaires' }, true)), /openTech=212&cpnombre=12"/);
+});
+t('Maintenant : une carte de bâtiment ouvre la case et porte le niveau visé', () => {
+  const g = app(relie);
+  assert.match(lu(g.actHtml(BATIMENT, true)), /data-go="[^"]*component=supplies&cp=\d+&openTech=1&cpvise=21"/);
+});
+t('Maintenant : une carte qui pose la quantité ne dit plus que rien n\'est pré-rempli', () => {
+  const g = app(relie);
+  const note = g.goNote(GAUSS_7);
+  assert.ok(!/ne permet pas de pré-remplir/.test(note) && /Nombre/.test(note), note);
+});
+t('Bandeau du jeu : une carte de défense mène aussi à sa case et sa quantité', () => {
+  const g = app(relie);
+  const l = g.colonneData([GAUSS_7], [], []);
+  assert.match(l[0].url, /openTech=404&cpnombre=7$/, JSON.stringify(l));
+});
+
 /* ENH-236 : une dépense en bâtiment mène à sa case, et dit au jeu le niveau
    visé (`cpvise`) : la page l'entoure comme une cible du plan. */
 t('ENH-236 : le bouton Ouvrir d\'une dépense en bâtiment ouvre la case et porte le niveau visé', () => {

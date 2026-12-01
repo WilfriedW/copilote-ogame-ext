@@ -15,7 +15,7 @@ import { production, stockNow } from '../economie/production.js';
 import { shipStats, flight } from '../flotte/vaisseaux.js';
 import { lfCost } from '../formes-de-vie/formes-de-vie.js';
 import { defPlan } from '../defense/defense.js';
-import { actGo, missionGo, BUILD_ID, planHints, chantierHints, prioHints } from '../jeu/liens.js';
+import { commandeUrl, missionGo, BUILD_ID, planHints, chantierHints, prioHints } from '../jeu/liens.js';
 import { habillage } from './navigation.js';
 /**
  * Ce que la page du jeu doit savoir des autres planètes pour proposer une
@@ -183,11 +183,11 @@ export function bandData(acts, missions, waits){
   const RES_B = ['métal', 'cristal', 'deutérium'];
   const manque = w => (w.miss || []).map((x,j)=>x>0 ? `${fmt(Math.ceil(x))} ${RES_B[j]}` : '').filter(Boolean).join(' · ');
   // le lançable d'abord, l'attendu ensuite : c'est l'ordre dans lequel on agit
-  for(const a of acts || []) pose(actGo(a), a.what, (a.q || '').split(' · ')[1], a.why);
+  for(const a of acts || []) pose(commandeUrl(a), a.what, (a.q || '').split(' · ')[1], a.why);
   for(const m of (missions || []).filter(x=>!x.info)) pose(missionGo(m), m.what, (m.tags || [])[0], m.why);
   for(const w of waits || []){
     const m = manque(w);
-    pose(actGo(w), w.what, (w.q || '').split(' · ')[1], m ? 'Il manque ' + m : '',
+    pose(commandeUrl(w), w.what, (w.q || '').split(' · ')[1], m ? 'Il manque ' + m : '',
       isFinite(w.eta) ? 'vers ' + formatTime(Date.now() + w.eta*1000) : 'à faire livrer', true);
   }
   return {pages};
@@ -216,11 +216,11 @@ export function colonneData(acts, missions, waits){
     l.push({what, ou: ou || '', quand: quand || '', why: why || '', url: url || '',
       gris: !!gris, pc: ou ? planetHue(ou) : null});
   };
-  for(const a of acts || []) pose(actGo(a), a.what, (a.q || '').split(' · ')[1], a.why);
+  for(const a of acts || []) pose(commandeUrl(a), a.what, (a.q || '').split(' · ')[1], a.why);
   for(const m of (missions || []).filter(x=>!x.info)) pose(missionGo(m), m.what, (m.tags || [])[0], m.why);
   for(const w of waits || []){
     const m = manque(w);
-    pose(actGo(w), w.what, (w.q || '').split(' · ')[1], m ? 'Il manque ' + m : '',
+    pose(commandeUrl(w), w.what, (w.q || '').split(' · ')[1], m ? 'Il manque ' + m : '',
       isFinite(w.eta) ? 'vers ' + formatTime(Date.now() + w.eta*1000) : 'à faire livrer', true);
   }
   return l;
