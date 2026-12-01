@@ -37,11 +37,11 @@ REGLES.regles.forEach((r, i) => { if(r && typeof r.id === 'string' && !aSoi(REGL
    vérifie qu'elles disent la même chose que rules.json. */
 const REGLES_SECOURS = {};
 [
-  {id:'RES_STORAGE_FULL', nom:'Stockage plein', domaine:'ressources', cat:'stock', niveau:'critique', condition:'storageRatio', parametres:{seuil:0.98, avertir:0.9, recurrence:3, fenetreJours:7, vise:0.9, transfertMin:5000, envoiAttente:2, excedentEmpire:0.95}, effet:'pousser',
+  {id:'RES_STORAGE_FULL', nom:'Stockage plein', domaine:'ressources', cat:'stock', niveau:'critique', condition:'storageRatio', parametres:{seuil:0.98, avertir:0.9, recurrence:3, fenetreJours:7, vise:0.9, transfertMin:5000, envoiAttente:2, excedentEmpire:0.95, niveauSansSolution:'conseil'}, effet:'pousser',
     message:'{Ressource} au plafond{sur} : {pertes} perdus',
     raison:'{excedent}. {arret} {depense}',
     action:'{quoi}', source:'https://ogame.fandom.com/wiki/Buildings', statut:'valide'},
-  {id:'RES_STORAGE_SOON', nom:'Stockage bientôt plein', domaine:'ressources', cat:'stock', niveau:'important', condition:'storageEta', parametres:{heures:8, horizonLivraisons:24}, effet:'pousser',
+  {id:'RES_STORAGE_SOON', nom:'Stockage bientôt plein', domaine:'ressources', cat:'stock', niveau:'important', condition:'storageEta', parametres:{heures:8, horizonLivraisons:24, niveauSansSolution:'conseil'}, effet:'pousser',
     message:'{Ressource} au plafond dans {dans}{sur}',
     raison:'{cause}Au plafond, la production de {ressource} s\'arrête : {pertes} perdus. {depense}',
     action:'{quoi}', source:'https://ogame.fandom.com/wiki/Buildings', statut:'valide'},

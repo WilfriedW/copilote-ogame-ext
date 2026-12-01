@@ -25,6 +25,7 @@ import { poidsCat } from './plan/profil.js';
 import { SEV_NIVEAU, constatsVus, niveauRetenu } from './regles/moteur.js';
 import { simulateDay } from './plan/journee.js';
 import { SURPLUS_REGLES } from './plan/surplus.js';
+import { aFaire, aFaireConnu, sansAction } from './plan/a-faire.js';
 import { tab } from './vues/navigation.js';
 import { render, planetAlerts, toast, allerVers } from '../app.js';
 
@@ -130,7 +131,9 @@ function meteoElements(){
   try{
     for(const c of constatsVus()){
       const dom = METEO_DE_REGLE[c.domaine];
-      if(dom) out.push({pid:c.pid, dom, niveau:niveauRetenu(c), regle:c.regle, txt:meteoCourt(c.what, c.vars && c.vars.sur)});
+      /* Sans geste possible, il ne colore plus rien (ENH-279) : la pastille
+         dit qu'il y a quelque chose à faire, comme le chiffre des onglets. */
+      if(dom) out.push({pid:c.pid, dom, niveau:sansAction(c) ? 'conseil' : niveauRetenu(c), regle:c.regle, txt:meteoCourt(c.what, c.vars && c.vars.sur)});
     }
   }catch(e){ meteoErreur('constats', e); }
   // 2. Les alertes qui ne viennent pas d'une règle (emplacements, bridage…).
@@ -260,6 +263,20 @@ function meteoVa(pid, dom){
   if(w && w.scrollIntoView) w.scrollIntoView({block:'start'});
 }
 
+/**
+ * Ouvre une page filtrée sur une planète, comme un clic sur sa pastille :
+ * le chiffre d'une ligne d'Empire mène à ce qu'il compte (ENH-279).
+ * @param {string} pid la planète
+ * @param {string} vue la page, clé de VIEWS
+ * @param {string} [carte] la carte à montrer
+ */
+export function meteoPour(pid, vue, carte){
+  if(!planetById(pid)) return;
+  meteoChoix = {pid, vue};
+  meteoOuvert = false;
+  allerVers(carte ? `${vue}:${carte}` : vue);
+}
+
 /* ---------- le dessin ---------- */
 const METEO_CLS = {good:'mt-good', warn:'mt-warn', bad:'mt-bad'};
 function meteoHtml(elems){
@@ -291,6 +308,9 @@ function meteoPuceHtml(){
 /** Redessine le bandeau, la grille et la puce. Appelée à chaque recalcul. */
 export function renderMeteo(){
   const box = document.getElementById('meteo'), puce = document.getElementById('meteoFiltre');
+  /* Ouvert sur une page qui ne calcule pas le plan, le panneau ne sait pas
+     encore ce qui se fait : il le calcule une fois. */
+  if(box && !aFaireConnu()) try{ aFaire(simulateDay()); }catch(e){ meteoErreur('à faire', e); }
   if(box){ let el = []; try{ el = meteoElements(); }catch(e){ meteoErreur('calcul', e); } box.innerHTML = meteoHtml(el); }
   if(puce){ puce.innerHTML = meteoPuceHtml(); puce.hidden = !meteoFiltre(); }
 }

@@ -23,6 +23,8 @@ import { shipList } from '../flotte/vaisseaux.js';
 import { lfNom, poseLfCles, lfIds } from '../formes-de-vie/cases.js';
 import { LF_PALIER, lfPopNourriture } from '../formes-de-vie/formes-de-vie.js';
 import { meteoVoit } from '../meteo.js';
+import { aFaire } from '../plan/a-faire.js';
+import { simulateDay } from '../plan/journee.js';
 import {
   lvLu, prioCount, prioLvl, poseK, poseVise, poseLignes, poseRien, FOCUS,
   poseNom
@@ -204,7 +206,7 @@ planets(){
     ${carteHtml('empireProd', 'Empire · production / heure', `<div class="row"><span id="empireFactor"></span></div><div class="res" id="empireRes"></div><details class="volet"${fold('mix', false)}><summary data-fold="mix">Pourquoi ce classement</summary><p class="note mt-2" id="empireMix"></p></details>`, {ouvert:true})}
     ${(()=>{ const voc = vocations(), ci = centreIndex(), auto = centreIndex(true); return S.planets.map((p,i)=>`
     <details class="card ligne" data-pi="${i}" style="--pc:var(--p${i % PLANET_COLORS})"${fold('pl:' + p.id, false)}${meteoVoit(p.id) ? '' : ' hidden'}>
-      <summary data-fold="pl:${p.id}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords)}</span><span class="mono" id="psum-${i}"></span></summary>
+      <summary data-fold="pl:${p.id}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords)}</span><span class="mono" id="psum-${i}"></span><span id="pafaire-${i}"></span></summary>
       <div class="planet-head">
         <input id="pn-${p.id}" data-p="name" value="${esc(p.name)}" aria-label="Nom de la planète">
         <input id="pc-${p.id}" class="coords" data-p="coords" value="${esc(p.coords)}" aria-label="Coordonnées" placeholder="1:1:8">
@@ -344,12 +346,32 @@ function totalRafraichir(){
   const fl = document.getElementById('ptot-flotte');
   if(fl){ const l = shipList(t.ships); fl.innerHTML = l ? `<b>Flotte à quai :</b> ${esc(l)}` : ''; }
 }
+/* Les cartes d'Aujourd'hui que le chiffre d'une planète compte, dans l'ordre
+   de la pile : un clic ouvre la première qui a quelque chose. */
+const AFAIRE_CARTES = [['maintenant', 'dans Maintenant'], ['surplus', 'en Ressources en trop'], ['alertes', 'en Alertes']];
+/**
+ * Le chiffre d'une planète dans son titre : ce qu'il y a à faire sur elle
+ * maintenant. Rien quand il n'y a rien : une ligne calme ne dit rien.
+ * @param {Object} p la planète
+ * @param {{parPlanete:Map}|null} af le calcul de aFaire
+ */
+export function aFaireBadge(p, af){
+  const e = af && af.parPlanete && af.parPlanete.get(p.id);
+  if(!e || !e.n) return '';
+  const quoi = AFAIRE_CARTES.filter(([k]) => e[k]).map(([k, l]) => `${e[k]} ${l}`).join(', ');
+  const carte = (AFAIRE_CARTES.find(([k]) => e[k]) || [])[0] || '';
+  return `<button type="button" class="pl-afaire" data-afaire="${esc(p.id)}" data-carte="${carte}" title="${esc(`À faire sur ${p.name} : ${quoi}. Ouvre Aujourd'hui sur cette planète.`)}" aria-label="${esc(`${e.n} à faire sur ${p.name}`)}">${e.n}</button>`;
+}
 export const REFRESH_EMPIRE = {
 empire(){ REFRESH.planets(); },
 niveaux(){ REFRESH.research(); },
 planets(){
   let tm=0,tc=0,td=0, worst=1;
   const voc = vocations(), ci = centreIndex();
+  /* Ce qui se fait maintenant, planète par planète (ENH-279) : le même calcul
+     que les chiffres des onglets et la météo. */
+  let af = null;
+  try{ af = aFaire(simulateDay()); }catch(e){ console.error('Copilote : à faire par planète', e); }
   S.planets.forEach((p,i)=>{
     const pr=production(p); tm+=pr.m; tc+=pr.c; td+=pr.d; worst=Math.min(worst,pr.factor);
     const st=stockNow(p), full = i2 => { const r=[pr.m,pr.c,pr.d][i2]; return r>0 && st[i2]<pr.cap[i2] ? `plein dans ${dur((pr.cap[i2]-st[i2])/r*3600)}` : (st[i2]>=pr.cap[i2]?'hangar plein':''); };
@@ -360,6 +382,7 @@ planets(){
     /* Le stock dans le résumé : la production se lit dans les jauges du
        détail, le stock obligeait à ouvrir le jeu (ENH-74). */
     const ps = document.getElementById('psum-'+i); if(ps) ps.innerHTML = stockResume(p, pr, st);
+    const pa = document.getElementById('pafaire-'+i); if(pa) pa.innerHTML = aFaireBadge(p, af);
     /* Le stock ne se lit en chiffres nulle part ailleurs — les jauges au-dessus
        disent la production. Son résumé le rend lisible sans ouvrir le volet,
        qui ne sert qu'à le recaler. */

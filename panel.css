@@ -188,6 +188,8 @@ table.tech td:first-child,table.tech th:first-child{white-space:normal;max-width
 .advice li{display:grid;grid-template-columns:auto 1fr;gap:var(--sp-1) var(--sp-2);align-items:start;background:var(--surface-2);border-radius:var(--r-sm);padding:var(--sp-2) var(--sp-3)}
 .advice li .what{font-weight:600}
 .advice li .why{grid-column:2;font-size:var(--fs-sm);color:var(--muted)}
+/* Ce qui se lit pour information (ENH-279) : en retrait, pour ne pas se lire comme ce qui se fait. */
+.advice li.pour-info{opacity:.72}
 /* Les solutions d'une ressource en trop sont aussi des li d'.advice : en grille,
    chaque morceau de texte devenait une cellule et l'explication d'un transfert
    finissait en colonne étroite à droite. Elles se lisent de haut en bas. */
@@ -283,6 +285,9 @@ details.card.ligne:not([open]){gap:0;padding:0;border:0;background:transparent}
 details.card.ligne>summary.plsum{font-size:var(--fs-base);gap:var(--sp-2);text-transform:none;letter-spacing:0}
 summary.plsum .mono{margin-left:auto;color:var(--muted);font-size:var(--fs-sm)}
 summary.plsum .st-warn{color:var(--warn)} summary.plsum .st-bad{color:var(--bad);font-weight:600}
+/* Le chiffre de ce qui se fait sur la planète (ENH-279) : petit, à la couleur des chiffres d'onglet. */
+summary.plsum .pl-afaire{margin-left:var(--sp-1);min-width:1.6em;padding:0 var(--sp-1);border:1px solid var(--warn);border-radius:999px;background:transparent;color:var(--warn);font:700 var(--fs-xs) var(--f-mono);cursor:pointer}
+summary.plsum .pl-afaire:hover,summary.plsum .pl-afaire:focus-visible{background:var(--warn);color:var(--bg)}
 /* Le niveau visé est le seul champ de la ligne où le joueur tape : il porte
    l'accent, le niveau relevé d'à côté reste muet. */
 .lv input.prio{border-color:var(--accent)}
