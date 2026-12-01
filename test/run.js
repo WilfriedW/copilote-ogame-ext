@@ -6151,6 +6151,7 @@ require('./defense.test')({ t, assert, app, relie, lu, SOIR });
 require('./chantier-bloque.test')({ t, assert, app, relie, SOIR });
 require('./file-chantier.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });
 require('./defense-livraison.test')({ t, assert, app, relie, runPage });
+require('./lune-livraison.test')({ t, assert, runPage });
 
 /* ---------- inventaire des transporteurs ---------- */
 /* Le cas vécu : les rapatriements laissent la soute stationnée sur les
