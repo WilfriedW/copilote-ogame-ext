@@ -163,6 +163,28 @@ function maintenantParPlanete(cartes){
     n:l.length, crit:l.some(c => c.crit), corps:listeCartes('maintenant', l, 'acts')}));
   return lignes.join('') + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes('maintenant', empire, 'acts')}` : '');
 }
+/**
+ * « En attente de ressources » et « Déjà en cours », rangés comme Maintenant
+ * (demande de Wilfried, 2026-12-01) : une ligne à la couleur de chaque
+ * planète, dans l'ordre du jeu. Rien n'y est à faire : les lignes restent
+ * fermées et ne portent pas de compteur, leur résumé dit combien. Ce qui n'a
+ * pas de planète vient après, sous « Pour tout l'empire ».
+ * @param {string} cle la liste (`attente`, `encours`) : son menu « Afficher » et ses volets
+ * @param {{html:string, crit:boolean, p:number}[]} cartes
+ * @param {string} mot ce que dit le résumé après le nombre
+ */
+function rangeParPlanete(cle, cartes, mot){
+  const groupes = new Map(), empire = [];
+  for(const c of cartes){
+    const p = S.planets[c.p];
+    if(!p){ empire.push(c); continue; }
+    if(!groupes.has(p)) groupes.set(p, []);
+    groupes.get(p).push(c);
+  }
+  return S.planets.filter(p => groupes.has(p)).map(p => { const l = groupes.get(p);
+    return lignePlanete({p, cle, resume:`${l.length} ${mot}`, n:0, corps:listeCartes(cle, l, 'acts')}); }).join('')
+    + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes(cle, empire, 'acts')}` : '');
+}
 function surplusHtml(plan, liste){
   /* Sans solution, une ressource au plafond descend au niveau Conseil et ne
      se compte plus (ENH-279) : la prochaine dépense la fera redescendre. */
@@ -548,16 +570,15 @@ today(){
      plus longue. Un tri stable garde l'ordre du moteur à heure égale. Trié
      sur une copie : le plan est partagé avec les autres onglets. */
   const waits0 = s0.waits.filter(meteoVoit).sort((x,y)=>(isFinite(x.eta)?x.eta:Infinity) - (isFinite(y.eta)?y.eta:Infinity) || 0), busy0 = plan.busy.filter(meteoVoit);
-  if(waits0.length) nowParts.push(`<details class="volet"${fold('attente', false)}><summary class="note" data-fold="attente">En attente de ressources (${waits0.length})</summary>${cartesMenu('attente')}${listeCartes('attente', waits0.map(w=>({crit:false, html:`<li class="wait"><div><div class="q">${qHtml(w.q)}</div><div class="w">${esc(w.what)}</div></div><span class="pill ${w.fin && w.fin.statut==='jamais' ? 'bad' : 'warn'}">${w.fin ? esc(statutFinancement(w.fin)) : isFinite(w.eta)?'ressources réunies vers '+formatTime(plan.now+w.eta*1000):'à faire livrer, ou agrandir le hangar'}</span><div class="m">${esc(missTxt(w))}${isFinite(w.eta)?` <span>(dans ${dur(w.eta)})</span>`:''}</div>${w.why?`<div class="m">${esc(w.why)}</div>`:''}${w.heldBy?`<div class="m">Retenu : tu épargnes pour ${esc(w.heldBy)}.</div>`:''}</li>`})), 'acts')}</details>`);
-  if(busy0.length || infoMs.length) nowParts.push(`<details class="volet"${fold('encours', false)}><summary class="note" data-fold="encours">Déjà en cours (${busy0.length + infoMs.length})</summary>${cartesMenu('encours')}${listeCartes('encours', busy0.map(b=>({crit:false, html:`<li class="busy"><div><div class="q">${qHtml(b.q)} · en cours</div><div class="w">${esc(b.what)}</div></div><span class="mono note">fin ${formatTime(b.end)}</span></li>`})).concat(infoMs.map(m=>({crit:false, html:`<li class="busy"><div><div class="q">${qHtml(m.q)} · info</div><div class="w">${esc(m.what)}</div></div><span></span><div class="m">${(m.tags||[]).map(planetTag).join('')}${esc(m.why)}</div></li>`}))), 'acts')}</details>`);
+  if(waits0.length) nowParts.push(`<details class="volet"${fold('attente', false)}><summary class="note" data-fold="attente">En attente de ressources (${waits0.length})</summary>${cartesMenu('attente')}${rangeParPlanete('attente', waits0.map(w=>({crit:false, p:w.p, html:`<li class="wait"><div><div class="q">${qHtml(w.q)}</div><div class="w">${esc(w.what)}</div></div><span class="pill ${w.fin && w.fin.statut==='jamais' ? 'bad' : 'warn'}">${w.fin ? esc(statutFinancement(w.fin)) : isFinite(w.eta)?'ressources réunies vers '+formatTime(plan.now+w.eta*1000):'à faire livrer, ou agrandir le hangar'}</span><div class="m">${esc(missTxt(w))}${isFinite(w.eta)?` <span>(dans ${dur(w.eta)})</span>`:''}</div>${w.why?`<div class="m">${esc(w.why)}</div>`:''}${w.heldBy?`<div class="m">Retenu : tu épargnes pour ${esc(w.heldBy)}.</div>`:''}</li>`})), 'en attente')}</details>`);
+  if(busy0.length || infoMs.length) nowParts.push(`<details class="volet"${fold('encours', false)}><summary class="note" data-fold="encours">Déjà en cours (${busy0.length + infoMs.length})</summary>${cartesMenu('encours')}${rangeParPlanete('encours', busy0.map(b=>({crit:false, p:b.p, html:`<li class="busy"><div><div class="q">${qHtml(b.q)} · en cours</div><div class="w">${esc(b.what)}</div></div><span class="mono note">fin ${formatTime(b.end)}</span></li>`})).concat(infoMs.map(m=>({crit:false, p:m.p, html:`<li class="busy"><div><div class="q">${qHtml(m.q)} · info</div><div class="w">${esc(m.what)}</div></div><span></span><div class="m">${(m.tags||[]).map(planetTag).join('')}${esc(m.why)}</div></li>`}))), 'en cours')}</details>`);
   const nextS = plan.sessions.slice(1).find(x=>actsVus(x).length);
   if(!a0.length && !nowMs.length) nowParts.unshift(`<p class="note">Rien à lancer pour l'instant.${nextS?` Prochaine action à <b>${formatTime(nextS.T)}</b>.`:''}</p>`);
-  const aide = `<details class="volet"${fold('aide', false)}><summary class="note" data-fold="aide">Comment lire ces cartes</summary><p class="note mt-2"><b>Lancé</b> ou <b>Fait</b> quand c'est fait dans le jeu : le plan se recalcule. <b>Non</b> met la carte de côté jusqu'à ce que tu la remettes. Le <b>ⓘ</b> dit pourquoi, et comment faire. Une carte de flotte ouvre le formulaire du jeu déjà préparé ; les valeurs marquées ⧉ se copient d'un clic.${IS_EXT?'':' Si une file est déjà occupée dans le jeu, ajoute son minuteur.'}</p></details>`;
   const remets = noListe();
   /* Le profil est un réglage (ENH-75) : tant qu'il n'est pas posé, une ligne
      y mène, en tête de ce que le joueur vient lire. */
   const profil = S.profil.set ? '' : `<p class="note">Ton profil n'est pas encore posé : le plan suit un style par défaut. <button class="btn sm" data-goto="settings:jeu">Répondre aux trois questions</button></p>`;
-  document.getElementById('tdNow').innerHTML = profil + nowParts.join('') + aide + remets;
+  document.getElementById('tdNow').innerHTML = profil + nowParts.join('') + remets;
   const tp = document.getElementById('tdPrios'); if(tp) tp.innerHTML = prioHtml(plan);
   /* Ce que chaque carte contient, pour le compteur de son onglet : les
      chantiers sont des conseils, les missions portent leur gravité. */
