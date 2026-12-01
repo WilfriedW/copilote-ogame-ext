@@ -1,0 +1,96 @@
+/* ENH-311 : demande de Wilfried (2026-12-01). Un transport envoyé d'une
+   planète à l'autre disparaissait de Maintenant au départ, et rien ne
+   rappelait pour quel chantier il volait. Maintenant garde une carte
+   « Livraison en route » sous la planète qui reçoit, jusqu'à l'arrivée.
+   Lancé par test/run.js. */
+module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
+  const W = ['S', 'simulateDay', 'REFRESH', 'VIEWS', 'livraisonsEnRoute', 'actHtml', 'envoiPrepare', 'envoisSuivis', 'mouvements'];
+  const H = 3600e3, HOST = 's1-fr.ogame.gameforge.com';
+  /* Un convoi de Colonie vers la planète mère, `dans` ms après le relevé. */
+  const convoi = (at, dans, o) => Object.assign({ id: '77', mission: 3, ret: false, arrival: Math.round((at + dans) / 1000), camp: 'own', hostile: false,
+    origin: '1:142:6', dest: '1:142:8', originName: 'Colonie', destName: 'Planète mère', ships: { lc: 30 }, cargo: [300000, 200000, 50000] }, o);
+  const charge = (modifier, now) => {
+    const s = fixtureState(), at = now == null ? SOIR : now;
+    s.host = HOST;
+    s.planets.forEach((p, i) => { p.stock.at = at; p.gid = String(101 + i); });
+    // la planète mère à sec : le convoi est ce qui finance son prochain chantier
+    s.planets[0].stock = { m: 20000, c: 5000, d: 1000, at };
+    if (modifier) modifier(s, at);
+    return loadApp(s, at, W);
+  };
+  const maintenant = g => { g.VIEWS.today(); g.REFRESH.today(); return lu(g.html().tdNow || ''); };
+  const cartes = h => [...h.matchAll(/<li class="livraison"[^>]*>[\s\S]*?<\/li>/g)].map(x => x[0]);
+  /* La ligne d'une planète dans Maintenant : son résumé et son corps. */
+  const ligne = (h, id) => {
+    const i = h.indexOf(`data-fold="maintenant:${id}"`);
+    if (i < 0) return null;
+    const fin = h.indexOf('</details>', i);
+    return { sum: h.slice(i, h.indexOf('</summary>', i)), corps: h.slice(i, fin) };
+  };
+
+  t('ENH-311 : un convoi en vol fait une carte sous la planète qui reçoit', () => {
+    const g = charge((s, at) => { s.moves = [convoi(at, 2 * H)]; });
+    const l = g.livraisonsEnRoute(g.simulateDay(), SOIR);
+    assert.equal(l.length, 1, 'un convoi, une livraison');
+    assert.equal(l[0].p, 0, 'rangée sous la planète mère');
+    assert.ok(l[0].chantier, 'le chantier que le convoi finance est nommé');
+    assert.match(l[0].chantier.what, /Centrale électrique solaire/);
+    const h = maintenant(g), mere = ligne(h, 'mere');
+    assert.ok(mere, 'la planète mère a sa ligne dans Maintenant : ' + h.slice(0, 600));
+    const c = cartes(mere.corps);
+    assert.equal(c.length, 1, 'la carte est sous sa planète : ' + mere.corps.slice(0, 800));
+    assert.ok(c[0].includes('Livraison en route'), c[0]);
+    assert.ok(c[0].includes('Colonie'), 'elle dit d\'où : ' + c[0]);
+    assert.match(c[0], /300.000 métal/, 'elle dit quoi : ' + c[0]);
+    assert.match(c[0], /data-impact="\d+"/, 'le compte à rebours de l\'arrivée');
+    assert.ok(/À l.arrivée/.test(c[0]) && c[0].includes('Centrale électrique solaire'), 'et le chantier à lancer : ' + c[0]);
+    assert.match(c[0], /data-go="[^"]*openTech=\d+&cpvise=\d+/, 'le lien ouvre la case du chantier');
+    assert.ok(mere.sum.includes('livraison'), 'le résumé de la ligne le dit replié : ' + mere.sum);
+  });
+
+  t('ENH-311 : la carte de livraison ne compte pas dans le chiffre de Maintenant', () => {
+    const g = charge((s, at) => { s.moves = [convoi(at, 2 * H)]; });
+    const h = maintenant(g), n = +((g.html().tdNowN || '').match(/\d+/) || [0])[0];
+    assert.equal(cartes(h).length, 1, 'préalable : une carte de livraison');
+    // les cartes à lancer portent leur clé ; les volets repliés viennent après
+    const actions = (h.split('<details class="volet"')[0].match(/<li [^>]*data-ck=/g) || []).length;
+    assert.ok(actions > 0, 'préalable : des cartes à lancer');
+    assert.equal(n, actions, `le chiffre de Maintenant ne compte que les cartes à lancer (${n} / ${actions})`);
+    // les chiffres des lignes ne comptent pas la livraison non plus
+    const somme = [...h.split('<details class="volet"')[0].matchAll(/class="pl-afaire[^"]*"[^>]*>(\d+)</g)].reduce((t, x) => t + +x[1], 0);
+    const empire = h.includes("Pour tout l'empire") ? (h.split("Pour tout l'empire")[1].split('<details class="volet"')[0].match(/<li [^>]*data-ck=/g) || []).length : 0;
+    assert.equal(somme + empire, n, `les lignes comptent ${somme} + ${empire} pour l'empire`);
+  });
+
+  t('ENH-311 : ni arrivé, ni hostile, ni expédition, ni retour, ni sans cargaison', () => {
+    for (const [nom, o, dans] of [
+      ['arrivé', {}, -60e3], ['hostile', { hostile: true, camp: 'hostile' }, 2 * H], ['expédition', { mission: 15, dest: '1:142:16' }, 2 * H],
+      ['retour', { ret: true }, 2 * H], ['vide', { cargo: [0, 0, 0] }, 2 * H], ['allié', { camp: 'neutral', origin: '3:3:3' }, 2 * H]]) {
+      const g = charge((s, at) => { s.moves = [convoi(at, dans, o)]; });
+      assert.equal(g.livraisonsEnRoute(g.simulateDay(), SOIR).length, 0, nom);
+    }
+  });
+
+  t('ENH-311 : Stationner livre aussi, et sans chantier prévu la carte le dit', () => {
+    const g = charge((s, at) => { s.planets[0].stock = { m: 9e9, c: 9e9, d: 9e9, at }; s.moves = [convoi(at, 2 * H, { mission: 4, cargo: [1000, 0, 0] })]; });
+    const l = g.livraisonsEnRoute(g.simulateDay(), SOIR);
+    assert.equal(l.length, 1, 'Stationner porte une charge');
+    const h = maintenant(g), c = cartes(h);
+    assert.equal(c.length, 1);
+    if (!l[0].chantier) assert.match(c[0], /rejoint le stock/, c[0]);
+  });
+
+  t('ENH-311 : ouvrir une carte de transport de Maintenant retient l\'envoi', () => {
+    const g = charge();
+    const a = { kind: 'transfer', q: 'Flotte · Colonie', what: 'Transporter', p: 1, dest: '1:142:8', mission: 3, ships: { lc: 2 }, res: [5000, 0, 0], dur: 600, end: SOIR + 600e3 };
+    const html = g.actHtml(a, true);
+    const m = html.match(/data-envoi="([^"]+)"/);
+    assert.ok(m, 'la carte porte son envoi : ' + html);
+    const e = JSON.parse(lu(m[1]));
+    assert.equal(e.de, '1:142:6');
+    assert.equal(e.dest, '1:142:8');
+    assert.deepEqual(e.charge, [5000, 0, 0]);
+    // une carte sans charge (un aller à vide) n'a rien à rappeler
+    assert.ok(!/data-envoi/.test(g.actHtml(Object.assign({}, a, { res: [0, 0, 0] }), true)));
+  });
+};

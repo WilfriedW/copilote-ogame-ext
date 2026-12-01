@@ -347,6 +347,10 @@ export function brancheEcoutes(){
     // `closest` rend le plus proche : une coordonnée liée l'emporte sur la carte.
     const li = e.target.closest('[data-go]'); if(!li) return;
     const url = li.dataset.go;
+    /* Une carte de transport ouverte est un envoi préparé (ENH-311). */
+    if(li.dataset.envoi){
+      try{ envoiPrepare(JSON.parse(li.dataset.envoi), Date.now()); save(); render(); }catch(err){}
+    }
     if(IS_EXT) chrome.runtime.sendMessage({type:'go', url});
     else window.open(url, '_blank', 'noopener');
   });
