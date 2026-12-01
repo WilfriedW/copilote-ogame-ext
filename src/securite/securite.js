@@ -234,16 +234,18 @@ const MISSIONS_ATTAQUE = [1, 2, 9];
 
 /** Mes réglages de sécurité, toujours complets : une sauvegarde d'avant ne les porte pas. */
 export function secu(){
-  const d = {vaults:[], rappel:'22:00', jours:[0,1,2,3,4,5,6]};
+  const d = {vaults:[], jours:[0,1,2,3,4,5,6]};
   const s = S.settings.secu && typeof S.settings.secu === 'object' ? S.settings.secu : {};
-  const hhmm = v => /^\d{1,2}:\d{2}$/.test(String(v)) ? String(v).padStart(5, '0') : null;
+  const avance = +S.day.nuitAvance >= 0 ? +S.day.nuitAvance : 1;
   return {
     vaults: Array.isArray(s.vaults) ? s.vaults.filter(id => planetById(id)) : d.vaults,
-    rappel: hhmm(s.rappel) || d.rappel,
     jours: Array.isArray(s.jours) ? s.jours.filter(j => Number.isInteger(j) && j >= 0 && j <= 6) : d.jours,
-    /* Le réveil n'a qu'une source : la fin de nuit du plan du jour. Deux
-       champs pour la même heure finissent par se contredire — le plan de la
-       nuit visait 7 h pendant que le mode nuit visait 6 h. À la minute près. */
+    /* Le rappel et le réveil n'ont qu'une source : les heures du profil (ENH-295).
+       Deux champs pour la même heure finissent par se contredire — le plan de
+       la nuit visait 7 h pendant que le mode nuit visait 6 h. Le rappel est
+       l'instant où le mode nuit s'allume seul : le coucher, moins l'allumage.
+       Une heure de rappel d'une ancienne sauvegarde ne compte plus. */
+    rappel: hhmmDe(((+S.day.nightStart - avance) % 24 + 24) % 24),
     reveil: hhmmDe(S.day.nightEnd)
   };
 }

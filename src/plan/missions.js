@@ -371,10 +371,9 @@ export function dailyMissions(plan){
      devient critique qu'à l'heure où il ne reste plus que le vol et une heure
      de marge avant le rappel de fleet save. Le rappel retenu est celui qui
      précède la nuit qui vient — à 22 h 30, celui de 22 h, pas celui du
-     lendemain — et jamais après le début de la nuit. Sans rappel réglé,
-     l'heure d'avant-nuit (nightAt), comme avant. */
-  const rappelRegle = S.settings.secu && /^\d{1,2}:\d{2}$/.test(String(S.settings.secu.rappel || ''));
-  const rappelAt = rappelRegle ? Math.min(prochaineHeure(secu().rappel, nd.getTime() - 12*3600e3), nd.getTime()) : nightAt;
+     lendemain — et jamais après le début de la nuit. Il suit les heures du
+     profil : le coucher moins l'allumage du mode nuit (ENH-295). */
+  const rappelAt = Math.min(prochaineHeure(secu().rappel, nd.getTime() - 12*3600e3), nd.getTime());
   for(const g of cargoGaps()){
     if(reeqVers.has(g.p.id)) continue;
     const don = g.ailleurs[0]; if(!don) continue;

@@ -270,8 +270,8 @@ module.exports = ({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeW
     const g = appSecu();
     const h = lu(g.secuCard());
     assert.ok(h.includes('data-secu-vault="pout" checked'));
-    assert.ok(h.includes('data-secu="rappel" value="22:00"'));
-    assert.ok(h.includes('data-day="nightEnd" value="07:00"'), 'le réveil se règle sur la fin de nuit');
+    // ENH-295 : plus d'heure ici, le rappel et le réveil suivent le profil
+    assert.ok(!h.includes('data-secu="rappel"') && !h.includes('data-day="nightEnd"'));
     assert.ok(h.includes('data-secu-jour="0" checked'));
     assert.ok(!h.includes('Préférer Stationner') && !h.includes('data-secu="stationner"'));
     // une sauvegarde d'avant n'a rien : les défauts
@@ -287,7 +287,8 @@ module.exports = ({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeW
 
   t('le rappel est armé par chrome.alarms à l’heure choisie, sans notification', () => {
     const s = fixtureState(); s.planets.forEach(p => { p.stock.at = SOIR; }); empireSecu(s);
-    s.settings.secu.rappel = '23:15';
+    // ENH-295 : le rappel est le coucher (0 h 15) moins l'allumage (1 h)
+    s.day.nightStart = 0.25; s.day.nuitAvance = 1;
     const g = loadApp(s, SOIR, SECU, null, true);
     const al = g.alarmes().filter(a => a[0] === 'fsRappel');
     assert.ok(al.length, 'alarme posée');
