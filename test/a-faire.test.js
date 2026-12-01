@@ -200,4 +200,19 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     for (const cle of ['conseils', 'surplus', 'expo'])
       assert.equal(g.UI.etats[cle + ':' + colo.id], 'open', cle + ' : la ligne de la planète du jeu s\'ouvre au relevé');
   });
+
+  /* Demande de Wilfried (2026-12-01) : Maintenant aussi se lit planète par
+     planète, à la couleur de la planète, dans l'ordre de la carte à suivre. */
+  t('Maintenant : une ligne par planète, dans l\'ordre du plan', () => {
+    const g = charge();
+    const plan = g.simulateDay(), a0 = plan.sessions[0].acts;
+    assert.ok(a0.length, 'préalable : le plan propose des cartes');
+    g.VIEWS.today(); g.REFRESH.today();
+    const h = g.html().tdNow;
+    const lignes = [...h.matchAll(/<details class="card ligne pl-onglet"[^>]*>\s*<summary data-fold="maintenant:([^"]+)"/g)].map(x => x[1]);
+    assert.ok(lignes.length, 'des lignes par planète : ' + h.slice(0, 300));
+    assert.equal(lignes[0], g.S.planets[a0[0].p].id, 'la planète de la première carte vient en tête');
+    assert.equal(new Set(lignes).size, lignes.length, 'une seule ligne par planète');
+    assert.match(h, /pl-onglet"[^>]*style="--pc:var\(--p\d+\)"/, 'à la couleur de la planète');
+  });
 };
