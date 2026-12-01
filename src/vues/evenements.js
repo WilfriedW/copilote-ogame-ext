@@ -126,6 +126,8 @@ export function bind(){
        la valeur. */
     if(k === 'night') modeNuit(S.day.night);
     if(k === 'backHour' && S.day.night) modeNuit(true);
+    // L'heure du rappel suit le coucher et l'allumage : l'alarme se recale.
+    if(k === 'nightStart' || k === 'nuitAvance') armeRappel();
     save();
     /* Le mode nuit filtre les cartes et change l'en-tête : il faut tout
        redessiner, pas seulement rafraîchir le volet. */
@@ -177,17 +179,15 @@ export function bind(){
   }));
   view.querySelectorAll('input[data-t]').forEach(el=>el.addEventListener('input',()=>{ S.tech[el.dataset.t]=Math.max(0,parseInt(el.value)||0); changed(); }));
   /* La sécurité vit dans `S.settings.secu`, toujours réécrite entière depuis
-     `secu()` : une sauvegarde abîmée en sort complète. Tout changement réarme
-     le rappel, dont l'heure et les jours vivent aussi côté service worker. */
-  const secuPose = f => { const c = secu(); f(c); S.settings.secu = c; changed(); armeRappel(); };
+     `secu()` : une sauvegarde abîmée en sort complète. Le rappel et le réveil
+     n'y sont pas gardés : ils se déduisent des heures du profil (ENH-295).
+     Tout changement réarme le rappel, dont les jours vivent aussi côté
+     service worker. */
+  const secuPose = f => { const c = secu(); f(c); S.settings.secu = {vaults: c.vaults, jours: c.jours}; changed(); armeRappel(); };
   view.querySelectorAll('[data-secu-vault]').forEach(el=>el.addEventListener('change',()=>secuPose(c=>{
     const id = el.dataset.secuVault; c.vaults = c.vaults.filter(x=>x!==id); if(el.checked) c.vaults.push(id); })));
   view.querySelectorAll('[data-secu-jour]').forEach(el=>el.addEventListener('change',()=>secuPose(c=>{
     const j = +el.dataset.secuJour; c.jours = c.jours.filter(x=>x!==j); if(el.checked) c.jours.push(j); c.jours.sort(); })));
-  view.querySelectorAll('[data-secu]').forEach(el=>el.addEventListener('change',()=>secuPose(c=>{
-    const k = el.dataset.secu;
-    if(/^\d{1,2}:\d{2}$/.test(el.value)) c[k] = el.value;
-  })));
   view.querySelectorAll('[data-set]').forEach(el=>el.addEventListener(el.tagName==='SELECT'?'change':'input',()=>{
     const k=el.dataset.set, s=S.settings;
     if(k==='ratio'){ const r=el.value.split(':').map(Number); if(r.length===3 && r.every(x=>x>0)) s.ratio=r; }

@@ -6427,9 +6427,9 @@ t('sans rappel réglé, l\'escalade se cale sur l\'heure d\'avant-nuit', () => {
   const e = escaladeDe(ref, m0, AH(20));
   assert.equal(carteRamene(ramene(e.at - 60e3, illisible)).sev, 'info');
   assert.equal(carteRamene(ramene(e.at + 60e3, illisible)).sev, 'bad');
-  // Un rappel réglé après le coucher (22 h pour 21 h) ne repousse pas
-  // l'échéance dans la nuit : il est ramené au début de la nuit.
-  assert.match(carteRamene(ramene(AH(13), sans)).sol, /rappel à 21:00/);
+  // ENH-295 : le rappel suit le coucher moins l'allumage ; sans allumage,
+  // c'est le coucher lui-même, jamais plus tard.
+  assert.match(carteRamene(ramene(AH(13), s => { sans(s); s.day.nuitAvance = 0; })).sol, /rappel à 21:00/);
 });
 
 t('après l\'heure du rappel, c\'est le rappel de ce soir qui compte, pas celui de demain', () => {
@@ -12970,6 +12970,35 @@ t('ENH-136 : les raisons du plan viennent de rules.json (champ « plan »)', () 
   const g = appRegles(rules, s => { s.planets[0].eAdj = -20000; });
   const c = g.pickBuildings(simulee(g, 0), { T: SOIR, iv: 1.5, goals: [] }).find(x => x.k === 'solar');
   assert.equal(c && c.why, 'Courant coupé');
+});
+
+/* ---------- ENH-295 : rappel et réveil suivent les heures du profil ---------- */
+/* Le vécu : Réglages › Sécurité redemandait « Heure du rappel » et « Réveil »,
+   deux heures que le profil porte déjà (« Nuit : de … à … », « Allumage avant
+   le coucher »). Une seule saisie : le rappel, c'est l'allumage du mode nuit. */
+const appSecu = modifier => {
+  const s = fixtureState();
+  s.planets.forEach(p => { p.stock.at = SOIR; });
+  if (modifier) modifier(s);
+  return loadApp(s, SOIR, ['secu', 'VIEWS', 'S', 'dailyMissions']);
+};
+t('ENH-295 : le rappel est le coucher moins l\'allumage, le réveil la fin de nuit', () => {
+  const g = appSecu(s => { s.day.nightStart = 23.5; s.day.nightEnd = 6.25; s.day.nuitAvance = 2; s.settings.secu = { rappel: '21:00' }; });
+  assert.equal(g.secu().rappel, '21:30', 'une ancienne heure de rappel sauvegardée ne compte plus');
+  assert.equal(g.secu().reveil, '06:15');
+});
+t('ENH-295 : par défaut, le rappel reste à 22:00 ; un coucher à 0 h 30 le met la veille', () => {
+  assert.equal(appSecu().secu().rappel, '22:00');
+  assert.equal(appSecu(s => { s.day.nightStart = 0.5; s.day.nuitAvance = 1; }).secu().rappel, '23:30');
+});
+t('ENH-295 : la carte Sécurité ne demande plus d\'heure', () => {
+  const h = appSecu().VIEWS.settings();
+  const carte = h.split('<h2>Sécurité et mise à l\'abri</h2>')[1].split('<div class="card">')[0];
+  assert.ok(!/type="time"/.test(carte), 'plus aucun champ horaire : ' + carte);
+  assert.ok(!/Heure du rappel|Réveil = fin de nuit/.test(carte), carte);
+  assert.ok(/data-secu-jour=/.test(carte), 'les jours restent');
+  // Les heures du profil, elles, restent la seule saisie.
+  assert.ok(/data-day="nightStart"/.test(h) && /data-day="nightEnd"/.test(h) && /data-day="nuitAvance"/.test(h));
 });
 
 Promise.all(asynchrones).then(() => {
