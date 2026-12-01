@@ -15,7 +15,7 @@ import {
 } from '../regles/moteur.js';
 import { goAttr, conseilUrl } from '../jeu/liens.js';
 import { SEV_LABEL } from './carte-action.js';
-import { fold, lignePlanete } from './navigation.js';
+import { fold, lignePlanete, plierTout } from './navigation.js';
 import { conseilLignes, conseilPayable, conseilAFaire } from '../plan/a-faire.js';
 
 /* ---------- les règles du moteur : le bloc des conseils ---------- */
@@ -75,6 +75,6 @@ export function conseilsHtml(plan){
   const n = toutes.filter(conseilAFaire).length;
   /* Repliable comme toute carte titrée (ENH-75) ; un critique la garde ouverte. */
   return `<details class="card"${fold('alertes', true, toutes.some(x => x.sev === 'bad' && conseilAFaire(x)))}><summary data-fold="alertes">Conseils${n ? ` <span class="note">(${n})</span>` : ''}</summary>`
-    + filtres + (tri.length ? lignes.join('') : '<p class="note">Aucun conseil pour ces filtres.</p>')
+    + filtres + (tri.length ? plierTout('conseils', ps.length) + lignes.join('') : '<p class="note">Aucun conseil pour ces filtres.</p>')
     + `</details>`;
 }

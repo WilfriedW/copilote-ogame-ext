@@ -8,7 +8,7 @@
    réemploient (`defModeleCarte`, `defPicker`, `defPersoLive`) vivent ici aussi. */
 import { S } from '../core/etat.js';
 import { meteoVoit } from '../meteo.js';
-import { carteHtml, lignePlanete } from './navigation.js';
+import { carteHtml, lignePlanete, plierTout } from './navigation.js';
 import { fmt, esc, costHtml, nf, nf1, fmtCourt } from '../core/format.js';
 import {
   DEF, DEF_MODELES, defModele, defRatio, defAncre, defPalierDe,
@@ -61,7 +61,7 @@ defense(){
       ${defModeleCarte(s.defModele)}
       <p class="note">Le modèle donne la proportion entre les pièces, le palier la taille. Rien ne se construit ici, et le plan du jour garde son propre budget : la moitié d'une nuit de production, de quoi rendre le pillage non rentable.</p>
 `, {ouvert:true})}
-    ${S.planets.filter(p=>meteoVoit(p.id)).map(defCarte).join('')}
+    ${(ps => plierTout('def', ps.length) + ps.map(defCarte).join(''))(S.planets.filter(p=>meteoVoit(p.id)))}
   </section>`;
 },
 };

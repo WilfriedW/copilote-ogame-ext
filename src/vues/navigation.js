@@ -64,6 +64,13 @@ const UI_GARDE_MS = 7*24*3600e3;
    panneau se redessine toutes les 30 s, et l'âge ne compte qu'en jours. */
 const UI_VU_PAS_MS = 3600e3;
 export const UI = {etats: {}, vus: {}};
+/* Une ligne ouverte par l'arrivée sur sa planète, et non par le joueur, porte
+   une marque dans le store, à côté de son état : `AUTO + clé`. Sa valeur dit
+   quoi rendre au départ : 'closed' si le joueur l'avait fermée, 'open' si
+   elle n'avait aucun choix enregistré (elle reprend alors son défaut). La
+   marque vit dans le store, pas en mémoire : le panneau se ferme et se
+   rouvre, et une ligne ouverte avant la fermeture doit encore se refermer. */
+const AUTO = 'auto>';
 var uiT = 0;
 /**
  * Oublie les cartes dynamiques disparues depuis plus de sept jours, avec leurs
@@ -100,7 +107,10 @@ export function uiOuvert(id, def, force){
   return v ? v === 'open' : !!def;
 }
 /** Le choix du joueur, au clic. */
-export function uiNote(id, ouvert){ UI.etats[id] = ouvert ? 'open' : 'closed'; uiPlusTard(); }
+export function uiNote(id, ouvert){ noteEtat(id, ouvert); uiPlusTard(); }
+/* Un choix du joueur efface la marque d'ouverture à l'arrivée : en partant de
+   la planète, la ligne garde ce qu'il a choisi. */
+function noteEtat(id, ouvert){ UI.etats[id] = ouvert ? 'open' : 'closed'; delete UI.etats[AUTO + id]; }
 /** Une carte dynamique vient d'être dessinée : sa date de dernière apparition avance. */
 export function uiVu(key){
   const now = Date.now(), d = UI.vus[key];
@@ -192,6 +202,88 @@ export function resumeDe(items, cardId){
 export function resumeAFaire(items, cardId){
   return Object.assign(resumeDe(items.filter(x => x.aFaire), cardId), {total: items.length});
 }
+/* La planète ouverte dans le jeu au dernier dessin, et les lignes déjà
+   ouvertes pour elle : changer de planète remet la liste à zéro. */
+let _cur = null;
+const _ouvertes = new Set();
+/** La planète du jeu a changé : les lignes que l'arrivée avait ouvertes
+    reprennent l'état d'avant, sauf celles de la planète où l'on est. */
+function rendLesLignes(cur){
+  const ici = S.planets.find(p => p.gid != null && String(p.gid) === cur);
+  for(const m of Object.keys(UI.etats)){
+    if(!m.startsWith(AUTO)) continue;
+    const k = m.slice(AUTO.length);
+    if(ici && k.endsWith(':' + ici.id)) continue;
+    if(UI.etats[m] === 'closed') UI.etats[k] = 'closed'; else delete UI.etats[k];
+    delete UI.etats[m];
+  }
+  uiPlusTard();
+}
+/**
+ * Le joueur vient de passer sur cette planète dans le jeu : sa ligne s'ouvre,
+ * une fois. Après, son choix tient : refermée, elle le reste jusqu'au
+ * prochain passage sur la planète. Sans ça, changer de planète dans le jeu
+ * laissait la ligne fermée, et il fallait la chercher dans la liste.
+ * Demande de Wilfried (2026-12-01) : en partant, la ligne se referme. Seule
+ * celle que l'arrivée a ouverte : une ligne ouverte à la main reste ouverte.
+ */
+function ouvreSiArrivee(k, p){
+  if(S.cur == null) return;
+  const cur = String(S.cur);
+  if(cur !== _cur){ _cur = cur; _ouvertes.clear(); rendLesLignes(cur); }
+  if(p.gid == null || String(p.gid) !== cur || _ouvertes.has(k)) return;
+  _ouvertes.add(k);
+  /* Déjà ouverte par le joueur : rien à rendre au départ. */
+  if(UI.etats[k] === 'open') return;
+  UI.etats[AUTO + k] = UI.etats[k] === 'closed' ? 'closed' : 'open';
+  UI.etats[k] = 'open';
+}
+/**
+ * L'attribut `open` d'une ligne de planète : `fold`, plus l'ouverture à
+ * l'arrivée sur la planète. Toutes les listes de planètes passent par ici,
+ * pour que changer de planète se voie partout pareil.
+ * @param {string} k clé de repli, `<liste>:<id de la planète>`
+ * @param {Object} p la planète
+ * @param {boolean} def ouverte par défaut
+ * @param {boolean} [force] une alerte critique la garde ouverte
+ */
+export function foldPlanete(k, p, def, force){
+  ouvreSiArrivee(k, p);
+  return fold(k, def, force);
+}
+/**
+ * « Tout ouvrir » et « Tout fermer », en tête d'une liste de planètes : huit
+ * clics pour replier huit lignes, c'était le seul moyen.
+ * @param {string} cle le préfixe des clés de repli de la liste
+ * @param {number} n combien de lignes : sous deux, la barre ne sert à rien
+ */
+export function plierTout(cle, n){
+  if(!(n > 1)) return '';
+  return `<div class="row plier-tout"><button class="btn sm ghost" data-plier="${esc(cle)}" data-sens="open">Tout ouvrir</button><button class="btn sm ghost" data-plier="${esc(cle)}" data-sens="closed">Tout fermer</button></div>`;
+}
+/**
+ * Ouvre ou ferme d'un coup les lignes d'une liste de planètes, et l'enregistre
+ * comme un clic sur chacune.
+ * @param {Element} racine où chercher les lignes
+ * @param {string} cle le préfixe des clés de repli de la liste
+ * @param {boolean} ouvert
+ * @returns {number} combien de lignes ont été touchées
+ */
+export function plierLesLignes(racine, cle, ouvert){
+  const cles = new Set(S.planets.map(p => `${cle}:${p.id}`));
+  let n = 0;
+  for(const sm of racine.querySelectorAll('summary[data-fold]')){
+    if(!cles.has(sm.dataset.fold)) continue;
+    const d = sm.parentElement;
+    if(d.hidden) continue;
+    d.open = ouvert;
+    noteEtat(sm.dataset.fold, ouvert);
+    n++;
+  }
+  /* Huit lignes, une seule écriture du store. */
+  if(n) uiPlusTard();
+  return n;
+}
 /**
  * Une planète sur sa ligne repliable, au format d'Empire et du plan de la
  * nuit (ENH-265) : nom à la couleur de sa pastille, coordonnées, un résumé qui
@@ -202,24 +294,6 @@ export function resumeAFaire(items, cardId){
  *   `cle` préfixe la clé de repli ; une planète qui a quelque chose à faire
  *   s'ouvre par défaut, un critique la garde ouverte
  */
-/* La planète ouverte dans le jeu au dernier dessin, et les lignes déjà
-   ouvertes pour elle : changer de planète remet la liste à zéro. */
-let _cur = null;
-const _ouvertes = new Set();
-/**
- * Le joueur vient de passer sur cette planète dans le jeu : sa ligne s'ouvre,
- * une fois. Après, son choix tient : refermée, elle le reste jusqu'au
- * prochain passage sur la planète. Sans ça, changer de planète dans le jeu
- * laissait la ligne fermée, et il fallait la chercher dans la liste.
- */
-function ouvreSiArrivee(k, p){
-  if(S.cur == null) return;
-  const cur = String(S.cur);
-  if(cur !== _cur){ _cur = cur; _ouvertes.clear(); }
-  if(p.gid == null || String(p.gid) !== cur || _ouvertes.has(k)) return;
-  _ouvertes.add(k);
-  UI.etats[k] = 'open';
-}
 export function lignePlanete(o){
   const p = o.p, hue = planetHue(planetRef(p));
   const cpt = o.n ? `<span class="pl-afaire${o.crit ? ' crit' : ''}" title="${esc(`${o.n} à faire maintenant sur ${p.name}`)}">${o.n}</span>` : '';

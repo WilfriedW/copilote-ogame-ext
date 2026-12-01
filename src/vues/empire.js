@@ -31,7 +31,7 @@ import { besoinEmpire, VOC_NOM, vocations } from '../plan/vocations.js';
 import { LUNE_B, luneCases, luneEnCours, luneNomDe } from '../lunes/lunes.js';
 import { REGLES_PAR_ID, regleParam } from '../regles/moteur.js';
 import { gauge, infoBulle } from './commun.js';
-import { fold, cardLayout, carteHtml } from './navigation.js';
+import { fold, foldPlanete, plierTout, cardLayout, carteHtml } from './navigation.js';
 import { VIEWS, REFRESH } from '../../app.js';
 
 /* Les règles qu'on coupe pour une planète seulement — « pas de Terraformeur
@@ -180,7 +180,7 @@ function luneCibles(p){
 function ciblesParPlanete(){
   const corps = S.planets.map(p => {
     const n = prioCount(p.id);
-    return `<details class="volet"${fold('cib:' + p.id, false)}${meteoVoit(p.id) ? '' : ' hidden'}><summary data-fold="cib:${p.id}"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords)}${n ? ` · ${n} priorité${n > 1 ? 's' : ''}` : ''}</span></summary>
+    return `<details class="volet"${foldPlanete('cib:' + p.id, p, false)}${meteoVoit(p.id) ? '' : ' hidden'}><summary data-fold="cib:${p.id}"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords)}${n ? ` · ${n} priorité${n > 1 ? 's' : ''}` : ''}</span></summary>
       <div class="grid tight mt-2">
         ${Object.keys(B).map(k=>`<label class="f">${B_SHORT[k]}<span class="lv"><input type="number" value="${num(p.b[k])}" readonly tabindex="-1" aria-label="${B_SHORT[k]} : niveau relevé"><input class="prio" type="number" min="${num(p.b[k])+1}" data-pid="${p.id}" data-prio="${k}" value="${prioLvl('b', p.id, k)}" placeholder="→" title="Niveau visé : le plan épargne pour l'atteindre" aria-label="${B_SHORT[k]} : niveau visé"></span></label>`).join('')}
       </div>
@@ -188,7 +188,7 @@ function ciblesParPlanete(){
       ${luneCibles(p)}
     </details>`;
   }).join('');
-  return carteHtml('ciblesPl', 'Cibles par planète', `<p class="note mt-2">Le niveau relevé à gauche, celui que tu vises à droite : le plan épargne pour l'atteindre. Le clic droit dans le jeu pose les mêmes.</p>${corps}`);
+  return carteHtml('ciblesPl', 'Cibles par planète', `<p class="note mt-2">Le niveau relevé à gauche, celui que tu vises à droite : le plan épargne pour l'atteindre. Le clic droit dans le jeu pose les mêmes.</p>${plierTout('cib', S.planets.filter(p => meteoVoit(p.id)).length)}${corps}`);
 }
 export const VIEWS_EMPIRE = {
 empire(){ return cardLayout('empire', {planetes: VIEWS.planets()}); },
@@ -202,8 +202,9 @@ planets(){
   return `<section class="panel">
     ${S.sample ? `<div class="example">Données d'exemple : remplace-les par tes niveaux réels (planète mère, mine de métal 1). Les cases se sauvegardent dans ce navigateur.</div>` : ''}
     ${carteHtml('empireProd', 'Empire · production / heure', `<div class="row"><span id="empireFactor"></span>${infoBulle('<span class="note" id="empireMix"></span>', 'Pourquoi ce classement')}</div><div class="res" id="empireRes"></div>`, {ouvert:true})}
+    ${plierTout('pl', S.planets.filter(p => meteoVoit(p.id)).length)}
     ${(()=>{ const voc = vocations(), ci = centreIndex(), auto = centreIndex(true); return S.planets.map((p,i)=>`
-    <details class="card ligne" data-pi="${i}" style="--pc:var(--p${i % PLANET_COLORS})"${fold('pl:' + p.id, false)}${meteoVoit(p.id) ? '' : ' hidden'}>
+    <details class="card ligne" data-pi="${i}" style="--pc:var(--p${i % PLANET_COLORS})"${foldPlanete('pl:' + p.id, p, false)}${meteoVoit(p.id) ? '' : ' hidden'}>
       <summary data-fold="pl:${p.id}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords)}</span><span class="mono" id="psum-${i}"></span></summary>
       <div class="planet-head">
         <input id="pn-${p.id}" data-p="name" value="${esc(p.name)}" aria-label="Nom de la planète">
