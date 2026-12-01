@@ -1912,7 +1912,7 @@ function journeeSimulee(){
              référence qui gardait cette ligne n'était jamais vraie et aucune
              foreuse n'a jamais été proposée. */
           const rk = rankUpgrades(p), cw = rk[0] && rk[0].key==='crawl' ? rk[0] : null;
-          if(cw) wants.unshift({k:'crawl', n:cw.n, why:`Meilleur amortissement de cette planète : ${dur(cw.payback*3600)}`});
+          if(cw) wants.unshift({k:'crawl', n:cw.n, why:`Meilleur amortissement de cette planète : ${dur(cw.payback*3600)}. ${fmt(cw.eLibre)} d'énergie sûre en trop, hors réserve des mines et hors satellites`});
           if(estHub && shipReqOk(big,p) && cargoNow < cargoTarget){ const miss = Math.ceil((cargoTarget-cargoNow)/unitC); wants.push({k:big, n:Math.max(1, Math.ceil(miss/4)), why:`Soute pour expéditions et pillages : ${fmt(cargoNow)} sur ${fmt(cargoTarget)} visés`}); }
           /* L'Éclaireur est donné pour exclusif à l'Explorateur par les pages
              Gameforge : le proposer à un Collectionneur envoyait vers un

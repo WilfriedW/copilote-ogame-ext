@@ -3981,6 +3981,8 @@ t('score du joueur inconnu : la prudence d\'avant ne bouge pas', () => {
 t('les foreuses se classent avec les mines quand le chantier les permet', () => {
   const g = app(s => {
     s.planets[0].b.shipyard = 5; s.tech.combustion = 4; s.tech.armour = 4; s.tech.laser = 4;
+    // ENH-301 : une foreuse ne prend que l'énergie sûre en trop ; la planète du décor était en déficit.
+    s.planets[0].b.solar = 24;
   });
   const r = g.rankUpgrades(g.S.planets[0]);
   const cw = r.find(u => u.key === 'crawl');
@@ -11965,6 +11967,7 @@ require('./plafond-expedition.test')({ t, assert });
 require('./seuils-satellites.test')({ t, assert, app, SOIR });
 require('./pont-satellites.test')({ t, assert });
 require('./marge-satellites.test')({ t, assert });
+require('./foreuses-energie.test')({ t, assert });
 require('./formes-de-vie-releve.test')({ t, assert, app, appRegles, SOIR });
 
 /* ---------- cartes en onglets : la bascule sur alerte critique ---------- */
