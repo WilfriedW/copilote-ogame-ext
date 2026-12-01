@@ -49,7 +49,7 @@ import { litVersions } from './src/vues/version.js';
 import './src/plan/constats.js';
 import { fondReleve } from './src/jeu/releve.js';
 
-const APP_VERSION = '2.69.0';
+const APP_VERSION = '2.71.0';
 
 
 
@@ -101,7 +101,19 @@ if(typeof window !== 'undefined' && window.addEventListener) window.addEventList
    ci-dessus sont des `const`, et les lire avant leur ligne lèverait. */
 cartesSain();
 
-function render(){ prioClean(); ignClean(); garderVue(()=>{ header(); view.innerHTML = enScan() ? VIEWS.scan() : VIEWS[tab](); bind(); refresh(); }); }
+/* Le squelette de la vue posé au dernier dessin. Un relevé du jeu arrive
+   toutes les cinq secondes : quand le squelette qu'il donnerait est le même,
+   on garde celui en place (volets, survol, sélection, écoutes) et seul
+   refresh() réécrit ce qui bouge. Un geste du joueur redessine toujours. */
+let squelette = null, dessinDeReleve = false;
+function render(){ prioClean(); ignClean(); garderVue(()=>{
+  header();
+  const cle = enScan() ? 'scan' : tab, html = enScan() ? VIEWS.scan() : VIEWS[tab]();
+  if(dessinDeReleve && squelette && squelette.cle === cle && squelette.html === html && squelette.el && squelette.el === view.firstElementChild){ refresh(); return; }
+  view.innerHTML = html; squelette = {cle, html, el:view.firstElementChild}; bind(); refresh();
+}); }
+/** Le dessin d'un relevé du jeu : celui qui garde le squelette en place s'il n'a pas changé. */
+function renderReleve(){ dessinDeReleve = true; try{ render(); } finally { dessinDeReleve = false; } }
 /* Pendant le relevé, les REFRESH écriraient dans des éléments que l'écran du
    relevé n'a pas : ils ne rafraîchissent que ce qui est à l'écran. */
 function refresh(){ garderVue(()=>{ if(!enScan()){ (REFRESH[tab]||(()=>{}))(); cartesSync(); lierRenvois(view); } header(); renderMeteo(); }); }
@@ -301,7 +313,7 @@ function applyGame(g){
   if(!fondReleve(g)) return;
   const a = document.activeElement;
   const typing = a && view.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName);
-  typing ? refresh() : render();
+  typing ? refresh() : renderReleve();
   releveLu();
   // render() ne publie le plan que sur Aujourd'hui : une demande placée ici resterait muette sur la tuile
   publieLePlan();
