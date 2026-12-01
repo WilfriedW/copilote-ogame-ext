@@ -65,10 +65,10 @@ export function conseilsHtml(plan){
     + sel('domaine', 'Tous les domaines', Object.entries(DOMAINES))
     + sel('niveau', 'Tous les niveaux', NIVEAUX.map(n => [n, SEV_LABEL[NIVEAU_SEV[n]]]))
     + `<label class="note row gap-1"><input type="checkbox" data-cf="manque" ${f.manque ? 'checked' : ''} class="interrupteur">Données manquantes</label></div>`;
-  /* La planète ouverte dans le jeu passe en tête : c'est d'elle qu'on vient lire. */
-  const cur = planeteOuverte();
-  const ps = (S.planets || []).filter(p => typeof meteoVoit !== 'function' || meteoVoit({pid:p.id}))
-    .sort((a, b) => (b === cur) - (a === cur));
+  /* Demande de Wilfried (2026-12-01) : les planètes dans l'ordre du jeu,
+     partout le même. La planète ouverte ne passe plus en tête : sa ligne
+     s'ouvre au relevé, c'est assez pour la trouver. */
+  const ps = (S.planets || []).filter(p => typeof meteoVoit !== 'function' || meteoVoit({pid:p.id}));
   const lignes = ps.map(p => {
     const siennes = tri.filter(x => x.pid === p.id), faire = siennes.filter(conseilAFaire), info = siennes.filter(x => !faire.includes(x));
     const resume = siennes.length ? [faire.length ? `${faire.length} à faire` : '', info.length ? `${info.length} pour info` : ''].filter(Boolean).join(' · ') : 'rien à signaler';

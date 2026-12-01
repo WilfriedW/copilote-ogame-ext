@@ -140,9 +140,9 @@ function prioHtml(plan){
 /**
  * Maintenant, planète par planète, au format des autres onglets d'Aujourd'hui
  * (demande de Wilfried, 2026-12-01) : une ligne repliable à la couleur de la
- * planète. Les planètes viennent dans l'ordre de leur première carte, et les
- * cartes gardent celui du plan : la planète en tête est celle de la carte à
- * suivre d'abord. Le menu « Afficher » vaut pour chaque ligne. Une carte sans
+ * planète. Les planètes viennent dans l'ordre du jeu, comme partout ailleurs
+ * (demande de Wilfried, 2026-12-01), et les cartes gardent celui du plan dans
+ * chaque ligne. Le menu « Afficher » vaut pour chaque ligne. Une carte sans
  * planète (découverte, pillage) parle de l'empire entier : elle vient après
  * les lignes, sous son propre titre, pour ne pas passer devant la carte à
  * suivre.
@@ -156,7 +156,7 @@ function maintenantParPlanete(cartes){
     if(!groupes.has(p)) groupes.set(p, []);
     groupes.get(p).push(c);
   }
-  const lignes = [...groupes].map(([p, l]) => lignePlanete({p, cle:'maintenant', resume:`${l.length} à faire`,
+  const lignes = S.planets.filter(p => groupes.has(p)).map(p => [p, groupes.get(p)]).map(([p, l]) => lignePlanete({p, cle:'maintenant', resume:`${l.length} à faire`,
     n:l.length, crit:l.some(c => c.crit), corps:listeCartes('maintenant', l, 'acts')}));
   return lignes.join('') + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes('maintenant', empire, 'acts')}` : '');
 }

@@ -202,8 +202,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   });
 
   /* Demande de Wilfried (2026-12-01) : Maintenant aussi se lit planète par
-     planète, à la couleur de la planète, dans l'ordre de la carte à suivre. */
-  t('Maintenant : une ligne par planète, dans l\'ordre du plan', () => {
+     planète, à la couleur de la planète ; les lignes suivent l'ordre du jeu,
+     comme partout (même jour, choix suivant de Wilfried). */
+  t('Maintenant : une ligne par planète, dans l\'ordre du jeu', () => {
     const g = charge();
     const plan = g.simulateDay(), a0 = plan.sessions[0].acts;
     assert.ok(a0.length, 'préalable : le plan propose des cartes');
@@ -211,7 +212,15 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     const h = g.html().tdNow;
     const lignes = [...h.matchAll(/<details class="card ligne pl-onglet"[^>]*>\s*<summary data-fold="maintenant:([^"]+)"/g)].map(x => x[1]);
     assert.ok(lignes.length, 'des lignes par planète : ' + h.slice(0, 300));
-    assert.equal(lignes[0], g.S.planets[a0[0].p].id, 'la planète de la première carte vient en tête');
+    const rangs = lignes.map(id => g.S.planets.findIndex(p => p.id === id));
+    assert.deepEqual(rangs, rangs.slice().sort((a, b) => a - b), 'les lignes suivent l\'ordre des planètes : ' + rangs);
+    // l'ordre du jeu retourné : les lignes suivent, quelle que soit la carte à suivre
+    const r = charge(s => { s.planets.reverse(); });
+    r.VIEWS.today(); r.REFRESH.today();
+    const ids = [...r.html().tdNow.matchAll(/<summary data-fold="maintenant:([^"]+)"/g)].map(x => x[1]);
+    const rr = ids.map(id => r.S.planets.findIndex(p => p.id === id));
+    assert.ok(ids.length > 1, 'préalable : plusieurs planètes ont des cartes');
+    assert.deepEqual(rr, rr.slice().sort((a, b) => a - b), 'ordre du jeu retourné : ' + rr);
     assert.equal(new Set(lignes).size, lignes.length, 'une seule ligne par planète');
     assert.match(h, /pl-onglet"[^>]*style="--pc:var\(--p\d+\)"/, 'à la couleur de la planète');
   });
