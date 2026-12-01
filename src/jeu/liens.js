@@ -126,8 +126,11 @@ export function goAttr(url){ return url ? ` data-go="${esc(url)}"` : ''; }
  *   there is no link at all
  */
 export function goNote(a){
-  const url = a && !fleetUrl(a) && actGo(a);
+  const url = a && !fleetUrl(a) && commandeUrl(a);
   if(!url) return '';
+  /* La 3e écriture permise (ENH-228) : la page pose la quantité. Dire le
+     contraire ferait retaper un nombre déjà là. */
+  if(/[?&]cpnombre=/.test(url)) return 'Le lien ouvre la case sur la bonne planète et pose la quantité dans le champ Nombre : construire reste ton clic.';
   return /[?&]cp=/.test(url)
     ? 'Le lien ouvre la page sur la bonne planète : OGame ne permet pas de pré-remplir cette action.'
     : 'Le lien ouvre la page : OGame ne permet pas de pré-remplir cette action, ni de choisir la planète tant que le jeu ne l\'a pas nommée.';
@@ -210,8 +213,10 @@ export function commandeUrl(a){
   const url = actGo(a);
   const tuile = a && (a.kind === 'b' ? BUILD_ID[a.k] : a.kind === 'lf' ? a.id : null);
   if(url && tuile && /^\d+$/.test(String(tuile)) && Number.isInteger(a.lvl) && a.lvl >= 1) return `${url}&openTech=${tuile}&cpvise=${a.lvl}`;
-  const l = Object.entries((a && a.ships) || {}).filter(([k, n]) => CASE_ID[k] && n >= 1);
-  if(!url || !a || !['def', 'shipbuild'].includes(a.kind) || l.length !== 1) return url;
+  // les satellites portent leur nombre à part, comme dans chantierHints
+  const l = a && a.kind === 'sats' ? (a.n >= 1 ? [['sat', a.n]] : [])
+    : Object.entries((a && a.ships) || {}).filter(([k, n]) => CASE_ID[k] && n >= 1);
+  if(!url || !a || !['def', 'shipbuild', 'sats'].includes(a.kind) || l.length !== 1) return url;
   return `${url}&openTech=${CASE_ID[l[0][0]]}&cpnombre=${Math.floor(l[0][1])}`;
 }
 /* Demande de Wilfried (2026-12-01) : une carte d'Alertes ouvre la page où se

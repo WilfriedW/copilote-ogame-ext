@@ -7,7 +7,7 @@ import { S } from '../core/etat.js';
 import { esc, costHtml, qHtml } from '../core/format.js';
 import { dur, formatTime } from '../core/temps.js';
 import { SHIPS, parseC, SHIP_PLURAL } from '../flotte/vaisseaux.js';
-import { fleetUrl, actGo, goAttr, goNote } from '../jeu/liens.js';
+import { fleetUrl, commandeUrl, goAttr, goNote } from '../jeu/liens.js';
 import { clock } from '../minuteurs/minuteurs.js';
 import { whyLead } from '../plan/journee.js';
 import { dailyMissions, NO_KINDS, actKey, noLabel, noCourt } from '../plan/missions.js';
@@ -95,7 +95,9 @@ export function actHtml(a, withBtn){
   /* Le niveau qu'un constat a donné à la carte : la carte du plan est la
      réponse à la règle, c'est donc sur elle qu'il se lit. */
   const niv = a.niveau ? `<span class="pill ${NIVEAU_SEV[a.niveau]}">${SEV_LABEL[NIVEAU_SEV[a.niveau]]}</span> ` : '';
-  return `<li data-ck="${esc(ck)}"${goAttr(actGo(a))}><div><div class="q">${niv}${qHtml(a.q)}${wi}</div><div class="w">${esc(a.titre || a.what)}</div>${route}${lead?`<div class="but">${esc(lead)}</div>`:''}</div>${btn||'<span></span>'}${m?`<div class="m">${m}</div>`:''}${wb}</li>`;
+  /* Le même lien que Ressources en trop : la case ouverte, et la quantité
+     ou le niveau visé que la page sait poser ou entourer. */
+  return `<li data-ck="${esc(ck)}"${goAttr(commandeUrl(a))}><div><div class="q">${niv}${qHtml(a.q)}${wi}</div><div class="w">${esc(a.titre || a.what)}</div>${route}${lead?`<div class="but">${esc(lead)}</div>`:''}</div>${btn||'<span></span>'}${m?`<div class="m">${m}</div>`:''}${wb}</li>`;
 }
 
 /** Le compte à rebours, « 1 h 02 min 05 s », relu chaque seconde. */
