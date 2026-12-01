@@ -202,10 +202,29 @@ export function resumeAFaire(items, cardId){
  *   `cle` préfixe la clé de repli ; une planète qui a quelque chose à faire
  *   s'ouvre par défaut, un critique la garde ouverte
  */
+/* La planète ouverte dans le jeu au dernier dessin, et les lignes déjà
+   ouvertes pour elle : changer de planète remet la liste à zéro. */
+let _cur = null;
+const _ouvertes = new Set();
+/**
+ * Le joueur vient de passer sur cette planète dans le jeu : sa ligne s'ouvre,
+ * une fois. Après, son choix tient : refermée, elle le reste jusqu'au
+ * prochain passage sur la planète. Sans ça, changer de planète dans le jeu
+ * laissait la ligne fermée, et il fallait la chercher dans la liste.
+ */
+function ouvreSiArrivee(k, p){
+  if(S.cur == null) return;
+  const cur = String(S.cur);
+  if(cur !== _cur){ _cur = cur; _ouvertes.clear(); }
+  if(p.gid == null || String(p.gid) !== cur || _ouvertes.has(k)) return;
+  _ouvertes.add(k);
+  UI.etats[k] = 'open';
+}
 export function lignePlanete(o){
   const p = o.p, hue = planetHue(planetRef(p));
   const cpt = o.n ? `<span class="pl-afaire${o.crit ? ' crit' : ''}" title="${esc(`${o.n} à faire maintenant sur ${p.name}`)}">${o.n}</span>` : '';
   const k = `${o.cle}:${p.id}`;
+  ouvreSiArrivee(k, p);
   return `<details class="card ligne pl-onglet${o.classe ? ' ' + o.classe : ''}"${hue == null ? '' : ` style="--pc:var(--p${hue})"`}${fold(k, o.n > 0, !!o.crit)}>
       <summary data-fold="${esc(k)}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords || '')}</span><span class="mono">${esc(o.resume)}</span>${cpt}</summary>
       ${o.corps || ''}
