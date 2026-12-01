@@ -15,7 +15,7 @@ import { labPlanet, centreOrHub } from '../economie/centre.js';
 import { B, T } from '../core/formules.js';
 import { parseC } from '../flotte/vaisseaux.js';
 import { prios, priosLf } from '../plan/priorites.js';
-import { priosLune } from '../lunes/lunes.js';
+import { priosLune, luneUrl, lunePage } from '../lunes/lunes.js';
 /* Le copilote n'ouvre que des pages du jeu : il ne clique sur rien et ne
    lance rien à ta place. Un lien, pas un robot. Seule exception, voulue par
    le joueur : les ressources d'un transport, que le jeu ne lit pas dans un
@@ -261,6 +261,25 @@ export function conseilUrl(l){
   if(l.regle === 'RES_ENERGY_OPTION_SKIPPED' && l.valeur === 'sats') return goUrl('shipyard', pi);
   if(l.domaine === 'recherche') return rechercheUrl();
   return goUrl(CONSEIL_REGLE[l.regle] || CONSEIL_DOMAINE[l.domaine] || 'overview', pi);
+}
+/**
+ * L'adresse d'une ligne de Tes priorités (demande de Wilfried, 2026-12-01) :
+ * la page de sa case, sur sa planète (la lune pour une priorité de lune, le
+ * labo pour une recherche), la case entourée au niveau visé.
+ * @param {string} kind 'b', 't', 'lf' ou 'lune'
+ * @param {string} pid la planète, sans objet pour une recherche
+ * @param {string|number} k la clé du bâtiment, de la recherche ou de la case
+ * @param {number} lvl le niveau visé
+ * @returns {string|null}
+ */
+export function prioUrl(kind, pid, k, lvl){
+  if(kind === 't') return T[k] ? rechercheUrl(k, lvl) : null;
+  const p = planetById(pid), pi = p ? S.planets.indexOf(p) : -1;
+  if(pi < 0) return null;
+  if(kind === 'lune') return avecCase(luneUrl(p, lunePage(k)), LUNE_ID[k], lvl);
+  if(kind === 'lf') return avecCase(goUrl(lfQueue(k) === 'lfresearch' ? 'lfresearch' : 'lfbuildings', pi), k, lvl);
+  if(kind === 'b' && B[k]) return avecCase(goUrl(GO_FACILITIES.has(k) ? 'facilities' : 'supplies', pi), BUILD_ID[k], lvl);
+  return null;
 }
 /**
  * Ce que le joueur a posé, rangé comme `planHints` : { [planète du jeu]: { [tuile]: niveau visé } }.
