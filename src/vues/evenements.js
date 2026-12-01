@@ -39,7 +39,6 @@ import { REGLES_PAR_ID, reglePose, ignores } from '../regles/moteur.js';
 import { aSoi } from '../regles/fichier.js';
 import { secu, fsRappelVu, armeRappel } from '../securite/securite.js';
 import { save } from '../synchro/synchro.js';
-import { meteoPour } from '../meteo.js';
 import { defPersoLive } from './defense.js';
 import {
   RELEVE_NUIT, poseScanEcran, faitLeReleve, boutonMaj, header, setTimeMode,
@@ -324,9 +323,6 @@ export function brancheEcoutes(){
     /* Un renvoi d'abord : posé dans une carte d'action, il ne doit pas ouvrir
        la page du jeu que la carte ouvre au clic. */
     const rv = e.target.closest('[data-aller]'); if(rv){ e.preventDefault(); e.stopPropagation(); allerVers(rv.dataset.aller); return; }
-    /* Le chiffre d'une planète, dans Empire : posé dans le titre d'un volet,
-       il ne doit pas le replier. Il ouvre Aujourd'hui filtré sur elle. */
-    const af = e.target.closest('[data-afaire]'); if(af){ e.preventDefault(); e.stopPropagation(); meteoPour(af.dataset.afaire, 'today', af.dataset.carte); return; }
     const vp = e.target.closest('[data-voirplus]');
     if(vp){
       const id = vp.dataset.voirplus, ouvert = !voirPlusOuvert(id);

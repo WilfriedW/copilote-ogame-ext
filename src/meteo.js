@@ -263,20 +263,6 @@ function meteoVa(pid, dom){
   if(w && w.scrollIntoView) w.scrollIntoView({block:'start'});
 }
 
-/**
- * Ouvre une page filtrée sur une planète, comme un clic sur sa pastille :
- * le chiffre d'une ligne d'Empire mène à ce qu'il compte (ENH-279).
- * @param {string} pid la planète
- * @param {string} vue la page, clé de VIEWS
- * @param {string} [carte] la carte à montrer
- */
-export function meteoPour(pid, vue, carte){
-  if(!planetById(pid)) return;
-  meteoChoix = {pid, vue};
-  meteoOuvert = false;
-  allerVers(carte ? `${vue}:${carte}` : vue);
-}
-
 /* ---------- le dessin ---------- */
 const METEO_CLS = {good:'mt-good', warn:'mt-warn', bad:'mt-bad'};
 function meteoHtml(elems){

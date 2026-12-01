@@ -4,7 +4,7 @@
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   const W = ['S', 'simulateDay', 'aFaire', 'surplusListe', 'surplusHtml', 'niveauSurplus', 'surplusAFaire', 'conseilAFaire', 'conseilFaisable',
     'conseilLignes', 'conseilsHtml', 'resumeAFaire', 'resumeDe', 'RESUMES', 'cartesPresentes', 'REFRESH', 'VIEWS', 'render', 'meteoElements',
-    'domainColor', 'sansAction', 'constats', 'ignKey', 'aFaireBadge', 'securiteHtml', 'poseRappel', 'meteoPour', 'meteoFiltre'];
+    'domainColor', 'sansAction', 'constats', 'ignKey', 'securiteHtml', 'poseRappel'];
   const H = 3600e3;
   const charge = (modifier, now) => {
     const s = fixtureState(), at = now == null ? SOIR : now;
@@ -38,8 +38,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.ok(x && x.solutions.length, 'préalable : la colonie peut dépenser sur place');
     assert.equal(g.niveauSurplus(x), x.c.niveau);
     assert.equal(x.aFaire, true);
-    assert.equal(af.parPlanete.get('colo').surplus, 1);
-    assert.equal(af.parPlanete.get('mere').surplus, 0, 'la mère n\'a rien à faire de son métal');
+    assert.equal(ligneDe(af.surplus, 'mere').aFaire, false, 'la mère n\'a rien à faire de son métal');
   });
 
   t('ENH-279 : le niveau sans solution se lit dans rules.json', () => {
@@ -97,14 +96,22 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.ok(g.RESUMES.alertes.count < g.RESUMES.alertes.total);
   });
 
-  t('ENH-279 : « Voir tout » range ce qui se lit pour information à part, en retrait', () => {
+  /* Wilfried : Alertes se lit comme Ressources en trop, une ligne par planète. */
+  t('ENH-279 : Alertes range chaque planète dans sa ligne, avec son chiffre', () => {
     const g = charge(s => { s.planets[1].stock = { m: 0, c: 0, d: 0, at: SOIR }; s.cur = '102'; s.planets[1].gid = '102'; });
     const plan = g.simulateDay(), h = lu(g.conseilsHtml(plan));
     const af = g.aFaire(plan), info = af.alertes.filter(x => !x.aFaire);
     assert.ok(info.length, 'préalable');
     assert.equal((h.match(/<li[^>]* class="pour-info"/g) || []).length, info.length, 'chaque ligne sans geste est en retrait');
-    const n = af.alertes.filter(x => x.aFaire && x.pid === 'colo').length;
-    if (n) assert.match(h.split('</summary>')[0], new RegExp(`\\(${Math.min(n, 3)}\\)`), 'la tête compte ce qui s\'y fait');
+    const l = h.split('<details class="card ligne pl-onglet"').slice(1);
+    assert.equal(l.length, g.S.planets.length, 'toutes les planètes');
+    g.S.planets.forEach(p => {
+      const ligne = l.find(x => x.includes(`<b>${p.name}</b>`)), tete = ligne.split('</summary>')[0];
+      const n = af.alertes.filter(x => x.aFaire && x.pid === p.id).length;
+      if (n) assert.match(tete, new RegExp(`class="pl-afaire[^"]*"[^>]*>${n}</span>`), p.name);
+      else assert.ok(!/pl-afaire/.test(tete), p.name + ' : rien à faire, pas de chiffre');
+      assert.equal((ligne.match(/<li/g) || []).length, af.alertes.filter(x => x.pid === p.id).length, p.name + ' : ses lignes, et elles seules');
+    });
   });
 
   t('ENH-279 : une file vide sans rien de payable ne colore plus la météo', () => {
@@ -142,25 +149,25 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.equal(g.RESUMES.securite.count, sc.abri);
   });
 
-  t('ENH-279 : Empire montre un chiffre par planète, et il mène à Aujourd\'hui filtré', () => {
+  /* Wilfried, après la 2.67.0 : le détail par planète se lit dans Ressources
+     en trop, au format d'Empire, pas dans Empire. */
+  const surplusPl = h => h.split('<details class="card ligne pl-onglet surplus-pl"').slice(1);
+  t('ENH-279 : Ressources en trop range chaque planète dans sa ligne, avec son chiffre', () => {
     const g = charge(PLEINE);
-    g.VIEWS.planets(); g.REFRESH.planets();
-    const af = g.aFaire(g.simulateDay());
-    g.S.planets.forEach((p, i) => {
-      const h = g.html()['pafaire-' + i] || '', n = af.parPlanete.get(p.id).n;
-      if (n) assert.match(h, new RegExp(`data-afaire="${p.id}"[^>]*>${n}</button>`), p.name + ' : ' + h);
-      else assert.equal(h, '', p.name + ' n\'a rien à faire : pas de chiffre');
-    });
-    assert.ok(!/data-afaire/.test(g.html()['psum-0'] || ''), 'le stock de la ligne reste seul dans son résumé');
-    const b = g.aFaireBadge(g.S.planets[1], af);
-    assert.match(b, /data-carte="(maintenant|surplus|alertes)"/);
-    g.meteoPour('colo', 'today', 'surplus');
-    assert.equal((g.meteoFiltre() || {}).id, 'colo', 'Aujourd\'hui s\'ouvre filtré sur la planète');
+    const h = lu(g.surplusHtml(g.simulateDay()).html), l = surplusPl(h);
+    assert.equal(l.length, g.S.planets.length, 'toutes les planètes');
+    const mere = l.find(x => /<b>Planète mère<\/b>/.test(x)), colo = l.find(x => /<b>Colonie<\/b>/.test(x));
+    assert.ok(/Métal au plafond sur Planète mère/.test(mere) && !/Colonie :/.test(mere), 'chaque ligne de surplus sous sa planète');
+    assert.ok(!/class="pl-afaire"/.test(mere.split('</summary>')[0]), 'rien à faire sur la mère : pas de chiffre');
+    assert.match(colo.split('</summary>')[0], /class="pl-afaire"[^>]*>1<\/span>/, 'la colonie : 1 à faire');
+    assert.match(colo, /^[^>]* open>/, 'une planète qui a quelque chose à faire s\'ouvre');
+    assert.ok(!/^[^>]* open>/.test(mere), 'une planète calme reste repliée');
+    assert.ok(!/data-afaire|pafaire/.test(lu(g.VIEWS.planets())), 'plus de chiffre dans Empire');
   });
 
-  t('ENH-279 : sans rien à faire, une planète n\'a pas de chiffre', () => {
-    const g = charge();
-    assert.equal(g.aFaireBadge(g.S.planets[0], { parPlanete: new Map([['mere', { maintenant: 0, surplus: 0, alertes: 0, n: 0 }]]) }), '');
-    assert.equal(g.aFaireBadge(g.S.planets[0], null), '');
+  t('ENH-279 : une planète sans débordement a sa ligne, calme', () => {
+    const g = charge(s => { PLEINE(s); s.planets[1].stock = { m: 0, c: 0, d: 0, at: SOIR }; });
+    const l = surplusPl(lu(g.surplusHtml(g.simulateDay()).html)), colo = l.find(x => /<b>Colonie<\/b>/.test(x));
+    assert.ok(colo && /rien au plafond/.test(colo), colo);
   });
 };

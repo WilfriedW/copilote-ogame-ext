@@ -217,16 +217,16 @@ module.exports = ({ t, assert, app, appRegles, loadApp, fixtureState, lu, SOIR, 
 
   /* ---------- les règles du moteur : le bloc des conseils ---------- */
 
-  const TETE = g => lu(g.el('tdAlerts').innerHTML).split('<details')[0];
-
-  t('la tête du bloc ne parle que de la planète ouverte, puis Voir tout', () => {
+  /* ENH-279 (demande de Wilfried) : plus de tête et de « Voir tout » ; une
+     ligne par planète, la planète ouverte dans le jeu en premier. */
+  t('chaque planète a sa ligne, la planète ouverte en premier', () => {
     const g = app(s => { s.planets[1].gid = '102'; s.cur = '102'; s.planets[0].stock.c = 1e9;
       s.planets[0].b.scrystal = 0; s.planets[0].stock.m = 0; s.planets[0].stock.d = 0; });
     g.REFRESH.today();
-    const h = lu(g.el('tdAlerts').innerHTML);
-    assert.ok(!/sur Planète mère/.test(TETE(g)), 'la tête ne parle que de la Colonie : ' + TETE(g));
-    assert.ok((TETE(g).match(/<li/g) || []).length <= 3);
-    assert.match(h, /Voir tout \(\d+\)/);
+    const l = lu(g.el('tdAlerts').innerHTML).split('<details class="card ligne pl-onglet"').slice(1);
+    assert.equal(l.length, 2, 'une ligne par planète');
+    assert.match(l[0], /<b>Colonie<\/b>/, 'la planète ouverte en tête');
+    assert.ok(!/sur Planète mère/.test(l[0]), 'chaque ligne ne parle que de sa planète');
   });
 
   t('un constat servi par une carte ne se répète pas dans le bloc', () => {
@@ -244,8 +244,8 @@ module.exports = ({ t, assert, app, appRegles, loadApp, fixtureState, lu, SOIR, 
   t('le filtre Données manquantes ne garde que FDV_DATA_MISSING', () => {
     const g = app(s => { s.ui.cf = { manque: true }; s.planets[1].stock = { m: 0, c: 0, d: 0, at: SOIR }; });
     g.REFRESH.today();
-    // ENH-75 : la carte Conseils est elle-même un volet, « Voir tout » est le second
-    assert.match(lu(g.el('tdAlerts').innerHTML).split('<details')[2], /Aucun conseil pour ces filtres/);
+    // ENH-279 : les filtres valent pour toutes les lignes de planète
+    assert.match(lu(g.el('tdAlerts').innerHTML), /Aucun conseil pour ces filtres/);
   });
 
   /* ---------- les règles du moteur : ignorer ---------- */
