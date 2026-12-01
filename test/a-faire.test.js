@@ -4,7 +4,7 @@
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   const W = ['S', 'simulateDay', 'aFaire', 'surplusListe', 'surplusHtml', 'niveauSurplus', 'surplusAFaire', 'conseilAFaire', 'conseilFaisable',
     'conseilLignes', 'conseilsHtml', 'resumeAFaire', 'resumeDe', 'RESUMES', 'cartesPresentes', 'REFRESH', 'VIEWS', 'render', 'meteoElements',
-    'domainColor', 'sansAction', 'constats', 'ignKey', 'securiteHtml', 'poseRappel'];
+    'domainColor', 'sansAction', 'constats', 'ignKey', 'securiteHtml', 'poseRappel', 'lignePlanete', 'uiNote', 'renderReleve', 'UI'];
   const H = 3600e3;
   const charge = (modifier, now) => {
     const s = fixtureState(), at = now == null ? SOIR : now;
@@ -169,5 +169,35 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     const g = charge(s => { PLEINE(s); s.planets[1].stock = { m: 0, c: 0, d: 0, at: SOIR }; });
     const l = surplusPl(lu(g.surplusHtml(g.simulateDay()).html)), colo = l.find(x => /<b>Colonie<\/b>/.test(x));
     assert.ok(colo && /rien au plafond/.test(colo), colo);
+  });
+
+  /* Demande de Wilfried (2026-12-01) : passer sur une planète dans le jeu
+     ouvre sa ligne dans le panneau, une fois ; refermée ensuite, elle le reste
+     jusqu'au prochain passage sur cette planète. */
+  t('changer de planète dans le jeu ouvre sa ligne, une fois', () => {
+    const g = charge(s => { s.planets.forEach((p, i) => { p.gid = 100 + i; }); });
+    const [mere, colo] = g.S.planets;
+    const ouverte = p => /^<details[^>]* open>/.test(g.lignePlanete({p, cle:'conseils', resume:'', n:0}).trim());
+    g.S.cur = colo.gid;
+    assert.ok(ouverte(colo), 'la planète ouverte dans le jeu s\'ouvre, même sans rien à faire');
+    assert.ok(!ouverte(mere), 'les autres gardent leur état');
+    g.uiNote('conseils:' + colo.id, false);
+    assert.ok(!ouverte(colo), 'refermée par le joueur, elle ne se rouvre pas au relevé suivant');
+    g.S.cur = mere.gid;
+    assert.ok(ouverte(mere), 'passer sur l\'autre planète ouvre la sienne');
+    g.S.cur = colo.gid;
+    assert.ok(ouverte(colo), 'revenir sur la planète la rouvre');
+  });
+
+  /* ENH-285 garde le squelette d'Aujourd'hui quand un relevé ne change que
+     des chiffres : le changement de planète doit quand même ouvrir les lignes. */
+  t('un relevé sur une autre planète ouvre ses lignes d\'Aujourd\'hui', () => {
+    const g = charge(s => { s.planets.forEach((p, i) => { p.gid = 100 + i; }); });
+    const colo = g.S.planets[1];
+    g.renderReleve();
+    g.S.cur = colo.gid;
+    g.renderReleve();
+    for (const cle of ['conseils', 'surplus', 'expo'])
+      assert.equal(g.UI.etats[cle + ':' + colo.id], 'open', cle + ' : la ligne de la planète du jeu s\'ouvre au relevé');
   });
 };
