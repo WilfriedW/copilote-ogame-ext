@@ -2688,7 +2688,8 @@ width:auto !important;max-width:none !important;background-image:none !important
       // Ce qui tient la tuile se nomme quand ce n'est pas la file de la
       // planète : « file occupée » sur un labo libre ne s'explique pas tout seul.
       if (fin > maintenant) { etat = 'file'; delai = (fin - maintenant) / 1000;
-        note = (fin === rq && OG_BUILD[tuile] === 'lab' ? 'recherche ' : '') + bref(delai); }
+        note = (fin === rq && OG_BUILD[tuile] === 'lab' ? 'recherche '
+          : +tuile >= 11000 && lfQueue(tuile) !== 'lfresearch' && e.lfn && fin === e.lfn ? 'nanites ' : '') + bref(delai); }
       else if (Array.isArray(c)) {
         // La plus grosse ressource manquante suffit à nommer ce qui bloque ;
         // le délai, lui, est celui de la dernière à tomber.

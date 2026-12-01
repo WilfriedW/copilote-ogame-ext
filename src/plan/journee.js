@@ -104,6 +104,16 @@ export function chantierBloque(p, T){
   return p.bq > T && (p.bqKey === 'nanite' || p.bqKey === 'shipyard');
 }
 /**
+ * L'Usine de nanites en chantier bloque aussi les bâtiments de forme de vie de
+ * sa planète : le jeu les refuse jusqu'à la fin de la montée (ISS-309).
+ * @param {object} p planète de la simulation (`bq`, `bqKey`)
+ * @param {number} T instant de la session
+ * @returns {boolean}
+ */
+export function naniteBloqueLf(p, T){
+  return p.bq > T && p.bqKey === 'nanite';
+}
+/**
  * Le sens inverse de `chantierBloque` : tant que le chantier spatial produit,
  * le jeu refuse d'améliorer l'Usine de nanites et le Chantier spatial (ISS-191).
  * @param {object} p planète de la simulation (`sq`)
@@ -1800,6 +1810,18 @@ function journeeSimulee(){
              sans nom ni niveau lisible non plus — pas de conseil à l'aveugle. */
           const susp = lfSusp.get(p.id); if(susp && susp.tout) continue;
           const liste = lfCandidates(p, q).filter(c=>!refused(cardKey('lf', p.id, c.id)) && !(susp && susp.ids.has(c.id))); if(!liste.length) continue;
+          /* ISS-309 : le jeu refuse toute case de forme de vie tant que l'Usine
+             de nanites de la planète monte (« L'usine de nanites est en
+             chantier »). La case attend la fin de la montée : ce n'est pas un
+             mur, elle redevient possible d'elle-même. La recherche n'est pas
+             touchée tant que le jeu ne l'a pas montrée bloquée elle aussi. */
+          if(q === 'lfbuilding' && naniteBloqueLf(p, Tm)){
+            const ch = liste[0], t = formatTime(p.bq);
+            waits.push({q:'Forme de vie · '+planetRef(p), what:`${ch.nom} ${ch.next} : nanites en chantier jusqu'à ${t}`, src:ch.src,
+              why:`${ch.why ? ch.why + ' — ' : ''}disponible à ${t} (nanites en chantier)`,
+              eta: Math.max((p.bq - Tm)/1000, wait(p, ch.cost)), cost:ch.cost, miss:missOf(p, ch.cost), kind:'lf', id:ch.id, lvl:ch.next, p:p.i});
+            continue;
+          }
           /* Au plafond, cette file sert à vider le stock : la case la plus
              chère qu'on peut payer tout de suite y fait plus que la moins
              chère, qui laisse le plafond en place. Hors plafond, le tri de
