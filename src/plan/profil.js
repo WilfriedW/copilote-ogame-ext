@@ -18,6 +18,7 @@
    cartes par le profil. */
 import { S } from '../core/etat.js';
 import { esc } from '../core/format.js';
+import { infoBulle } from '../vues/commun.js';
 
 /** La clé si la table la porte en propre, sinon null : sans ce garde-fou, une
     sauvegarde truquée ferait passer `__proto__` pour un style. */
@@ -119,8 +120,30 @@ export function profilLigne(){
  * garder, et elle se change sans refaire les trois réponses.
  */
 export function profilFlotteHtml(){
-  return `<label class="ligne-interrupteur"><input type="checkbox" class="interrupteur" data-pflotte="1" ${S.profil.flotteExpo ? 'checked' : ''}><span>Ma flotte de combat ne sert qu'à mes expéditions <b>(mode mineur)</b></span></label>
-    <p class="note">Coché, le copilote ne garde que les kits d'expédition, la soute, les sondes et les outils : le reste est du surplus, à brûler en remplissage d'expédition ou à vendre au ferrailleur (Outils › Flotte).</p>`;
+  return `<label class="ligne-interrupteur"><input type="checkbox" class="interrupteur" data-pflotte="1" ${S.profil.flotteExpo ? 'checked' : ''}><span>Ma flotte de combat ne sert qu'à mes expéditions <b>(mode mineur)</b> ${infoBulle('Coché, le copilote ne garde que les kits d\'expédition, la soute, les sondes et les outils : le reste est du surplus, à brûler en remplissage d\'expédition ou à vendre au ferrailleur (Outils › Flotte).')}</span></label>`;
+}
+/* Ce que le profil fait vraiment, derrière le ⓘ de sa ligne : la ligne dit
+   « Mineur · Collecteur · Très actif », la bulle dit ce que chacun pousse et
+   le poids qui en sort, catégorie par catégorie — celui que le plan applique
+   (`poidsCat`), focus et plafonds compris. Des <span> seulement : la bulle se
+   pose dans une ligne de texte, où un <p> fermerait la ligne avant elle. */
+/** @returns {string} le détail du profil, en HTML, '' tant qu'il n'est pas posé. */
+export function profilAideHtml(){
+  const p = S.profil, st = PROFILS.styles[p.style], act = PROFILS.activites[p.activite];
+  if(!st || !act) return '';
+  const cl = classeVoulue(), base = PROFILS.poids[p.style] || {};
+  const pousses = new Set(p.focus.flatMap(k => (PROFILS.focus[k] || {cats:[]}).cats));
+  const ligne = (n, w, plus) => `<span class="pp-l"><span>${esc(n)}${plus ? ` <span class="pp-plus">${plus}</span>` : ''}</span><span class="pp-w" aria-label="${w} sur 3">${'●'.repeat(Math.min(w, 3))}${'○'.repeat(Math.max(0, 3 - w))}</span></span>`;
+  const cats = Object.entries(PROFILS.cats).map(([c, n]) => {
+    const w = poidsCat(c), b = base[c] == null ? PROFILS.neutre : base[c];
+    const plus = w > b ? 'focus' : w < b ? 'plafonné' : '';
+    return ligne(n, w, plus);
+  }).join('');
+  return `<span class="pp-t">Style ${esc(st.n)}</span><span class="pp-d">${esc(st.aide)}</span>`
+    + `<span class="pp-t">Classe ${esc(PROFILS.classes[cl] || cl)}</span><span class="pp-d">${p.classe ? 'Choisie par toi.' : 'Celle que ton style conseille.'}</span>`
+    + `<span class="pp-t">${esc(act.n)}</span><span class="pp-d">${esc(act.aide)}</span>`
+    + `<span class="pp-t">Ce qui passe devant</span><span class="pp-g">${cats}${ligne('Mise à l\'abri', Math.min(3, poidsCat('abri')), poidsCat('abri') > 3 ? 'avant tout' : '')}</span>`
+    + `<span class="pp-d">0 : la carte ne sort pas ; 3 : prioritaire. Un focus ajoute 2 à ses catégories, jusqu'à 3, sans remplacer ton style${pousses.size ? '' : ' ; tu n\'en as coché aucun'}. Les poids sont dans <code>profils.js</code>.</span>`;
 }
 /** Les six focus ponctuels en cases à cocher. */
 export function profilFocusHtml(){
