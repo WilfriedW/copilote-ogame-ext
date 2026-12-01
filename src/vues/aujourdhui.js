@@ -137,6 +137,29 @@ function prioHtml(plan){
  * clic du joueur. Baisser la production n'y figure jamais.
  * @returns {{html:string, items:{sev:string, key:string}[]}}
  */
+/**
+ * Maintenant, planète par planète, au format des autres onglets d'Aujourd'hui
+ * (demande de Wilfried, 2026-12-01) : une ligne repliable à la couleur de la
+ * planète. Les planètes viennent dans l'ordre de leur première carte, et les
+ * cartes gardent celui du plan : la planète en tête est celle de la carte à
+ * suivre d'abord. Le menu « Afficher » vaut pour chaque ligne. Une carte sans
+ * planète (découverte, pillage) parle de l'empire entier : elle vient après
+ * les lignes, sous son propre titre, pour ne pas passer devant la carte à
+ * suivre.
+ * @param {{html:string, crit:boolean, p:number}[]} cartes dans l'ordre du plan
+ */
+function maintenantParPlanete(cartes){
+  const groupes = new Map(), empire = [];
+  for(const c of cartes){
+    const p = S.planets[c.p];
+    if(!p){ empire.push(c); continue; }
+    if(!groupes.has(p)) groupes.set(p, []);
+    groupes.get(p).push(c);
+  }
+  const lignes = [...groupes].map(([p, l]) => lignePlanete({p, cle:'maintenant', resume:`${l.length} à faire`,
+    n:l.length, crit:l.some(c => c.crit), corps:listeCartes('maintenant', l, 'acts')}));
+  return lignes.join('') + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes('maintenant', empire, 'acts')}` : '');
+}
 function surplusHtml(plan, liste){
   /* Sans solution, une ressource au plafond descend au niveau Conseil et ne
      se compte plus (ENH-279) : la prochaine dépense la fera redescendre. */
@@ -510,10 +533,11 @@ today(){
   };
   /* Une carte « Urgent » passe la limite. */
   const tache = m => ({html: taskHtml(m), crit: m.sev === 'bad'});
-  const cartesNow = a0.map(a=>({html: actHtml(a,true), crit: false})).concat(nowMs.map(tache));
+  /* `p` : l'indice de la planète où la carte se joue, pour la ranger sous elle. */
+  const cartesNow = a0.map(a=>({html: actHtml(a,true), crit: false, p: a.p})).concat(nowMs.map(m => Object.assign(tache(m), {p: m.p})));
   /* Le compteur dit tout ce que la liste porte, cartes masquées comprises. */
   const nN = document.getElementById('tdNowN'); if(nN) nN.textContent = cartesNow.length ? `(${cartesNow.length})` : '';
-  if(cartesNow.length) nowParts.push(listeCartes('maintenant', cartesNow, 'acts'));
+  if(cartesNow.length) nowParts.push(maintenantParPlanete(cartesNow));
   const RN = ['métal','cristal','deutérium'];
   const missTxt = w => { const parts = (w.miss||[]).map((x,j)=>x>0?`${fmt(x)} ${RN[j]}`:'').filter(Boolean); return parts.length ? 'Il manque '+parts.join(' · ') : ''; };
   /* Les conseils finançables plus tôt passent devant : ceux de maintenant sont
