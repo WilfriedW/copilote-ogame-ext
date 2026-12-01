@@ -2024,6 +2024,12 @@ width:auto !important;max-width:none !important;background-image:none !important
        que la page se décharge. */
     const chantier = b.prio;
     if (chantier && !b.base && v.some(x => x > 0)) q.push('cpprio=' + [chantier.gid, chantier.tech, chantier.lvl].join('-'));
+    /* ENH-311 : un lot de défense se compte, il n'a pas de niveau à viser.
+       Il voyage quand même avec sa charge, pour que le panneau sache, pendant
+       le vol, ce qu'elle vient payer. */
+    const lot = b.lot;
+    if (lot && /^\d+$/.test(lot.gid) && /^\d+$/.test(lot.tech) && +lot.n > 0 && !b.base && v.some(x => x > 0))
+      q.push('cplot=' + [lot.gid, lot.tech, Math.floor(+lot.n)].join('-'));
     return location.pathname + '?' + q.join('&');
   }
 
@@ -2262,6 +2268,32 @@ width:auto !important;max-width:none !important;background-image:none !important
     });
   }
 
+  /* ENH-311 — la page Flotte ouverte par la livraison d'un lot de défense le
+     dit au panneau : pendant le vol, la carte « Livraison en route » nomme ce
+     lot, que le plan du jour ne connaît pas. Comme la priorité ci-dessus :
+     une demande dans le stockage de l'extension, une fois par page, rien
+     d'écrit dans le jeu. Les dernières seulement : le panneau les relève. */
+  const LIV_ASK_MAX = 20;
+  let lotLivEtat = '-';
+  function demandeLotLivre() {
+    if (lotLivEtat !== '-') return;
+    if (pageCourante() !== 'fleetdispatch') return;
+    const brut = new URLSearchParams(location.search).get('cplot');
+    if (brut == null) return;
+    const m = String(brut).match(/^(\d+)-(\d+)-(\d+)$/);
+    if (!m || +m[3] < 1) { lotLivEtat = 'illisible'; return; }
+    lotLivEtat = 'demandee';
+    const e = { gid: m[1], tech: +m[2], n: +m[3], at: Date.now() };
+    chrome.storage.local.get('livAsk', v => {
+      try {
+        const l = Array.isArray(v && v.livAsk) ? v.livAsk : [];
+        chrome.storage.local.set({ livAsk: l.concat([e]).slice(-LIV_ASK_MAX) }, () => {
+          if (chrome.runtime.lastError) lotLivEtat = 'non enregistrée';
+        });
+      } catch (err) { lotLivEtat = 'erreur'; }
+    });
+  }
+
   /* Le chantier que paierait une livraison vers cette page : la planète, la
      tuile du détail ouvert et le niveau suivant — celui d'après le chantier en
      cours, s'il y en a un. Rien pour une case qui se compte (vaisseau,
@@ -2309,7 +2341,7 @@ width:auto !important;max-width:none !important;background-image:none !important
       if (!fl.sec || (best && fl.sec >= best.sec)) continue;
       best = { ...fl, n: s.n, base: s.base, cp: s.cp, vers: s.vers, mission: s.mission, t: s.t };
     }
-    if (!best) return partager ? partage(miss, worst, d, chantier) : MUET;
+    if (!best) return partager ? partage(miss, worst, d, chantier, lot) : MUET;
     livNote = hms(best.sec);
     const flotte = flotteTxt(best);
     const charge = chargeTxt(miss, qte);
@@ -2327,7 +2359,7 @@ width:auto !important;max-width:none !important;background-image:none !important
       // pour un lot de défense, la charge est déjà dite au-dessus : le bouton reste court
       bouton: best.mission === 4 ? '→ Envoyer ' + flotte + ' à ' + best.n + ', à vide'
         : '→ Livrer ' + (lot ? '' : chargeCourte + ' ') + '· ' + flotte,
-      href: fleetHref({ ...best, charge: miss, prio: chantier }),
+      href: fleetHref({ ...best, charge: miss, prio: chantier, lot }),
       mission: best.mission
     };
   }
@@ -2366,7 +2398,7 @@ width:auto !important;max-width:none !important;background-image:none !important
      et ce que sa flotte porte. Une flotte qui doit d'abord voler à vide est
      laissée de côté : la même flotte de base servirait deux fois.
      @returns {object} comme delivery, avec `parts` : un lien par planète */
-  function partage(miss, worst, d, chantier) {
+  function partage(miss, worst, d, chantier, lot) {
     const reste = miss.slice();
     const parts = [];
     /* Ce qu'une planète peut donner de ce qui reste : son stock, moins le
@@ -2424,7 +2456,7 @@ width:auto !important;max-width:none !important;background-image:none !important
         bouton: p.n,
         titre: `Livrer ${chargeTxt(p.charge, qte)} depuis ${p.n} : ${flotteTxt(p)}, ${hms(p.sec)} de vol`,
         // chaque part emporte le chantier : la page Flotte de la première ouverte le pose, les suivantes n'y changent rien (`monte`)
-        href: fleetHref({ ...p, base: null, prio: chantier })
+        href: fleetHref({ ...p, base: null, prio: chantier, lot })
       }))
     };
   }
@@ -2477,7 +2509,9 @@ width:auto !important;max-width:none !important;background-image:none !important
        640K cristal et 320K deutérium : constaté par Wilfried le 2026-12-01).
        Elle se fait donc livrer par plusieurs planètes, comme un lot de défense. */
     const lune = meta('planet-type') === 'moon';
-    const liv = delivery(miss, worst, lot ? null : chantierLivre(det), !!lot || lune, !!lot);
+    // le lot voyage avec sa livraison (ENH-311) : la planète, la case, le nombre
+    const pour = lot ? { gid: String(meta('planet-id') || ''), tech: String((det.dataset && det.dataset.technologyId) || ''), n: lot.n } : null;
+    const liv = delivery(miss, worst, lot ? null : chantierLivre(det), !!lot || lune, pour);
     if (!eta && !liv.txt && !modele) { if (vieux) vieux.remove(); return; }
     // Au-dessus de la boîte de coût, pas dedans : cette boîte a sa hauteur et
     // rognait la ligne sans rien laisser voir. Ici elle tombe dans le vide au
@@ -3080,6 +3114,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
     try { poseDureeExpo(); } catch (e) { dureeEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     try { poseNombre(); } catch (e) { nombreEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     try { demandePrioLivree(); } catch (e) { prioLivEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
+    try { demandeLotLivre(); } catch (e) { lotLivEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     try { peintVols(); volsErr = ''; } catch (e) { volsErr = String((e && e.message) || e).slice(0, 40); }
     /* Le témoin se lit après : une anomalie de la page ne doit pas emporter le
        seul moyen de savoir ce qui s'est passé. */
@@ -3105,6 +3140,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       'nombre=' + nombreEtat,
       // ENH-207 : la priorité demandée par une page Flotte ouverte par Livrer
       'prio-livree=' + prioLivEtat,
+      'lot-livre=' + lotLivEtat,
       /* Une barre absente a trois causes : la tournée n'est pas publiée (le
          panneau n'a pas été ouvert sur Aujourd'hui depuis la mise à jour),
          aucune tuile n'est ouverte, ou moins de deux planètes connaissent son
@@ -3412,6 +3448,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       try { poseDureeExpo(); } catch (e) { dureeEtat = 'erreur'; }
       try { poseNombre(); } catch (e) { nombreEtat = 'erreur'; }
       try { demandePrioLivree(); } catch (e) { prioLivEtat = 'erreur'; }
+      try { demandeLotLivre(); } catch (e) { lotLivEtat = 'erreur'; }
     }, 400);
   }
 })();

@@ -74,7 +74,7 @@ export function sample(){
        répondu — et vide veut dire « ne pondère rien », pas « mineur ». */
     profil:{style:'', classe:'', activite:'regulier', focus:[], set:false},
     lf:{found:['humans','rocktal']},
-    centre:null, raid:null, raids:{}, prio:[], prioAsk:[],
+    centre:null, raid:null, raids:{}, prio:[], prioAsk:[], livPour:[],
     daily:{done:{}, no:{}},
     /* Les minuteurs : vides au départ. Sans la clé, « Réinitialiser » rendait
        un état que renderTimers ne savait pas filtrer, et le panneau levait
@@ -111,6 +111,7 @@ delete S.lune;
 S.raids = S.raids || {};
 S.prio = Array.isArray(S.prio) ? S.prio : [];
 S.prioAsk = Array.isArray(S.prioAsk) ? S.prioAsk : [];
+S.livPour = Array.isArray(S.livPour) ? S.livPour : [];
 
 /**
  * Remplace l'état entier : réinitialisation, import d'une sauvegarde. Seul

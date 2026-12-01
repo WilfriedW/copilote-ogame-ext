@@ -495,7 +495,9 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
         get(k, cb) {
           if (stockageCasse === 'get' && k === 'prioAsk') throw new Error('Extension context invalidated.');
           // la valeur se lit à l'appel : une réponse tardive porte l'état d'alors, pas celui d'après
-          const v = k === 'prioAsk' ? (ecrit.prioAsk !== undefined ? { prioAsk: ecrit.prioAsk } : {}) : { skin };
+          // ENH-311 : `livAsk`, la seconde clé que la page Flotte lit et écrit
+          const v = k === 'prioAsk' ? (ecrit.prioAsk !== undefined ? { prioAsk: ecrit.prioAsk } : {})
+            : k === 'livAsk' ? (ecrit.livAsk !== undefined ? { livAsk: ecrit.livAsk } : {}) : { skin };
           const rep = () => cb(v);
           if (getDiffere && k === 'prioAsk') enAttente.push(rep); else rep();
         },
