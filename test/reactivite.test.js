@@ -95,4 +95,41 @@ module.exports = ({ t, assert, loadApp, fixtureState }) => {
     assert.notEqual(metalCher.score, metalBase.score, 'un autre besoin change le score');
     assert.equal(metalCher.payback, metalBase.payback, 'mais pas l\'amortissement affiché');
   });
+
+  /* Un relevé du jeu toutes les cinq secondes : le moteur le lit aussitôt,
+     mais le squelette de la vue ne se repose que s'il change. Le faux DOM du
+     harnais n'a pas d'enfants : on lui en donne un à chaque écriture. */
+  const surveille = onglet => {
+    const s = fixtureState(); s.planets.forEach(p => { p.stock.at = NOW; }); s.__tab = onglet;
+    const g = loadApp(s, NOW, ['S', 'applyGame', 'render', 'simulateDay', 'view']);
+    const v = g.view;
+    let h = v.innerHTML;
+    g.poses = 0;
+    Object.defineProperty(v, 'innerHTML', { get: () => h, set: x => { h = x; g.poses++; v.firstElementChild = {}; } });
+    g.render();
+    // le stock avance, lu à une heure neuve, comme le service worker le range
+    g.releve = m => g.applyGame({ meta: {}, order: g.S.planets.map((p, i) => 'g' + i), timers: [], moves: [],
+      planets: Object.fromEntries(g.S.planets.map((p, i) => ['g' + i, { name: p.name, coords: p.coords, b: Object.assign({}, p.b),
+        stock: { m: 9000 + m, c: p.stock.c, d: p.stock.d, at: NOW - 60e3 + m } }])) });
+    g.releve(0);
+    return g;
+  };
+
+  t('réactivité : sur Aujourd\'hui, un relevé lit le stock sans reposer le squelette', () => {
+    const g = surveille('today');
+    const avant = g.poses, plan = g.simulateDay();
+    g.releve(5000);
+    assert.equal(g.poses, avant, 'même squelette : rien de reposé');
+    assert.equal(g.S.planets[0].stock.m, 14000, 'le stock relu est dans l\'état');
+    assert.notEqual(g.simulateDay(), plan, 'et le moteur l\'a relu');
+    g.render();
+    assert.equal(g.poses, avant + 1, 'un dessin demandé par le joueur repose toujours');
+  });
+
+  t('réactivité : sur Empire, le stock est dans le squelette : un relevé le repose', () => {
+    const g = surveille('empire');
+    const avant = g.poses;
+    g.releve(5000);
+    assert.equal(g.poses, avant + 1, 'le champ du stock doit dire le nouveau chiffre');
+  });
 };

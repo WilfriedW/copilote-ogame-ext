@@ -801,8 +801,12 @@ function pickBuildings(p, ctx){
   /* ENH-227 : la règle du retard ne regarde que les autres planètes ; celle-ci
      regarde ce que la montée fait gagner ici. L'une ou l'autre suffit, et
      `add` n'en garde qu'une carte. */
-  const np = !nr8 && regleActive('INST_NANITES_PAYBACK') && naniteRentable(p);
-  if(np && borne(levelCost(B.nanite, np.vise), regleParam('INST_NANITES_PAYBACK', 'facteurCout', 5)))
+  /* La borne de prix d'abord : elle ne lit que le niveau visé (le suivant), et
+     naniteRentable, qui classe les mines trois fois, pesait le tiers d'une
+     journée simulée pour une carte que la borne refusait le plus souvent. */
+  const np = !nr8 && regleActive('INST_NANITES_PAYBACK')
+    && borne(levelCost(B.nanite, (p.b.nanite || 0) + 1), regleParam('INST_NANITES_PAYBACK', 'facteurCout', 5)) && naniteRentable(p);
+  if(np)
     add('nanite', regleTexte('INST_NANITES_PAYBACK', 'plan', 'Nanites {vise} : {tNan} de chantier, environ {gain} gagnées sur {mines}', nanitesVars(np)));
   const lr = regleActive('INST_LAB_NETWORK') && !ctx.researchRunning && laboEnRetard(p);
   if(lr && borne(levelCost(B.lab, lr.niveau + 1), regleParam('INST_LAB_NETWORK', 'facteurCout', 3)))
@@ -1532,6 +1536,11 @@ function journeeSimulee(){
            prend pas (choix de Wilfried, ISS-154). La ligne d'attente le dira. */
         const prioG = goals.filter(g=>g.key.startsWith('prio:') && isFinite(g.rang)).sort((a,b)=>a.rang-b.rang)[0];
         if(prioG){ for(const v of vides) v.w.pourPrio = prioG.label; return; }
+        /* Le prochain chantier d'une source ne change pas d'une file vide à la
+           suivante, sauf si elle vient de partir en convoi : on l'oublie alors.
+           Le redemander pour chaque file coûtait un tiers de la journée simulée. */
+        const suivants = new Map();
+        const suivantDe = q => { if(!suivants.has(q)) suivants.set(q, pickBuildings(q, {T:Tm, iv, goals:[]})[0]); return suivants.get(q); };
         for(const {dst, w, kind} of vides){
           /* Un rapatriement de cette session qui apporte de quoi payer le
              chantier remplit déjà la file : c'est lui qui répond au constat. */
@@ -1547,7 +1556,7 @@ function journeeSimulee(){
           for(const q of P){
             if(q===dst || !q.coords || palRecoit.has(q) || (q.transferAt||0)>Tm || (q.liv||[]).length) continue;
             if(refused(cardKey('transfer', (real.planets[q.i]||{}).id, dst.coords))) continue;
-            const suivant = pickBuildings(q, {T:Tm, iv, goals:[]})[0];
+            const suivant = suivantDe(q);
             const keep = (suivant ? levelCost(B[suivant.k], suivant.lvl) : [0,0,0]).map((x,j)=>x+reserveOf(q, Tm)[j]);
             const fl0 = flotteLibre(q), soute = (fl0.lc||0)*lcC + (fl0.sc||0)*scC;
             const ships = soutePour(fl0, Math.min(soute, somme(w.cost))), fl = Object.keys(ships).length ? flight(q.coords, dst.coords, ships, 100) : null;
@@ -1574,6 +1583,7 @@ function journeeSimulee(){
             const fl = flight(q.coords, dst.coords, ships, 100);
             const sent = pk.charge.slice(), arrive = Tm + fl.secs*1000, back = arrive + fl.secs*1000;
             sent.forEach((x,j)=>q.st[j]-=x); q.st[2] = Math.max(0, q.st[2]-fl.fuel); q.transferAt = back;
+            suivants.delete(q); suivants.delete(dst);
             for(const [kk,nn] of Object.entries(ships)) q.ships[kk]-=nn;
             const l = {at:arrive, cargo:sent}; (dst.liv = dst.liv || []).push(l);
             sim.ev.push({at:arrive, fn:()=>{ sent.forEach((x,j)=>dst.st[j]+=x); dst.liv = dst.liv.filter(e=>e!==l); }});
