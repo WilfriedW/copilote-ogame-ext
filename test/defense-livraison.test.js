@@ -64,16 +64,15 @@ module.exports = ({ t, assert, app, relie, runPage }) => {
     assert.ok(/^Payable dans 3j 9h 40m$|^Payable dans 81h 40m$/m.test(r.eta), r.eta);
   });
 
-  t('ENH-275 : l\'encart d\'un lot se pose sous le champ Nombre, calé sur lui', () => {
-    const r = defensePage(SKIN, { champNombre: { valeur: '' } });
-    const e = r.encart();
-    assert.equal(e.parent, 'technologydetails', 'dans le cadre du champ');
-    assert.equal(e.sous, '1');
-    assert.equal(e.top, '99px', '51 + 46 + 2 : juste sous la saisie');
-    // sans champ Nombre (prérequis manquants), il reste au-dessus du coût
-    const sans = defensePage(SKIN).encart();
-    assert.equal(sans.sous, undefined);
-    assert.equal(sans.suivant, 'costs');
+  t('ENH-275 : l\'encart d\'un lot se cale au pied du panneau, loin de la saisie et de Construire', () => {
+    const e = defensePage(SKIN, { champNombre: { valeur: '' } }).encart();
+    assert.equal(e.parent, 'technologydetails', 'dans le panneau entier, pas dans la colonne du coût');
+    assert.equal(e.pied, '1', 'posé en bas, il grandit vers le haut');
+    assert.equal(e.suivant, null, 'après la description');
+    // une pièce seule (rien ne manque au modèle) garde sa place, au-dessus du coût
+    const seule = defensePage({ ...SKIN, defLot: {} }, { stock: [0, 0, 0] }).encart();
+    assert.equal(seule.pied, undefined);
+    assert.equal(seule.suivant, 'costs');
   });
 
   t('ENH-275 : une planète qui couvre le lot le livre, charge du lot pré-remplie', () => {
