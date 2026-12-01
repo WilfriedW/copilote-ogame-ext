@@ -10,7 +10,7 @@ import { SHIPS, parseC, SHIP_PLURAL } from '../flotte/vaisseaux.js';
 import { fleetUrl, actGo, goAttr, goNote } from '../jeu/liens.js';
 import { clock } from '../minuteurs/minuteurs.js';
 import { whyLead } from '../plan/journee.js';
-import { dailyMissions, NO_KINDS, actKey, noLabel } from '../plan/missions.js';
+import { dailyMissions, NO_KINDS, actKey, noLabel, noCourt } from '../plan/missions.js';
 import { NIVEAU_SEV } from '../regles/moteur.js';
 import { uiOuvert, uiVu, fold } from './navigation.js';
 import { routeHtml } from './itineraire.js';
@@ -116,7 +116,8 @@ export function noListe(){
   // Les missions ne se nomment qu'en les recalculant : on ne le fait que s'il
   // y en a une de côté.
   const miss = keys.some(k=>k.slice(0,2) === 'm:') ? dailyMissions() : [];
-  const lignes = keys.map(k=>`<div class="row"><span class="note grow">${esc(noLabel(k, miss))}</span><button class="btn sm ghost" data-noone="${esc(k)}">Remettre</button></div>`).join('');
+  const lignes = keys.map(k=>{ const nom = noLabel(k, miss), court = noCourt(k, miss);
+    return `<div class="row"><span class="note grow"${court !== nom ? ` title="${esc(nom)}"` : ''}>${esc(court)}</span><button class="btn sm ghost" data-noone="${esc(k)}">Remettre</button></div>`; }).join('');
   return `<details class="volet"${fold('refus', false)}><summary class="note" data-fold="refus">Cartes mises de côté (${keys.length})</summary>
     <div class="mt-2">${lignes}</div>
     <p class="note">Un « Non » met la carte de côté jusqu'à ce que tu la remettes : rien ne la ramène tout seul.</p>
