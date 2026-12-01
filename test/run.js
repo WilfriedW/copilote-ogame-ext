@@ -10584,6 +10584,22 @@ t('la carte dit si la planète peut payer son manque', () => {
   assert.equal(pauvre.defPlan(pauvre.S.planets[0]).payable, false);
 });
 
+/* Demande de Wilfried (2026-12-01) : la vue Défense reprend le format des
+   onglets d'Aujourd'hui, une ligne repliable par planète dont le résumé dit
+   ce qui manque, et un chiffre seulement quand le manque se paie maintenant. */
+t('vue Défense : une ligne par planète, chiffre seulement si le manque se paie', () => {
+  const riche = app(s => { DEFENSE(s); s.planets[0].stock = {m: 1e9, c: 1e9, d: 1e9, at: 0}; });
+  const h = riche.defCarte(riche.S.planets[0]);
+  assert.match(h, /class="[^"]*pl-onglet/, 'au format des lignes par planète : ' + h.slice(0, 200));
+  assert.match(lu(h), /manque [\d,.]+\s?[kMG]? · payable/, 'le résumé chiffre le manque : ' + lu(h).slice(0, 200));
+  assert.match(h, /class="pl-afaire[^"]*"[^>]*>1</, 'un manque payable se compte');
+  const pauvre = app(s => { DEFENSE(s); s.planets[0].stock = {m: 1000, c: 1000, d: 0, at: 0}; });
+  const hp = pauvre.defCarte(pauvre.S.planets[0]);
+  assert.match(lu(hp), /manque [\d,.]+\s?[kMG]?/, 'le manque se lit même sans le stock');
+  assert.ok(!/· payable/.test(lu(hp)), 'sans le stock, il ne se dit pas payable');
+  assert.ok(!/class="pl-afaire[^"]*"[^>]*>[1-9]/.test(hp), 'rien à faire maintenant, rien à compter');
+});
+
 t('une défense jamais relevée ne réclame rien', () => {
   const g = app(s => { DEFENSE(s); delete s.planets[0].defs; delete s.planets[0].def; });
   assert.equal(g.defPlan(g.S.planets[0]), null, 'inconnu n\'est pas zéro');
