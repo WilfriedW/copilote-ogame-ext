@@ -8,7 +8,7 @@
    réemploient (`defModeleCarte`, `defPicker`, `defPersoLive`) vivent ici aussi. */
 import { S } from '../core/etat.js';
 import { meteoVoit } from '../meteo.js';
-import { carteHtml } from './navigation.js';
+import { carteHtml, lignePlanete } from './navigation.js';
 import { fmt, esc, costHtml, nf, nf1, fmtCourt } from '../core/format.js';
 import {
   DEF, DEF_MODELES, defModele, defRatio, defAncre, defPalierDe,
@@ -19,19 +19,22 @@ import {
     Les deux menus portent `data-dp` : c'est lui qui distingue la surcharge
     d'une planète du réglage global, qui n'en a pas. */
 function defCarte(p){
-  /* Une carte par planète, repliable (ENH-75) : fermée, son titre dit déjà
-     si le modèle tient. */
-  const titre = `${esc(p.name)} <span class="note">${esc(p.coords)}</span>`, tete = '';
+  /* Une ligne par planète, au format d'Empire et des onglets d'Aujourd'hui
+     (ENH-279) : repliée, elle dit si le modèle tient et ce qui manque ; le
+     chiffre dit qu'un manque se paie maintenant avec son stock. */
+  const tete = '';
+  const ligne = (resume, corps, n, crit) => lignePlanete({p, cle:'def', resume, n, crit, corps});
   const menus = `<div class="grid">
       <div class="f"><span>Modèle</span>${defPicker(p.defModele && DEF_MODELES[p.defModele] ? p.defModele : '', p.id)}</div>
       <label class="f">Palier<select data-def="palier" data-dp="${p.id}"><option value="">Comme les réglages</option>${defPalierOpts(p.defPalier)}</select></label>
     </div>`;
   const d = defPlan(p);
-  if(!d) return carteHtml('def:' + p.id, titre, `${tete}${menus}<p class="note">Défense jamais relevée ici : ouvre la page Défense de cette planète dans le jeu, ou clique Actualiser. Tant qu'elle est inconnue, annoncer un manque reviendrait à faire reconstruire ce qui est déjà au sol.</p>`, {note:' <span class="note">· jamais relevée</span>'});
+  if(!d) return ligne('jamais relevée', `${tete}${menus}<p class="note">Défense jamais relevée ici : ouvre la page Défense de cette planète dans le jeu, ou clique Actualiser. Tant qu'elle est inconnue, annoncer un manque reviendrait à faire reconstruire ce qui est déjà au sol.</p>`, 0);
   const exces = d.lignes.filter(l=>l.exces > 0), hors = d.lignes.filter(l=>l.hors), bloques = d.lignes.filter(l=>l.req);
   const enFile = d.lignes.some(l=>l.file > 0);
-  const etat = d.cout.some(x=>x > 0) ? ' <span class="note">· à compléter</span>' : ' <span class="note">· tenu</span>';
-  return carteHtml('def:' + p.id, titre, `${tete}${menus}
+  const manque = d.cout.some(x=>x > 0), total = d.cout.reduce((a, x) => a + (x || 0), 0);
+  const resume = !manque ? 'tenu' : `manque ${fmtCourt(total)}${d.payable ? ' · payable' : ''}`;
+  return ligne(resume, `${tete}${menus}
     <p class="note">${esc(d.nom)} · ${d.palier} ${esc(DEF[d.ancre].p)}${defPalierDe(p)==='fill' ? (d.lignes.some(l=>l.k===d.ancre && l.n + l.file > 0) ? ' déjà au sol' : ' : rien à compléter, le plus petit palier sert de départ') : ''}</p>
     ${p.defModele ? `<p class="note mono">${defRecetteHtml(defModele(d.modele))}</p>` : ''}
     ${d.plancherGap ? `<p class="pill warn">Sous le plancher de ton profil (${fmt(d.plancher)} ${esc(DEF[d.ancre].p)}) : ses cartes passent avant celles du palier.</p>` : ''}
@@ -44,7 +47,7 @@ function defCarte(p){
     ${exces.length ? `<p class="note">Au-dessus du modèle, et ça compte quand même : ${exces.map(l=>`${fmt(l.exces)} ${esc(DEF[l.k].p)}`).join(', ')}.</p>` : ''}
     ${hors.length ? `<p class="note">Hors modèle, au sol et compté, mais jamais redemandé : ${hors.map(l=>`${fmt(l.n + l.file)} ${esc(l.n + l.file > 1 ? DEF[l.k].p : DEF[l.k].o)}`).join(', ')}.</p>` : ''}
     ${bloques.length ? `<p class="pill warn mt-2">Pas encore débloqué, aucune carte en attendant : ${bloques.map(l=>esc(defBloqueTexte(l))).join(' · ')}</p>` : ''}
-`, {note:etat});
+`, manque && d.payable ? 1 : 0, !!d.plancherGap && manque && d.payable);
 }
 export const VIEWS_DEFENSE = {
 /* Le modèle se choisit dans les Réglages, une fois pour tout l'empire ; ici
