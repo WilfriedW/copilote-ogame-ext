@@ -25,6 +25,7 @@ import {
 import { casesLibres } from './src/plan/journee.js';
 import { energyOptions, energyLine } from './src/plan/missions.js';
 import { prioClean, prioRecoit, FOCUS } from './src/plan/priorites.js';
+import { livPourRecoit } from './src/plan/livraisons.js';
 import {
   NIVEAU_SEV, regleActive, regleSaine, constatsDe, ignClean, publieCritiques
 } from './src/regles/moteur.js';
@@ -49,7 +50,7 @@ import { litVersions } from './src/vues/version.js';
 import './src/plan/constats.js';
 import { fondReleve } from './src/jeu/releve.js';
 
-const APP_VERSION = '2.82.0';
+const APP_VERSION = '2.82.1';
 
 
 
@@ -335,7 +336,17 @@ function prioAccueille(liste){
   // render() ne publie le plan que sur Aujourd'hui : sans cela la tuile resterait muette
   publieLePlan();
 }
-chrome.storage.onChanged.addListener((ch, area)=>{ if(area==='local' && ch.prioAsk) prioAccueille(ch.prioAsk.newValue); if(area==='local' && ch.game) applyGame(ch.game.newValue); if(area==='local' && ch.api){ poseApi(ch.api.newValue); if(tab==='tools' && (S.ui.tool==='explore'||S.ui.tool==='server')) render(); } });
+/* ENH-311 : ce qu'une livraison vient payer, dit par la page Flotte. Même
+   cérémonie que les priorités : appliquer, effacer la clé, sauvegarder. */
+function livAccueille(liste){
+  if(!Array.isArray(liste) || !liste.length) return;
+  livPourRecoit(liste, Date.now());
+  try{ chrome.storage.local.remove('livAsk'); }catch(e){ console.error('Copilote : clé livAsk non effacée', e); }
+  save();
+  render();
+}
+livAccueille(window.__livAsk);
+chrome.storage.onChanged.addListener((ch, area)=>{ if(area==='local' && ch.livAsk) livAccueille(ch.livAsk.newValue); if(area==='local' && ch.prioAsk) prioAccueille(ch.prioAsk.newValue); if(area==='local' && ch.game) applyGame(ch.game.newValue); if(area==='local' && ch.api){ poseApi(ch.api.newValue); if(tab==='tools' && (S.ui.tool==='explore'||S.ui.tool==='server')) render(); } });
 
 if(typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync){
   chrome.storage.sync.get(null, d=>{ syncApply(d); syncNettoie(d); });

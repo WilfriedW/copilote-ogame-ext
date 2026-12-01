@@ -149,4 +149,33 @@ module.exports = ({ t, assert, app, relie, runPage }) => {
     assert.ok(/^Lot payable maintenant$/m.test(v.eta), v.eta);
     assert.ok(!/livr/i.test(v.eta), v.eta);
   });
+  /* ---------- ENH-311 : le lot voyage avec sa livraison ---------- */
+
+  t('ENH-311 : le lien de livraison d\'un lot porte le lot, seule ou partagée', () => {
+    const seule = defensePage({ ...SKIN, donors: { [ICI]: [donneuse('Caribou', [2e6, 1e6, 1e5], 60)] } }).read();
+    assert.ok(new RegExp('[?&]cplot=' + ICI + '-403-180(&|$)').test(seule.etaLink), seule.etaLink);
+    const parts = defensePage({ ...SKIN, donors: { [ICI]: [
+      donneuse('Lointaine', [700000, 400000, 1e5], 60, { sec: [1800, 2400], cp: '33602' }),
+      donneuse('Proche', [500000, 0, 1e5], 60, { cp: '33603' })] } }).liens();
+    assert.equal(parts.length, 2);
+    assert.ok(parts.every(x => new RegExp('[?&]cplot=' + ICI + '-403-180(&|$)').test(x.href)), parts.map(x => x.href).join('\n'));
+    // une pièce seule n'est pas un lot : rien à porter
+    const piece = defensePage({ ...SKIN, defLot: {}, donors: { [ICI]: [donneuse('Caribou', [2e6, 1e6, 1e5], 60)] } }, { stock: [0, 0, 0] }).read();
+    assert.ok(piece.etaLink && !/cplot=/.test(piece.etaLink), piece.etaLink);
+  });
+
+  const FLOTTE_LOT = '?page=ingame&component=fleetdispatch&cp=33601&galaxy=1&system=142&position=8&type=1&mission=3&am203=52&cpcharge=980000-310000-0&cplot=' + ICI + '-403-180';
+  t('ENH-311 : la page Flotte ouverte par la livraison d\'un lot le dépose pour le panneau, une fois', () => {
+    const r = runPage({ search: FLOTTE_LOT, chargeFlotte: { visibles: true } });
+    r.secousse();
+    const l = r.ecrit().livAsk;
+    assert.equal(l.length, 1, JSON.stringify(l));
+    assert.deepEqual({ gid: l[0].gid, tech: l[0].tech, n: l[0].n }, { gid: ICI, tech: 403, n: 180 });
+    assert.ok(l[0].at > 0);
+    r.secousse();
+    assert.equal(r.ecrit().livAsk.length, 1, 'rien de réécrit au battement suivant');
+    assert.equal(r.ecrit().prioAsk, undefined, 'un lot ne pose pas de priorité');
+    const tordu = runPage({ search: FLOTTE_LOT.replace(/cplot=.*/, 'cplot=1-<b>-3'), chargeFlotte: { visibles: true } });
+    assert.equal(tordu.ecrit().livAsk, undefined);
+  });
 };

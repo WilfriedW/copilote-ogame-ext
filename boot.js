@@ -16,6 +16,7 @@ chrome.storage.local.get(null, d => {
   window.__api = d.api || null;
   // les demandes de la page du jeu ne portent pas le préfixe « ls: » : sans ceci, app.js ne les voit jamais
   window.__prioAsk = d.prioAsk || null;
+  window.__livAsk = d.livAsk || null;
   /* Ce qui est ouvert ou fermé se lit avant le premier dessin : lu après,
      chaque carte s'ouvrirait fermée puis se rouvrirait sous les yeux. */
   window.__uiState = d.uiState || null;

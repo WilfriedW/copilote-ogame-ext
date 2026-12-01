@@ -4,7 +4,7 @@
    « Livraison en route » sous la planète qui reçoit, jusqu'à l'arrivée.
    Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
-  const W = ['S', 'simulateDay', 'REFRESH', 'VIEWS', 'livraisonsEnRoute', 'actHtml', 'envoiPrepare', 'envoisSuivis', 'mouvements'];
+  const W = ['S', 'simulateDay', 'REFRESH', 'VIEWS', 'livraisonsEnRoute', 'actHtml', 'envoiPrepare', 'envoisSuivis', 'mouvements', 'livPourRecoit', 'DEF'];
   const H = 3600e3, HOST = 's1-fr.ogame.gameforge.com';
   /* Un convoi de Colonie vers la planète mère, `dans` ms après le relevé. */
   const convoi = (at, dans, o) => Object.assign({ id: '77', mission: 3, ret: false, arrival: Math.round((at + dans) / 1000), camp: 'own', hostile: false,
@@ -92,5 +92,24 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.deepEqual(e.charge, [5000, 0, 0]);
     // une carte sans charge (un aller à vide) n'a rien à rappeler
     assert.ok(!/data-envoi/.test(g.actHtml(Object.assign({}, a, { res: [0, 0, 0] }), true)));
+  });
+  t('ENH-311 : un lot de défense livré depuis la page Défense se nomme sur la carte', () => {
+    const g = charge((s, at) => { s.moves = [convoi(at, 2 * H)]; });
+    // la page Flotte a dit, juste avant l'envoi, ce que la charge vient payer
+    g.livPourRecoit([{ gid: '101', tech: 406, n: 20, at: SOIR - 60e3 }], SOIR);
+    const l = g.livraisonsEnRoute(g.simulateDay(), SOIR);
+    assert.equal(l[0].chantier.kind, 'def', 'le lot, pas le plan : ' + l[0].chantier.what);
+    assert.equal(l[0].chantier.what, '20 ' + g.DEF.pt.p);
+    const c = cartes(maintenant(g))[0];
+    assert.ok(c.includes('20 ' + g.DEF.pt.p), c);
+    assert.match(c, /data-go="[^"]*component=defenses[^"]*openTech=406&cpnombre=20/, 'le clic ouvre la case, le nombre posé : ' + c);
+    // un lot demandé pour une autre planète, ou trop vieux, ne compte pas
+    const autre = charge((s, at) => { s.moves = [convoi(at, 2 * H)]; });
+    autre.livPourRecoit([{ gid: '102', tech: 406, n: 20, at: SOIR - 60e3 }, { gid: '101', tech: 406, n: 5, at: SOIR - 30 * H }], SOIR);
+    const la = autre.livraisonsEnRoute(autre.simulateDay(), SOIR)[0];
+    assert.notEqual(la.chantier.kind, 'def', la.chantier.what);
+    // un relevé illisible ne s'accueille pas
+    autre.livPourRecoit([{ gid: '<b>', tech: 406, n: 3, at: SOIR }, { gid: '101', tech: 999, n: 3, at: SOIR }, null], SOIR);
+    assert.equal(autre.S.livPour.length, 1, JSON.stringify(autre.S.livPour));
   });
 };
