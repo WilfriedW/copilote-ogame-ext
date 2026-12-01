@@ -45,7 +45,7 @@ import {
   modeNuit, finDeNuit, nuitAuto, masque, masqueBascule, setMasque
 } from './entete.js';
 import {
-  view, tab, poseOnglet, uiNote, uiReset, cardMode, cardTabs, cardForce,
+  view, tab, poseOnglet, uiNote, uiReset, plierLesLignes, cardMode, cardTabs, cardForce,
   CARTES, cartesSync, carteDetails, carteChoisie, carteRetiens, setCardMode,
   CARTES_DEF, cartesVal, voirPlusCle, voirPlusOuvert, garderVue, TOOLS
 } from './navigation.js';
@@ -463,6 +463,10 @@ export function brancheEcoutes(){
     const n1 = e.target.closest('[data-noone]'); if(n1){ delete S.daily.no[n1.dataset.noone]; save(); render(); toast('Carte remise'); return; }
     const nc = e.target.closest('[data-noclear]'); if(nc){ S.daily.no = {}; save(); render(); toast('Cartes refusées remises'); return; }
     const ctb = e.target.closest('[data-carte-tab]'); if(ctb){ carteChoisie(ctb.dataset.carteTab); return; }
+    /* Tout ouvrir / Tout fermer : sur place, sans redessiner ; chaque ligne
+       note le choix comme un clic sur son titre. */
+    const pt = e.target.closest('[data-plier]');
+    if(pt){ plierLesLignes(view, pt.dataset.plier, pt.dataset.sens === 'open'); return; }
     const sm = e.target.closest('summary[data-fold]');
     /* En onglets, la carte affichée reste dépliée : son titre ne la replie pas,
        et l'état enregistré pour le mode empilé ne bouge pas. */

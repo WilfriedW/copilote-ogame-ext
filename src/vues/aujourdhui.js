@@ -49,7 +49,7 @@ import {
 import { conseilsHtml } from './conseils.js';
 import { aFaire, surplusAFaire, niveauSurplus } from '../plan/a-faire.js';
 import {
-  uiVu, fold, RESUMES, resumeDe, resumeAFaire, lignePlanete, cardLayout, cartesMenu, listeCartes, aide, carteHtml
+  uiVu, fold, foldPlanete, plierTout, RESUMES, resumeDe, resumeAFaire, lignePlanete, cardLayout, cartesMenu, listeCartes, aide, carteHtml
 } from './navigation.js';
 import { gameSkin } from './page-du-jeu.js';
 import { on } from '../../app.js';
@@ -161,7 +161,7 @@ function maintenantParPlanete(cartes){
   }
   const lignes = S.planets.filter(p => groupes.has(p)).map(p => [p, groupes.get(p)]).map(([p, l]) => lignePlanete({p, cle:'maintenant', resume:`${l.length} à faire`,
     n:l.length, crit:l.some(c => c.crit), corps:listeCartes('maintenant', l, 'acts')}));
-  return lignes.join('') + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes('maintenant', empire, 'acts')}` : '');
+  return plierTout('maintenant', lignes.length) + lignes.join('') + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes('maintenant', empire, 'acts')}` : '');
 }
 function surplusHtml(plan, liste){
   /* Sans solution, une ressource au plafond descend au niveau Conseil et ne
@@ -228,7 +228,8 @@ function surplusHtml(plan, liste){
  * @param {function} ligne le rendu d'une ligne
  */
 function surplusParPlanete(l, ligne){
-  return S.planets.filter(p => typeof meteoVoit !== 'function' || meteoVoit({pid:p.id})).map(p => {
+  const ps = S.planets.filter(p => typeof meteoVoit !== 'function' || meteoVoit({pid:p.id}));
+  return plierTout('surplus', ps.length) + ps.map(p => {
     const siennes = l.filter(x => x.p === p), faire = siennes.filter(x => x.aFaire);
     /* Le résumé replié : quelles ressources, pleines ou bientôt, sans ouvrir. */
     const resume = siennes.length ? siennes.map(x => `${NOM_RES[x.k]} ${x.plein ? 'plein' : 'bientôt'}`).join(' · ') : 'rien au plafond';
@@ -290,7 +291,7 @@ function securiteHtml(acts){
        « HQ 88 / 4 » coupés en fin de ligne ne se lisaient plus. */
     const resume = [fmtK(total), x.transport ? `→ ${esc(planetRef(x.transport.dest))}` : x.coffre ? 'coffre\u2011fort' : '',
       x.files.length ? `${x.files.length} file${x.files.length > 1 ? 's' : ''}` : ''].filter(Boolean).map(t => t.replace(/ /g, '\u00a0')).join(' · ');
-    return `<details class="card ligne nuit-pl${x.coffre ? ' coffre' : ''}"${hue == null ? '' : ` style="--pc:var(--p${hue})"`}${fold('nuit:' + x.p.id, false)}>
+    return `<details class="card ligne nuit-pl${x.coffre ? ' coffre' : ''}"${hue == null ? '' : ` style="--pc:var(--p${hue})"`}${foldPlanete('nuit:' + x.p.id, x.p, false)}>
       <summary data-fold="nuit:${esc(x.p.id)}" class="plsum"><b>${esc(x.p.name)}</b> <span class="note">${esc(x.p.coords || '')}</span><span class="mono" title="Ressources exposées · où part la flotte · files qui se vident avant le réveil">${resume}</span></summary>
       <dl class="nuit-faits"><dt>Exposé</dt><dd class="mono">${mcd(x.expose)}</dd><dt>À quai</dt><dd>${esc(shipCourt(x.aQuai)) || 'aucun vaisseau'}</dd></dl>
       ${parts.length ? `<ul class="nuit-liste">${parts.join('')}</ul>` : ''}
@@ -303,7 +304,7 @@ function securiteHtml(acts){
   const w = r[0] ? r[0].wake : null;
   const routine = `<details class="card${on ? ' secu-on' : ''}"${on ? ' open' : fold('secu', false)}><summary data-fold="secu" data-fsvu="1">Plan de la nuit ${on ? '<span class="pill warn">Rappel</span>' : ''}<span class="note">${w ? `réveil ${formatTime(w)}` : ''}</span></summary>
     <p class="note" title="${esc(`Réglés en heure locale du navigateur : rappel ${secu().rappel}, réveil ${secu().reveil}.`)}">Rappel ${r[0] ? formatTime(r[0].rappel) : esc(secu().rappel)} · réveil ${w ? formatTime(w) : esc(secu().reveil)} · ${secu().vaults.length ? 'coffres-forts : ' + secu().vaults.map(id => esc((planetById(id)||{}).name || '')).join(', ') : 'aucun coffre-fort déclaré'} <button class="btn sm ghost" data-goto="settings:defense">Modifier</button></p>
-    ${r.map(ligne).join('')}</details>`;
+    ${plierTout('nuit', r.length)}${r.map(ligne).join('')}</details>`;
   const mv = mouvements().filter(v => v.arrivee > now);
   const vol = `<details class="card"${fold('vols', false)}><summary data-fold="vols">Flottes en vol <span class="note">${mv.length}</span></summary>${mv.length ? `<ul class="advice">${mv.map(mouvementLigne).join('')}</ul>` : '<p class="note">Aucune flotte en vol vue. Ouvre l\'encart des événements ou la page Mouvements de flotte : le copilote ne lit que ce que le jeu affiche.</p>'}</details>`;
   /* Pour l'onglet : chaque attaque est critique, chaque espionnage important. */
@@ -392,7 +393,8 @@ function expoHtml(){
      un conseil. */
   /* Une ligne par planète, comme les autres onglets d'Aujourd'hui (ENH-279) :
      celle qui a une expédition à lancer s'ouvre et la compte. */
-  if(S.tech.astro) parts.push(S.planets.filter(p => typeof meteoVoit !== 'function' || meteoVoit({pid:p.id})).map(p => {
+  const psExpo = S.planets.filter(p => typeof meteoVoit !== 'function' || meteoVoit({pid:p.id}));
+  if(S.tech.astro) parts.push(plierTout('expo', psExpo.length) + psExpo.map(p => {
     const x = props.find(y => y.p === p);
     const resume = x ? `${fmt(x.f.pts)} pts · retour ${formatTime(x.retour)}` : 'rien à lancer';
     return lignePlanete({p, cle:'expo', resume, n:x ? 1 : 0, corps:x ? `<ul class="acts">${ligne(x)}</ul>` : ''});
