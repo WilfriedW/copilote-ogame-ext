@@ -8,8 +8,9 @@
    la production et les stocks : ce cycle-là est toléré tant qu'app.js
    existe, et rien n'y est lu au chargement. */
 import {
-  B, levelCost, crawlerMax, CRAWLER_COST, POS_BONUS_M, POS_BONUS_C
+  B, levelCost, crawlerMax, CRAWLER_COST, CRAWLER_ENERGY, POS_BONUS_M, POS_BONUS_C
 } from '../core/formules.js';
+import { REGLES } from '../regles/fichier.js';
 import { buildTime } from '../core/serveur.js';
 import { mse, production } from '../economie/production.js';
 import { shipReqOk, shipTime } from '../flotte/coques.js';
@@ -140,6 +141,22 @@ export function vocations(){
   }
   return out;
 }
+/**
+ * Les réglages des foreuses, lus dans `foreuses` de rules.json (ENH-301).
+ * `reserveMinesN` : combien de prochains niveaux de mine gardent leur énergie
+ * avant que les foreuses y puisent. `energieSure` : les foreuses ne comptent
+ * que l'énergie sans satellites, même autorisés. Une valeur illisible reprend
+ * celle de l'issue.
+ */
+export function foreusesReglages(){
+  const r = REGLES.foreuses && typeof REGLES.foreuses === 'object' ? REGLES.foreuses : {};
+  const n = r.reserveMinesN;
+  return {
+    reserveMinesN: n != null && n !== '' && Number.isInteger(+n) && +n >= 0 && +n <= 3 ? +n : 2,
+    energieSure: typeof r.energieSure === 'boolean' ? r.energieSure : true,
+  };
+}
+
 /** Les prochains niveaux de mine et les foreuses d'une planète, du plus vite amorti au plus lent.
     @param {object} p planète
     @param {number[]} [besoin] `besoinEmpire()` déjà calculé, pour un appelant
@@ -157,31 +174,43 @@ export function rankUpgrades(p, besoin){
     const g = mseW(pr.m, pr.c, pr.d, w) - baseW;
     return (gain > 0 && g > 0) ? mseW(...cost, w)/g : Infinity;
   };
+  const pousse = (o, pr) => { o.payback = o.gain > 0 ? mse(...o.cost)/o.gain : Infinity; o.score = scoreOf(pr, o.cost, o.gain); out.push(o); };
   for(const k of ['metal','crystal','deut']){
     const ov = {[k]:p.b[k]+1}; let cost = levelCost(B[k], p.b[k]+1), extra=0;
     let pr = production(p, ov);
     while(pr.factor<1 && extra<15){ extra++; ov.solar = p.b.solar+extra; const sc=levelCost(B.solar, p.b.solar+extra); cost=cost.map((x,i)=>x+sc[i]); pr=production(p,ov); }
     const gain = mse(pr.m,pr.c,pr.d)-baseV;
-    out.push({key:k, lvl:p.b[k]+1, extraSolar:extra, cost, gain, payback: gain>0 ? mse(...cost)/gain : Infinity, score:scoreOf(pr,cost,gain), time:buildTime(k,p.b[k]+1,p)});
+    pousse({key:k, lvl:p.b[k]+1, extraSolar:extra, cost, gain, eCons:pr.eCons-base.eCons, time:buildTime(k,p.b[k]+1,p)}, pr);
   }
   if(base.factor<1){
     const pr = production(p,{solar:p.b.solar+1}), cost=levelCost(B.solar,p.b.solar+1), gain=mse(pr.m,pr.c,pr.d)-baseV;
-    out.push({key:'solar', lvl:p.b.solar+1, extraSolar:0, cost, gain, payback: gain>0?mse(...cost)/gain:Infinity, score:scoreOf(pr,cost,gain), time:buildTime('solar',p.b.solar+1,p)});
+    pousse({key:'solar', lvl:p.b.solar+1, extraSolar:0, cost, gain, time:buildTime('solar',p.b.solar+1,p)}, pr);
   }
   /* Les foreuses sont une dépense productive comme une autre : elles se classent
-     par amortissement, à côté des mines. Aujourd'hui loin derrière ; elles
-     passeront devant quand un niveau de mine coûtera assez cher. */
+     par amortissement, à côté des mines. Mais elles ne rapportent qu'en
+     ressources dépensées, et le point d'énergie y rend quinze fois moins qu'à
+     une mine (ENH-301) : elles ne prennent que l'énergie SÛRE (sans les
+     satellites, qu'un raid emporte, même autorisés) qui reste une fois réservée
+     celle des prochains niveaux de mine. */
   const cmax = crawlerMax(p.b.metal, p.b.crystal, p.b.deut), have = p.crawlers||0;
   if(have < cmax && shipReqOk('crawl', p)){
-    const n = Math.max(1, Math.min(cmax-have, Math.ceil(cmax/10)));
-    // Cinquante d'énergie par foreuse : comme pour une mine, la centrale qu'elles
-    // obligent à monter fait partie de leur prix.
-    const ov = {crawlers:have+n}; let cost = CRAWLER_COST.map(x=>x*n), extra = 0;
-    let pr = production(p, ov);
-    while(pr.factor<1 && extra<15){ extra++; ov.solar = p.b.solar+extra; const sc=levelCost(B.solar, p.b.solar+extra); cost=cost.map((x,i)=>x+sc[i]); pr=production(p,ov); }
-    const gain = mse(pr.m,pr.c,pr.d)-baseV;
-    out.push({key:'crawl', n, lvl:have+n, extraSolar:extra, cost, gain,
-              payback: gain>0 ? mse(...cost)/gain : Infinity, score:scoreOf(pr,cost,gain), time:shipTime('crawl', n, p)});
+    const rg = foreusesReglages();
+    const sure = rg.energieSure ? production(Object.assign({}, p, {sats:0})) : base;
+    const reserve = out.filter(u => ['metal','crystal','deut'].includes(u.key) && u.score < Infinity)
+      .sort((a,b) => a.score-b.score).slice(0, rg.reserveMinesN)
+      .reduce((a, u) => a + Math.max(0, u.eCons), 0);
+    const surcharge = p.overload != null ? p.overload : !!S.settings.crawlerOverload;
+    const eLibre = Math.floor(sure.eProd - sure.eCons - reserve);
+    const parForeuse = CRAWLER_ENERGY * (surcharge ? 2 : 1);
+    const n = Math.min(cmax-have, Math.ceil(cmax/10), Math.floor(Math.max(0, eLibre) / parForeuse));
+    if(n >= 1){
+      const ov = {crawlers:have+n}; let cost = CRAWLER_COST.map(x=>x*n), extra = 0;
+      let pr = production(p, ov);
+      // Comme pour une mine, la centrale qu'elles obligent à monter fait partie de leur prix.
+      while(pr.factor<1 && extra<15){ extra++; ov.solar = p.b.solar+extra; const sc=levelCost(B.solar, p.b.solar+extra); cost=cost.map((x,i)=>x+sc[i]); pr=production(p,ov); }
+      const gain = mse(pr.m,pr.c,pr.d)-baseV;
+      pousse({key:'crawl', n, lvl:have+n, extraSolar:extra, cost, gain, eLibre, time:shipTime('crawl', n, p)}, pr);
+    }
   }
   return out.sort((a,b)=>a.score-b.score);
 }
