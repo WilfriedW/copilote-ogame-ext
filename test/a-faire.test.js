@@ -4,7 +4,7 @@
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   const W = ['S', 'simulateDay', 'aFaire', 'surplusListe', 'surplusHtml', 'niveauSurplus', 'surplusAFaire', 'conseilAFaire', 'conseilFaisable',
     'conseilLignes', 'conseilsHtml', 'resumeAFaire', 'resumeDe', 'RESUMES', 'cartesPresentes', 'REFRESH', 'VIEWS', 'render', 'meteoElements',
-    'domainColor', 'sansAction', 'constats', 'ignKey', 'securiteHtml', 'poseRappel', 'lignePlanete', 'uiNote'];
+    'domainColor', 'sansAction', 'constats', 'ignKey', 'securiteHtml', 'poseRappel', 'lignePlanete', 'uiNote', 'renderReleve', 'UI'];
   const H = 3600e3;
   const charge = (modifier, now) => {
     const s = fixtureState(), at = now == null ? SOIR : now;
@@ -187,5 +187,17 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.ok(ouverte(mere), 'passer sur l\'autre planète ouvre la sienne');
     g.S.cur = colo.gid;
     assert.ok(ouverte(colo), 'revenir sur la planète la rouvre');
+  });
+
+  /* ENH-285 garde le squelette d'Aujourd'hui quand un relevé ne change que
+     des chiffres : le changement de planète doit quand même ouvrir les lignes. */
+  t('un relevé sur une autre planète ouvre ses lignes d\'Aujourd\'hui', () => {
+    const g = charge(s => { s.planets.forEach((p, i) => { p.gid = 100 + i; }); });
+    const colo = g.S.planets[1];
+    g.renderReleve();
+    g.S.cur = colo.gid;
+    g.renderReleve();
+    for (const cle of ['conseils', 'surplus', 'expo'])
+      assert.equal(g.UI.etats[cle + ':' + colo.id], 'open', cle + ' : la ligne de la planète du jeu s\'ouvre au relevé');
   });
 };
