@@ -140,8 +140,11 @@ export function vocations(){
   }
   return out;
 }
-/** Les prochains niveaux de mine et les foreuses d'une planète, du plus vite amorti au plus lent. */
-export function rankUpgrades(p){
+/** Les prochains niveaux de mine et les foreuses d'une planète, du plus vite amorti au plus lent.
+    @param {object} p planète
+    @param {number[]} [besoin] `besoinEmpire()` déjà calculé, pour un appelant
+      qui classe plusieurs fois sans que l'empire bouge entre-temps */
+export function rankUpgrades(p, besoin){
   const base = production(p), baseV = mse(base.m, base.c, base.d), out=[];
   /* Deux lectures du même pas. `payback` reste au cours du ratio : c'est le
      chiffre que la carte affiche et que le joueur peut refaire de tête, et il
@@ -149,7 +152,7 @@ export function rankUpgrades(p){
      est le même calcul au prix que ces ressources ont dans CET empire, et
      c'est lui qui classe. Les séparer est tout l'objet : le classement suit
      le besoin, l'affichage reste vérifiable. */
-  const w = besoinEmpire(), baseW = mseW(base.m, base.c, base.d, w);
+  const w = besoin || besoinEmpire(), baseW = mseW(base.m, base.c, base.d, w);
   const scoreOf = (pr, cost, gain) => {
     const g = mseW(pr.m, pr.c, pr.d, w) - baseW;
     return (gain > 0 && g > 0) ? mseW(...cost, w)/g : Infinity;

@@ -42,7 +42,7 @@ import {
   B, B_SHORT, T, levelCost, rangeCost, storageLevelFor, storageCap, SAT_COST,
   satEnergy, energieRequise
 } from '../core/formules.js';
-import { ecoSpeed, hyperCargoPct, buildTime } from '../core/serveur.js';
+import { ecoSpeed, hyperCargoPct, buildTime, API } from '../core/serveur.js';
 import { dur, formatTime } from '../core/temps.js';
 import { hangarSiJustifie, debordeTexte, horizonPlein } from '../economie/debordements.js';
 import {
@@ -906,8 +906,29 @@ export function nanitesVars(np){
   return {vise:np.vise, tNan:dur(np.tNan), gain:dur(np.gain),
     mines:np.mines.map(m => `${B_SHORT[m.k]} ${m.lvl}`).join(', ')};
 }
+/* Une journée simulée coûte 200 ms sur un empire de huit planètes, et chaque
+   changement d'onglet en redemandait une, identique, faute de rien avoir
+   changé. On garde donc la dernière tant que l'état, l'univers lu et
+   l'horloge à `PLAN_TENU_MS` près n'ont pas bougé. La clé est l'état
+   entier, sérialisé : un champ oublié dans une liste rendrait un plan faux,
+   alors que sérialiser S coûte moins d'une milliseconde. */
+const PLAN_TENU_MS = 15e3;
+let planTenu = null;
 /** Simulates the day: production, queues, and what to launch at each connection. */
 export function simulateDay(){
+  const now = Date.now();
+  let cle = null;
+  try{ cle = JSON.stringify(S); }catch(e){}
+  if(cle !== null && planTenu && planTenu.cle === cle && planTenu.api === API
+     && now >= planTenu.now && now - planTenu.now < PLAN_TENU_MS) return planTenu.plan;
+  const plan = journeeSimulee();
+  /* Relue après coup : si la simulation laissait une trace dans S, une clé
+     prise avant ne retomberait jamais juste. */
+  try{ planTenu = {cle:JSON.stringify(S), api:API, now, plan}; }catch(e){ planTenu = null; }
+  return plan;
+}
+/** La journée elle-même, sans mémoire : `simulateDay` la garde quinze secondes. */
+function journeeSimulee(){
   /* La copie porte l'id de sa planète : plus bas, `S.planets` est remplacé par
      cette liste, et sans id le centre choisi par le joueur devenait
      introuvable — `centreIndex()` retombait en silence sur le choix

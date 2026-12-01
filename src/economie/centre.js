@@ -119,7 +119,10 @@ export function centreIndex(auto){
   const cases = p => ((POS[(parseC(p.coords)||[])[2]] || {}).avg) || 0;
   const pose = P.some(p => (p.b.lab||0) > 0);
   const note = p => pose ? (p.b.lab||0) : cases(p);
-  const valeur = p => { const r = production(p); return mse(r.m, r.c, r.d); };
+  /* Chaque planète une fois : la boucle relisait la tenante à chaque tour, et
+     centreIndex() se rappelle des milliers de fois par journée simulée. */
+  const vals = [];
+  const valeur = p => { const i = P.indexOf(p); if(vals[i] === undefined){ const r = production(p); vals[i] = mse(r.m, r.c, r.d); } return vals[i]; };
   let best = 0;
   for(let i = 1; i < P.length; i++){
     const a = note(P[i]), b = note(P[best]);
