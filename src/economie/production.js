@@ -118,10 +118,28 @@ export function bridage(p){
   return min < 100 ? {min, extra} : null;
 }
 
+/* production() est appelée plus de cent mille fois par journée simulée
+   (mesuré le 2026-12-01 sur une sauvegarde de huit planètes) : ce qui s'y
+   refaisait à chaque appel pour un même résultat se fait une fois ici. La
+   table rend exactement ce que rendait Math.pow, puisqu'elle en vient. */
+const POW11 = Array.from({length:201}, (_, L) => Math.pow(1.1, L));
+const g11 = L => L*(POW11[L] !== undefined ? POW11[L] : Math.pow(1.1, L));
+const POSITIONS = new Map();
+function positionDe(coords){
+  let pos = POSITIONS.get(coords);
+  if(pos === undefined){ pos = (parseC(coords)||[])[2]||0; if(POSITIONS.size < 5000) POSITIONS.set(coords, pos); }
+  return pos;
+}
+const aSoiProd = Object.prototype.hasOwnProperty;
 /** Hourly production and energy balance for a planet, with optional level overrides. */
 export function production(p, ov){
-  const b = Object.assign({}, p.b, ov||{}), s=S.settings, e=ecoSpeed(), t=S.tech;
-  const g = L => L*Math.pow(1.1,L);
+  /* Les seuls niveaux lus, pris au remplacement s'il en porte : copier tout
+     `p.b` à chaque appel coûtait plus que la formule. */
+  const pb = p.b || {}, lv = k => (ov && aSoiProd.call(ov, k)) ? ov[k] : pb[k];
+  const b = {metal:lv('metal'), crystal:lv('crystal'), deut:lv('deut'), solar:lv('solar'), fusion:lv('fusion'),
+             smetal:lv('smetal'), scrystal:lv('scrystal'), sdeut:lv('sdeut')};
+  const s=S.settings, e=ecoSpeed(), t=S.tech;
+  const g = g11;
   /* Une foreuse produit et consomme comme une mine : elle entre dans le même
      bilan, sinon son bonus serait gratuit et le classement la mettrait en tête
      pour de mauvaises raisons. */
@@ -137,7 +155,7 @@ export function production(p, ov){
   const eCons = Math.ceil(10*g(b.metal)) + Math.ceil(10*g(b.crystal)) + Math.ceil(20*g(b.deut)) + nCraw*CRAWLER_ENERGY*(surcharge?2:1);
   const factor = eCons===0 ? 1 : Math.max(0, Math.min(1, eProd/eCons));
   const common = (s.cls==='collector'?.25:0) + (s.geo?.1:0) + craw;
-  const pos = (parseC(p.coords)||[])[2]||0, posM = POS_BONUS_M[pos]||0, posC = POS_BONUS_C[pos]||0;
+  const pos = positionDe(p.coords), posM = POS_BONUS_M[pos]||0, posC = POS_BONUS_C[pos]||0;
   /* L'écart que le jeu a mesuré et que la formule n'explique pas : bridage
      d'une mine à la main, bonus d'officier, tout ce qui ne se lit pas dans les
      niveaux. Additif, donc il survit à une montée simulée — c'est ce qui permet

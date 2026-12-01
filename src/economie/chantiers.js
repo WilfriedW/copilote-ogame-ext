@@ -13,7 +13,7 @@ import { DEF, defsOf } from '../defense/defense.js';
 import { S } from '../core/etat.js';
 import { B, T } from '../core/formules.js';
 import { buildTime } from '../core/serveur.js';
-import { rankUpgrades } from '../plan/vocations.js';
+import { rankUpgrades, besoinEmpire } from '../plan/vocations.js';
 import { labPlanet, reqOk } from './centre.js';
 import { parseC } from '../flotte/vaisseaux.js';
 import { REGLES_PAR_ID, regle, regleActive, regleParam } from '../regles/moteur.js';
@@ -81,9 +81,11 @@ export function naniteRentable(p){
   const MINES = ['metal', 'crystal', 'deut'], b = Object.assign({}, p.b);
   for(const t of fileDe(p, t => fileBat(t) && enCours(t)))
     if(MINES.includes(t.k) && t.lvl) b[t.k] = Math.max(b[t.k] || 0, t.lvl);
-  const q = Object.assign({}, p, {b}), mines = [];
+  /* `q` est une copie hors de S.planets : monter ses mines ne change pas le
+     besoin de l'empire, qui se calcule donc une fois pour les K tours. */
+  const q = Object.assign({}, p, {b}), mines = [], besoin = besoinEmpire();
   for(let i = 0; i < K; i++){
-    const u = rankUpgrades(q).find(x => MINES.includes(x.key) && x.payback < Infinity);
+    const u = rankUpgrades(q, besoin).find(x => MINES.includes(x.key) && x.payback < Infinity);
     if(!u) break;
     mines.push({k:u.key, lvl:u.lvl, secs:buildTime(u.key, u.lvl, q)});
     q.b = Object.assign({}, q.b, {[u.key]:u.lvl});

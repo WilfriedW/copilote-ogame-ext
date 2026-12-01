@@ -451,11 +451,14 @@ today(){
   /* L'historique des débordements avance avec le relevé : c'est lui qui dit,
      plus bas, si le hangar se justifie (sept jours glissants). */
   try{ surplusNote(Date.now()); }catch(e){ console.error('Copilote : historique des débordements', e); }
-  const plan = simulateDay(), s0 = plan.sessions[0], night = !!S.day.night;
+  const night = !!S.day.night;
   /* Mode nuit : ni construction ni recherche à lancer, le panneau ne doit
-     montrer que la mise à l'abri. Le plan est recalculé à chaque passage,
-     le vider ici ne perd rien. */
-  if(night) for(const x of plan.sessions){ x.acts = []; x.waits = []; }
+     montrer que la mise à l'abri. On vide une copie : le plan est gardé
+     quelques secondes (simulateDay) et sert aussi aux autres onglets, qui
+     comptaient sinon sur un plan vidé ici. */
+  const brut = simulateDay();
+  const plan = night ? Object.assign({}, brut, {sessions: brut.sessions.map(x => Object.assign({}, x, {acts:[], waits:[]}))}) : brut;
+  const s0 = plan.sessions[0];
   const nowParts = [], a0 = actsVus(s0);
   /* Un rapatriement proposé dit aussi quels vaisseaux faire suivre pour
      rapprocher l'arrivée de sa flotte cible. Copie de l'acte : le plan le garde tel quel. */
@@ -515,9 +518,9 @@ today(){
   const missTxt = w => { const parts = (w.miss||[]).map((x,j)=>x>0?`${fmt(x)} ${RN[j]}`:'').filter(Boolean); return parts.length ? 'Il manque '+parts.join(' · ') : ''; };
   /* Les conseils finançables plus tôt passent devant : ceux de maintenant sont
      déjà en tête, comme actions ; puis les attentes, de la plus courte à la
-     plus longue. Un tri stable garde l'ordre du moteur à heure égale. */
-  s0.waits.sort((x,y)=>(isFinite(x.eta)?x.eta:Infinity) - (isFinite(y.eta)?y.eta:Infinity) || 0);
-  const waits0 = s0.waits.filter(meteoVoit), busy0 = plan.busy.filter(meteoVoit);
+     plus longue. Un tri stable garde l'ordre du moteur à heure égale. Trié
+     sur une copie : le plan est partagé avec les autres onglets. */
+  const waits0 = s0.waits.filter(meteoVoit).sort((x,y)=>(isFinite(x.eta)?x.eta:Infinity) - (isFinite(y.eta)?y.eta:Infinity) || 0), busy0 = plan.busy.filter(meteoVoit);
   if(waits0.length) nowParts.push(`<details class="volet"${fold('attente', false)}><summary class="note" data-fold="attente">En attente de ressources (${waits0.length})</summary>${cartesMenu('attente')}${listeCartes('attente', waits0.map(w=>({crit:false, html:`<li class="wait"><div><div class="q">${qHtml(w.q)}</div><div class="w">${esc(w.what)}</div></div><span class="pill ${w.fin && w.fin.statut==='jamais' ? 'bad' : 'warn'}">${w.fin ? esc(statutFinancement(w.fin)) : isFinite(w.eta)?'ressources réunies vers '+formatTime(plan.now+w.eta*1000):'à faire livrer, ou agrandir le hangar'}</span><div class="m">${esc(missTxt(w))}${isFinite(w.eta)?` <span>(dans ${dur(w.eta)})</span>`:''}</div>${w.why?`<div class="m">${esc(w.why)}</div>`:''}${w.heldBy?`<div class="m">Retenu : tu épargnes pour ${esc(w.heldBy)}.</div>`:''}</li>`})), 'acts')}</details>`);
   if(busy0.length || infoMs.length) nowParts.push(`<details class="volet"${fold('encours', false)}><summary class="note" data-fold="encours">Déjà en cours (${busy0.length + infoMs.length})</summary>${cartesMenu('encours')}${listeCartes('encours', busy0.map(b=>({crit:false, html:`<li class="busy"><div><div class="q">${qHtml(b.q)} · en cours</div><div class="w">${esc(b.what)}</div></div><span class="mono note">fin ${formatTime(b.end)}</span></li>`})).concat(infoMs.map(m=>({crit:false, html:`<li class="busy"><div><div class="q">${qHtml(m.q)} · info</div><div class="w">${esc(m.what)}</div></div><span></span><div class="m">${(m.tags||[]).map(planetTag).join('')}${esc(m.why)}</div></li>`}))), 'acts')}</details>`);
   const nextS = plan.sessions.slice(1).find(x=>actsVus(x).length);
