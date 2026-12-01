@@ -1174,7 +1174,7 @@ function journeeSimulee(){
         // `R.why` porte le « tu l'as mise en priorité » quand c'est le joueur
         // qui a posé cette recherche : sans lui, la seule ligne de sa journée
         // ne dit que l'heure à laquelle les ressources seront réunies.
-        waits.push({q:'Recherche · '+planetRef(labP), what:`${T[R.k].n} ${R.lvl}`, why:R.why, eta:wait(labP,c), cost:c, held:!!held, heldBy:held, miss:missOf(labP,c), kind:'t', k:R.k, p:labP.i});
+        waits.push({q:'Recherche · '+planetRef(labP), what:`${T[R.k].n} ${R.lvl}`, why:R.why, eta:wait(labP,c), cost:c, held:!!held, heldBy:held, miss:missOf(labP,c), kind:'t', k:R.k, lvl:R.lvl, p:labP.i});
         for(const F of nr.list.slice(1)){
           const fd = researchTime(F.k,F.lvl);
           if(g && Tm+fd*1000 > g.deadline) continue;
@@ -1230,7 +1230,7 @@ function journeeSimulee(){
           const dit = nr.prioLab
             ? `${B.lab.n} ${nr.prioLab} manque : ta priorité attend que ce soit là.`
             : `Le plan ne trouve aucun palier à lancer pour elle.`;
-          waits.push({q:'Recherche · '+planetRef(pp), what:cible, why:`Tu as mis ${cible} en priorité. ${dit}`, eta:Infinity, miss:[0,0,0], kind:'t', k:pr.k, p:pp.i});
+          waits.push({q:'Recherche · '+planetRef(pp), what:cible, why:`Tu as mis ${cible} en priorité. ${dit}`, eta:Infinity, miss:[0,0,0], kind:'t', k:pr.k, lvl:pr.lvl, p:pp.i});
           prioEtat.push({id, etat:dit});
           continue;
         }
@@ -2048,7 +2048,7 @@ function journeeSimulee(){
       const w = chantierConseille(c, s0.waits, i);
       if(w){
         c.vars.attenteQuoi = w.what; if(isFinite(w.eta)) c.vars.attente = formatTime(now + w.eta*1000);
-        c.chantier = {kind:w.kind, k:w.k, id:w.id, p:w.p, what:w.what, cost:w.cost};
+        c.chantier = {kind:w.kind, k:w.k, id:w.id, lvl:w.lvl, p:w.p, what:w.what, cost:w.cost};
         /* ISS-166 : une file vide qu'aucun convoi ne remplit. Rien à lancer :
            le constat le dit, sans inviter à un clic impossible, et baisse
            d'un cran — le joueur doit le savoir, il ne peut rien y faire. */
