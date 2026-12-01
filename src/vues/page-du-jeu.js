@@ -30,6 +30,8 @@ import { habillage } from './navigation.js';
 export function tourData(){
   const out = {};
   const fin = (p, q) => (S.timers || []).reduce((a,t)=> t.queue===q && t.pid===p.id && !t.done && t.end>a ? t.end : a, 0);
+  // ISS-309 : l'Usine de nanites qui monte tient aussi la file des bâtiments de forme de vie.
+  const nanites = p => (S.timers || []).reduce((a,t)=> t.kind==='b' && t.k==='nanite' && t.pid===p.id && !t.done && t.end>a ? t.end : a, 0);
   for(const p of S.planets){
     // même garde que pour les relevés de production : « __proto__ » & co ne
     // sont jamais une planète du jeu
@@ -59,7 +61,7 @@ export function tourData(){
     }
     /* ISS-209, ISS-226 : le seuil d'énergie se compare à la production de la
        planète (écart lu dans le jeu compris, #144), pas à son bilan. */
-    out[p.gid] = {n: planetRef(p), b, cost, ce, ep: Math.round(production(p).eProd), bq: fin(p, 'building'), lfq: fin(p, 'lfbuilding'),
+    out[p.gid] = {n: planetRef(p), b, cost, ce, ep: Math.round(production(p).eProd), bq: fin(p, 'building'), lfq: Math.max(fin(p, 'lfbuilding'), nanites(p)), lfn: nanites(p),
                   lfr: fin(p, 'lfresearch'), at: Date.now(),
                   st: stockNow(p).map(x=>Math.round(x))};
   }

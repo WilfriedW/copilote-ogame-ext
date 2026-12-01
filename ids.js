@@ -117,11 +117,14 @@ function luneNom(tip){
  * ponytail: reconnu en français seulement, comme lfEffect ; une autre langue
  * rend « ok », donc le comportement d'avant.
  * @param {string} tip attribut data-tooltip-title de la tuile
- * @returns {string} ok | short | locked | pop
+ * @returns {string} ok | short | locked | pop | busy
  */
 function lfState(tip){
   const raison = String(tip || '').split(/<br\s*\/?>|\n/i).slice(1).join(' ');
-  return /population/i.test(raison) ? 'pop'
+  /* ISS-309 : « L'usine de nanites est en chantier » n'est ni un mur ni un
+     manque : la case redevient possible à la fin de la montée. */
+  return /usine de nanites/i.test(raison) ? 'busy'
+    : /population/i.test(raison) ? 'pop'
     : /pas assez/i.test(raison) ? 'short'
     : /pr[ée]requis/i.test(raison) ? 'locked' : 'ok';
 }
