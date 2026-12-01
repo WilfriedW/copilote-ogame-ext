@@ -12,6 +12,7 @@ import { S } from '../core/etat.js';
 import { esc, planetRef } from '../core/format.js';
 import { planetById } from '../core/planetes.js';
 import { labPlanet, centreOrHub } from '../economie/centre.js';
+import { B, T } from '../core/formules.js';
 import { parseC } from '../flotte/vaisseaux.js';
 import { prios, priosLf } from '../plan/priorites.js';
 import { priosLune } from '../lunes/lunes.js';
@@ -212,6 +213,54 @@ export function commandeUrl(a){
   const l = Object.entries((a && a.ships) || {}).filter(([k, n]) => CASE_ID[k] && n >= 1);
   if(!url || !a || !['def', 'shipbuild'].includes(a.kind) || l.length !== 1) return url;
   return `${url}&openTech=${CASE_ID[l[0][0]]}&cpnombre=${Math.floor(l[0][1])}`;
+}
+/* Demande de Wilfried (2026-12-01) : une carte d'Alertes ouvre la page où se
+   fait ce qu'elle dit, et plus la Vue d'ensemble. Une règle qui ne dit pas à
+   quoi elle répond prend la page de sa table, sinon celle de son domaine. */
+const CONSEIL_DOMAINE = {ressources:'supplies', installations:'facilities', recherche:'research', formes_de_vie:'lfbuildings'};
+const CONSEIL_REGLE = {RES_MINES_THROTTLED:'resourcesettings', FDV_DISCOVERY_REMINDER:'galaxy'};
+/* La case et le niveau visé, que la page entoure (ENH-236) : des entiers, ou rien. */
+function avecCase(url, tuile, lvl){
+  return url && /^\d+$/.test(String(tuile || '')) && Number.isInteger(lvl) && lvl >= 1 ? `${url}&openTech=${tuile}&cpvise=${lvl}` : url;
+}
+/* Une recherche se lance depuis la planète qui porte le laboratoire. */
+const rechercheUrl = (k, lvl) => avecCase(goUrl('research', S.planets.indexOf(labPlanet())), TECH_ID[k], lvl);
+/**
+ * L'adresse d'une carte d'Alertes : la page du jeu où se fait ce qu'elle dit,
+ * sur sa planète, la case entourée quand la carte la connaît. D'abord le
+ * chantier que le plan attend pour elle, puis ce à quoi sa règle répond,
+ * puis la page de sa règle ou de son domaine ; la Vue d'ensemble à défaut.
+ * @param {object} l une ligne de conseilLignes
+ * @returns {string|null} null tant que le serveur ou la planète est inconnu
+ */
+export function conseilUrl(l){
+  if(!l) return null;
+  const v = l.vars || {};
+  // un conseil de lune mène à la lune (ENH-184)
+  if(typeof v.go === 'string' && v.go) return v.go;
+  const p = planetById(l.pid), pi = p ? S.planets.indexOf(p) : -1;
+  const ch = l.chantier;
+  if(ch && ch.kind === 't' && T[ch.k]) return rechercheUrl(ch.k, ch.lvl);
+  if(ch){ const u = commandeUrl(ch); if(u) return u; }
+  if(pi < 0) return null;
+  const r = l.repond || {}, kinds = r.kinds || [];
+  if(kinds.includes('t')) return r.tk ? rechercheUrl(r.tk, (S.tech[r.tk] || 0) + 1) : rechercheUrl();
+  if(kinds.includes('lf')){
+    const id = (r.ids || [])[0];
+    if(id != null) return avecCase(goUrl(lfQueue(id) === 'lfresearch' ? 'lfresearch' : 'lfbuildings', pi), id, (+((p.lf || {})[id] || {}).lvl || 0) + 1);
+    return goUrl(r.lfq === 'lfresearch' ? 'lfresearch' : 'lfbuildings', pi);
+  }
+  const k = kinds.includes('b') && (r.ks || [])[0];
+  if(k && B[k]){
+    const vise = Number.isInteger(v.vise) ? v.vise : (p.b[k] || 0) + 1;
+    return avecCase(goUrl(GO_FACILITIES.has(k) ? 'facilities' : 'supplies', pi), BUILD_ID[k], vise);
+  }
+  if(kinds.includes('ship')) return goUrl('shipyard', pi);
+  if(l.regle === 'INST_NANITES_OVER_ROBOTS') return avecCase(goUrl('facilities', pi), BUILD_ID.nanite, v.nanite);
+  if(l.regle === 'FDV_OVER_CAP' && l.valeur != null) return goUrl(lfQueue(l.valeur) === 'lfresearch' ? 'lfresearch' : 'lfbuildings', pi);
+  if(l.regle === 'RES_ENERGY_OPTION_SKIPPED' && l.valeur === 'sats') return goUrl('shipyard', pi);
+  if(l.domaine === 'recherche') return rechercheUrl();
+  return goUrl(CONSEIL_REGLE[l.regle] || CONSEIL_DOMAINE[l.domaine] || 'overview', pi);
 }
 /**
  * Ce que le joueur a posé, rangé comme `planHints` : { [planète du jeu]: { [tuile]: niveau visé } }.
