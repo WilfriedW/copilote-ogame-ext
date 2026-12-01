@@ -4317,7 +4317,9 @@ t('la carte Alertes affiche ce que le moteur produit', () => {
   g.REFRESH.today();
   const html = g.html().tdAlerts || '', sp = g.html().tdSurplus || '';
   assert.ok(/Critique/.test(html), 'la pastille de sévérité doit être rendue : ' + html.slice(0, 200));
-  assert.ok(/Métal au plafond/.test(sp) && /Critique/.test(sp), 'et le hangar plein a sa carte : ' + sp.slice(0, 200));
+  /* ENH-279 (choix de Wilfried) : sans rien à dépenser ni personne pour le
+     prendre, le plafond descend en Conseil et ne se compte plus. */
+  assert.ok(/Métal au plafond/.test(sp) && /<span class="pill info">Conseil<\/span> Stock · Planète mère/.test(sp), 'et le hangar plein a sa carte : ' + sp.slice(0, 200));
   assert.ok(!/au plafond/.test(html), 'sans se répéter dans les conseils');
 });
 
@@ -6836,6 +6838,7 @@ require('./itineraire.test')({ t, assert, loadApp, fixtureState, JOUR, lu });
 require('./a-vide.test')({ t, assert, loadApp, fixtureState, JOUR, lu });
 require('./empire-planetes.test')({ t, assert, app, lu, SOIR });
 require('./empire-planetes.test').total({ t, assert, app, lu, SOIR });
+require('./a-faire.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./en-tete.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./navigation.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./lunes.test')({ t, assert, loadApp, fixtureState, runPage, lu, SOIR });
@@ -11271,12 +11274,14 @@ t('météo : une file vide met Activité au rouge, la planète et l\'empire en O
   assert.ok(/Activité : file de construction vide/.test(g.meteoCauses(el, 'colo')), g.meteoCauses(el, 'colo'));
 });
 
-t('météo : un hangar bientôt plein met Économie à l\'orange, planète Nuageux', () => {
+/* ENH-279 (choix de Wilfried) : un hangar bientôt plein sans aucune solution
+   ne colore plus la météo ; il reste lisible dans Ressources en trop. */
+t('météo : un hangar bientôt plein sans solution laisse Économie au vert', () => {
   const g = meteo(s => { s.planets[0].b.metal = 20; s.planets[0].stock = { m: 66000, c: 0, d: 0, at: SOIR }; });
   const el = g.meteoElements();
-  assert.equal(g.domainColor(el, 'mere', 'eco'), 'warn', JSON.stringify(el));
-  assert.equal(g.planetWeather(el, 'mere'), 1);
-  assert.ok(/Économie : métal au plafond dans/.test(g.meteoCauses(el, 'mere')), g.meteoCauses(el, 'mere'));
+  assert.ok(el.some(e => e.pid === 'mere' && e.regle === 'RES_STORAGE_SOON' && e.niveau === 'conseil'), JSON.stringify(el));
+  assert.equal(g.domainColor(el, 'mere', 'eco'), 'good', JSON.stringify(el));
+  assert.equal(g.planetWeather(el, 'mere'), 0);
 });
 
 t('météo : une alerte ignorée ne dégrade plus la météo', () => {
@@ -11351,9 +11356,11 @@ t('ISS-219 : la météo suit le niveau que le plan a baissé', () => {
   const c = g.simulateDay().constats.find(x => x.regle === 'INST_QUEUE_EMPTY' && x.pid === 'colo');
   assert.ok(c && c.abaisse && c.niveau === 'important', 'le plan a baissé la file vide');
   const el = g.meteoElements().filter(e => e.pid === 'colo' && e.dom === 'act' && e.regle === 'INST_QUEUE_EMPTY');
-  assert.equal(el.length, 1, 'la file vide colore toujours');
-  assert.equal(el[0].niveau, 'important');
-  assert.equal(g.domainColor(g.meteoElements(), 'colo', 'act'), 'warn', 'Activité orange, pas rouge');
+  assert.equal(el.length, 1, 'la file vide reste dans la météo');
+  /* ENH-279 (choix de Wilfried) : baissée et sans rien de payable, elle n'a
+     aucun geste possible : elle ne colore plus. */
+  assert.equal(el[0].niveau, 'conseil');
+  assert.equal(g.domainColor(g.meteoElements(), 'colo', 'act'), 'good', 'Activité verte : rien à y faire');
 });
 
 t('ENH-126 : sans chantier, la carte ouvre la planète ; plus aucun lien source', () => {

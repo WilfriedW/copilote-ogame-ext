@@ -46,9 +46,10 @@ import { FS_MISSION, secu, espionnagesEntrants, planSecurite, fsRappelActif } fr
 import {
   copyChips, whyParts, actHtml, rebours, noBtn, noListe, SEV_LABEL
 } from './carte-action.js';
-import { conseilLignes, conseilsHtml } from './conseils.js';
+import { conseilsHtml } from './conseils.js';
+import { aFaire, surplusAFaire, niveauSurplus } from '../plan/a-faire.js';
 import {
-  uiVu, fold, RESUMES, resumeDe, cardLayout, cartesMenu, listeCartes, aide, carteHtml
+  uiVu, fold, RESUMES, resumeDe, resumeAFaire, cardLayout, cartesMenu, listeCartes, aide, carteHtml
 } from './navigation.js';
 import { gameSkin } from './page-du-jeu.js';
 import { on } from '../../app.js';
@@ -136,8 +137,10 @@ function prioHtml(plan){
  * clic du joueur. Baisser la production n'y figure jamais.
  * @returns {{html:string, items:{sev:string, key:string}[]}}
  */
-function surplusHtml(plan){
-  const l = surplusListe(plan).filter(x => typeof meteoVoit !== 'function' || meteoVoit({pid:x.p.id}));
+function surplusHtml(plan, liste){
+  /* Sans solution, une ressource au plafond descend au niveau Conseil et ne
+     se compte plus (ENH-279) : la prochaine dépense la fera redescendre. */
+  const l = (liste || surplusListe(plan).map(x => Object.assign(x, {aFaire:surplusAFaire(x)}))).filter(x => typeof meteoVoit !== 'function' || meteoVoit({pid:x.p.id}));
   if(!l.length) return {html:'', items:[]};
   const solHtml = (s, x) => {
     /* Une solution tient en une ligne : quoi, combien, et le bouton qui y
@@ -162,7 +165,7 @@ function surplusHtml(plan){
     return `<li title="${esc(`${majus(s.pourquoi)}.`)}"><span><b>Monter le hangar</b> · ${esc(s.what)}</span> ${costHtml(s.cost)} <span class="note">${dur(s.duree)} de chantier</span>${url ? ` <button class="btn sm" data-prep="${esc(url)}" title="Ouvre la page Ressources du jeu">Ouvrir</button>` : ''}</li>`;
   };
   const ligne = x => {
-    const c = x.c, sev = NIVEAU_SEV[c.niveau] || 'warn', where = S.planets.length > 1 ? ` sur ${x.p.name}` : '';
+    const c = x.c, sev = NIVEAU_SEV[niveauSurplus(x)] || 'warn', where = S.planets.length > 1 ? ` sur ${x.p.name}` : '';
     const titre = x.plein ? `${majus(NOM_RES[x.k])} au plafond${where} : ${fmtK(x.pertes.res)} ${NOM_RES[x.k]}/h perdus`
       : `${majus(NOM_RES[x.k])} au plafond dans ${c.vars.dans}${where} : ${fmtK(x.pertes.res)} ${NOM_RES[x.k]}/h en jeu`;
     const e = x.st[x.k] - x.cap;
@@ -184,9 +187,10 @@ function surplusHtml(plan){
       + `<span class="btns"><button class="btn sm ghost" data-ign="${esc(ignKey(c))}" title="Masqué jusqu'à ce que la situation change, ou 24 h">Ignorer</button></span>`
       + `${partis}${sols}</li>`;
   };
-  return {items:l.map(x => ({sev:NIVEAU_SEV[x.c.niveau] || 'warn', key:x.c.what})),
+  const items = l.map(x => ({sev:NIVEAU_SEV[niveauSurplus(x)] || 'warn', key:x.c.what, aFaire:!!x.aFaire}));
+  return {items,
     html:carteHtml('surplus', 'Ressources en trop', `<p class="note mb-2" title="Dans l'ordre : le dépenser ici, sinon l'envoyer où il manque, et le hangar seulement si ça revient.">Au plafond, la production s'arrête : dépense-le ici, sinon envoie-le où il manque.</p>`
-      + `<ul class="acts surplus">${l.map(ligne).join('')}</ul>`, {resume:resumeDe(l.map(x => ({sev:NIVEAU_SEV[x.c.niveau] || 'warn'})), 'surplus')})};
+      + `<ul class="acts surplus">${l.map(ligne).join('')}</ul>`, {resume:resumeAFaire(items.map(x => ({sev:x.sev, aFaire:x.aFaire})), 'surplus')})};
 }
 
 /* ---------- la sécurité : le bloc ---------- */
@@ -260,7 +264,11 @@ function securiteHtml(acts){
   const vol = `<details class="card"${fold('vols', false)}><summary data-fold="vols">Flottes en vol <span class="note">${mv.length}</span></summary>${mv.length ? `<ul class="advice">${mv.map(mouvementLigne).join('')}</ul>` : '<p class="note">Aucune flotte en vol vue. Ouvre l\'encart des événements ou la page Mouvements de flotte : le copilote ne lit que ce que le jeu affiche.</p>'}</details>`;
   /* Pour l'onglet : chaque attaque est critique, chaque espionnage important. */
   const items = att.map(a => ({sev:'bad', key:`Attaque sur ${a.p.name} ${a.impact}`})).concat(esp.map(e => ({sev:'warn', key:`Espionnage ${e.p.name}`})));
-  return {alerte, bloc: routine + vol, items, rappel: on};
+  /* La nuit, entre le rappel et le réveil : les planètes dont la flotte a un
+     abri proposé. Le jour, rien à mettre à l'abri, rien à compter. */
+  const nuit = r[0] && now >= r[0].rappel && now < r[0].wake;
+  const abri = nuit ? r.filter(x => x.transport).length : 0;
+  return {alerte, bloc: routine + vol, items, rappel: on, abri};
 }
 
 /**
@@ -512,14 +520,20 @@ today(){
   try{ const sc = securiteHtml(s0.acts); document.getElementById('tdSecuAlerte').innerHTML = sc.alerte; document.getElementById('tdSecu').innerHTML = sc.bloc;
     /* Une attaque est critique : son onglet prend la main, une fois. */
     RESUMES.attaque = resumeDe(sc.items, 'attaque');
-    RESUMES.securite = sc.rappel ? {count:1, maxLevel:'imp', critiques:[]} : null; }
+    /* Le chiffre de Sécurité dit combien de planètes mettre à l'abri, et
+       seulement la nuit (ENH-279) : le rappel allumé restait compté jusqu'à
+       24 h, en pleine journée, sans rien dire de plus. */
+    RESUMES.securite = sc.abri ? {count:sc.abri, total:sc.abri, maxLevel:'imp', critiques:[]} : null; }
   catch(e){ console.error('Copilote : plan de sécurité', e); }
   /* Le bloc des conseils du moteur tient la place de l'ancienne carte
      Alertes : les constats non servis et non ignorés, puis les alertes qui ne
      sont pas des règles. Le compteur de l'onglet compte les mêmes lignes. */
-  try{ const sp = surplusHtml(plan); RESUMES.surplus = resumeDe(sp.items, 'surplus'); document.getElementById('tdSurplus').innerHTML = sp.html; }
+  /* Un seul calcul de ce qui se fait maintenant, pour les onglets, la météo
+     et Empire (ENH-279) : seul ce qui a un geste possible se compte. */
+  const af = aFaire(plan);
+  try{ const sp = surplusHtml(plan, af.surplus); RESUMES.surplus = resumeAFaire(sp.items, 'surplus'); document.getElementById('tdSurplus').innerHTML = sp.html; }
   catch(e){ console.error('Copilote : ressources en trop', e); }
-  RESUMES.alertes = resumeDe(conseilLignes(plan).filter(meteoVoit).map(a=>({sev:a.sev, key:a.what})), 'alertes');
+  RESUMES.alertes = resumeAFaire(af.alertes.filter(meteoVoit).map(a=>({sev:a.sev, key:a.what, aFaire:a.aFaire})), 'alertes');
   document.getElementById('tdAlerts').innerHTML = conseilsHtml(plan);
   publieCritiques(plan.constats);
 },

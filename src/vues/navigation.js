@@ -181,6 +181,17 @@ export function resumeDe(items, cardId){
   }
   return {count: items.length, maxLevel: max, critiques};
 }
+/**
+ * Le résumé d'une carte qui ne compte que ce qui se fait maintenant (ENH-279) :
+ * le chiffre et la couleur viennent des seuls éléments `aFaire`, l'onglet
+ * existe tant que la carte montre quelque chose, même pour information.
+ * @param {{sev?:string, key?:string, aFaire?:boolean}[]} items les éléments de la carte
+ * @param {string} cardId la carte, préfixe des clés d'alerte critique
+ * @returns {{count:number, total:number, maxLevel:string|null, critiques:string[]}}
+ */
+export function resumeAFaire(items, cardId){
+  return Object.assign(resumeDe(items.filter(x => x.aFaire), cardId), {total: items.length});
+}
 /* La déclaration des cartes, dans l'ordre de la pile. Une carte fixe a
    toujours son onglet ; une carte dynamique n'en a que si elle contient
    quelque chose. `getSummary` dit combien d'éléments et le plus grave. */
@@ -251,7 +262,7 @@ export function cartesSection(){ const s = view.querySelector('[data-disposition
 /** Les cartes qui ont un onglet, avec leur résumé. */
 function cartesPresentes(vue){
   return CARTES[vue].map(c=>({c, r:(c.getSummary && c.getSummary()) || null}))
-    .filter(({c, r})=>c.fixe || (r && r.count > 0));
+    .filter(({c, r})=>c.fixe || (r && (r.count > 0 || r.total > 0)));
 }
 /**
  * La carte de la première alerte critique jamais vue, ou null. `vus` est
