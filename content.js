@@ -1999,8 +1999,6 @@ width:auto !important;max-width:none !important;background-image:none !important
     : Math.max(1, Math.ceil(secs / 60)) + 'm';
 
   const MUET = { txt: '', titre: '', bouton: '', href: '', mission: 0 };
-  // le champ « Nombre » du panneau de détail et son étiquette, sous lesquels se pose l'encart d'un lot (ENH-275)
-  const SEL_SAISIE = '.build_amount';
   const shipId = k => Object.keys(OG_SHIPS).find(id => OG_SHIPS[id] === k);
 
   /* Le jeu remplit lui-même son formulaire de flotte quand on arrive par un
@@ -2371,29 +2369,45 @@ width:auto !important;max-width:none !important;background-image:none !important
   function partage(miss, worst, d, chantier) {
     const reste = miss.slice();
     const parts = [];
-    const proches = d.filter(s => !s.base && s.mission === 3)
-      .map(s => ({ s, sec: Math.min(...[s.lc ? s.sec[0] : Infinity, s.sc ? s.sec[1] : Infinity]) }))
-      .filter(x => isFinite(x.sec)).sort((a, b) => a.sec - b.sec);
-    for (const { s } of proches) {
-      if (reste.every(x => x <= 0)) break;
+    /* Ce qu'une planète peut donner de ce qui reste : son stock, moins le
+       plein de toute sa flotte (il reste au sol), borné par sa soute. */
+    const partDe = s => {
       const fl0 = flotteDe({ ...s, st: [Infinity, Infinity, Infinity] }, [0, 0, 0]);
-      if (!fl0) continue;
+      if (!fl0) return null;
       const cap = s.lc * Math.max(0, fl0.net[0]) + s.sc * Math.max(0, fl0.net[1]);
       let part = reste.map((r, j) => Math.max(0, Math.min(r, Math.floor(+s.st[j] || 0))));
-      // le plein de toute la flotte de la planète, au pire : il reste au sol
       const plein = s.lc * fl0.f[0] + s.sc * fl0.f[1];
       part[2] = Math.max(0, Math.min(part[2], Math.floor(s.st[2] - plein)));
       const tot = part.reduce((a, b) => a + b, 0);
       if (tot > cap) part = part.map(x => Math.floor(x * cap / tot));
-      if (part.every(x => x <= 0)) continue;
-      const fl = flotteDe(s, part);
-      if (!fl) continue;
-      part.forEach((x, j) => { reste[j] -= x; });
-      parts.push({ ...fl, n: s.n, cp: s.cp, vers: s.vers, mission: 3, t: s.t, charge: part });
+      return part;
+    };
+    /* Le moins de planètes possible : à chaque tour, celle qui donne le plus
+       de ce qui reste, la plus rapide à égalité. Prendre la plus proche
+       d'abord donnait sept planètes à la même distance, et sept boutons qui
+       ne tenaient plus dans l'encart (constaté par Wilfried le 2026-12-01). */
+    let libres = d.filter(s => !s.base && s.mission === 3 && (s.lc || s.sc));
+    while (libres.length && reste.some(x => x > 0)) {
+      let mieux = null;
+      for (const s of libres) {
+        const part = partDe(s);
+        if (!part) continue;
+        const v = part.reduce((a, b) => a + b, 0);
+        if (v <= 0) continue;
+        const fl = flotteDe(s, part);
+        if (!fl) continue;
+        if (!mieux || v > mieux.v || (v === mieux.v && fl.sec < mieux.fl.sec)) mieux = { s, part, fl, v };
+      }
+      if (!mieux) break;
+      libres = libres.filter(x => x !== mieux.s);
+      mieux.part.forEach((x, j) => { reste[j] -= x; });
+      const s = mieux.s;
+      parts.push({ ...mieux.fl, n: s.n, cp: s.cp, vers: s.vers, mission: 3, t: s.t, charge: mieux.part });
     }
     if (!parts.length) return MUET;
     const sec = Math.max(...parts.map(p => p.sec));
-    const noms = parts.map(p => p.n).join(' + ');
+    // au-delà de deux, les noms sont sur les boutons : la phrase les compte
+    const noms = parts.length > 2 ? parts.length + ' planètes' : parts.map(p => p.n).join(' + ');
     const manque = reste.map(x => Math.max(0, x));
     const complet = manque.every(x => x <= 0);
     livNote = (complet ? '' : 'en partie ') + hms(sec) + ' · ' + parts.length + ' planètes';
@@ -2404,8 +2418,11 @@ width:auto !important;max-width:none !important;background-image:none !important
       titre: parts.map(p => `${chargeTxt(p.charge, qte)} depuis ${p.n} : ${flotteTxt(p)}, ${hms(p.sec)} de vol`).join('\n'),
       bouton: '', href: '', mission: 3,
       parts: parts.map(p => ({
-        bouton: '→ Livrer depuis ' + p.n + ' · ' + flotteTxt(p),
-        titre: `${chargeTxt(p.charge, qte)} depuis ${p.n} : ${flotteTxt(p)}, ${hms(p.sec)} de vol`,
+        /* Le nom seul : sept planètes doivent tenir sur une ligne du panneau
+           (constaté par Wilfried le 2026-12-01, sept boutons sur trois lignes
+           cachaient Construire). La flotte et la charge sont au survol. */
+        bouton: p.n,
+        titre: `Livrer ${chargeTxt(p.charge, qte)} depuis ${p.n} : ${flotteTxt(p)}, ${hms(p.sec)} de vol`,
         // chaque part emporte le chantier : la page Flotte de la première ouverte le pose, les suivantes n'y changent rien (`monte`)
         href: fleetHref({ ...p, base: null, prio: chantier })
       }))
@@ -2465,22 +2482,22 @@ width:auto !important;max-width:none !important;background-image:none !important
     // Au-dessus de la boîte de coût, pas dedans : cette boîte a sa hauteur et
     // rognait la ligne sans rien laisser voir. Ici elle tombe dans le vide au
     // milieu du panneau de détail.
-    /* Un lot de défense dit plus de choses, et la colonne du coût partage sa
-       hauteur avec le champ Nombre : l'encart le cachait. Le jeu place tout
-       son panneau en absolu (relevé sur la page le 2026-11-30 : `.content`
-       contient `.build_amount` en haut à droite, le coût et Construire à
-       130 px) ; la seule bande libre sur toute la largeur est juste sous la
-       saisie. L'encart s'y pose, calé sur la position que le jeu donne au
-       champ. Sans ce champ, il reste au-dessus du coût. */
-    const saisie = lot ? det.querySelector(SEL_SAISIE) : null;
-    const host = saisie && saisie.parentNode ? saisie.parentNode : costs.parentNode || costs;
-    const avant = saisie ? null : costs;
-    const haut = saisie ? (saisie.offsetTop || 0) + (saisie.offsetHeight || 0) + 2 + 'px' : '';
+    /* Un lot de défense dit plus de choses que la place libre près du coût.
+       Le jeu place tout son panneau en absolu (relevé le 2026-11-30 :
+       `.content` porte la saisie à 51 px, le coût et Construire à 130 px,
+       `.description` occupe le pied du panneau et n'y écrit qu'une ou deux
+       lignes). Posé sous la saisie, l'encart cachait Construire dès que les
+       boutons prenaient deux lignes (constaté par Wilfried le 2026-12-01) :
+       il se cale donc en bas du panneau, sur le vide de la description, et
+       grandit vers le haut. */
+    const pied = !!lot;
+    const host = pied ? det : costs.parentNode || costs;
+    const avant = pied ? null : costs;
     // Tout se refait ensemble, d'un encart neuf : un morceau réécrit seul
     // laisserait l'encart dire deux choses à la fois.
     const cle = [modele, eta, liv.txt, liv.titre, liv.bouton, liv.href, (liv.parts || []).map(x => x.href).join(' ')].join('|');
     if (!vieux || vieux.dataset.cle !== cle) {
-      const el = host.insertBefore(document.createElement('div'), vieux && vieux.parentNode === host && !!vieux.dataset.sous === !!saisie ? vieux : avant);
+      const el = host.insertBefore(document.createElement('div'), vieux && vieux.parentNode === host && !!vieux.dataset.pied === pied ? vieux : avant);
       if (vieux) vieux.remove();
       el.className = 'copilote-eta';
       el.dataset.cle = cle;
@@ -2494,26 +2511,24 @@ width:auto !important;max-width:none !important;background-image:none !important
       // le lot que le modèle demande se dit avant ce qu'il coûte d'attendre
       morceau('cp-eta-modele', modele, lot ? `Modèle ${lot.nom} : ${qte(lot.au)} au sol ou en file, ${qte(lot.cible)} visés` : '');
       if (lot) el.dataset.lot = '1';
-      if (saisie) el.dataset.sous = '1';
+      if (pied) el.dataset.pied = '1';
       // L'attente se dit d'abord, la livraison la suit : c'est l'autre façon
       // d'avoir la même chose, pas une seconde nouvelle.
       morceau('cp-eta-quand', eta);
       // seule, la livraison n'est plus « l'autre façon » : elle se dit à plat
       morceau('cp-eta-liv', eta ? liv.txt : liv.txt.replace(/^ou l/, 'L').replace(/^l/, 'L'), liv.titre);
-      // un bouton par planète quand la livraison se partage (ENH-275)
+      // un bouton par planète quand la livraison se partage (ENH-275), après une seule étiquette
+      if (liv.parts) morceau('cp-eta-depuis', '→ Livrer depuis');
       for (const b of liv.parts || (liv.href ? [liv] : [])) {
         if (!b.href) continue;
         const a = document.createElement('a');
-        a.className = 'copilote-go';
+        a.className = liv.parts ? 'copilote-go cp-part' : 'copilote-go';
         a.href = b.href;
         a.textContent = b.bouton;
         a.title = b.titre;
         el.appendChild(a);
       }
     }
-    // le jeu peut déplacer son champ : la place se recale à chaque dessin
-    const pose = det.querySelector('.copilote-eta');
-    if (pose && saisie && pose.style.top !== haut) pose.style.top = haut;
   }
 
   /* La tournée : la même tuile sur les autres planètes. Monter un bâtiment sur
@@ -2906,8 +2921,12 @@ color:var(--cp-texte);font:400 12px/1.5 Arial,sans-serif;text-shadow:none}
 .copilote-eta .cp-eta-quand{font-weight:700}
 .copilote-eta .cp-eta-modele{flex-basis:100%;font-weight:700;color:var(--cp-accent-vif)}
 .copilote-eta[data-lot]{gap:0 8px;margin:2px 0;padding:2px 6px;font-size:11px;line-height:1.3}
-.copilote-eta[data-sous]{position:absolute;left:5px;right:5px;top:99px;margin:0;z-index:3}
+.copilote-eta[data-pied]{position:absolute;left:5px;right:5px;bottom:4px;margin:0;z-index:3}
 .copilote-eta[data-lot] .copilote-go{padding:1px 6px}
+.copilote-eta[data-lot] .copilote-go+.copilote-go{margin-left:0}
+.copilote-eta[data-lot] .cp-eta-liv{flex:1 1 100%}
+.copilote-eta .cp-eta-depuis{font-weight:700;color:var(--cp-accent-vif)}
+.copilote-eta .copilote-go.cp-part{margin-left:0;padding:0 5px;font-size:11px}
 .copilote-eta .copilote-go+.copilote-go{margin-left:0}
 .copilote-vols{clear:both;position:relative;z-index:2;height:30px;margin:4px 20px 0}
 .copilote-vols .cp-vol-ligne{position:absolute;top:6px;display:inline-flex;gap:10px;white-space:nowrap;padding:3px 8px;

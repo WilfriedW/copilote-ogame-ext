@@ -64,16 +64,15 @@ module.exports = ({ t, assert, app, relie, runPage }) => {
     assert.ok(/^Payable dans 3j 9h 40m$|^Payable dans 81h 40m$/m.test(r.eta), r.eta);
   });
 
-  t('ENH-275 : l\'encart d\'un lot se pose sous le champ Nombre, calé sur lui', () => {
-    const r = defensePage(SKIN, { champNombre: { valeur: '' } });
-    const e = r.encart();
-    assert.equal(e.parent, 'technologydetails', 'dans le cadre du champ');
-    assert.equal(e.sous, '1');
-    assert.equal(e.top, '99px', '51 + 46 + 2 : juste sous la saisie');
-    // sans champ Nombre (prérequis manquants), il reste au-dessus du coût
-    const sans = defensePage(SKIN).encart();
-    assert.equal(sans.sous, undefined);
-    assert.equal(sans.suivant, 'costs');
+  t('ENH-275 : l\'encart d\'un lot se cale au pied du panneau, loin de la saisie et de Construire', () => {
+    const e = defensePage(SKIN, { champNombre: { valeur: '' } }).encart();
+    assert.equal(e.parent, 'technologydetails', 'dans le panneau entier, pas dans la colonne du coût');
+    assert.equal(e.pied, '1', 'posé en bas, il grandit vers le haut');
+    assert.equal(e.suivant, null, 'après la description');
+    // une pièce seule (rien ne manque au modèle) garde sa place, au-dessus du coût
+    const seule = defensePage({ ...SKIN, defLot: {} }, { stock: [0, 0, 0] }).encart();
+    assert.equal(seule.pied, undefined);
+    assert.equal(seule.suivant, 'costs');
   });
 
   t('ENH-275 : une planète qui couvre le lot le livre, charge du lot pré-remplie', () => {
@@ -97,15 +96,29 @@ module.exports = ({ t, assert, app, relie, runPage }) => {
     ] } };
     const r = defensePage(skin);
     const v = r.read();
-    assert.ok(/^ou livré en 30m depuis Proche \+ Lointaine$/m.test(v.eta), v.eta);
+    assert.ok(/^ou livré en 30m depuis Lointaine \+ Proche$/m.test(v.eta), v.eta);
     const det = r.liens();
     assert.equal(det.length, 2, JSON.stringify(det));
-    // la plus proche d'abord, tout son métal ; la suivante, le reste
-    assert.ok(/cp=33603/.test(det[0].href) && /cpcharge=500000-0-0(&|$)/.test(det[0].href), det[0].href);
-    assert.ok(/cp=33602/.test(det[1].href) && /cpcharge=480000-310000-0(&|$)/.test(det[1].href), det[1].href);
-    assert.equal(det[0].txt, '→ Livrer depuis Proche · 20 GT', 'la charge se lit au survol');
-    assert.ok(/^500.000 métal depuis Proche/.test(det[0].titre), det[0].titre);
+    // celle qui donne le plus d'abord, même plus loin ; la suivante, le reste
+    assert.ok(/cp=33602/.test(det[0].href) && /cpcharge=700000-310000-0(&|$)/.test(det[0].href), det[0].href);
+    assert.ok(/cp=33603/.test(det[1].href) && /cpcharge=280000-0-0(&|$)/.test(det[1].href), det[1].href);
+    assert.equal(det[1].txt, 'Proche', 'le nom seul : la flotte et la charge se lisent au survol');
+    assert.ok(/^→ Livrer depuis$/m.test(v.eta), 'une seule étiquette devant les planètes : ' + v.eta);
+    assert.ok(/12 GT/.test(det[1].titre), det[1].titre);
+    assert.ok(/^Livrer 280.000 métal depuis Proche/.test(det[1].titre), det[1].titre);
     assert.ok(det.every(x => /mission=3/.test(x.href)));
+  });
+
+  t('ENH-275 : le partage prend le moins de planètes possible', () => {
+    // sept planètes à la même distance : la plus fournie couvre presque tout
+    const petites = [1, 2, 3, 4, 5, 6].map(i => donneuse('P' + i, [60000, 20000, 1e5], 10, { cp: '3360' + i }));
+    const skin = { ...SKIN, donors: { [ICI]: [...petites, donneuse('Grosse', [950000, 300000, 1e5], 60, { cp: '33690' })] } };
+    const r = defensePage(skin);
+    const det = r.liens();
+    assert.equal(det.length, 2, det.map(x => x.txt).join(' | '));
+    assert.ok(/cp=33690/.test(det[0].href), 'la grosse d\'abord');
+    const trois = defensePage({ ...SKIN, donors: { [ICI]: petites.slice(0, 3).map(x => ({ ...x, lc: 60, st: [400000, 120000, 1e5] })) } });
+    assert.ok(/^ou livré en 10m depuis 3 planètes$/m.test(trois.read().eta), 'au-delà de deux, la phrase compte : ' + trois.read().eta);
   });
 
   t('ENH-275 : un partage qui ne couvre pas tout le dit', () => {

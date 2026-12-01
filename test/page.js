@@ -671,7 +671,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
       const e = det && det.querySelector('.copilote-eta');
       if (!e) return null;
       const fr = e.parentNode.children, i = fr.indexOf(e);
-      return { parent: e.parentNode.id || e.parentNode.className, sous: e.dataset.sous, top: e.style.top,
+      return { parent: e.parentNode.id || e.parentNode.className, pied: e.dataset.pied, top: e.style.top,
         suivant: fr[i + 1] ? fr[i + 1].className : null };
     },
     /** Les boutons de l'encart, tous : une livraison partagée en pose un par planète (ENH-275). */
