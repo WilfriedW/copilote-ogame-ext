@@ -28,7 +28,7 @@ import { envoiEnAttente } from '../flotte/envois.js';
 import { LF_NAMES } from '../formes-de-vie/cases.js';
 import { LUNE_B, luneNomDe, priosLune } from '../lunes/lunes.js';
 import { routeHtml, vitessesHtml } from './itineraire.js';
-import { fleetUrl, missionGo, coordLink, goAttr, actGo, goUrl, commandeUrl } from '../jeu/liens.js';
+import { fleetUrl, missionGo, coordLink, goAttr, actGo, goUrl, commandeUrl, prioUrl } from '../jeu/liens.js';
 import { meteoVoit } from '../meteo.js';
 import { simulateDay, statutFinancement, refused } from '../plan/journee.js';
 import { dailyMissions, missionKey, missionDone } from '../plan/missions.js';
@@ -103,27 +103,30 @@ function prioHtml(plan){
   /* « Passer devant » n'apparaît que sur une ligne qui attend : sur la
      première de sa file, il ne ferait rien, et un bouton qui ne fait rien est
      un bouton qu'on essaie une fois puis qu'on cesse de croire. */
-  const li = (pill, what, why, ref, attend) => `<li><span class="pill">${pill}</span><span class="what">${what}</span>${why ? `<span class="why">${esc(why)}</span>` : ''}<span class="actes">${attend ? `<button class="btn sm ghost" data-prio-up="${esc(ref)}" title="Met cette priorité en tête de la file de sa planète. Celle qui épargnait aujourd'hui lui cède la place et passe derrière.">En tête</button>` : ''}<button class="btn sm ghost" data-prio-del="${esc(ref)}">Retirer</button></span></li>`;
+  /* Comme les cartes d'Alertes (2026-12-01) : la ligne ouvre la page de sa
+     case, et sa planète porte sa couleur. */
+  const li = (pill, what, why, ref, attend, url) => `<li${goAttr(url)}>${pill}<span class="what">${what}</span>${why ? `<span class="why">${esc(why)}</span>` : ''}<span class="actes">${attend ? `<button class="btn sm ghost" data-prio-up="${esc(ref)}" title="Met cette priorité en tête de la file de sa planète. Celle qui épargnait aujourd'hui lui cède la place et passe derrière.">En tête</button>` : ''}<button class="btn sm ghost" data-prio-del="${esc(ref)}">Retirer</button></span></li>`;
+  const neutre = t => `<span class="pill">${esc(t)}</span>`;
   const attendSonTour = (kind, pid, k) => ((prioOrdre(kind, pid, k) || {}).i || 0) > 0;
   const lignes = l.map(x => {
     const p = planetById(x.pid), d = dits.get(`${x.kind}:${x.pid}:${x.k}`) || {};
     const nom = x.kind === 'b' ? B_SHORT[x.k] : T[x.k].n;
     const etat = nuit ? '' : [d.etat, d.recoit ? 'Les rapatriements de l\'empire vont vers elle.' : ''].filter(Boolean).join(' ');
-    return li(x.kind === 'b' ? esc(p.name) : 'Recherche', `${esc(nom)} ${x.lvl}${prioSuite(x.kind, x.pid, x.k, x.lvl)}${prioRangHtml(x.kind, x.pid, x.k)}`, etat, x.kind === 'b' ? prioRef('b', x.pid, x.k) : prioRef('t', x.k), attendSonTour(x.kind, x.pid, x.k));
+    return li(x.kind === 'b' ? planetTag(planetRef(p)) : neutre('Recherche'), `${esc(nom)} ${x.lvl}${prioSuite(x.kind, x.pid, x.k, x.lvl)}${prioRangHtml(x.kind, x.pid, x.k)}`, etat, x.kind === 'b' ? prioRef('b', x.pid, x.k) : prioRef('t', x.k), attendSonTour(x.kind, x.pid, x.k), prioUrl(x.kind, x.pid, x.k, x.lvl));
   }).concat(lf.map(x => {
     const p = planetById(x.pid), v = (p.lf || {})[x.k] || {};
     const nom = v.nom || v.name || LF_NAMES[x.k] || `Forme de vie ${x.k}`;
-    return li(esc(p.name), `${esc(nom)} ${x.lvl}${prioSuite('lf', x.pid, x.k, x.lvl)}${prioRangHtml('lf', x.pid, x.k)}`, prioLfEtat(p, x, nuit), prioRef('lf', x.pid, x.k), attendSonTour('lf', x.pid, x.k));
+    return li(planetTag(planetRef(p)), `${esc(nom)} ${x.lvl}${prioSuite('lf', x.pid, x.k, x.lvl)}${prioRangHtml('lf', x.pid, x.k)}`, prioLfEtat(p, x, nuit), prioRef('lf', x.pid, x.k), attendSonTour('lf', x.pid, x.k), prioUrl('lf', x.pid, x.k, x.lvl));
   }), lu.map(x => {
     const p = planetById(x.pid);
-    return li(esc(p.name), `${esc(LUNE_B[x.k].court)} ${x.lvl} <span class="note">sur ${esc(luneNomDe(p))}</span>${prioSuite('lune', x.pid, x.k, x.lvl)}${prioRangHtml('lune', x.pid, x.k)}`, '', prioRef('lune', x.pid, x.k), attendSonTour('lune', x.pid, x.k));
+    return li(planetTag(planetRef(p)), `${esc(LUNE_B[x.k].court)} ${x.lvl} <span class="note">sur ${esc(luneNomDe(p))}</span>${prioSuite('lune', x.pid, x.k, x.lvl)}${prioRangHtml('lune', x.pid, x.k)}`, '', prioRef('lune', x.pid, x.k), attendSonTour('lune', x.pid, x.k), prioUrl('lune', x.pid, x.k, x.lvl));
   }), at.map(d => {
     /* nom est du texte lu dans le DOM du jeu : il passe par esc, comme tout ce qui vient de là. */
     const quoi = d.lvl === 0 ? 'Retrait demandé' : `Niveau ${d.lvl} demandé`;
-    return li('En attente', esc(d.nom || `Case ${d.tech}`), `${quoi}, mais aucune de tes planètes relevées ne porte cette case. Si c'est une colonie jamais parcourue, ouvre-la dans le jeu : la demande sera placée alors. Si c'est une lune, elle sera placée dès que le copilote aura vu son lien dans la liste des planètes du jeu. Sinon elle s'efface dans ${dur((d.at + PRIO_ATTENTE - Date.now())/1000)}.`, prioRef('ask', d.gid, d.tech));
+    return li(neutre('En attente'), esc(d.nom || `Case ${d.tech}`), `${quoi}, mais aucune de tes planètes relevées ne porte cette case. Si c'est une colonie jamais parcourue, ouvre-la dans le jeu : la demande sera placée alors. Si c'est une lune, elle sera placée dès que le copilote aura vu son lien dans la liste des planètes du jeu. Sinon elle s'efface dans ${dur((d.at + PRIO_ATTENTE - Date.now())/1000)}.`, prioRef('ask', d.gid, d.tech));
   }), loin.map(e => {
     const nom = e.kind === 'b' ? (B_SHORT[e.k] || e.k) : e.kind === 'lf' ? (LF_NAMES[e.k] || `Forme de vie ${e.k}`) : ((T[e.k] || {}).n || e.k);
-    return li('Autre poste', `${esc(String(nom))} ${e.lvl}`, `Posée sur ton autre ordinateur, sur une planète que celui-ci n'a pas encore relevée. Ouvre-la dans le jeu : elle rejoindra la liste et le plan la servira.`, prioRef('gid', e.gid, e.k));
+    return li(neutre('Autre poste'), `${esc(String(nom))} ${e.lvl}`, `Posée sur ton autre ordinateur, sur une planète que celui-ci n'a pas encore relevée. Ouvre-la dans le jeu : elle rejoindra la liste et le plan la servira.`, prioRef('gid', e.gid, e.k));
   }));
   /* Sa propre carte, sous Maintenant (ENH-75) : replier Maintenant la laisse
      voir. Ouverte par défaut, comme quand elle vivait dans Maintenant. */
