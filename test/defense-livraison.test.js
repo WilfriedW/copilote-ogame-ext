@@ -102,7 +102,9 @@ module.exports = ({ t, assert, app, relie, runPage }) => {
     // celle qui donne le plus d'abord, même plus loin ; la suivante, le reste
     assert.ok(/cp=33602/.test(det[0].href) && /cpcharge=700000-310000-0(&|$)/.test(det[0].href), det[0].href);
     assert.ok(/cp=33603/.test(det[1].href) && /cpcharge=280000-0-0(&|$)/.test(det[1].href), det[1].href);
-    assert.equal(det[1].txt, '→ Proche · 12 GT', 'court : la charge se lit au survol');
+    assert.equal(det[1].txt, 'Proche', 'le nom seul : la flotte et la charge se lisent au survol');
+    assert.ok(/^→ Livrer depuis$/m.test(v.eta), 'une seule étiquette devant les planètes : ' + v.eta);
+    assert.ok(/12 GT/.test(det[1].titre), det[1].titre);
     assert.ok(/^Livrer 280.000 métal depuis Proche/.test(det[1].titre), det[1].titre);
     assert.ok(det.every(x => /mission=3/.test(x.href)));
   });

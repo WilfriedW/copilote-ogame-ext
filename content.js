@@ -2418,8 +2418,10 @@ width:auto !important;max-width:none !important;background-image:none !important
       titre: parts.map(p => `${chargeTxt(p.charge, qte)} depuis ${p.n} : ${flotteTxt(p)}, ${hms(p.sec)} de vol`).join('\n'),
       bouton: '', href: '', mission: 3,
       parts: parts.map(p => ({
-        // court : plusieurs boutons doivent tenir sur une ligne, le détail est au survol
-        bouton: '→ ' + p.n + ' · ' + flotteTxt(p),
+        /* Le nom seul : sept planètes doivent tenir sur une ligne du panneau
+           (constaté par Wilfried le 2026-12-01, sept boutons sur trois lignes
+           cachaient Construire). La flotte et la charge sont au survol. */
+        bouton: p.n,
         titre: `Livrer ${chargeTxt(p.charge, qte)} depuis ${p.n} : ${flotteTxt(p)}, ${hms(p.sec)} de vol`,
         // chaque part emporte le chantier : la page Flotte de la première ouverte le pose, les suivantes n'y changent rien (`monte`)
         href: fleetHref({ ...p, base: null, prio: chantier })
@@ -2515,11 +2517,12 @@ width:auto !important;max-width:none !important;background-image:none !important
       morceau('cp-eta-quand', eta);
       // seule, la livraison n'est plus « l'autre façon » : elle se dit à plat
       morceau('cp-eta-liv', eta ? liv.txt : liv.txt.replace(/^ou l/, 'L').replace(/^l/, 'L'), liv.titre);
-      // un bouton par planète quand la livraison se partage (ENH-275)
+      // un bouton par planète quand la livraison se partage (ENH-275), après une seule étiquette
+      if (liv.parts) morceau('cp-eta-depuis', '→ Livrer depuis');
       for (const b of liv.parts || (liv.href ? [liv] : [])) {
         if (!b.href) continue;
         const a = document.createElement('a');
-        a.className = 'copilote-go';
+        a.className = liv.parts ? 'copilote-go cp-part' : 'copilote-go';
         a.href = b.href;
         a.textContent = b.bouton;
         a.title = b.titre;
@@ -2921,7 +2924,9 @@ color:var(--cp-texte);font:400 12px/1.5 Arial,sans-serif;text-shadow:none}
 .copilote-eta[data-pied]{position:absolute;left:5px;right:5px;bottom:4px;margin:0;z-index:3}
 .copilote-eta[data-lot] .copilote-go{padding:1px 6px}
 .copilote-eta[data-lot] .copilote-go+.copilote-go{margin-left:0}
-.copilote-eta[data-lot] .cp-eta-liv{flex:1 1 auto}
+.copilote-eta[data-lot] .cp-eta-liv{flex:1 1 100%}
+.copilote-eta .cp-eta-depuis{font-weight:700;color:var(--cp-accent-vif)}
+.copilote-eta .copilote-go.cp-part{margin-left:0;padding:0 5px;font-size:11px}
 .copilote-eta .copilote-go+.copilote-go{margin-left:0}
 .copilote-vols{clear:both;position:relative;z-index:2;height:30px;margin:4px 20px 0}
 .copilote-vols .cp-vol-ligne{position:absolute;top:6px;display:inline-flex;gap:10px;white-space:nowrap;padding:3px 8px;
