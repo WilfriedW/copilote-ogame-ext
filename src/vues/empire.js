@@ -30,7 +30,7 @@ import {
 import { besoinEmpire, VOC_NOM, vocations } from '../plan/vocations.js';
 import { LUNE_B, luneCases, luneEnCours, luneNomDe } from '../lunes/lunes.js';
 import { REGLES_PAR_ID, regleParam } from '../regles/moteur.js';
-import { gauge } from './commun.js';
+import { gauge, infoBulle } from './commun.js';
 import { fold, cardLayout, carteHtml } from './navigation.js';
 import { VIEWS, REFRESH } from '../../app.js';
 
@@ -201,7 +201,7 @@ niveaux(){
 planets(){
   return `<section class="panel">
     ${S.sample ? `<div class="example">Données d'exemple : remplace-les par tes niveaux réels (planète mère, mine de métal 1). Les cases se sauvegardent dans ce navigateur.</div>` : ''}
-    ${carteHtml('empireProd', 'Empire · production / heure', `<div class="row"><span id="empireFactor"></span></div><div class="res" id="empireRes"></div><details class="volet"${fold('mix', false)}><summary data-fold="mix">Pourquoi ce classement</summary><p class="note mt-2" id="empireMix"></p></details>`, {ouvert:true})}
+    ${carteHtml('empireProd', 'Empire · production / heure', `<div class="row"><span id="empireFactor"></span>${infoBulle('<span class="note" id="empireMix"></span>', 'Pourquoi ce classement')}</div><div class="res" id="empireRes"></div>`, {ouvert:true})}
     ${(()=>{ const voc = vocations(), ci = centreIndex(), auto = centreIndex(true); return S.planets.map((p,i)=>`
     <details class="card ligne" data-pi="${i}" style="--pc:var(--p${i % PLANET_COLORS})"${fold('pl:' + p.id, false)}${meteoVoit(p.id) ? '' : ' hidden'}>
       <summary data-fold="pl:${p.id}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords)}</span><span class="mono" id="psum-${i}"></span></summary>
@@ -383,7 +383,9 @@ planets(){
   document.getElementById('empireRes').innerHTML = gauge('m','m','Métal',fmt(tm),fmt(tm*24)+' / jour')+gauge('c','c','Cristal',fmt(tc),fmt(tc*24)+' / jour')+gauge('d','d','Deutérium',fmt(td),fmt(td*24)+' / jour')+gauge('e','e','Planètes',S.planets.length,`max ${1+Math.ceil(S.tech.astro/2)} (Astro ${S.tech.astro})`);
   document.getElementById('empireFactor').innerHTML = factorPill(worst);
   /* Le mélange, en clair : c'est lui qui décide quelle mine passe devant, et
-     tant qu'il ne se lisait nulle part le classement avait l'air arbitraire. */
+     tant qu'il ne se lisait nulle part le classement avait l'air arbitraire.
+     Il vit dans le ⓘ (demande de Wilfried, 2026-12-01) : un volet ouvert
+     poussait les jauges sous un paragraphe. */
   const mix = document.getElementById('empireMix');
   if(mix){
     const w = besoinEmpire(), r = S.settings.ratio, som = r[0]+r[1]+r[2];

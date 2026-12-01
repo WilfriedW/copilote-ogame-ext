@@ -562,6 +562,39 @@ function noCount(){ return Object.keys(S.daily.no).length; }
 const NO_NOM = {b:'Bâtiment', t:'Recherche', lf:'Forme de vie', sats:'Satellites',
   shipbuild:'Chantier spatial', def:'Défense', transfer:'Rapatriement', fleet:'Flotte',
   expo:'Expédition', m:'À faire'};
+/* Le nom d'une mission absente du jour, d'après son identifiant : sans lui la
+   liste affichait `night:02vp65s` ou `reequilibre:3i6muor>vevch8w`. */
+const MISSION_NOM = {night:'Mettre à l\'abri', reequilibre:'Rééquilibrer',
+  raid:'Espionner des inactifs', inactive:'Repérer des inactifs à piller', 'raid-go':'Pillage prêt',
+  'sats-ferraille':'Satellites en trop', 'sats-marge':'Satellites', 'cargo-split':'Soute à répartir',
+  'expo-trouves':'Vaisseaux trouvés en expédition', 'colo-fly':'Colonisation en route',
+  'colo-eval':'Évaluer ta nouvelle colonie', 'colo-taken':'Cible de colonisation occupée',
+  fleetslots:'Emplacements de flotte pleins', discovery:'Missions de découverte',
+  artefacts:'Artefacts', merchant:'Marchand', 'chantier-lune':'Chantier de lune'};
+/** « Rééquilibrer · M 79 8 → C 90 3 » : le genre d'une mission et ses
+    planètes (après les deux-points, `a>b` pour un trajet), lus dans son
+    identifiant. `m` : la carte du jour, qui donne sa planète à une mission
+    qui ne la porte pas dans son identifiant (la tête de `night`). */
+function missionCourte(id, m){
+  const i = id.indexOf(':'), base = (i < 0 ? id : id.slice(0, i)).replace(/^chantier-lune-.*/, 'chantier-lune');
+  const pl = (i < 0 ? [] : id.slice(i + 1).split('>')).map(planetById).filter(Boolean);
+  if(!pl.length && m && S.planets[m.p]) pl.push(S.planets[m.p]);
+  return [MISSION_NOM[base] || `${NO_NOM.m} · ${base}`, pl.map(planetRef).join(' → ')].filter(Boolean).join(' · ');
+}
+/* Leur phrase du jour redit l'itinéraire entier, chargement compris : dans
+   la liste des cartes de côté, elles se nomment court même présentes, et la
+   phrase passe au survol. */
+const MISSION_COURTE = {night:1, reequilibre:1};
+/**
+ * Le nom d'une carte de côté tel que la liste l'affiche : court pour une
+ * mise à l'abri ou un rééquilibrage, `noLabel` sinon.
+ * @returns {string}
+ */
+export function noCourt(key, miss){
+  const k = String(key);
+  if(k.slice(0,2) !== 'm:' || !MISSION_COURTE[k.slice(2).split(':')[0]]) return noLabel(k, miss);
+  return missionCourte(k.slice(2), (miss||[]).find(x=>'m:'+x.id === k));
+}
 /**
  * Le nom lisible d'une carte mise de côté. Sans lui la liste afficherait
  * `b:k3x9f1a:smetal`, et remettre une carte reviendrait à tirer au sort.
@@ -576,8 +609,12 @@ export function noLabel(key, miss){
   const k = String(key);
   // Une mission ne porte que son identifiant : c'est la carte du jour qui dit
   // son texte. Absente — période passée, condition retombée — l'identifiant
-  // reste, et il vaut mieux que rien.
-  if(k.slice(0,2) === 'm:'){ const m = (miss||[]).find(x=>'m:'+x.id === k); return `${NO_NOM.m} · ${m ? m.what : k.slice(2)}`; }
+  // se lit encore : son genre se nomme, et ses planètes (après les
+  // deux-points, `a>b` pour un trajet) aussi.
+  if(k.slice(0,2) === 'm:'){
+    const m = (miss||[]).find(x=>'m:'+x.id === k);
+    return m ? `${NO_NOM.m} · ${m.what}` : missionCourte(k.slice(2));
+  }
   /* Une destination porte ses propres deux-points (`1:142:6`) : on découpe sur
      les deux premiers, pas sur tous. */
   const parts = k.match(/^([^:]*):([^:]*):(.*)$/);
