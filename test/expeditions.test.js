@@ -1027,4 +1027,16 @@ module.exports = ({ t, assert, app, lu, JOUR, SOIR, flotteDExpedition }) => {
     assert.ok(c, 'la carte du plafond d\'expéditions sort');
     assert.ok(/lu dans le jeu à \d/.test(c.why), 'elle porte l\'heure de la lecture : ' + c.why);
   });
+
+  /* ENH-279 : Expéditions se lit comme les autres onglets d'Aujourd'hui, une
+     ligne par planète ; celle qui a une expédition à lancer la compte. */
+  t('ENH-279 : une ligne par planète, l\'expédition sous la planète qui la lance', () => {
+    const g = app(FLOTTE, JOUR);
+    const l = lu(g.expoHtml().html).split('<details class="card ligne pl-onglet"').slice(1);
+    assert.equal(l.length, g.S.planets.length);
+    const mere = l.find(x => /<b>Planète mère<\/b>/.test(x)), colo = l.find(x => /<b>Colonie<\/b>/.test(x));
+    assert.match(mere.split('</summary>')[0], /class="pl-afaire"[^>]*>1<\/span>/);
+    assert.match(mere, /data-expoprep=/, 'Préparer sous la mère');
+    assert.ok(/rien à lancer/.test(colo) && !/data-expoprep=/.test(colo), 'la colonie, sans vaisseau, n\'a rien');
+  });
 };

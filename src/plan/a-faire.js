@@ -95,10 +95,10 @@ export function sansAction(c){ return !!(_sansAction && _sansAction.has(ignKey(c
 export function aFaireConnu(){ return _sansAction !== null; }
 
 /**
- * Ce qui se fait maintenant, par carte et par planète. Retient au passage les
+ * Ce qui se fait maintenant, carte par carte. Retient au passage les
  * constats sans geste possible, pour la météo.
  * @param {Object} plan le plan du jour (simulateDay)
- * @returns {{alertes:Object[], surplus:Object[], parPlanete:Map<string,{maintenant:number, surplus:number, alertes:number, n:number}>}}
+ * @returns {{alertes:Object[], surplus:Object[]}}
  *   chaque ligne d'alertes et de surplus porte `aFaire`
  */
 export function aFaire(plan){
@@ -110,15 +110,5 @@ export function aFaire(plan){
   for(const l of alertes) if(l.regle && !l.aFaire) sans.add(ignKey(l));
   for(const x of surplus) if(!x.aFaire) sans.add(ignKey(x.c));
   _sansAction = sans;
-  const parPlanete = new Map((S.planets || []).map(p => [p.id, {maintenant:0, surplus:0, alertes:0, n:0}]));
-  const compte = (pid, quoi) => { const e = parPlanete.get(pid); if(e){ e[quoi]++; e.n++; } };
-  const s0 = ((plan && plan.sessions) || [])[0];
-  for(const a of (s0 && s0.acts) || []){
-    if(a.kind === 'expo') continue;
-    const p = Number.isInteger(a.p) ? S.planets[a.p] : null;
-    if(p) compte(p.id, 'maintenant');
-  }
-  for(const x of surplus) if(x.aFaire) compte(x.p.id, 'surplus');
-  for(const l of alertes) if(l.aFaire) compte(l.pid, 'alertes');
-  return {alertes, surplus, parPlanete};
+  return {alertes, surplus};
 }
