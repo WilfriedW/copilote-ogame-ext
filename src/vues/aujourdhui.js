@@ -41,6 +41,7 @@ import {
   profilFocusHtml, profilEtape, profilFlotteHtml
 } from '../plan/profil.js';
 import { surplusListe } from '../plan/surplus.js';
+import { livraisonsEnRoute } from '../plan/livraisons.js';
 import { NIVEAU_SEV, regleParam, publieCritiques, ignKey } from '../regles/moteur.js';
 import { FS_MISSION, secu, espionnagesEntrants, planSecurite, fsRappelActif } from '../securite/securite.js';
 import {
@@ -159,8 +160,13 @@ function maintenantParPlanete(cartes){
     if(!groupes.has(p)) groupes.set(p, []);
     groupes.get(p).push(c);
   }
-  const lignes = S.planets.filter(p => groupes.has(p)).map(p => [p, groupes.get(p)]).map(([p, l]) => lignePlanete({p, cle:'maintenant', resume:`${l.length} à faire`,
-    n:l.length, crit:l.some(c => c.crit), corps:listeCartes('maintenant', l, 'acts')}));
+  /* Une livraison en route (ENH-311) se range sous sa planète, mais rien n'y
+     est à faire avant l'arrivée : elle ne compte pas, et le résumé replié dit
+     son heure pour qu'on la voie sans ouvrir. */
+  const resume = l => { const n = l.filter(c => !c.info).length, liv = l.filter(c => c.info);
+    return [n ? `${n} à faire` : '', ...liv.map(c => `livraison ${formatTime(c.arrivee)}`)].filter(Boolean).join(' · '); };
+  const lignes = S.planets.filter(p => groupes.has(p)).map(p => [p, groupes.get(p)]).map(([p, l]) => lignePlanete({p, cle:'maintenant', resume:resume(l),
+    n:l.filter(c => !c.info).length, crit:l.some(c => c.crit), corps:listeCartes('maintenant', l, 'acts')}));
   return plierTout('maintenant', lignes.length) + lignes.join('') + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes('maintenant', empire, 'acts')}` : '');
 }
 /**
@@ -184,6 +190,19 @@ function rangeParPlanete(cle, cartes, mot){
   return S.planets.filter(p => groupes.has(p)).map(p => { const l = groupes.get(p);
     return lignePlanete({p, cle, resume:`${l.length} ${mot}`, n:0, corps:listeCartes(cle, l, 'acts')}); }).join('')
     + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes(cle, empire, 'acts')}` : '');
+}
+/**
+ * La carte de rappel d'une livraison en route (ENH-311) : d'où, quoi, quand,
+ * et le chantier à lancer à l'arrivée. Son clic ouvre la case de ce chantier,
+ * comme une carte de Maintenant.
+ * @param {object} l une ligne de livraisonsEnRoute
+ */
+function livraisonHtml(l){
+  const a = l.chantier, url = a ? commandeUrl(a) : null;
+  const quand = l.at && l.at > l.arrivee + 60e3 ? ` · prévu à ${formatTime(l.at)}` : '';
+  const suite = a ? `À l'arrivée : <b>${esc(a.titre || a.what)}</b>${a.q ? ` <span class="note">(${esc(a.q)})</span>` : ''}${esc(quand)}`
+    : 'Aucun chantier prévu ici pour l\'instant : la charge rejoint le stock.';
+  return `<li class="livraison"${goAttr(url)}><div><div class="q"><span class="pill info">En route</span> Livraison en route</div><div class="w">De ${esc(l.de.name)} : ${esc(l.cargo.map((x, j) => x > 0 ? `${fmtLigne(x)} ${NOM_RES[j]}` : '').filter(Boolean).join(' · '))}</div></div><span class="mono note">arrivée ${formatTime(l.arrivee)} · <span data-impact="${l.arrivee}">${rebours(l.arrivee)}</span></span><div class="m">${suite}</div></li>`;
 }
 function surplusHtml(plan, liste){
   /* Sans solution, une ressource au plafond descend au niveau Conseil et ne
@@ -564,7 +583,11 @@ today(){
   const cartesNow = a0.map(a=>({html: actHtml(a,true), crit: false, p: a.p})).concat(nowMs.map(m => Object.assign(tache(m), {p: m.p})));
   /* Le compteur dit tout ce que la liste porte, cartes masquées comprises. */
   const nN = document.getElementById('tdNowN'); if(nN) nN.textContent = cartesNow.length ? `(${cartesNow.length})` : '';
-  if(cartesNow.length) nowParts.push(maintenantParPlanete(cartesNow));
+  /* ENH-311 : en tête de leur planète, pour qu'aucune limite d'affichage ne
+     cache le rappel ; hors du compteur, rien ne se lance avant l'arrivée. */
+  const livs = livraisonsEnRoute(plan, Date.now()).filter(l => meteoVoit({pid:S.planets[l.p].id}))
+    .map(l => ({html: livraisonHtml(l), crit: false, p: l.p, info: true, arrivee: l.arrivee}));
+  if(cartesNow.length || livs.length) nowParts.push(maintenantParPlanete(livs.concat(cartesNow)));
   const RN = ['métal','cristal','deutérium'];
   const missTxt = w => { const parts = (w.miss||[]).map((x,j)=>x>0?`${fmt(x)} ${RN[j]}`:'').filter(Boolean); return parts.length ? 'Il manque '+parts.join(' · ') : ''; };
   /* Les conseils finançables plus tôt passent devant : ceux de maintenant sont

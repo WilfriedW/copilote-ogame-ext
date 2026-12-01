@@ -97,7 +97,13 @@ export function actHtml(a, withBtn){
   const niv = a.niveau ? `<span class="pill ${NIVEAU_SEV[a.niveau]}">${SEV_LABEL[NIVEAU_SEV[a.niveau]]}</span> ` : '';
   /* Le même lien que Ressources en trop : la case ouverte, et la quantité
      ou le niveau visé que la page sait poser ou entourer. */
-  return `<li data-ck="${esc(ck)}"${goAttr(commandeUrl(a))}><div><div class="q">${niv}${qHtml(a.q)}${wi}</div><div class="w">${esc(a.titre || a.what)}</div>${route}${lead?`<div class="but">${esc(lead)}</div>`:''}</div>${btn||'<span></span>'}${m?`<div class="m">${m}</div>`:''}${wb}</li>`;
+  /* ENH-311 : ouvrir une carte de transport la retient comme « Préparer »
+     (ISS-161) : le vol compte dès que ses vaisseaux ont quitté le quai, et
+     Maintenant peut rappeler la livraison sans attendre que le jeu la montre. */
+  const de = S.planets[a.p];
+  const envoi = a.kind === 'transfer' && (a.mission === 3 || a.mission === 4) && de && de.coords && (a.res || []).some(x => x > 0) && fleetUrl(a)
+    ? ` data-envoi="${esc(JSON.stringify({de:de.coords, dest:a.dest, mission:a.mission, ships:a.ships, charge:a.res}))}"` : '';
+  return `<li data-ck="${esc(ck)}"${goAttr(commandeUrl(a))}${envoi}><div><div class="q">${niv}${qHtml(a.q)}${wi}</div><div class="w">${esc(a.titre || a.what)}</div>${route}${lead?`<div class="but">${esc(lead)}</div>`:''}</div>${btn||'<span></span>'}${m?`<div class="m">${m}</div>`:''}${wb}</li>`;
 }
 
 /** Le compte à rebours, « 1 h 02 min 05 s », relu chaque seconde. */
