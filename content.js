@@ -57,6 +57,8 @@
      son identifiant de jeu, son infobulle son nom et ses cases. Lue sur toutes
      les pages, elle dit qu'une lune existe sans qu'on l'ait ouverte (ENH-184). */
   const SEL_LUNE = 'a.moonlink';
+  // la liste des planètes du jeu, colonne de droite, dans l'ordre du joueur
+  const SEL_PLANETES = '#planetList .smallplanet';
   /* L'encadré du chantier spatial, présent sur la Vue d'ensemble, le Chantier et la Défense. */
   const SEL_FILE_CHANTIER = '#productionboxshipyardcomponent';
   function luneDeTuile(sp) {
@@ -88,7 +90,7 @@
       return e && e.dataset.raw != null ? +e.dataset.raw : null;
     };
 
-    const planets = [...document.querySelectorAll('#planetList .smallplanet')].map(sp => {
+    const planets = [...document.querySelectorAll(SEL_PLANETES)].map(sp => {
       const link = sp.querySelector('.planetlink');
       const tip = link ? (link.dataset.tooltipTitle || link.getAttribute('title') || '') : '';
       const txt = clean(tip);
@@ -2697,13 +2699,24 @@ width:auto !important;max-width:none !important;background-image:none !important
          prenaient trois lignes de pastilles, et la couleur dit déjà pourquoi
          on attend. Le détail reste à un survol. */
       const attente = !etat ? '' : manqueE > 0 ? 'énergie' : isFinite(delai) ? bref(delai) : 'hors portée';
-      return { ici: g === ici, gris: !!etat, etat, note, delai, nom: e.n,
+      return { g, ici: g === ici, gris: !!etat, etat, note, delai, nom: e.n,
         txt: base + (attente ? ' · ' + attente : ''),
         titre: base + (note ? ' · ' + note : ''),
         href: g === ici ? '' : location.pathname + '?page=ingame&component=' + encodeURIComponent(comp)
           + '&cp=' + g + '&openTech=' + tuile };
     });
-    return pins;
+    /* Demande de Wilfried (2026-12-01) : la rangée suit la liste des planètes
+       du jeu, la première planète en tête. Les clés de `tour` sont des gid,
+       que JavaScript range par valeur numérique : ni l'ordre du jeu, ni celui
+       du panneau. La liste se relit dans la page, seule à faire foi. Une
+       planète qu'elle ne nomme pas vient après, sans bouger les autres. */
+    const ordre = ordrePlanetes();
+    const rang = g => { const i = ordre.indexOf(g); return i < 0 ? ordre.length : i; };
+    return pins.sort((a, b) => rang(a.g) - rang(b.g));
+  }
+  /** Les gid des planètes, dans l'ordre de la liste du jeu (colonne de droite). */
+  function ordrePlanetes() {
+    return [...document.querySelectorAll(SEL_PLANETES)].map(sp => (sp.id || '').replace('planet-', '')).filter(Boolean);
   }
   /* Le nom de la tuile dont on fait le tour, tel que le jeu l'écrit. Le titre
      « la même tuile ailleurs » demandait au joueur de se souvenir de ce qu'il
@@ -2714,10 +2727,6 @@ width:auto !important;max-width:none !important;background-image:none !important
     const li = document.querySelector('li.technology[data-technology="' + t + '"]');
     return (li ? lireTuile(li, {}).nom : OG_NAMES[t]) || '';
   }
-
-  /* Les trois états, dans l'ordre où on agit. La couleur de la puce les
-     nomme : un libellé par groupe coûtait une ligne chacun. */
-  const ORDRE_ETATS = ['', 'file', 'payer'];
 
   /** Le titre de la zone : la tuile, combien partent tout de suite, et quand
       revenir — une seule ligne, au lieu d'un titre et d'un pied séparés. */
@@ -2745,13 +2754,10 @@ width:auto !important;max-width:none !important;background-image:none !important
     return bouts.join(' · ');
   }
 
-  /* Une rangée de puces, rangées par état puis par attente : celle qui se
-     libère la première se lit la première. Les prêtes gardent l'ordre des
-     planètes, stable d'une page à l'autre (le tri est stable). */
+  /* Une rangée de puces dans l'ordre des planètes du jeu (`pastilles`) : la
+     couleur de la puce dit l'état, et le titre dit quand revenir. */
   function itemsTour(pins) {
-    return pins.slice()
-      .sort((a, b) => ORDRE_ETATS.indexOf(a.etat) - ORDRE_ETATS.indexOf(b.etat)
-        || (a.etat ? (a.delai - b.delai) || 0 : 0))
+    return pins
       .map(p => ({ txt: p.txt, href: p.href || '', titre: p.titre,
         cls: 'copilote-pin' + (p.ici ? ' copilote-ici' : '') + (p.gris ? ' copilote-gris' : '')
           + (p.etat === 'file' ? ' cp-file' : ' cp-' + (p.etat || 'prete')) }));

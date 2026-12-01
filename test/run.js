@@ -1321,6 +1321,9 @@ const TOUR = { hints: {}, rates: {}, lean: false, tour: {
   '103': { n: 'Lune bleue', b: {}, cost: {}, bq: 0, lfq: 0, st: [0, 0, 0] }
 } };
 const ARRIVEE = { skin: TOUR, tiles: ['21'], search: '?page=ingame&component=facilities&openTech=21' };
+/** La liste des planètes du jeu, colonne de droite, dans son ordre. */
+const JEU_ORDRE = [{ id: '33657643', nom: 'Planète mère', coords: '1:1:1' },
+  { id: '102', nom: 'Colonie', coords: '1:2:2' }, { id: '103', nom: 'Lune bleue', coords: '1:3:3' }];
 
 /** Les pastilles par nom de planète : l'ordre a son propre test. */
 const pins = r => Object.fromEntries(r.map(x => [x.txt.split(' · ')[0], x]));
@@ -1673,18 +1676,18 @@ t('un chiffre qui bouge met la bande à jour, il ne la repose pas', () => {
   assert.ok(/manque 9K métal/.test(pins(p.read().tour)['Colonie'].titre), pins(p.read().tour)['Colonie'].titre);
 });
 
-/* Changer d'état, en revanche, change la forme de la bande : la puce change
-   de place dans la rangée. Là, on repose — réécrire en place laisserait les
-   liens dans le désordre. */
-t('une planète qui change d\'état repose la bande', () => {
-  const p = runPage(ARRIVEE);
+/* Demande de Wilfried (2026-12-01) : les puces suivent la liste des planètes
+   du jeu, quel que soit leur état. Changer d'état ne déplace donc plus rien :
+   la bande se réécrit en place, et la couleur de la puce suit. */
+t('une planète qui change d\'état garde sa place et change de couleur', () => {
+  const p = runPage({ ...ARRIVEE, planetes: JEU_ORDRE });
   const pose = p.read().poses;
   p.majSkin({ ...TOUR, tour: { ...TOUR.tour,
     '102': { ...TOUR.tour['102'], cost: { '21': [9000, 0, 0] }, st: [0, 0, 0] } } });
   const r = p.read();
-  assert.ok(r.poses > pose, 'reposée');
-  assert.deepEqual(r.tour.map(x => x.txt.split(' · ')[0]), ['Lune bleue', 'Planète mère', 'Colonie'],
-    'la planète à payer passe après les prêtes');
+  assert.equal(r.poses, pose, 'mêmes liens, même ordre : réécrite en place');
+  assert.deepEqual(r.tour.map(x => x.txt.split(' · ')[0]), ['Planète mère', 'Colonie', 'Lune bleue']);
+  assert.ok(pins(r.tour)['Colonie'].grisee, 'Colonie passe à payer');
 });
 
 /* ---------- la tournée rangée par état ---------- */
@@ -1722,18 +1725,28 @@ t('deux bloquées : le résumé dit aussi le bout de la tournée', () => {
     '103': { ...TOUR.tour['103'], b: { '21': 1 }, bq: Date.now() + 4 * 3600000 } } };
   const r = runPage({ ...ARRIVEE, skin: deux });
   assert.ok(/ · prochaine libre dans 2h sur Colonie · tout le tour dans 4h$/.test(r.tourTitre), r.tourTitre);
-  // la plus proche d'abord : on lit la rangée dans l'ordre où l'on revient
-  assert.deepEqual(r.tour.filter(x => x.enFile).map(x => x.txt.split(' · ')[0]), ['Colonie', 'Lune bleue']);
 });
 
-t('les puces bloquées se rangent par attente, la plus courte d\'abord', () => {
-  // Lune bleue (103) se libère avant Colonie (102) : l'ordre des planètes
-  // aurait mis Colonie devant, et le joueur aurait lu la rangée à l'envers.
-  const inverse = { ...TOUR, tour: { ...TOUR.tour,
-    '102': { ...TOUR.tour['102'], bq: Date.now() + 4 * 3600000 },
+/* Demande de Wilfried (2026-12-01) : la rangée suit la liste des planètes du
+   jeu, la première planète en tête, partout la même. Le rangement par état
+   (prêtes, file, à payer) obligeait à chercher sa planète d'une page à
+   l'autre ; la couleur dit l'état, le titre dit quand revenir. */
+
+t('les puces suivent l\'ordre de la liste des planètes du jeu, quel que soit leur état', () => {
+  // Lune bleue en file, Colonie à payer, Planète mère prête : l'ordre du jeu tient.
+  const melange = { ...TOUR, tour: { ...TOUR.tour,
+    '102': { ...TOUR.tour['102'], cost: { '21': [9000, 0, 0] }, st: [0, 0, 0] },
     '103': { ...TOUR.tour['103'], b: { '21': 1 }, bq: Date.now() + 1800000 } } };
-  const r = runPage({ ...ARRIVEE, skin: inverse });
-  assert.deepEqual(r.tour.map(x => x.txt.split(' · ')[0]), ['Planète mère', 'Lune bleue', 'Colonie']);
+  const r = runPage({ ...ARRIVEE, skin: melange, planetes: JEU_ORDRE });
+  assert.deepEqual(r.tour.map(x => x.txt.split(' · ')[0]), ['Planète mère', 'Colonie', 'Lune bleue']);
+  // un autre ordre dans le jeu, un autre ordre dans la bande
+  const inverse = runPage({ ...ARRIVEE, skin: melange, planetes: JEU_ORDRE.slice().reverse() });
+  assert.deepEqual(inverse.tour.map(x => x.txt.split(' · ')[0]), ['Lune bleue', 'Colonie', 'Planète mère']);
+});
+
+t('une planète absente de la liste du jeu vient après les autres', () => {
+  const r = runPage({ ...ARRIVEE, planetes: [JEU_ORDRE[2], JEU_ORDRE[0]] });
+  assert.deepEqual(r.tour.map(x => x.txt.split(' · ')[0]), ['Lune bleue', 'Planète mère', 'Colonie']);
 });
 
 /* Ce qu'aucun délai ne couvre se compte à part : « dans 3h » et « jamais »

@@ -218,15 +218,17 @@ module.exports = ({ t, assert, app, appRegles, loadApp, fixtureState, lu, SOIR, 
   /* ---------- les règles du moteur : le bloc des conseils ---------- */
 
   /* ENH-279 (demande de Wilfried) : plus de tête et de « Voir tout » ; une
-     ligne par planète, la planète ouverte dans le jeu en premier. */
-  t('chaque planète a sa ligne, la planète ouverte en premier', () => {
+     ligne par planète. Depuis le 2026-12-01 (demande de Wilfried), dans
+     l'ordre du jeu, même quand une autre planète est ouverte. */
+  t('chaque planète a sa ligne, dans l\'ordre du jeu', () => {
     const g = app(s => { s.planets[1].gid = '102'; s.cur = '102'; s.planets[0].stock.c = 1e9;
       s.planets[0].b.scrystal = 0; s.planets[0].stock.m = 0; s.planets[0].stock.d = 0; });
     g.REFRESH.today();
     const l = lu(g.el('tdAlerts').innerHTML).split('<details class="card ligne pl-onglet"').slice(1);
     assert.equal(l.length, 2, 'une ligne par planète');
-    assert.match(l[0], /<b>Colonie<\/b>/, 'la planète ouverte en tête');
-    assert.ok(!/sur Planète mère/.test(l[0]), 'chaque ligne ne parle que de sa planète');
+    assert.match(l[0], /<b>Planète mère<\/b>/, 'la première planète du jeu en tête, la Colonie a beau être ouverte');
+    assert.match(l[1], /<b>Colonie<\/b>/);
+    assert.ok(!/sur Planète mère/.test(l[1]), 'chaque ligne ne parle que de sa planète');
   });
 
   t('un constat servi par une carte ne se répète pas dans le bloc', () => {
