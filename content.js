@@ -2369,29 +2369,45 @@ width:auto !important;max-width:none !important;background-image:none !important
   function partage(miss, worst, d) {
     const reste = miss.slice();
     const parts = [];
-    const proches = d.filter(s => !s.base && s.mission === 3)
-      .map(s => ({ s, sec: Math.min(...[s.lc ? s.sec[0] : Infinity, s.sc ? s.sec[1] : Infinity]) }))
-      .filter(x => isFinite(x.sec)).sort((a, b) => a.sec - b.sec);
-    for (const { s } of proches) {
-      if (reste.every(x => x <= 0)) break;
+    /* Ce qu'une planète peut donner de ce qui reste : son stock, moins le
+       plein de toute sa flotte (il reste au sol), borné par sa soute. */
+    const partDe = s => {
       const fl0 = flotteDe({ ...s, st: [Infinity, Infinity, Infinity] }, [0, 0, 0]);
-      if (!fl0) continue;
+      if (!fl0) return null;
       const cap = s.lc * Math.max(0, fl0.net[0]) + s.sc * Math.max(0, fl0.net[1]);
       let part = reste.map((r, j) => Math.max(0, Math.min(r, Math.floor(+s.st[j] || 0))));
-      // le plein de toute la flotte de la planète, au pire : il reste au sol
       const plein = s.lc * fl0.f[0] + s.sc * fl0.f[1];
       part[2] = Math.max(0, Math.min(part[2], Math.floor(s.st[2] - plein)));
       const tot = part.reduce((a, b) => a + b, 0);
       if (tot > cap) part = part.map(x => Math.floor(x * cap / tot));
-      if (part.every(x => x <= 0)) continue;
-      const fl = flotteDe(s, part);
-      if (!fl) continue;
-      part.forEach((x, j) => { reste[j] -= x; });
-      parts.push({ ...fl, n: s.n, cp: s.cp, vers: s.vers, mission: 3, t: s.t, charge: part });
+      return part;
+    };
+    /* Le moins de planètes possible : à chaque tour, celle qui donne le plus
+       de ce qui reste, la plus rapide à égalité. Prendre la plus proche
+       d'abord donnait sept planètes à la même distance, et sept boutons qui
+       ne tenaient plus dans l'encart (constaté par Wilfried le 2026-12-01). */
+    let libres = d.filter(s => !s.base && s.mission === 3 && (s.lc || s.sc));
+    while (libres.length && reste.some(x => x > 0)) {
+      let mieux = null;
+      for (const s of libres) {
+        const part = partDe(s);
+        if (!part) continue;
+        const v = part.reduce((a, b) => a + b, 0);
+        if (v <= 0) continue;
+        const fl = flotteDe(s, part);
+        if (!fl) continue;
+        if (!mieux || v > mieux.v || (v === mieux.v && fl.sec < mieux.fl.sec)) mieux = { s, part, fl, v };
+      }
+      if (!mieux) break;
+      libres = libres.filter(x => x !== mieux.s);
+      mieux.part.forEach((x, j) => { reste[j] -= x; });
+      const s = mieux.s;
+      parts.push({ ...mieux.fl, n: s.n, cp: s.cp, vers: s.vers, mission: 3, t: s.t, charge: mieux.part });
     }
     if (!parts.length) return MUET;
     const sec = Math.max(...parts.map(p => p.sec));
-    const noms = parts.map(p => p.n).join(' + ');
+    // au-delà de deux, les noms sont sur les boutons : la phrase les compte
+    const noms = parts.length > 2 ? parts.length + ' planètes' : parts.map(p => p.n).join(' + ');
     const manque = reste.map(x => Math.max(0, x));
     const complet = manque.every(x => x <= 0);
     livNote = (complet ? '' : 'en partie ') + hms(sec) + ' · ' + parts.length + ' planètes';
@@ -2402,8 +2418,9 @@ width:auto !important;max-width:none !important;background-image:none !important
       titre: parts.map(p => `${chargeTxt(p.charge, qte)} depuis ${p.n} : ${flotteTxt(p)}, ${hms(p.sec)} de vol`).join('\n'),
       bouton: '', href: '', mission: 3,
       parts: parts.map(p => ({
-        bouton: '→ Livrer depuis ' + p.n + ' · ' + flotteTxt(p),
-        titre: `${chargeTxt(p.charge, qte)} depuis ${p.n} : ${flotteTxt(p)}, ${hms(p.sec)} de vol`,
+        // court : plusieurs boutons doivent tenir sur une ligne, le détail est au survol
+        bouton: '→ ' + p.n + ' · ' + flotteTxt(p),
+        titre: `Livrer ${chargeTxt(p.charge, qte)} depuis ${p.n} : ${flotteTxt(p)}, ${hms(p.sec)} de vol`,
         href: fleetHref({ ...p, base: null })
       }))
     };
@@ -2900,6 +2917,8 @@ color:var(--cp-texte);font:400 12px/1.5 Arial,sans-serif;text-shadow:none}
 .copilote-eta[data-lot]{gap:0 8px;margin:2px 0;padding:2px 6px;font-size:11px;line-height:1.3}
 .copilote-eta[data-sous]{position:absolute;left:5px;right:5px;top:99px;margin:0;z-index:3}
 .copilote-eta[data-lot] .copilote-go{padding:1px 6px}
+.copilote-eta[data-lot] .copilote-go+.copilote-go{margin-left:0}
+.copilote-eta[data-lot] .cp-eta-liv{flex:1 1 auto}
 .copilote-eta .copilote-go+.copilote-go{margin-left:0}
 .copilote-vols{clear:both;position:relative;z-index:2;height:30px;margin:4px 20px 0}
 .copilote-vols .cp-vol-ligne{position:absolute;top:6px;display:inline-flex;gap:10px;white-space:nowrap;padding:3px 8px;
