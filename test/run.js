@@ -35,7 +35,7 @@ function app(modifier, now, api, ext, prioAsk, rules) {
   s.planets.forEach(p => { p.stock.at = now == null ? SOIR : now; });
   if (modifier) modifier(s);
   if (rules === undefined && reglesAvant143) rules = reglesAvant143;
-  return loadApp(s, now == null ? SOIR : now, ['fleetsavePlan', 'dailyMissions', 'missionDone', 'S', 'shipList', 'flight', 'REFRESH', 'simulateDay', 'planetRef', 'qHtml', 'actGo', 'goUrl', 'lfSecs', 'lfRes', 'lfQueue', 'lfState', 'lfBloquee', 'casesTuile', 'casesLibres', 'planHints', 'chantierHints', 'commandeUrl', 'prioHints', 'gameSkin', 'header', 'etaSecs', 'hms', 'copyChips', 'missionGo', 'nextResearch', 'techPayback', 'maxPlanets', 'finishTimer', 'planetAlerts', 'depensesPayables', 'storageCap', 'storageLevelFor', 'crawlerMax', 'crawlerBonus', 'levelCost', 'rangeCost', 'mse', 'T', 'POS_BONUS_M', 'expoCap', 'expoInFlight', 'goNote', 'actHtml', 'waitFor', 'raidPlan', 'production', 'rankUpgrades', 'colonyPayback', 'coloFleet', 'parseProdPanel', 'prodOf', 'bridage', 'applyGame', 'lfCost', 'lfCandidates', 'speciesOf', 'speciesOfPlanet', 'foundLifeforms', 'bestLifeform', 'lfPourPos', 'lfRaisonPos', 'lfConseilPlanete', 'satEnergy', 'satsPourEnergie', 'satsOk', 'energyOptions', 'lfSettingsHtml', 'lfMerge', 'lfEffect', 'dayValue', 'computeDefenseGap', 'resolveActiveModel', 'defSurplus', 'defPropositions', 'defPlancherDe', 'defEnFile', 'defMixList', 'cargoGaps', 'cargoCap', 'pickCargo', 'planetById', 'forgetPlanet', 'migratePlanetIds', 'tourData', 'energieRequise', 'B', 'B_SHORT', 'terrainRates', 'vocations', 'besoinEmpire', 'mineWhy', 'centreIndex', 'centrePlanet', 'centreWhy', 'labLevel', 'labPlanet', 'labEffectif', 'researchTime', 'reqOk', 'galaxyUrl', 'cargoHomeIndex', 'VIEWS', 'coloFrom', 'raidTargets', 'parseReport', 'applyReport', 'prios', 'prioOf', 'prioClean', 'prioStep', 'prioBloque', 'prioAvant', 'prioRien', 'pickBuildings', 'prioHtml', 'prioPose', 'prioRetire', 'prioDevant', 'prioLvl', 'priosLf', 'prioDrain', 'prioDemandes', 'esc', 'poseK', 'poseLignes', 'posePartout', 'poseRetireTout', 'poseBloc', 'poseCoche', 'prioPalier', 'prioCible', 'lfPosePaliers', 'lfPopNourriture', 'LF_PALIER', 'syncOut', 'syncApply', 'releveAge', 'releveEtapes', 'lfRelance', 'lfEncore', 'lfAOuvrirCase', 'RELEVE_NUIT', 'FRAIS_MS', 'scanEtat', 'lfChiffree', 'lfMetEnCommun', 'chantierFlou', 'chantierARelire', 'view', 'bind', 'appliqueSauvegarde', 'SHIPS', 'DEF', 'SHIP_COST', 'COL_SHIP_COST', 'luneTir', 'luneVaisseaux', 'luneFacture', 'luneDefense', 'luneFlotteAuSol', 'wakeTime', 'nightLen', 'absenceJour', 'dayValue', 'modeNuit', 'finDeNuit', 'fmt', 'fmtLigne', 'luneMorts', 'gidDe', 'DEF_MODELES', 'DEF_PALIERS', 'DEF_RATIO', 'defPlan', 'defModele', 'formatRecipe', 'packCost', 'packText', 'defModeleCarte', 'defUniteTitre', 'defRecetteHtml', 'defCarte', 'defModeleK', 'defRatio', 'defAncre', 'defPalierDe', 'defPrereq', 'sainEtat', 'syncOut', 'render', 'plusRecente', 'versionCard', 'whyLead', 'whyParts', 'PROFILS', 'profilCard', 'profilBloc', 'profilLigne', 'profilFocusHtml', 'poidsCat', 'catActe', 'catMission', 'classeSuggeree', 'classeVoulue', 'classeEcart', 'profilConnu', 'styleRepose', 'focusInerte', 'planPoseParLeStyle', 'expoFleet', 'expoPoints', 'expoPts', 'expoFret', 'expoRes', 'expoTgt', 'expoSys', 'expoScore', 'expoCible', 'expoDerriere', 'expoVus', 'expoVols', 'expoDuree', 'expoCandidats', 'expoPropose', 'expoEtat', 'expoHtml', 'expoSain', 'expoWanted', 'expoVitesses', 'dur', 'formatTime', 'fleetUrl', 'top1Tier', 'EXPO_XP', 'EXPO_PTS', 'EXPO_MARGE', 'EXPO_DUREES', 'coordLink', 'expoAuSol', 'actsVus', 'colonneData', 'cardKey', 'actKey', 'noLabel', 'noListe', 'applyLimit', 'cartesMax', 'cartesGlobal', 'cartesPropre', 'cartesSain', 'cartesVal', 'listeCartes', 'cartesMenu', 'affichageCard', 'LISTES', 'missionKey', 'UI', 'uiOuvert', 'uiNote', 'uiVu', 'uiPurge', 'uiReset', 'uiEcrit', 'fold', 'garderVue', 'carteDetails', 'REGLES', 'REGLES_ERR', 'EVAL', 'regle', 'regleSaine', 'reglePose', 'regleActive', 'gabarit', 'constats', 'constatsDe', 'SEV_LABEL', 'ignore', 'ignKey', 'constatsVus', 'ignClean', 'conseilsHtml', 'reglesCard', 'planeteOuverte', 'cibleMines', 'mineEnRetard', 'naniteRetard', 'naniteRentable', 'laboEnRetard', 'rechercheAilleurs', 'reglesRecherche', 'regOffHtml', 'raceDe', 'baseDe', 'lfNom', 'lfNomConnu', 'lfManques', 'rescanner', 'lfNomsRetiens', 'raceRows', 'alerteNeuve', 'ongletAffiche', 'expoJournal', 'expoMessages', 'expoStats', 'expoFretPropose', 'expoEvtDe', 'expoCalibHtml', 'expoStatsHtml', 'expoConnue', 'expoValeur', 'metalEq', 'DOMAINES', 'statutPill', 'conseilHtml'], api, ext, prioAsk, rules);
+  return loadApp(s, now == null ? SOIR : now, ['fleetsavePlan', 'dailyMissions', 'missionDone', 'S', 'shipList', 'flight', 'REFRESH', 'simulateDay', 'planetRef', 'qHtml', 'actGo', 'goUrl', 'lfSecs', 'lfRes', 'lfQueue', 'lfState', 'lfBloquee', 'casesTuile', 'casesLibres', 'planHints', 'chantierHints', 'commandeUrl', 'conseilUrl', 'prioHints', 'gameSkin', 'header', 'etaSecs', 'hms', 'copyChips', 'missionGo', 'nextResearch', 'techPayback', 'maxPlanets', 'finishTimer', 'planetAlerts', 'depensesPayables', 'storageCap', 'storageLevelFor', 'crawlerMax', 'crawlerBonus', 'levelCost', 'rangeCost', 'mse', 'T', 'POS_BONUS_M', 'expoCap', 'expoInFlight', 'goNote', 'actHtml', 'waitFor', 'raidPlan', 'production', 'rankUpgrades', 'colonyPayback', 'coloFleet', 'parseProdPanel', 'prodOf', 'bridage', 'applyGame', 'lfCost', 'lfCandidates', 'speciesOf', 'speciesOfPlanet', 'foundLifeforms', 'bestLifeform', 'lfPourPos', 'lfRaisonPos', 'lfConseilPlanete', 'satEnergy', 'satsPourEnergie', 'satsOk', 'energyOptions', 'lfSettingsHtml', 'lfMerge', 'lfEffect', 'dayValue', 'computeDefenseGap', 'resolveActiveModel', 'defSurplus', 'defPropositions', 'defPlancherDe', 'defEnFile', 'defMixList', 'cargoGaps', 'cargoCap', 'pickCargo', 'planetById', 'forgetPlanet', 'migratePlanetIds', 'tourData', 'energieRequise', 'B', 'B_SHORT', 'terrainRates', 'vocations', 'besoinEmpire', 'mineWhy', 'centreIndex', 'centrePlanet', 'centreWhy', 'labLevel', 'labPlanet', 'labEffectif', 'researchTime', 'reqOk', 'galaxyUrl', 'cargoHomeIndex', 'VIEWS', 'coloFrom', 'raidTargets', 'parseReport', 'applyReport', 'prios', 'prioOf', 'prioClean', 'prioStep', 'prioBloque', 'prioAvant', 'prioRien', 'pickBuildings', 'prioHtml', 'prioPose', 'prioRetire', 'prioDevant', 'prioLvl', 'priosLf', 'prioDrain', 'prioDemandes', 'esc', 'poseK', 'poseLignes', 'posePartout', 'poseRetireTout', 'poseBloc', 'poseCoche', 'prioPalier', 'prioCible', 'lfPosePaliers', 'lfPopNourriture', 'LF_PALIER', 'syncOut', 'syncApply', 'releveAge', 'releveEtapes', 'lfRelance', 'lfEncore', 'lfAOuvrirCase', 'RELEVE_NUIT', 'FRAIS_MS', 'scanEtat', 'lfChiffree', 'lfMetEnCommun', 'chantierFlou', 'chantierARelire', 'view', 'bind', 'appliqueSauvegarde', 'SHIPS', 'DEF', 'SHIP_COST', 'COL_SHIP_COST', 'luneTir', 'luneVaisseaux', 'luneFacture', 'luneDefense', 'luneFlotteAuSol', 'wakeTime', 'nightLen', 'absenceJour', 'dayValue', 'modeNuit', 'finDeNuit', 'fmt', 'fmtLigne', 'luneMorts', 'gidDe', 'DEF_MODELES', 'DEF_PALIERS', 'DEF_RATIO', 'defPlan', 'defModele', 'formatRecipe', 'packCost', 'packText', 'defModeleCarte', 'defUniteTitre', 'defRecetteHtml', 'defCarte', 'defModeleK', 'defRatio', 'defAncre', 'defPalierDe', 'defPrereq', 'sainEtat', 'syncOut', 'render', 'plusRecente', 'versionCard', 'whyLead', 'whyParts', 'PROFILS', 'profilCard', 'profilBloc', 'profilLigne', 'profilFocusHtml', 'poidsCat', 'catActe', 'catMission', 'classeSuggeree', 'classeVoulue', 'classeEcart', 'profilConnu', 'styleRepose', 'focusInerte', 'planPoseParLeStyle', 'expoFleet', 'expoPoints', 'expoPts', 'expoFret', 'expoRes', 'expoTgt', 'expoSys', 'expoScore', 'expoCible', 'expoDerriere', 'expoVus', 'expoVols', 'expoDuree', 'expoCandidats', 'expoPropose', 'expoEtat', 'expoHtml', 'expoSain', 'expoWanted', 'expoVitesses', 'dur', 'formatTime', 'fleetUrl', 'top1Tier', 'EXPO_XP', 'EXPO_PTS', 'EXPO_MARGE', 'EXPO_DUREES', 'coordLink', 'expoAuSol', 'actsVus', 'colonneData', 'cardKey', 'actKey', 'noLabel', 'noListe', 'applyLimit', 'cartesMax', 'cartesGlobal', 'cartesPropre', 'cartesSain', 'cartesVal', 'listeCartes', 'cartesMenu', 'affichageCard', 'LISTES', 'missionKey', 'UI', 'uiOuvert', 'uiNote', 'uiVu', 'uiPurge', 'uiReset', 'uiEcrit', 'fold', 'garderVue', 'carteDetails', 'REGLES', 'REGLES_ERR', 'EVAL', 'regle', 'regleSaine', 'reglePose', 'regleActive', 'gabarit', 'constats', 'constatsDe', 'SEV_LABEL', 'ignore', 'ignKey', 'constatsVus', 'ignClean', 'conseilsHtml', 'reglesCard', 'planeteOuverte', 'cibleMines', 'mineEnRetard', 'naniteRetard', 'naniteRentable', 'laboEnRetard', 'rechercheAilleurs', 'reglesRecherche', 'regOffHtml', 'raceDe', 'baseDe', 'lfNom', 'lfNomConnu', 'lfManques', 'rescanner', 'lfNomsRetiens', 'raceRows', 'alerteNeuve', 'ongletAffiche', 'expoJournal', 'expoMessages', 'expoStats', 'expoFretPropose', 'expoEvtDe', 'expoCalibHtml', 'expoStatsHtml', 'expoConnue', 'expoValeur', 'metalEq', 'DOMAINES', 'statutPill', 'conseilHtml'], api, ext, prioAsk, rules);
 }
 /* ENH-143 : le copilote ne propose plus une case de forme de vie sans effet connu, ni
    une case au-delà de son plafond. Ces tests, écrits avant, prennent l'habitat, la
@@ -6151,6 +6151,7 @@ require('./defense.test')({ t, assert, app, relie, lu, SOIR });
 require('./chantier-bloque.test')({ t, assert, app, relie, SOIR });
 require('./file-chantier.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });
 require('./defense-livraison.test')({ t, assert, app, relie, runPage });
+require('./lune-livraison.test')({ t, assert, runPage });
 
 /* ---------- inventaire des transporteurs ---------- */
 /* Le cas vécu : les rapatriements laissent la soute stationnée sur les
@@ -11376,8 +11377,10 @@ t('ISS-166 : la file vide sans solution nomme le chantier attendu et ouvre la pl
   assert.equal(c.chantier.what, 'Mine de cristal 4');
   const l = ligneDe(g.conseilsHtml(plan), /File de construction vide/);
   assert.ok(/Mine de cristal 4 vers/.test(l) && !/Lancer/.test(l), l);
+  /* Demande de Wilfried (2026-12-01) : la carte ouvre désormais la page du
+     chantier attendu, sa case entourée, et plus la Vue d'ensemble. */
   const gid = g.S.planets.find(p => p.id === 'colo').gid;
-  assert.ok(l.includes(`component=overview&cp=${gid}"`), l);
+  assert.ok(l.includes(`component=supplies&cp=${gid}&openTech=2&cpvise=4"`), l);
 });
 
 /* ISS-219 : le plan baisse d'un cran la file vide qu'aucun chantier payable ne
@@ -11403,7 +11406,8 @@ t('ENH-126 : sans chantier, la carte ouvre la planète ; plus aucun lien source'
   const html = g.conseilsHtml(plan);
   const l = ligneDe(html, /File de construction vide/);
   const gid = g.S.planets.find(p => p.id === 'colo').gid;
-  assert.ok(l.includes(`component=overview&cp=${gid}"`), l);
+  // 2026-12-01, demande de Wilfried : la page de son domaine, plus la Vue d'ensemble
+  assert.ok(l.includes(`component=facilities&cp=${gid}"`), l);
   assert.ok(!/>source</.test(html) && !/fandom/.test(html), 'le lien source a disparu');
 });
 
@@ -12558,6 +12562,48 @@ t('ENH-236 : un bâtiment sans niveau garde la page nue ; une forme de vie mène
   assert.ok(nu && !/openTech|cpvise/.test(nu), nu);
   assert.match(g.commandeUrl({ kind: 'b', k: 'robot', lvl: 5, p: 0 }), /component=facilities&cp=\d+&openTech=14&cpvise=5$/);
   assert.match(g.commandeUrl({ kind: 'lf', id: 11101, lvl: 3, p: 0 }) || '', /&openTech=11101&cpvise=3$/);
+});
+
+/* Demande de Wilfried (2026-12-01) : chaque carte d'Alertes ouvre la page du
+   jeu où se fait ce qu'elle dit, sur sa planète, et entoure la case quand
+   elle la connaît. La Vue d'ensemble ne reste qu'à défaut de mieux. */
+t('Alertes : une carte ouvre la page de son chantier, sa case entourée', () => {
+  const g = app(relie);
+  const lab = g.S.planets.indexOf(g.labPlanet()), labGid = g.S.planets[lab].gid;
+  const p0 = g.S.planets[0], url = l => g.conseilUrl(Object.assign({ pid: p0.id, vars: {} }, l)) || '';
+  // le chantier que le plan attend
+  assert.match(url({ regle: 'FDV_RESEARCH_IDLE', domaine: 'formes_de_vie', chantier: { kind: 'lf', id: 11202, lvl: 3, p: 0 } }),
+    /component=lfresearch&cp=33601&openTech=11202&cpvise=3$/);
+  assert.match(url({ regle: 'INST_QUEUE_EMPTY', domaine: 'installations', chantier: { kind: 'b', k: 'fusion', lvl: 13, p: 0 } }),
+    /component=supplies&cp=33601&openTech=12&cpvise=13$/);
+  assert.match(url({ regle: 'RECH_LAB_IDLE', domaine: 'recherche', chantier: { kind: 't', k: 'astro', lvl: 14, p: lab } }),
+    new RegExp(`component=research&cp=${labGid}&openTech=124&cpvise=14$`));
+  // sans chantier : ce à quoi la règle répond
+  assert.match(url({ regle: 'RES_MINE_BALANCE', domaine: 'ressources', repond: { kinds: ['b'], ks: ['crystal'] }, vars: { niveau: p0.b.crystal } }),
+    new RegExp(`component=supplies&cp=33601&openTech=2&cpvise=${p0.b.crystal + 1}$`));
+  assert.match(url({ regle: 'INST_NANITES_PAYBACK', domaine: 'installations', repond: { kinds: ['b'], ks: ['nanite'] }, vars: { vise: 3 } }),
+    /component=facilities&cp=33601&openTech=15&cpvise=3$/);
+  assert.match(url({ regle: 'RECH_PLASMA_MINER', domaine: 'recherche', repond: { kinds: ['t'], partout: true, tk: 'plasma' } }),
+    new RegExp(`component=research&cp=${labGid}&openTech=122&cpvise=${(g.S.tech.plasma || 0) + 1}$`));
+  assert.match(url({ regle: 'FDV_RESEARCH_IDLE', domaine: 'formes_de_vie', repond: { kinds: ['lf'], lfq: 'lfresearch' } }), /component=lfresearch&cp=33601$/);
+  assert.match(url({ regle: 'RECH_LAB_IDLE', domaine: 'recherche', repond: { kinds: ['t'], partout: true, remplit: 't' } }),
+    new RegExp(`component=research&cp=${labGid}$`));
+  // sans réponse : la page de la règle, sinon celle de son domaine
+  assert.match(url({ regle: 'RES_MINES_THROTTLED', domaine: 'ressources' }), /component=resourcesettings&cp=33601$/);
+  assert.match(url({ regle: 'INST_NANITES_OVER_ROBOTS', domaine: 'installations', vars: { nanite: 4 } }), /component=facilities&cp=33601&openTech=15&cpvise=4$/);
+  assert.match(url({ regle: 'INST_FIELDS_FULL', domaine: 'installations' }), /component=facilities&cp=33601$/);
+  assert.match(url({ regle: 'FDV_OVER_CAP', domaine: 'formes_de_vie', valeur: 11101 }), /component=lfbuildings&cp=33601$/);
+  // une alerte sans domaine ouvre la planète ; une lune garde son adresse
+  assert.match(url({ what: 'x' }), /component=overview&cp=33601$/);
+  assert.equal(url({ regle: 'LUNE_PROCHAIN', vars: { go: 'https://s199-fr.ogame.gameforge.com/game/index.php?page=ingame&component=facilities&cp=9' } }),
+    'https://s199-fr.ogame.gameforge.com/game/index.php?page=ingame&component=facilities&cp=9');
+});
+t('Alertes : une attente de recherche porte son niveau', () => {
+  const s = fixtureState(); s.planets.forEach(p => { p.stock = { m: 0, c: 0, d: 0, at: SOIR }; });
+  const g = loadApp(s, SOIR, ['simulateDay']);
+  const w = g.simulateDay().sessions.flatMap(x => x.waits || []).filter(a => a.kind === 't');
+  assert.ok(w.length, 'le décor doit produire une attente de recherche');
+  for (const a of w) assert.equal(a.lvl, +/(\d+)$/.exec(a.what)[1], a.what);
 });
 
 /* ISS-255 : un bâtiment proposé par Ressources en trop vient souvent des

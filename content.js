@@ -2293,8 +2293,10 @@ width:auto !important;max-width:none !important;background-image:none !important
      donc elle vaut aussi quand l'attente est annoncée infinie — et même plus
      lente que la production, elle se dit : c'est au joueur de trancher, lui
      seul sait ce que sa flotte a d'autre à faire.
+     `partager` : quand personne ne couvre seul, se partager entre planètes ;
+     `lot` : la charge est déjà dite au-dessus, le bouton reste court.
      @returns {object} { txt, href, mission } — txt vide si personne ne peut livrer */
-  function delivery(miss, worst, chantier, partager) {
+  function delivery(miss, worst, chantier, partager, lot) {
     const d = donors[meta('planet-id')];
     const sum = miss.reduce((a, b) => a + b, 0);
     livNote = sum <= 0 ? 'rien ne manque' : !cargo ? 'charge ancienne' : !d ? 'aucune donneuse' : 'stock';
@@ -2307,7 +2309,7 @@ width:auto !important;max-width:none !important;background-image:none !important
       if (!fl.sec || (best && fl.sec >= best.sec)) continue;
       best = { ...fl, n: s.n, base: s.base, cp: s.cp, vers: s.vers, mission: s.mission, t: s.t };
     }
-    if (!best) return partager ? partage(miss, worst, d) : MUET;
+    if (!best) return partager ? partage(miss, worst, d, chantier) : MUET;
     livNote = hms(best.sec);
     const flotte = flotteTxt(best);
     const charge = chargeTxt(miss, qte);
@@ -2324,7 +2326,7 @@ width:auto !important;max-width:none !important;background-image:none !important
       titre: `${charge} depuis ${best.n} : ${flotte}, ${hms(best.sec)} de vol${vide}`,
       // pour un lot de défense, la charge est déjà dite au-dessus : le bouton reste court
       bouton: best.mission === 4 ? '→ Envoyer ' + flotte + ' à ' + best.n + ', à vide'
-        : '→ Livrer ' + (partager ? '' : chargeCourte + ' ') + '· ' + flotte,
+        : '→ Livrer ' + (lot ? '' : chargeCourte + ' ') + '· ' + flotte,
       href: fleetHref({ ...best, charge: miss, prio: chantier }),
       mission: best.mission
     };
@@ -2364,7 +2366,7 @@ width:auto !important;max-width:none !important;background-image:none !important
      et ce que sa flotte porte. Une flotte qui doit d'abord voler à vide est
      laissée de côté : la même flotte de base servirait deux fois.
      @returns {object} comme delivery, avec `parts` : un lien par planète */
-  function partage(miss, worst, d) {
+  function partage(miss, worst, d, chantier) {
     const reste = miss.slice();
     const parts = [];
     /* Ce qu'une planète peut donner de ce qui reste : son stock, moins le
@@ -2419,7 +2421,8 @@ width:auto !important;max-width:none !important;background-image:none !important
         // court : plusieurs boutons doivent tenir sur une ligne, le détail est au survol
         bouton: '→ ' + p.n + ' · ' + flotteTxt(p),
         titre: `Livrer ${chargeTxt(p.charge, qte)} depuis ${p.n} : ${flotteTxt(p)}, ${hms(p.sec)} de vol`,
-        href: fleetHref({ ...p, base: null })
+        // chaque part emporte le chantier : la page Flotte de la première ouverte le pose, les suivantes n'y changent rien (`monte`)
+        href: fleetHref({ ...p, base: null, prio: chantier })
       }))
     };
   }
@@ -2467,7 +2470,12 @@ width:auto !important;max-width:none !important;background-image:none !important
     /* Sur trois lignes, l'encart débordait sur le champ Nombre du jeu
        (constaté par Wilfried le 2026-11-30) : le nom du modèle passe au survol. */
     const modele = lot ? `${qte(lot.n)} à construire pour ${qte(lot.cible)} · ${chargeTxt(prix, court) || 'gratuit'}` : '';
-    const liv = delivery(miss, worst, lot ? null : chantierLivre(det), !!lot);
+    /* Une lune ne produit rien et garde un stock presque vide : c'est tout le
+       coût qui manque, et une seule planète l'a rarement (base lunaire 4 → 5,
+       640K cristal et 320K deutérium : constaté par Wilfried le 2026-12-01).
+       Elle se fait donc livrer par plusieurs planètes, comme un lot de défense. */
+    const lune = meta('planet-type') === 'moon';
+    const liv = delivery(miss, worst, lot ? null : chantierLivre(det), !!lot || lune, !!lot);
     if (!eta && !liv.txt && !modele) { if (vieux) vieux.remove(); return; }
     // Au-dessus de la boîte de coût, pas dedans : cette boîte a sa hauteur et
     // rognait la ligne sans rien laisser voir. Ici elle tombe dans le vide au

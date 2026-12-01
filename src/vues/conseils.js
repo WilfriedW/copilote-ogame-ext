@@ -13,7 +13,7 @@ import { meteoVoit } from '../meteo.js';
 import {
   NIVEAUX, NIVEAU_SEV, DOMAINES, ignKey, statutPill
 } from '../regles/moteur.js';
-import { goUrl, goAttr } from '../jeu/liens.js';
+import { goAttr, conseilUrl } from '../jeu/liens.js';
 import { SEV_LABEL } from './carte-action.js';
 import { fold, lignePlanete } from './navigation.js';
 import { conseilLignes, conseilPayable, conseilAFaire } from '../plan/a-faire.js';
@@ -24,14 +24,6 @@ function planeteOuverte(){
   const ps = S.planets || [];
   return ps.find(p => S.cur != null && p.gid != null && String(p.gid) === String(S.cur)) || ps[0] || null;
 }
-/* La carte mène à la planète du constat, d'un clic du joueur. Plus vers la
-   page d'un chantier en attente : rien n'y était payable (ISS-166). */
-function conseilGo(l, p){
-  // un conseil de lune mène à la lune (ENH-184)
-  if(l.vars && typeof l.vars.go === 'string' && l.vars.go) return l.vars.go;
-  const pi = p ? S.planets.indexOf(p) : -1;
-  return pi >= 0 ? goUrl('overview', pi) : null;
-}
 function conseilHtml(l, avecPlanete){
   const p = planetById(l.pid);
   const prix = l.cost;
@@ -40,7 +32,7 @@ function conseilHtml(l, avecPlanete){
   /* Plus de lien « source » : il menait presque toujours au même article du
      wiki, et la carte dit déjà quoi faire et où. */
   /* Une ligne sans geste possible se lit en retrait : elle ne compte pas. */
-  return `<li${goAttr(conseilGo(l, p))}${conseilAFaire(l) ? '' : ' class="pour-info" title="Pour info : rien à faire maintenant, cette ligne ne compte pas."'}><span class="pill ${l.sev}">${SEV_LABEL[l.sev] || ''}</span><span class="what">${tete ? `<span class="note">${esc(tete)}</span> ` : ''}${esc(l.what)}${statutPill(l.statut)}</span>`
+  return `<li${goAttr(conseilUrl(l))}${conseilAFaire(l) ? '' : ' class="pour-info" title="Pour info : rien à faire maintenant, cette ligne ne compte pas."'}><span class="pill ${l.sev}">${SEV_LABEL[l.sev] || ''}</span><span class="what">${tete ? `<span class="note">${esc(tete)}</span> ` : ''}${esc(l.what)}${statutPill(l.statut)}</span>`
     + `<span class="why">${esc(l.why)}${l.action ? `<br>→ <b>${esc(l.action)}</b>${cout}` : ''}`
     /* « Scanner » ouvre la page à relire, d'un clic du joueur, comme toutes les
        cartes : le copilote ne navigue jamais seul. */

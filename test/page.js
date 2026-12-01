@@ -79,6 +79,7 @@ function el(tag, attrs = {}) {
  * @param {object} opts
  * @param {object} opts.skin charge utile publiée par le panneau
  * @param {string} opts.planetId identifiant de planète déclaré par le jeu
+ * @param {string} opts.planetType `planet` ou `moon`, comme la balise du jeu ; absent, la page n'en porte pas
  * @param {object[]} opts.costs lignes de coût du panneau de détail
  * @param {number[]} opts.stock stocks affichés [métal, cristal, deutérium]
  * @param {object} opts.niveaux par tuile : un niveau (14), ou { nombre: 7 } pour une case qui se compte ; absente, la case n'a ni l'un ni l'autre
@@ -98,7 +99,7 @@ function el(tag, attrs = {}) {
  * @param {object[]} opts.planetes tuiles de la liste des planètes : `{ id, nom, coords, tip, lune: { href, tip } }`
  * @returns {object} { html, eta, dataset }
  */
-function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], details = true,
+function runPage({ skin, planetId = '33657643', planetType = null, costs = [], stock = [0, 0, 0], details = true,
   search = '?page=ingame&component=research', tiles = [], vieuxStyle = null, intruse = false,
   casesIntruses = false, planetList = true, menuMuet = false, champsFlotte = false,
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
@@ -108,6 +109,7 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
   const body = el('body');
 
   const metaEl = el('meta', { content: planetId });
+  const metaType = planetType ? el('meta', { content: planetType }) : null;
   /* Ce qui date une page : la balise que le jeu remplit à sa naissance, son
      horloge — toutes deux en heure du serveur — et les lignes d'arrivée de
      flotte, relevées sur la page Mouvements : un `tr` qui porte l'instant,
@@ -386,6 +388,7 @@ function runPage({ skin, planetId = '33657643', costs = [], stock = [0, 0, 0], d
   const routes = {
     '#middle .maincontent': () => principal,
     'meta[name="ogame-planet-id"]': () => metaEl,
+    'meta[name="ogame-planet-type"]': () => metaType,
     '.costs': () => costsBox,
     // le bloc du champ Nombre, placé par le jeu à 51 px du haut du panneau, 46 px de haut (relevé le 2026-11-30)
     '.build_amount': () => blocNombre,
