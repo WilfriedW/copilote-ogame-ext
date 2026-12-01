@@ -49,7 +49,7 @@ import {
 import { conseilsHtml } from './conseils.js';
 import { aFaire, surplusAFaire, niveauSurplus } from '../plan/a-faire.js';
 import {
-  uiVu, fold, RESUMES, resumeDe, resumeAFaire, cardLayout, cartesMenu, listeCartes, aide, carteHtml
+  uiVu, fold, RESUMES, resumeDe, resumeAFaire, lignePlanete, cardLayout, cartesMenu, listeCartes, aide, carteHtml
 } from './navigation.js';
 import { gameSkin } from './page-du-jeu.js';
 import { on } from '../../app.js';
@@ -190,7 +190,25 @@ function surplusHtml(plan, liste){
   const items = l.map(x => ({sev:NIVEAU_SEV[niveauSurplus(x)] || 'warn', key:x.c.what, aFaire:!!x.aFaire}));
   return {items,
     html:carteHtml('surplus', 'Ressources en trop', `<p class="note mb-2" title="Dans l'ordre : le dépenser ici, sinon l'envoyer où il manque, et le hangar seulement si ça revient.">Au plafond, la production s'arrête : dépense-le ici, sinon envoie-le où il manque.</p>`
-      + `<ul class="acts surplus">${l.map(ligne).join('')}</ul>`, {resume:resumeAFaire(items.map(x => ({sev:x.sev, aFaire:x.aFaire})), 'surplus')})};
+      + surplusParPlanete(l, ligne), {resume:resumeAFaire(items.map(x => ({sev:x.sev, aFaire:x.aFaire})), 'surplus')})};
+}
+
+/**
+ * Ressources en trop planète par planète, au format d'Empire (ENH-279) : une
+ * ligne repliable par planète, à la couleur de sa pastille, avec le nombre de
+ * ce qui s'y fait maintenant. Toutes les planètes y sont, pour voir d'un coup
+ * d'œil où ça déborde et où non ; une planète calme reste repliée.
+ * @param {Object[]} l les lignes de surplus, `aFaire` posé
+ * @param {function} ligne le rendu d'une ligne
+ */
+function surplusParPlanete(l, ligne){
+  return S.planets.filter(p => typeof meteoVoit !== 'function' || meteoVoit({pid:p.id})).map(p => {
+    const siennes = l.filter(x => x.p === p), faire = siennes.filter(x => x.aFaire);
+    /* Le résumé replié : quelles ressources, pleines ou bientôt, sans ouvrir. */
+    const resume = siennes.length ? siennes.map(x => `${NOM_RES[x.k]} ${x.plein ? 'plein' : 'bientôt'}`).join(' · ') : 'rien au plafond';
+    return lignePlanete({p, cle:'surplus', resume, n:faire.length, crit:faire.some(x => niveauSurplus(x) === 'critique'),
+      classe:'surplus-pl', corps:siennes.length ? `<ul class="acts surplus">${siennes.map(ligne).join('')}</ul>` : ''});
+  }).join('');
 }
 
 /* ---------- la sécurité : le bloc ---------- */
@@ -346,7 +364,13 @@ function expoHtml(){
   };
   /* Une expédition n'est jamais une urgence : elle se range à la limite comme
      un conseil. */
-  if(props.length) parts.push(cartesMenu('expeditions') + listeCartes('expeditions', props.map(x=>({html: ligne(x), crit: false})), 'acts'));
+  /* Une ligne par planète, comme les autres onglets d'Aujourd'hui (ENH-279) :
+     celle qui a une expédition à lancer s'ouvre et la compte. */
+  if(S.tech.astro) parts.push(S.planets.filter(p => typeof meteoVoit !== 'function' || meteoVoit({pid:p.id})).map(p => {
+    const x = props.find(y => y.p === p);
+    const resume = x ? `${fmt(x.f.pts)} pts · retour ${formatTime(x.retour)}` : 'rien à lancer';
+    return lignePlanete({p, cle:'expo', resume, n:x ? 1 : 0, corps:x ? `<ul class="acts">${ligne(x)}</ul>` : ''});
+  }).join(''));
   /* La durée, le fret et la réserve se règlent ailleurs : le dire ici évite
      de chercher, et rappelle que ces chiffres sont des réglages, pas des lois
      du jeu. */

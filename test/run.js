@@ -11146,7 +11146,11 @@ t('une alerte critique ouvre la carte sans toucher au choix enregistré', () => 
   assert.equal(g.UI.etats.alertes, 'closed', 'le choix reste');
   assert.equal(g.fold('alertes', true, false), '', "l'alerte passée, elle revient fermée");
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'vues', 'conseils.js'), 'utf8');
-  assert.match(src, /fold\('conseils', false, critique\)/, 'le bloc des conseils passe la criticité');
+  /* ENH-279 : les conseils se rangent par planète ; une ligne qui porte un
+     critique à faire s'ouvre de force, par le même fold. */
+  assert.match(src, /crit:faire\.some\(x => x\.sev === 'bad'\)/, 'le bloc des conseils passe la criticité');
+  const nav = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'vues', 'navigation.js'), 'utf8');
+  assert.match(nav, /fold\(k, o\.n > 0, !!o\.crit\)/, 'et la ligne de planète la respecte');
 });
 
 t('le ⓘ ouvert le reste au dessin suivant', () => {

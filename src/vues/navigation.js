@@ -13,7 +13,7 @@
    suivantes : ce cycle-là est toléré tant qu'app.js existe, et rien n'y est
    lu au chargement. */
 import { KEY, S } from '../core/etat.js';
-import { esc } from '../core/format.js';
+import { esc, planetRef, planetHue } from '../core/format.js';
 import { syncFailed } from '../synchro/synchro.js';
 import { bascule } from './commun.js';
 import { render, on } from '../../app.js';
@@ -191,6 +191,25 @@ export function resumeDe(items, cardId){
  */
 export function resumeAFaire(items, cardId){
   return Object.assign(resumeDe(items.filter(x => x.aFaire), cardId), {total: items.length});
+}
+/**
+ * Une planète sur sa ligne repliable, au format d'Empire et du plan de la
+ * nuit (ENH-265) : nom à la couleur de sa pastille, coordonnées, un résumé qui
+ * se lit replié, et le nombre de ce qui s'y fait maintenant. Les onglets
+ * d'Aujourd'hui (hors Maintenant) se lisent tous ainsi (ENH-279) : on voit
+ * d'un coup d'œil sur quelle planète il y a quelque chose.
+ * @param {{p:Object, cle:string, resume:string, n:number, crit?:boolean, corps:string, classe?:string}} o
+ *   `cle` préfixe la clé de repli ; une planète qui a quelque chose à faire
+ *   s'ouvre par défaut, un critique la garde ouverte
+ */
+export function lignePlanete(o){
+  const p = o.p, hue = planetHue(planetRef(p));
+  const cpt = o.n ? `<span class="pl-afaire${o.crit ? ' crit' : ''}" title="${esc(`${o.n} à faire maintenant sur ${p.name}`)}">${o.n}</span>` : '';
+  const k = `${o.cle}:${p.id}`;
+  return `<details class="card ligne pl-onglet${o.classe ? ' ' + o.classe : ''}"${hue == null ? '' : ` style="--pc:var(--p${hue})"`}${fold(k, o.n > 0, !!o.crit)}>
+      <summary data-fold="${esc(k)}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords || '')}</span><span class="mono">${esc(o.resume)}</span>${cpt}</summary>
+      ${o.corps || ''}
+    </details>`;
 }
 /* La déclaration des cartes, dans l'ordre de la pile. Une carte fixe a
    toujours son onglet ; une carte dynamique n'en a que si elle contient
