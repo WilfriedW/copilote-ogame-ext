@@ -12699,10 +12699,15 @@ t('ENH-54 : chaque carte de Réglages est dans son groupe, aucune ne manque', ()
   assert.deepEqual(titresDuGroupe(h, 'jeu'), ['Profil et plan du jour', 'Formes de vie découvertes', 'Bonus', 'Énergie']);
   assert.deepEqual(titresDuGroupe(h, 'defense'), ['Modèle de défense', 'Sécurité et mise à l\'abri']);
   assert.deepEqual(titresDuGroupe(h, 'affichage'), ['Allure du panneau', 'Affichage', 'Page du jeu']);
-  assert.deepEqual(titresDuGroupe(h, 'moteur'), ['Règles du moteur', 'Fiabilité des calculs']);
+  assert.deepEqual(titresDuGroupe(h, 'moteur'), ['Règles du moteur']);
   assert.deepEqual(titresDuGroupe(h, 'donnees'), ['Relevé du jeu', 'Sauvegarde', 'Version']);
   // Les champs lus par REFRESH.settings et bind() restent dans le DOM, masqués ou non.
   for (const id of ['aideJour', 'daySum', 'sSkin', 'sEmpile', 'ioSave', 'sRatio']) assert.ok(h.includes(`id="${id}"`), id);
+});
+
+t('Réglages › Moteur : plus d\'encart « Fiabilité des calculs », demande de Wilfried', () => {
+  const h = appReglages().VIEWS.settings();
+  assert.ok(!h.includes('Fiabilité des calculs') && !h.includes('Formules communautaires') && !h.includes('aide:fiabilite'));
 });
 
 t('ENH-54 : passer en onglets depuis Réglages ne touche pas le sous-onglet de Réglages', () => {
@@ -12789,17 +12794,21 @@ t('ENH-54 : la mise à l\'abri est une bascule, le retour un champ heure', () =>
 
 t('ENH-54 : les explications longues de Réglages attendent derrière « En savoir plus »', () => {
   const h = app(PROFIL_POSE).VIEWS.settings();
-  for (const id of ['focus', 'jour', 'energie', 'defense', 'allure', 'page', 'fiabilite', 'sauvegarde', 'secu', 'regles'])
-    assert.ok(h.includes(`<details class="aide"><summary data-fold="aide:${id}">En savoir plus</summary>`), id);
-  assert.match(h, /data-fold="aide:jour">En savoir plus<\/summary><p class="note" id="aideJour">/, 'l\'aide du plan du jour, que REFRESH remplit');
+  // Demande de Wilfried (2026-12-01) : plus de « ? En savoir plus », un ⓘ dont la bulle porte le texte.
+  assert.ok(!h.includes('<details class="aide">'), 'plus de volet « En savoir plus » dans Réglages');
+  for (const titre of ['Profil et plan du jour', 'Énergie', 'Modèle de défense', 'Allure du panneau', 'Page du jeu', 'Sauvegarde', 'Sécurité et mise à l\'abri'])
+    assert.ok(h.includes(`<h2>${titre}</h2><span class="infob"`), titre);
+  assert.match(h, /data-fold="regles">Règles du moteur <span class="note">[^<]*<\/span> <span class="infob"/, 'le ⓘ des règles suit leur compteur');
+  assert.match(h, /<span class="bulle" role="tooltip"><p class="note" id="aideJour">/, 'l\'aide du plan du jour, que REFRESH remplit');
+  assert.ok(h.includes('Ton profil en détail') && h.includes('Ce qui passe devant'), 'le ⓘ du profil détaille ce qu\'il pousse');
   // Rien n'est perdu : les textes sont toujours là, repliés.
-  for (const bout of ['Masqué, pas supprimé', 'Moins sûrs : la production de deutérium', 'Décocher une règle l\'éteint', 'l\'icône du Copilote affiche « FS »'])
+  for (const bout of ['Masqué, pas supprimé', 'Décocher une règle l\'éteint', 'l\'icône du Copilote affiche « FS »'])
     assert.ok(h.includes(bout), bout);
 });
 
 t('ENH-54 : aucune carte de Réglages n\'affiche plus d\'un long paragraphe d\'aide', () => {
   for (const mod of [null, PROFIL_POSE]) {
-    const h = app(mod).VIEWS.settings().replace(/<details class="aide"[\s\S]*?<\/details>/g, '');
+    const h = app(mod).VIEWS.settings().replace(/<details class="aide"[\s\S]*?<\/details>/g, '').replace(/<span class="bulle" role="tooltip">[\s\S]*?<\/span><\/span>/g, '');
     for (const c of h.split(/(?=<div class="card">|<details class="card")/).slice(1)) {
       const titre = (c.match(/<h2>([^<]+)|data-fold="[^"]+">([^<]+)/) || []).slice(1).find(Boolean);
       const longs = [...c.matchAll(/<p class="note[^"]*"[^>]*>([\s\S]*?)<\/p>/g)].map(m => m[1].replace(/<[^>]+>/g, '')).filter(x => x.length > 120);

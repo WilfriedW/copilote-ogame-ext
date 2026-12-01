@@ -95,6 +95,8 @@ section.panel{display:flex;flex-direction:column;gap:var(--sp-3)}
 .spread{justify-content:space-between}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--sp-2)}
 .grid.tight{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+/* Deux menus qui se partagent la ligne : le nom d'un thème ne tient pas dans 150 px. */
+.grid.large{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
 label.f,div.f{display:flex;flex-direction:column;gap:var(--sp-1);font-size:var(--fs-sm);color:var(--muted);min-width:0}
 /* Le sélecteur de modèle de défense : un volet plutôt qu'un <select>, pour
    écrire sous chaque nom sa recette et son pack. Une ligne, coupée par « … »,
@@ -599,6 +601,26 @@ details.aide>summary::after,details.aide[open]>summary::after{content:none}
 details.aide>summary:hover{color:var(--accent)}
 details.aide[open]>summary{margin-bottom:var(--sp-1)}
 details.aide>.note+.note{margin-top:var(--sp-2)}
+/* Le ⓘ d'une explication (commun.js `info`) : la bulle part de la ligne du ⓘ
+   et prend la largeur de la carte, pour ne jamais sortir du panneau étroit. */
+.card:has(.infob){position:relative}
+.infob{display:inline-block;margin-left:var(--sp-1);color:var(--muted);cursor:help;font:400 var(--fs-md)/1 var(--f-body);text-transform:none;letter-spacing:normal;vertical-align:baseline;border-radius:50%}
+.infob:hover,.infob:focus{color:var(--accent);outline:none}
+.infob:focus-visible{box-shadow:0 0 0 2px var(--accent)}
+.infob>.bulle{display:none}
+.infob:hover>.bulle,.infob:focus>.bulle,.infob:focus-within>.bulle{display:block;position:absolute;left:var(--sp-3);right:var(--sp-3);z-index:30;margin-top:var(--sp-1);padding:var(--sp-2) var(--sp-3);background:var(--surface-2);border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:var(--r-sm);box-shadow:0 8px 24px rgba(0,0,0,.35);color:var(--fg);font:400 var(--fs-sm)/1.5 var(--f-body);text-transform:none;letter-spacing:normal;text-align:left;white-space:normal;cursor:auto}
+/* Le ⓘ d'une carte entière se pose dans son coin : le titre reste un titre. */
+.card>h2+.infob{position:absolute;top:var(--sp-3);right:var(--sp-3);margin:0;font-size:var(--fs-lg)}
+.card>h2+.infob:hover>.bulle,.card>h2+.infob:focus>.bulle,.card>h2+.infob:focus-within>.bulle{left:auto;right:0;top:100%;width:min(460px,calc(100vw - 48px))}
+.bulle .note{color:var(--fg)}
+.bulle>.note+.note{margin-top:var(--sp-2)}
+.bulle .pp-t{display:block;font-weight:600;color:var(--accent)}
+.bulle .pp-t+.pp-d{margin-bottom:var(--sp-2)}
+.bulle .pp-d{display:block;color:var(--muted)}
+.bulle .pp-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:var(--sp-05) var(--sp-3);margin:var(--sp-1) 0 var(--sp-2)}
+.bulle .pp-l{display:flex;justify-content:space-between;gap:var(--sp-2)}
+.bulle .pp-w{font-family:var(--f-mono);color:var(--accent);letter-spacing:1px}
+.bulle .pp-plus{font-size:var(--fs-xs);color:var(--good)}
 
 /* Une ligne de liste qui s'allume ou s'éteint (une règle du moteur) : le
    texte à gauche, l'interrupteur à droite, comme une bascule de réglage. */
