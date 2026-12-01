@@ -15,7 +15,7 @@
 import { KEY, S } from '../core/etat.js';
 import { esc, planetRef, planetHue } from '../core/format.js';
 import { syncFailed } from '../synchro/synchro.js';
-import { bascule } from './commun.js';
+import { bascule, infoBulle } from './commun.js';
 import { render, on } from '../../app.js';
 
 /* ---------- views ---------- */
@@ -566,7 +566,7 @@ export function affichageCard(){
         ${bascule('sEmpile','data-empile="1"','Empiler les sections', cardMode !== 'tabs', 'Les cartes d\'Aujourd\'hui s\'affichent les unes sous les autres. Décoché, elles se rangent en onglets, une seule affichée à la fois.')}
       </div>
       <div class="grid">
-        <label class="f">Nombre de cartes par liste<select id="sCartes" data-cartesg="1">${opts(g, false)}</select><span class="note">Les cartes urgentes s'affichent toujours, en plus. Le reste se déplie avec « Voir plus ».</span></label>
+        <label class="f"><span>Nombre de cartes par liste ${infoBulle('Les cartes urgentes s\'affichent toujours, en plus. Le reste se déplie avec « Voir plus ».')}</span><select id="sCartes" data-cartesg="1">${opts(g, false)}</select></label>
       </div>
       <table class="cartes-table"><thead><tr><th>Liste</th><th>Afficher</th></tr></thead><tbody>
         ${LISTES.map(([id, n]) => `<tr><td>${esc(n)}</td><td><select id="sCartes-${id}" data-cartesl="${id}" aria-label="${esc(n)}">${opts(cartesPropre(id), true)}</select></td></tr>`).join('')}
