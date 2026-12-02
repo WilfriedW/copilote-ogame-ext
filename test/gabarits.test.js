@@ -2,7 +2,7 @@
    — A Action, B Constat, C Ligne d'état — et les Alertes passent les
    premières dessus. Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
-  const W = ['S', 'simulateDay', 'conseilsHtml', 'conseilLignes', 'conseilAFaire', 'gabCarte', 'gabRemede', 'gabLigne', 'gabPuces', 'gabNiv', 'ignKey', 'conseilHtml', 'surplusHtml', 'volEnCours', 'HANGARS', 'aFaire', 'formatTime'];
+  const W = ['S', 'simulateDay', 'conseilsHtml', 'conseilLignes', 'conseilAFaire', 'gabCarte', 'gabRemede', 'gabLigne', 'gabPuces', 'gabNiv', 'ignKey', 'conseilHtml', 'surplusHtml', 'volEnCours', 'HANGARS', 'aFaire', 'formatTime', 'surplusListe'];
   const charge = modifier => {
     const s = fixtureState();
     s.planets.forEach(p => { p.stock.at = SOIR; });
@@ -127,6 +127,23 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.match(h, /<div class="c-ligne"><span class="c-nom"><span class="pill good">En cours<\/span> [^<]*Hangar de métal 1<\/span><span class="c-ech">fin [^<]*\d\d:\d\d<\/span><\/div>/, h.slice(0, 1500));
     const sans = charge(plein);
     assert.ok(!lu(sans.surplusHtml(sans.simulateDay()).html).includes('pill good">En cours'), 'sans chantier, pas de ligne en cours');
+  });
+
+  /* Wilfried (2026-12-02, capture de D 90 13) : « Agrandir : Hangar de
+     cristal 11 » proposé avec Ouvrir quand la planète n'a que 17 k de métal
+     pour un hangar qui en coûte 1 M. Pas payable, il n'est plus un remède :
+     une ligne « Plus tard » dit ce qui manque, sans bouton. */
+  t('Ressources en trop : un hangar que le stock ne paie pas n\'est pas proposé', () => {
+    const avec = m => charge(s => { Object.assign(s.planets[0].b, { crystal: 20, solar: 1, scrystal: 10 }); s.planets[0].stock = { m, c: 9e9, d: 0, at: SOIR };
+      s.__win = { __surplusLog: [1, 2, 3, 4, 5].map(i => ({ pid: s.planets[0].id, k: 1, d: SOIR - i * 7200e3, f: SOIR - i * 7200e3 + 600e3 })) }; });
+    const g = avec(0), x = g.surplusListe(g.simulateDay()).find(y => y.k === 1);
+    assert.ok(x, 'préalable : le cristal déborde');
+    assert.ok(!x.solutions.some(y => y.type === 'hangar'), 'le hangar n\'est pas un remède : ' + x.solutions.map(y => y.type));
+    const h = lu(g.surplusHtml(g.simulateDay()).html);
+    assert.ok(!/c-verbe">Agrandir/.test(h), 'pas d\'Agrandir avec Ouvrir');
+    assert.match(h, /<div class="c-ligne"><span class="c-nom"><span class="pill info">Plus tard<\/span> Hangar de cristal 11 <span class="note">il manque<\/span> <span class="puces"><span class="c-m">M [^<]+<\/span><\/span><\/span><\/div>/, 'ce qui manque, sans bouton');
+    const r = avec(9e9), y = r.surplusListe(r.simulateDay()).find(z => z.k === 1);
+    assert.ok(y.solutions.some(z => z.type === 'hangar') && !y.hangarPlusTard, 'payable, il reste proposé');
   });
 
   t('ENH-324 : le liseré de niveau et la grille à plat sont dans la feuille', () => {
