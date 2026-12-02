@@ -9,6 +9,7 @@
 import { S } from '../core/etat.js';
 import { meteoVoit } from '../meteo.js';
 import { carteHtml, lignePlanete, plierTout } from './navigation.js';
+import { infoBulle } from './commun.js';
 import { fmt, esc, costHtml, nf, nf1, fmtCourt } from '../core/format.js';
 import {
   DEF, DEF_MODELES, defModele, defRatio, defAncre, defPalierDe,
@@ -56,11 +57,10 @@ export const VIEWS_DEFENSE = {
 defense(){
   const s = S.settings, anc = defAncre(defRatio(s.defModele) || {});
   return `<section class="panel">
-    ${carteHtml('def:modele', 'Modèle de défense', `
+    ${carteHtml('def:modele', `Modèle de défense ${infoBulle(`Le modèle donne la proportion entre les pièces, le palier la taille. Rien ne se construit ici, et le plan du jour garde son propre budget : la moitié d'une nuit de production, de quoi rendre le pillage non rentable.${!defModele(s.defModele).perso ? `<br>Source : <a href="${DEF_SOURCE}" target="_blank" rel="noopener noreferrer">wiki OGame, Defense Build Strategies</a>` : ''}`)}`, `
       <p class="note"><b>${esc(DEF_MODELES[s.defModele].n)}</b> · ${s.defPalier === 'fill' ? 'compléter l\'existant' : `${s.defPalier} ${esc(DEF[anc].p)}`} <button class="btn sm ghost" data-goto="settings:defense">Modifier</button></p>
-      ${defModeleCarte(s.defModele)}
-      <p class="note">Le modèle donne la proportion entre les pièces, le palier la taille. Rien ne se construit ici, et le plan du jour garde son propre budget : la moitié d'une nuit de production, de quoi rendre le pillage non rentable.</p>
-`, {ouvert:true})}
+      ${defModeleCarte(s.defModele, {sansSource:true})}
+`, {ouvert:true, pliable:true})}
     ${(ps => plierTout('def', ps.length) + ps.map(defCarte).join(''))(S.planets.filter(p=>meteoVoit(p.id)))}
   </section>`;
 },
@@ -77,7 +77,7 @@ export function defUniteTitre(k){
   return `${DEF_ABR[k][1]} : ${DEF[k].c.map((x,i)=>x > 0 ? `${nf.format(x)} ${'MCD'[i]}` : '').filter(Boolean).join(' / ')}`;
 }
 /** La carte du modèle choisi : la recette, sa version à 1 PL, le pack, la source. */
-export function defModeleCarte(k){
+export function defModeleCarte(k, o = {}){
   const m = defModele(k), a = defAncreRecette(m), parPL = !(a === 'pt' && m.r.pt === 1) ? defRecetteHtml(m, {per:'PL'}) : '';
   const c = packCost(m);
   return `<div class="defmod" id="defModCarte" data-k="${esc(k)}">
@@ -85,7 +85,7 @@ export function defModeleCarte(k){
       <p class="mono">${defRecetteHtml(m)}</p>
       ${parPL ? `<p class="note mono">${parPL}</p>` : ''}
       <p class="note">Un pack : <span class="mono"><span class="c-m">${fmtCourt(c[0])} M</span> / <span class="c-c">${fmtCourt(c[1])} C</span> / <span class="c-d">${fmtCourt(c[2])} D</span></span></p>
-      <p class="note">${m.perso ? 'Ton propre ratio, saisi ci-dessous.' : `Source : <a href="${DEF_SOURCE}" target="_blank" rel="noopener noreferrer">wiki OGame, Defense Build Strategies</a>`}</p>
+      ${o.sansSource && !m.perso ? '' : `<p class="note">${m.perso ? 'Ton propre ratio, saisi ci-dessous.' : `Source : <a href="${DEF_SOURCE}" target="_blank" rel="noopener noreferrer">wiki OGame, Defense Build Strategies</a>`}</p>`}
     </div>`;
 }
 /**

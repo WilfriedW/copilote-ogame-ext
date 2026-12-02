@@ -442,7 +442,7 @@ export function carteDetails(w){
      laisse voir Tes priorités juste dessous (ENH-75). */
   if(a && a.tagName === 'DETAILS') return a.classList && a.classList.contains('pliable') ? null : a;
   const b = a && a.firstElementChild;
-  return b && b.tagName === 'DETAILS' && b.classList && b.classList.contains('card') ? b : null;
+  return b && b.tagName === 'DETAILS' && b.classList && b.classList.contains('card') && !b.classList.contains('pliable') ? b : null;
 }
 /** Le joueur choisit un onglet : il est retenu, et la bascule d'alerte s'efface. */
 export function carteChoisie(id){

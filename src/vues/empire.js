@@ -8,7 +8,7 @@
    à app.js le rendu et les calculs qui n'ont pas de module : ce cycle-là est
    toléré tant qu'app.js existe, et rien n'y est lu au chargement. */
 import { S } from '../core/etat.js';
-import { fmtLigne, fmt, esc, num, costHtml, planetRef, PLANET_COLORS } from '../core/format.js';
+import { fmtLigne, fmt, esc, num, costHtml, planetRef, planetHue, PLANET_COLORS } from '../core/format.js';
 import {
   B, B_SHORT, T, levelCost, rangeCost, crawlerMax, crawlerBonus
 } from '../core/formules.js';
@@ -31,7 +31,7 @@ import { besoinEmpire, VOC_NOM, vocations } from '../plan/vocations.js';
 import { LUNE_B, luneCases, luneEnCours, luneNomDe } from '../lunes/lunes.js';
 import { REGLES_PAR_ID, regleParam } from '../regles/moteur.js';
 import { gauge, infoBulle } from './commun.js';
-import { fold, foldPlanete, plierTout, cardLayout, carteHtml } from './navigation.js';
+import { fold, foldPlanete, plierTout, cardLayout, carteHtml, lignePlanete } from './navigation.js';
 import { VIEWS, REFRESH } from '../../app.js';
 
 /* Les règles qu'on coupe pour une planète seulement — « pas de Terraformeur
@@ -86,6 +86,11 @@ function lfRows(p){
     haut le montre plutôt que de se faire écraser sans un mot.
     Repliée par défaut, comme la carte des recherches : elle ne sert que par
     moments, et dépliée elle pousserait l'empire hors de l'écran. */
+/** La couleur d'une planète, pour un nom posé hors d'une ligne de planète. */
+function pcDe(pid){
+  const p = (S.planets || []).find(x => x.id === pid), hue = p ? planetHue(planetRef(p)) : null;
+  return hue == null ? '' : ` style="--pc:var(--p${hue})"`;
+}
 function poseBloc(){
   const k = poseK(), l = poseLignes(), n = l.filter(x => x.agit).length, vise = poseVise();
   /* Le bouton de retrait n'apparaît que s'il a de quoi faire : sur une case
@@ -113,7 +118,7 @@ function poseBloc(){
       : x.deja != null && x.deja >= vise ? `<span class="note">déjà visé ${x.deja}</span>`
       : `<span class="note">déjà à ${x.actuel}</span>`;
     return `<li><label class="row gap-2"><input type="checkbox" data-posep="${esc(x.pid)}" ${x.coche?'checked':''} class="w-auto">
-      <span><b>${esc(x.name)}</b> <span class="note">${esc(x.coords)}</span></span></label>
+      <span class="pl-nom"${pcDe(x.pid)}><b>${esc(x.name)}</b> <span class="note">${esc(x.coords)}</span></span></label>
       <span class="row gap-2"><span class="mono note">${esc(x.quoi || poseNom(k))} ${x.ici ? x.actuel : '—'}</span>${etat}</span></li>`;
   }).join('');
   /* « 0 planète » tant que rien n'était choisi se lisait comme la taille de
@@ -121,8 +126,7 @@ function poseBloc(){
      la carte a déjà posé ; la note reste vide, pas absente, pour tenir le « + »
      à droite. */
   const indic = [n && vise > 0 ? `${poseNom(k)} ${vise} · ${n} planète${n>1?'s':''}` : '', d ? `${d} cible${d>1?'s':''} posée${d>1?'s':''}` : ''].filter(Boolean).join(' · ');
-  return `<details class="card"${fold('pose', false)}><summary data-fold="pose" class="posesum">Cible sur plusieurs planètes <span class="note">${esc(indic)}</span></summary>
-    <p class="note mt-2">Le même niveau visé sur toutes les planètes cochées, d'un coup. Chaque planète garde ensuite sa priorité à elle : le clic droit dans le jeu la corrige comme avant. Les planètes décochées le restent pour cette case-là.</p>
+  return `<details class="card pliable"${fold('pose', false)}><summary data-fold="pose" class="posesum">Cible sur plusieurs planètes ${infoBulle('Le même niveau visé sur chaque ligne cochée, d\'un coup. Chacune garde ensuite sa priorité à elle : le clic droit dans le jeu la corrige comme avant. Les lignes décochées le restent pour cette case-là.')}<span class="note">${esc(indic)}</span></summary>
     <div class="grid mt-2">
       <label class="f">Bâtiment ou forme de vie<select data-pose="k">${options}</select></label>
       <label class="f">Niveau visé<input type="number" min="1" data-pose="lvl" value="${vise > 0 ? vise : ''}" placeholder="43"></label>
@@ -145,7 +149,7 @@ function lfBloc(p){
   const bouton = r ? `<div class="row mt-2"><button class="btn sm" data-lfpaliers="${p.id}" title="Pose deux priorités : la nourriture au niveau ${LF_PALIER.nourriture}, puis la population au niveau ${LF_PALIER.population[0]} et enfin ${LF_PALIER.population[1]}. Les niveaux se corrigent ensuite dans les champs.">Poser les paliers de population</button><span class="note">nourriture ${LF_PALIER.nourriture}, population ${LF_PALIER.population[0]} puis ${LF_PALIER.population[1]}</span></div>` : '';
   const titre = `<p class="note mt-2"><b>Formes de vie</b> — niveaux relevés sur la page de ton espèce dans le jeu, à droite le niveau visé.</p>${bouton}`;
   if(!lfIds(p).length) return `<p class="note mt-2"><b>Formes de vie</b> — aucune case de forme de vie relevée ici : ouvre la page de ta forme de vie dans le jeu pour qu'elles apparaissent.</p>`;
-  return `${titre}<div class="grid tight mt-2">${lfRows(p)}</div>`;
+  return `${titre}<div class="grid tight lfgrid mt-2">${lfRows(p)}</div>`;
 }
 /**
  * La lune d'une planète (ENH-184) : ses cases, ses installations, son
@@ -178,17 +182,20 @@ function luneCibles(p){
  * Empire avant.
  */
 function ciblesParPlanete(){
+  /* À la couleur de la planète, comme les autres listes (demande de
+     Wilfried, 2026-12-02). La ligne reste fermée par défaut : n ne compte
+     pas des choses à faire, seulement des niveaux visés. */
   const corps = S.planets.map(p => {
     const n = prioCount(p.id);
-    return `<details class="volet"${foldPlanete('cib:' + p.id, p, false)}${meteoVoit(p.id) ? '' : ' hidden'}><summary data-fold="cib:${p.id}"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords)}${n ? ` · ${n} priorité${n > 1 ? 's' : ''}` : ''}</span></summary>
+    const ligne = lignePlanete({p, cle:'cib', resume: n ? `${n} priorité${n > 1 ? 's' : ''}` : '', classe:'cibles', corps:`
       <div class="grid tight mt-2">
         ${Object.keys(B).map(k=>`<label class="f">${B_SHORT[k]}<span class="lv"><input type="number" value="${num(p.b[k])}" readonly tabindex="-1" aria-label="${B_SHORT[k]} : niveau relevé"><input class="prio" type="number" min="${num(p.b[k])+1}" data-pid="${p.id}" data-prio="${k}" value="${prioLvl('b', p.id, k)}" placeholder="→" title="Niveau visé : le plan épargne pour l'atteindre" aria-label="${B_SHORT[k]} : niveau visé"></span></label>`).join('')}
       </div>
       ${lfBloc(p)}
-      ${luneCibles(p)}
-    </details>`;
+      ${luneCibles(p)}`});
+    return meteoVoit(p.id) ? ligne : ligne.replace('<details ', '<details hidden ');
   }).join('');
-  return carteHtml('ciblesPl', 'Cibles par planète', `<p class="note mt-2">Le niveau relevé à gauche, celui que tu vises à droite : le plan épargne pour l'atteindre. Le clic droit dans le jeu pose les mêmes.</p>${plierTout('cib', S.planets.filter(p => meteoVoit(p.id)).length)}${corps}`);
+  return carteHtml('ciblesPl', `Cibles par planète ${infoBulle('Le niveau relevé à gauche, celui que tu vises à droite : le plan épargne pour l\'atteindre. Le clic droit dans le jeu pose les mêmes.')}`, `${plierTout('cib', S.planets.filter(p => meteoVoit(p.id)).length)}${corps}`, {pliable:true});
 }
 export const VIEWS_EMPIRE = {
 empire(){ return cardLayout('empire', {planetes: VIEWS.planets()}); },
