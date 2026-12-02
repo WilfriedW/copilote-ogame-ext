@@ -26,7 +26,7 @@
   --fg:#e5e9f6; --muted:#8e98b8; --accent:#8aa9ff; --accent-ink:#0c1120;
   --metal:#b9c3d9; --crystal:#6fd2ff; --deut:#4fdeb0; --energy:#ffc95c;
   --good:#4fdeb0; --warn:#ffc95c; --bad:#ff7a8a;
-  --p0:#74b9ff; --p1:#ffa94d; --p2:#63e6a8; --p3:#ff8fb1; --p4:#ffe066; --p5:#c4a0ff;
+  --p0:#8c9eff;--p1:#ffa94d;--p2:#c4a0ff;--p3:#ff6b6b;--p4:#ffe066;--p5:#f783c8;--p6:#ff8fb1;--p7:#e8c07a;
   --f-display:"Oxanium","Segoe UI",system-ui,sans-serif;
   --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
@@ -45,14 +45,14 @@
   --bg:#eef1f8; --surface:#ffffff; --surface-2:#f3f5fb; --line:#d6dcec;
   --fg:#141a2c; --muted:#5b6585; --accent:#3d5fd6; --accent-ink:#ffffff;
   --metal:#59657f; --crystal:#0e86b8; --deut:#0f9a70; --energy:#b07800;
-  --p0:#1b6cc9; --p1:#b35c00; --p2:#0b8a5a; --p3:#c0336a; --p4:#8a6a00; --p5:#6b3fc9;
+  --p0:#3d4fc4;--p1:#b35c00;--p2:#6b3fc9;--p3:#c62828;--p4:#8a6a00;--p5:#a8237a;--p6:#c0336a;--p7:#8a5a1a;
   --good:#0f9a70; --warn:#b07800; --bad:#c8354a; color-scheme:light}}
 :root[data-theme="light"]{
   --bg:#eef1f8; --surface:#ffffff; --surface-2:#f3f5fb; --line:#d6dcec;
   --fg:#141a2c; --muted:#5b6585; --accent:#3d5fd6; --accent-ink:#ffffff;
   --metal:#59657f; --crystal:#0e86b8; --deut:#0f9a70; --energy:#b07800;
   --good:#0f9a70; --warn:#b07800; --bad:#c8354a; color-scheme:light;
-  --p0:#1b6cc9; --p1:#b35c00; --p2:#0b8a5a; --p3:#c0336a; --p4:#8a6a00; --p5:#6b3fc9}
+  --p0:#3d4fc4;--p1:#b35c00;--p2:#6b3fc9;--p3:#c62828;--p4:#8a6a00;--p5:#a8237a;--p6:#c0336a;--p7:#8a5a1a}
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -408,7 +408,7 @@ details.vitesses tr.choisie td{color:var(--fg);font-weight:600}
   --bg:#0a0f1e;--surface:#121a30;--surface-2:#18213c;--line:#283457;--fg:#e7ebf7;--muted:#8b96b7;
   --metal:#b9c3d9;--crystal:#6fd2ff;--deut:#4fdeb0;--energy:#ffc95c;
   --good:#4fdeb0;--warn:#ffc95c;--bad:#ff7a8a;
-  --p0:#74b9ff;--p1:#ffa94d;--p2:#63e6a8;--p3:#ff8fb1;--p4:#ffe066;--p5:#c4a0ff}
+  --p0:#8c9eff;--p1:#ffa94d;--p2:#c4a0ff;--p3:#ff6b6b;--p4:#ffe066;--p5:#f783c8;--p6:#ff8fb1;--p7:#e8c07a}
 :root[data-skin=domaine][data-page=today]{--dom:#ffb155}
 :root[data-skin=domaine][data-page=empire]{--dom:#5ec9ff}
 :root[data-skin=domaine][data-page=niveaux]{--dom:#ffd84f}
@@ -431,7 +431,7 @@ details.vitesses tr.choisie td{color:var(--fg);font-weight:600}
   --accent:#39e6c3;--accent-ink:#02140f;
   --metal:#a8c6e0;--crystal:#53d8ff;--deut:#39e6c3;--energy:#ffb23d;
   --good:#39e6c3;--warn:#ffb23d;--bad:#ff5f7a;
-  --p0:#74b9ff;--p1:#ffa94d;--p2:#63e6a8;--p3:#ff8fb1;--p4:#ffe066;--p5:#c4a0ff;
+  --p0:#8c9eff;--p1:#ffa94d;--p2:#c4a0ff;--p3:#ff6b6b;--p4:#ffe066;--p5:#f783c8;--p6:#ff8fb1;--p7:#e8c07a;
   --r:0px;--r-sm:0px}
 :root[data-skin=hud] body{background-image:linear-gradient(rgba(57,230,195,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(57,230,195,.07) 1px,transparent 1px);background-size:26px 26px}
 :root[data-skin=hud] h1,:root[data-skin=hud] h2,:root[data-skin=hud] details.card>summary{font-family:var(--f-mono);letter-spacing:.16em}
@@ -455,7 +455,7 @@ details.vitesses tr.choisie td{color:var(--fg);font-weight:600}
   --fg:#f3efff;--muted:#a79cc9;--accent:#ff5fa2;--accent-ink:#1a0a20;
   --metal:#cfd8ff;--crystal:#6fe0ff;--deut:#5ef0b8;--energy:#ffd166;
   --good:#5ef0b8;--warn:#ffd166;--bad:#ff6b8b;
-  --p0:#74b9ff;--p1:#ffa94d;--p2:#63e6a8;--p3:#ff8fb1;--p4:#ffe066;--p5:#c4a0ff;
+  --p0:#8c9eff;--p1:#ffa94d;--p2:#c4a0ff;--p3:#ff6b6b;--p4:#ffe066;--p5:#f783c8;--p6:#ff8fb1;--p7:#e8c07a;
   --r:18px;--r-sm:12px}
 :root[data-skin=arcade] body{background-image:radial-gradient(520px 260px at 12% -6%,#4b2185,transparent),radial-gradient(460px 240px at 100% 0,#1d3a85,transparent);background-attachment:fixed;background-repeat:no-repeat}
 /* La barre d'onglets colle en haut : opaque, elle posait un rectangle mat sur
@@ -697,3 +697,5 @@ details.card.ligne[style*="--pc"][open]{border-left:3px solid var(--pc)}
 /* La ligne de Tout ouvrir / Tout fermer porte parfois un texte (le rappel de la nuit) : au panneau étroit, il passe au-dessus des boutons (ENH-327). */
 .plier-tout>.grow{flex:1 1 100%}
 .plier-tout>.devant{margin:0 auto 0 0}
+/* ENH-339 : un nom de planète à sa couleur, un montant à celle de sa ressource, partout dans le texte. */
+.ptag-t{color:var(--pc);font-weight:600}
