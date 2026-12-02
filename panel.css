@@ -708,3 +708,4 @@ details.card.ligne[style*="--pc"][open]{border-left:3px solid var(--pc)}
 .plier-tout>.devant{margin:0 auto 0 0}
 /* ENH-339 : un nom de planète à sa couleur, un montant à celle de sa ressource, partout dans le texte. */
 .ptag-t{color:var(--pc);font-weight:600}
+.cp .chip.c-m{color:var(--metal)} .cp .chip.c-c{color:var(--crystal)} .cp .chip.c-d{color:var(--deut)}
