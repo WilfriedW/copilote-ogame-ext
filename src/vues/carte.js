@@ -19,7 +19,7 @@ const NIVEAUX_CARTE = new Set(['bad', 'warn', 'info', 'good']);
 /** L'attribut qui pose la couleur du liseré sur l'élément de la carte. */
 export function gabNiv(sev){ return NIVEAUX_CARTE.has(sev) ? ` data-niv="${sev}"` : ''; }
 /** Le mot du niveau, en tête du sur-titre. */
-export function gabNiveau(sev){ return NIVEAUX_CARTE.has(sev) ? `<span class="niv pill ${sev}">${SEV_LABEL[sev]}</span> ` : ''; }
+export function gabNiveau(sev){ return NIVEAUX_CARTE.has(sev) ? `<span class="pill ${sev}">${SEV_LABEL[sev]}</span> ` : ''; }
 /**
  * Un coût en puces étiquetées : « M 240 k · C 180 k · D 24 k ». Trois chiffres
  * nus ne se distinguaient que par leur couleur. Une ressource à zéro se tait.
@@ -52,10 +52,13 @@ export function gabCarte(o){
 /**
  * Une ligne de remède du gabarit B : à plat sous le constat, jamais une carte
  * dans la carte. Un bouton à droite, sur la même ligne que ce qu'il fait.
- * @param {{objet: string, faits?: string, bouton?: string}} r HTML déjà échappé
+ * Le verbe (Dépenser, Envoyer, Agrandir) se lit en tête quand la carte offre
+ * plusieurs remèdes ; seul, une flèche suffit.
+ * @param {{objet: string, verbe?: string, faits?: string, bouton?: string, wi?: string, wb?: string, etat?: string}} r
+ *   HTML déjà échappé ; `wi`/`wb` : le ⓘ du remède et ce qu'il ouvre ; `etat` : une ligne d'état sous le remède
  */
 export function gabRemede(r){
-  return `<div class="c-rem"><span class="fl" aria-hidden="true">→</span><span class="c-objet">${r.objet}${r.faits ? `<span class="c-faits">${r.faits}</span>` : ''}</span>${r.bouton || ''}</div>`;
+  return `<div class="c-rem">${r.verbe ? `<span class="c-verbe">${r.verbe}</span>` : '<span class="fl" aria-hidden="true">→</span>'}<span class="c-objet">${r.objet}${r.wi || ''}${r.faits ? `<span class="c-faits">${r.faits}</span>` : ''}</span>${r.bouton || ''}</div>${r.etat || ''}${r.wb || ''}`;
 }
 /**
  * Gabarit C : une ligne d'état. Le nom, l'échéance alignée à droite, le ⓘ ;
