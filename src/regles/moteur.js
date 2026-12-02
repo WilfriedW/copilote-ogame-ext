@@ -242,6 +242,14 @@ export function convoiSeuils(){
     carburant:lit(s.convoiCarburant, lit(f.carburantMax, .05, 1), 1),
     place:lit(f.placeMax, .95, 1)};
 }
+/* Sous ce facteur d'énergie, une planète qui ne peut pas payer sa centrale
+   est secourue même par un petit convoi. Au-dessus, elle perd peu, et la
+   secourir faisait partir quelques milliers de deut sous le minimum que le
+   joueur a réglé. */
+export function secoursEnergieMax(){
+  const f = REGLES.secours && typeof REGLES.secours === 'object' ? REGLES.secours : {}, v = f.energieMax;
+  return v != null && v !== '' && Number.isFinite(+v) && +v >= 0 && +v <= 1 ? +v : .7;
+}
 export function ignores(){ return S.daily && S.daily.ign && typeof S.daily.ign === 'object' ? S.daily.ign : {}; }
 function ignore(c){ if(!c) return; S.daily.ign = Object.assign({}, ignores(), {[ignKey(c)]: Date.now()}); }
 function estIgnore(c){ const t = ignores()[ignKey(c)]; return Number.isFinite(t) && Date.now() - t < ignMs(); }
