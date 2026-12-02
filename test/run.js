@@ -6469,8 +6469,9 @@ t('ENH-150 : « Ramène… » est une carte Flotte, avec son itinéraire', () =>
   assert.match(m.whatHtml, /Vol \d+m \d+s · arrivée \d\d:\d\d/, 'vol et arrivée : ' + m.whatHtml);
   assert.match(m.whatHtml, /class="vx"/, 'les vaisseaux');
   const h = carteRendue(g, m.id);
-  assert.match(h, /<div class="q">Flotte/, 'le libellé affiché est Flotte : ' + h.slice(0, 200));
-  assert.ok(!/<div class="q">Sécurité/.test(h), 'plus de Sécurité sur la carte');
+  // ENH-325 : la rubrique se lit en sur-titre du gabarit A.
+  assert.match(h, /<span class="c-sur">(<span class="pill [a-z]+">[^<]+<\/span> )?Flotte/, 'le libellé affiché est Flotte : ' + h.slice(0, 200));
+  assert.ok(!/<span class="c-sur">(<span[^>]*>[^<]+<\/span> )?Sécurité/.test(h), 'plus de Sécurité sur la carte');
   assert.match(h, /class="route"/, 'l\'itinéraire est rendu');
 });
 
@@ -6493,7 +6494,7 @@ t('ENH-150 : une mise à l\'abri par planète est une carte Flotte, arrivée et 
   assert.match(n.whatHtml, /arrivée [^<]*\d\d:\d\d · retour [^<]*\d\d:\d\d/, 'arrivée et retour : ' + n.whatHtml);
   assert.match(n.sol, /^au sol : /, 'le stock au sol reste');
   const h = carteRendue(g, 'night');
-  assert.match(h, /<div class="q">Flotte/, h.slice(0, 200));
+  assert.match(h, /<span class="c-sur">(<span class="pill [a-z]+">[^<]+<\/span> )?Flotte/, h.slice(0, 200));
   assert.match(h, /au sol : /);
   assert.equal(g.catMission(n), 'abri');
 });
@@ -11138,8 +11139,9 @@ t('une carte à itinéraire ne répète pas sa planète en pastille', () => {
   const m = nuitDe(g), k = g.missionKey(m);
   assert.ok(/class="route"/.test(m.whatHtml) && m.tags.length, 'préalable : la carte du soir a un itinéraire et une étiquette');
   const carte = carteDe(g.html().tdNow, k);
-  const bas = carte.slice(carte.indexOf('<div class="m">'));
-  assert.ok(carte.includes('<div class="m">'), 'préalable : la ligne du bas existe (stock, valeurs à recopier)');
+  // ENH-325 : la ligne du bas est la ligne de faits du gabarit A.
+  const bas = carte.slice(carte.indexOf('<div class="c-faits">'));
+  assert.ok(carte.includes('<div class="c-faits">'), 'préalable : la ligne du bas existe (stock)');
   assert.ok(!/class="ptag"/.test(bas), 'pas de pastille de planète sous le vol : ' + bas);
   assert.deepEqual(nuitDe(g).tags, m.tags, 'l\'étiquette reste sur la mission');
 });
@@ -11149,8 +11151,12 @@ t('une carte sans itinéraire garde sa pastille de planète', () => {
   const m = g.dailyMissions().find(x => x.id === 'lfb');
   assert.ok(m && m.tags.length && !/class="route"/.test(m.whatHtml || ''), 'préalable : une carte étiquetée sans itinéraire');
   g.REFRESH.today();
-  const carte = carteDe(g.html().tdNow, g.missionKey(m));
-  assert.match(carte || '', /<div class="m">.*Planète mère/, 'la pastille dit seule de quelle planète il s\'agit');
+  /* ENH-325 (revue des cartes, accord de Wilfried du 2026-12-02) : sous la
+     ligne de sa planète, la carte ne la renomme pas ; elle garde sa pastille
+     quand aucune ligne ne la nomme. */
+  const h = g.html().tdNow, carte = carteDe(h, g.missionKey(m)) || '';
+  const sous = g.S.planets[m.p] && h.lastIndexOf('data-fold="maintenant:' + g.S.planets[m.p].id + '"', h.indexOf(carte)) >= 0;
+  assert.ok(sous || /<div class="c-faits">.*Planète mère/.test(carte), 'la ligne ou la pastille dit de quelle planète il s\'agit : ' + carte.slice(0, 300));
 });
 
 t("l'état est lu avant le premier dessin, depuis le stockage du poste", () => {
