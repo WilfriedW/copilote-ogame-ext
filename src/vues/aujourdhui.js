@@ -28,7 +28,7 @@ import { envoiEnAttente } from '../flotte/envois.js';
 import { LF_NAMES } from '../formes-de-vie/cases.js';
 import { LUNE_B, luneNomDe, priosLune } from '../lunes/lunes.js';
 import { routeHtml, vitessesHtml, vaisseauxTexte } from './itineraire.js';
-import { gabCarte, gabRemede, gabPuces, gabNiv, gabLigne } from './carte.js';
+import { gabCarte, gabRemede, gabPuces, gabNiv, gabLigne, SEV_LABEL } from './carte.js';
 import { fleetUrl, missionGo, coordLink, goAttr, actGo, goUrl, commandeUrl, prioUrl } from '../jeu/liens.js';
 import { meteoVoit } from '../meteo.js';
 import { simulateDay, statutFinancement, refused } from '../plan/journee.js';
@@ -46,7 +46,7 @@ import { livraisonsEnRoute } from '../plan/livraisons.js';
 import { NIVEAU_SEV, regleParam, publieCritiques, ignKey } from '../regles/moteur.js';
 import { FS_MISSION, secu, espionnagesEntrants, planSecurite, fsRappelActif } from '../securite/securite.js';
 import {
-  copyChips, whyParts, actHtml, rebours, noBtn, noListe, SEV_LABEL
+  copyChips, whyParts, actHtml, rebours, noBtn, noListe, rubrique
 } from './carte-action.js';
 import { conseilsHtml } from './conseils.js';
 import { aFaire, surplusAFaire, niveauSurplus } from '../plan/a-faire.js';
@@ -167,8 +167,8 @@ function maintenantParPlanete(cartes){
   const resume = l => { const n = l.filter(c => !c.info).length, liv = l.filter(c => c.info);
     return [n ? `${n} à faire` : '', ...liv.map(c => `livraison ${formatTime(c.arrivee)}`)].filter(Boolean).join(' · '); };
   const lignes = S.planets.filter(p => groupes.has(p)).map(p => [p, groupes.get(p)]).map(([p, l]) => lignePlanete({p, cle:'maintenant', resume:resume(l),
-    n:l.filter(c => !c.info).length, crit:l.some(c => c.crit), corps:listeCartes('maintenant', l, 'acts')}));
-  return plierTout('maintenant', lignes.length, cartesMenu('maintenant')) + lignes.join('') + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes('maintenant', empire, 'acts')}` : '');
+    n:l.filter(c => !c.info).length, crit:l.some(c => c.crit), corps:listeCartes('maintenant', l, 'advice cartes')}));
+  return plierTout('maintenant', lignes.length, cartesMenu('maintenant')) + lignes.join('') + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes('maintenant', empire, 'advice cartes')}` : '');
 }
 /**
  * « En attente de ressources » et « Déjà en cours », rangés comme Maintenant
@@ -189,8 +189,8 @@ function rangeParPlanete(cle, cartes, mot){
     groupes.get(p).push(c);
   }
   return S.planets.filter(p => groupes.has(p)).map(p => { const l = groupes.get(p);
-    return lignePlanete({p, cle, resume:`${l.length} ${mot}`, n:0, corps:listeCartes(cle, l, 'acts')}); }).join('')
-    + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes(cle, empire, 'acts')}` : '');
+    return lignePlanete({p, cle, resume:`${l.length} ${mot}`, n:0, corps:listeCartes(cle, l, 'advice cartes')}); }).join('')
+    + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes(cle, empire, 'advice cartes')}` : '');
 }
 /**
  * La carte de rappel d'une livraison en route (ENH-311) : d'où, quoi, quand,
@@ -200,10 +200,16 @@ function rangeParPlanete(cle, cartes, mot){
  */
 function livraisonHtml(l){
   const a = l.chantier, url = a ? commandeUrl(a) : null;
-  const quand = l.at && l.at > l.arrivee + 60e3 ? ` · prévu à ${formatTime(l.at)}` : '';
-  const suite = a ? `À l'arrivée : <b>${esc(a.titre || a.what)}</b>${a.q ? ` <span class="note">(${esc(a.q)})</span>` : ''}${esc(quand)}`
+  /* ENH-325 : une ligne d'état (gabarit C). « En route » se disait deux fois
+     (« EN ROUTE » puis « Livraison en route ») ; le chantier à lancer à
+     l'arrivée et l'heure prévue se lisent derrière le ⓘ. */
+  const quand = l.at && l.at > l.arrivee + 60e3 ? ` Prévu à ${formatTime(l.at)}.` : '';
+  const suite = a ? `À l'arrivée : ${a.titre || a.what}${a.q ? ` (${a.q})` : ''}.${quand}`
     : 'Aucun chantier prévu ici pour l\'instant : la charge rejoint le stock.';
-  return `<li class="livraison"${goAttr(url)}><div><div class="q"><span class="pill info">En route</span> Livraison en route</div><div class="w">De ${esc(l.de.name)} : ${esc(l.cargo.map((x, j) => x > 0 ? `${fmtLigne(x)} ${NOM_RES[j]}` : '').filter(Boolean).join(' · '))}</div></div><span class="mono note">arrivée ${formatTime(l.arrivee)} · <span data-impact="${l.arrivee}">${rebours(l.arrivee)}</span></span><div class="m">${suite}</div></li>`;
+  const [wi, wb] = whyParts([suite], 'livraison:' + l.arrivee, {complet:true});
+  const charge = l.cargo.map((x, j) => x > 0 ? `${fmtLigne(x)} ${NOM_RES[j]}` : '').filter(Boolean).join(' · ');
+  return `<li class="livraison"${gabNiv('info')}${goAttr(url)}>` + gabLigne({nom:`<span class="note">Livraison en route</span> de ${esc(l.de.name)} : ${esc(charge)}`, wi, wb,
+    echeance:`${formatTime(l.arrivee)} · <span data-impact="${l.arrivee}">${rebours(l.arrivee)}</span>`}) + `</li>`;
 }
 function surplusHtml(plan, liste){
   /* Sans solution, une ressource au plafond descend au niveau Conseil et ne
@@ -637,14 +643,20 @@ today(){
     /* Un itinéraire nomme déjà ses deux planètes : l'étiquette en pastille
        redisait l'une d'elles sous le vol (ENH-205). */
     const iti = /class="route"/.test(m.whatHtml || '');
-    const meta = (iti ? '' : (m.tags||[]).map(planetTag).join('')) + (m.sol ? `<span>${esc(m.sol)}</span>` : '') + copyChips(m);
+    /* ENH-325 : gabarit A. Une planète nommée dans la rubrique l'est déjà par
+       la ligne au-dessus ; une étiquette d'envoi garde sa pastille. « À
+       recopier » passe derrière le ⓘ : Préparer pose déjà les valeurs. */
+    const meta = (iti ? '' : (m.tags||[]).filter(t => !S.planets[m.p] || t !== S.planets[m.p].name).map(planetTag).join('')) + (m.sol ? `<span>${esc(m.sol)}</span>` : '');
+    const cp = copyChips(m);
+    let [wi2, wb2] = [wi, wb];
+    if(cp){ if(!wb2) [wi2, wb2] = whyParts(['Si la page du jeu ne reprend pas les valeurs :'], ck, {complet:true}); wb2 = wb2.replace(/<\/div>$/, cp + '</div>'); }
     const btns = `<button class="btn sm" data-done="${m.id}"${m.mark?` data-mark="${m.mark.join(',')}"`:''}>Fait</button>${noBtn('m:'+m.id)}`;
-    return `<li class="task" data-ck="${esc(ck)}"${goAttr(missionGo(m))}><div><div class="q">${qHtml(m.rubrique||m.q||'À faire')}${wi}</div><div class="w"${m.whatHtml ? ` title="${esc(m.what)}"` : ''}>${m.whatHtml || esc(m.what)}</div></div><span class="btns">${btns}</span>${meta?`<div class="m">${meta}</div>`:''}${wb}</li>`;
+    return `<li class="task" data-ck="${esc(ck)}"${gabNiv(m.sev || 'info')}${goAttr(missionGo(m))}>` + gabCarte({sev:m.sev, sur:rubrique(m.rubrique||m.q||'À faire', !!S.planets[m.p]), titre:`<span${m.whatHtml ? ` title="${esc(m.what)}"` : ''}>${m.whatHtml || esc(m.what)}</span>`, faits:meta, wi:wi2, wb:wb2, boutons:btns}) + `</li>`;
   };
   /* Une carte « Urgent » passe la limite. */
   const tache = m => ({html: taskHtml(m), crit: m.sev === 'bad'});
   /* `p` : l'indice de la planète où la carte se joue, pour la ranger sous elle. */
-  const cartesNow = a0.map(a=>({html: actHtml(a,true), crit: false, p: a.p})).concat(nowMs.map(m => Object.assign(tache(m), {p: m.p})));
+  const cartesNow = a0.map(a=>({html: actHtml(a, true, {sousPlanete: !!S.planets[a.p]}), crit: false, p: a.p})).concat(nowMs.map(m => Object.assign(tache(m), {p: m.p})));
   /* Le compteur dit tout ce que la liste porte, cartes masquées comprises. */
   const nN = document.getElementById('tdNowN'); if(nN) nN.textContent = cartesNow.length ? `(${cartesNow.length})` : '';
   /* ENH-311 : en tête de leur planète, pour qu'aucune limite d'affichage ne
@@ -659,8 +671,28 @@ today(){
      plus longue. Un tri stable garde l'ordre du moteur à heure égale. Trié
      sur une copie : le plan est partagé avec les autres onglets. */
   const waits0 = s0.waits.filter(meteoVoit).sort((x,y)=>(isFinite(x.eta)?x.eta:Infinity) - (isFinite(y.eta)?y.eta:Infinity) || 0), busy0 = plan.busy.filter(meteoVoit);
-  if(waits0.length) nowParts.push(`<details class="volet"${fold('attente', false)}><summary class="note" data-fold="attente">En attente de ressources (${waits0.length})</summary>${cartesMenu('attente')}${rangeParPlanete('attente', waits0.map(w=>({crit:false, p:w.p, html:`<li class="wait"><div><div class="q">${qHtml(w.q)}</div><div class="w">${esc(w.what)}</div></div><span class="pill ${w.fin && w.fin.statut==='jamais' ? 'bad' : 'warn'}">${w.fin ? esc(statutFinancement(w.fin)) : isFinite(w.eta)?'ressources réunies vers '+formatTime(plan.now+w.eta*1000):'à faire livrer, ou agrandir le hangar'}</span><div class="m">${esc(missTxt(w))}${isFinite(w.eta)?` <span>(dans ${dur(w.eta)})</span>`:''}</div>${w.why?`<div class="m">${esc(w.why)}</div>`:''}${w.heldBy?`<div class="m">Retenu : tu épargnes pour ${esc(w.heldBy)}.</div>`:''}</li>`})), 'en attente')}</details>`);
-  if(busy0.length || infoMs.length) nowParts.push(`<details class="volet"${fold('encours', false)}><summary class="note" data-fold="encours">Déjà en cours (${busy0.length + infoMs.length})</summary>${cartesMenu('encours')}${rangeParPlanete('encours', busy0.map(b=>({crit:false, p:b.p, html:`<li class="busy"><div><div class="q">${qHtml(b.q)} · en cours</div><div class="w">${esc(b.what)}</div></div><span class="mono note">fin ${formatTime(b.end)}</span></li>`})).concat(infoMs.map(m=>({crit:false, p:m.p, html:`<li class="busy"><div><div class="q">${qHtml(m.q)} · info</div><div class="w">${esc(m.what)}</div></div><span></span><div class="m">${(m.tags||[]).map(planetTag).join('')}${esc(m.why)}</div></li>`}))), 'en cours')}</details>`);
+  /* ENH-325 : une attente, une ligne d'état (gabarit C) : le nom, l'heure à
+     droite, ce qui manque et pourquoi derrière le ⓘ. La pastille
+     « Finançable à demain 00:37 (production) » prenait la colonne de droite
+     et cassait les titres. */
+  const attente = w => {
+    const jamais = w.fin && w.fin.statut === 'jamais', at = w.fin && w.fin.at ? w.fin.at : isFinite(w.eta) ? plan.now + w.eta*1000 : 0;
+    const ech = jamais ? '> 24 h' : w.fin && w.fin.statut === 'maintenant' ? 'maintenant' : at ? formatTime(at) : 'à livrer';
+    /* Le titre tient sur une ligne à 440 px : la rubrique et « (prix et durée
+       estimés) » passent dans le ⓘ, le nom de la case suffit à la reconnaître. */
+    const estime = /\s*\(prix et durée estimés\)$/.test(w.what), nom = w.what.replace(/\s*\(prix et durée estimés\)$/, '');
+    const detail = [w.q ? w.q.split(' · ')[0] + '.' : '', w.fin ? statutFinancement(w.fin) + '.' : isFinite(w.eta) ? '' : 'À faire livrer, ou agrandir le hangar.', estime ? 'Prix et durée estimés.' : '',
+      missTxt(w) ? missTxt(w) + (isFinite(w.eta) ? ` (dans ${dur(w.eta)}).` : '.') : '', w.why || '', w.heldBy ? `Retenu : tu épargnes pour ${w.heldBy}.` : ''].filter(Boolean);
+    const [wi, wb] = whyParts([detail.join(' ')], 'attente:' + (w.k || '') + ':' + w.p + ':' + (w.lvl || ''), {complet:true});
+    return `<li class="wait"${gabNiv(jamais ? 'bad' : '')}>` + gabLigne({nom:(S.planets[w.p] ? '' : `<span class="note">${qHtml(w.q)}</span> `) + esc(nom), echeance:ech, wi, wb}) + `</li>`;
+  };
+  if(waits0.length) nowParts.push(`<details class="volet"${fold('attente', false)}><summary class="note" data-fold="attente">En attente de ressources (${waits0.length})</summary>${cartesMenu('attente')}${rangeParPlanete('attente', waits0.map(w=>({crit:false, p:w.p, html:attente(w)})), 'en attente')}</details>`);
+  const ligneEnCours = b => `<li class="busy">` + gabLigne({nom:`<span class="note">${rubrique(b.q, !!S.planets[b.p])}</span> ${esc(b.what)}`, echeance:`fin ${formatTime(b.end)}`}) + `</li>`;
+  /* Une info sans planète parle de l'empire : un constat (gabarit B). */
+  const info = m => { const sur = !!S.planets[m.p], [wi, wb, lead] = whyParts([m.why], 'info:' + m.id, {complet:sur});
+    return sur ? `<li class="busy">` + gabLigne({nom:`<span class="note">${rubrique(m.q, true)}</span> ${esc(m.what)}`, wi, wb}) + `</li>`
+      : `<li class="busy"${gabNiv('info')}>` + gabCarte({sev:'info', sur:qHtml(m.q), titre:esc(m.what), faits:lead ? `<span>${esc(lead)}</span>` : '', wi, wb}) + `</li>`; };
+  if(busy0.length || infoMs.length) nowParts.push(`<details class="volet"${fold('encours', false)}><summary class="note" data-fold="encours">Déjà en cours (${busy0.length + infoMs.length})</summary>${cartesMenu('encours')}${rangeParPlanete('encours', busy0.map(b=>({crit:false, p:b.p, html:ligneEnCours(b)})).concat(infoMs.map(m=>({crit:false, p:m.p, html:info(m)}))), 'en cours')}</details>`);
   const nextS = plan.sessions.slice(1).find(x=>actsVus(x).length);
   if(!a0.length && !nowMs.length) nowParts.unshift(`<p class="note">Rien à lancer pour l'instant.${nextS?` Prochaine action à <b>${formatTime(nextS.T)}</b>.`:''}</p>`);
   const remets = noListe();

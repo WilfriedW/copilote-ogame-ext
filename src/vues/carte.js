@@ -12,8 +12,10 @@
    L'élément qui porte la carte (son `<li>`, son lien vers le jeu) reste à
    l'appelant : chaque liste garde ses attributs et ses écoutes. */
 import { fmt } from '../core/format.js';
-import { SEV_LABEL } from './carte-action.js';
 
+/* Un seul vocabulaire de niveau dans tout le panneau : celui des règles du
+   moteur. « Urgent » ici et « Critique » là se liraient comme deux échelles. */
+export const SEV_LABEL = {bad:'Critique', warn:'Important', info:'Conseil', good:'Prêt'};
 /** Les niveaux qui ont un liseré : un autre code ne colore rien. */
 const NIVEAUX_CARTE = new Set(['bad', 'warn', 'info', 'good']);
 /** L'attribut qui pose la couleur du liseré sur l'élément de la carte. */

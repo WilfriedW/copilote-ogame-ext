@@ -341,7 +341,7 @@ details.vitesses tr.choisie td{color:var(--fg);font-weight:600}
    Discrètes par défaut — elles accompagnent l’action, elles ne la remplacent pas. */
 /* Les valeurs à retaper ont leur propre ligne : mêlées au gris des
    métadonnées, elles passaient pour de simples libellés. */
-.acts .cp{grid-column:1/-1;flex-basis:100%;display:flex;gap:var(--sp-2);flex-wrap:wrap;align-items:center;margin-top:var(--sp-05)}
+.acts .cp,.advice.cartes .cp{grid-column:1/-1;flex-basis:100%;display:flex;gap:var(--sp-2);flex-wrap:wrap;align-items:center;margin-top:var(--sp-05)}
 .acts .cpl{font-size:var(--fs-xs);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);opacity:.8}
 .chip{display:inline-flex;align-items:center;gap:var(--sp-1);font:inherit;font-size:var(--fs-xs);color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-sm);padding:var(--sp-05) var(--sp-2);cursor:pointer;white-space:nowrap}
 .chip b{font-weight:700;color:var(--fg);font-variant-numeric:tabular-nums}
@@ -352,9 +352,9 @@ details.vitesses tr.choisie td{color:var(--fg);font-weight:600}
 .i{cursor:pointer;width:15px;height:15px;padding:0;margin-left:var(--sp-2);vertical-align:1px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font:inherit;font-size:var(--fs-xs);line-height:1;color:var(--muted);background:transparent;border:1px solid var(--line)}
 .i:hover,.i[aria-expanded="true"]{color:var(--accent);border-color:var(--accent)}
 .acts .why{grid-column:1/-1;font-size:var(--fs-sm);color:var(--muted)}
-.acts .why p{margin:var(--sp-1) 0 0}
-.acts .why .how-t{margin:var(--sp-2) 0 0;font-weight:600;color:var(--fg)}
-.acts .why ol{margin:var(--sp-1) 0 0;padding-left:var(--sp-4);display:flex;flex-direction:column;gap:var(--sp-1)}
+.acts .why p,.advice.cartes .why p{margin:var(--sp-1) 0 0}
+.acts .why .how-t,.advice.cartes .why .how-t{margin:var(--sp-2) 0 0;font-weight:600;color:var(--fg)}
+.acts .why ol,.advice.cartes .why ol{margin:var(--sp-1) 0 0;padding-left:var(--sp-4);display:flex;flex-direction:column;gap:var(--sp-1)}
 .ms>li{grid-template-columns:auto 1fr auto}
 .ms .how{grid-column:2/-1;font-size:var(--fs-sm);color:var(--muted)}
 .ms .how ol{margin:var(--sp-2) 0 0;padding-left:var(--sp-4);display:flex;flex-direction:column;gap:var(--sp-1)}
@@ -671,7 +671,15 @@ details.card.ligne[style*="--pc"][open]{border-left:3px solid var(--pc)}
 .acts li.vol .vol-t{font-size:var(--fs-sm);color:var(--muted);font-variant-numeric:tabular-nums}
 .acts li.vol .w .fleche{color:var(--muted);font-weight:400}
 .acts li.vol .w .mono{font-weight:400;color:var(--muted);font-size:var(--fs-sm)}
-.acts li.vol .why details.vitesses{margin-top:var(--sp-2)}
+.acts li.vol .why details.vitesses,.advice.cartes li.vol .why details.vitesses{margin-top:var(--sp-2)}
+/* ENH-325 : Maintenant aux gabarits. Une flèche de vol se lit en retrait ; une
+   ligne d'état (attente, en cours, livraison, mise de côté) reste légère. */
+.advice.cartes li.vol .fleche,.advice.cartes li.vol .c-titre .mono{color:var(--muted);font-weight:400}
+.advice.cartes>li.wait,.advice.cartes>li.busy,.advice.cartes>li.livraison,.advice.cartes>li.refus{padding-block:var(--sp-1)}
+.advice.cartes>li.wait{background:transparent;border-top:1px dashed var(--line);border-right:1px dashed var(--line);border-bottom:1px dashed var(--line)}
+.c-ligne .c-nom>.note:first-child{margin-right:var(--sp-1)}
+.c-faits>.but,.c-faits>.vol-t{flex:0 0 100%;margin-top:var(--sp-05)}
+.c-faits>.vol-t{font-variant-numeric:tabular-nums}
 /* Les gabarits de carte (ENH-324, revue des cartes du 2026-12-02) : le niveau
    colore le liseré gauche, les boutons tiennent en haut à droite, le titre et
    sa ligne de faits prennent toute la largeur, les remèdes se lisent à plat.

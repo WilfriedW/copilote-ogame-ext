@@ -15,8 +15,8 @@ import {
   NIVEAUX, NIVEAU_SEV, DOMAINES, ignKey, statutPill
 } from '../regles/moteur.js';
 import { goAttr, conseilUrl } from '../jeu/liens.js';
-import { SEV_LABEL, whyParts } from './carte-action.js';
-import { gabCarte, gabRemede, gabLigne, gabPuces, gabNiv, gabNiveau, GAB_OUVRIR } from './carte.js';
+import { whyParts } from './carte-action.js';
+import { gabCarte, gabRemede, gabLigne, gabPuces, gabNiv, gabNiveau, GAB_OUVRIR, SEV_LABEL } from './carte.js';
 import { fold, lignePlanete, plierTout } from './navigation.js';
 import { conseilLignes, conseilPayable, conseilAFaire } from '../plan/a-faire.js';
 

@@ -69,9 +69,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, lu }) => {
     assert.equal(a.titre, 'Rapatrier · Transporter');
     assert.match(a.what, /^Rapatrier vers Planète mère : /, 'la clé de la carte et du minuteur ne bouge pas');
     const h = lu(g.actHtml(a, true));
-    // Maquette B : le titre de la mission passe en tête, la charge et la destination font le titre.
-    assert.match(h, /<div class="q">Rapatrier · Transporter</);
-    assert.match(h, /class="vol-l"/);
+    // Maquette B, au gabarit A (ENH-325) : le titre de la mission en sur-titre, la charge et la destination font le titre.
+    assert.match(h, /<span class="c-sur">Rapatrier · Transporter</);
+    assert.match(h, /class="vol-t"/);
     assert.match(h, /vol .* · arrivée \d\d:\d\d · retour \d\d:\d\d/, 'un Transporter revient');
     assert.ok(!/<span>fin \d/.test(h), 'plus de « fin » sans libellé');
     const exact = a.res.find(x => x > 0);
@@ -85,7 +85,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, lu }) => {
     const h = lu(g.actHtml(a, true));
     // Maquette B : le départ est la ligne de la planète qui porte la carte.
     assert.equal(a.p, 0, 'la carte se range sous le hub');
-    assert.match(h, /<div class="w">\d+ GT <span class="fleche"[^>]*>→<\/span> <span class="ptag"[^>]*>Colonie/, 'la première étape : du hub vers la colonie');
+    assert.match(h, /<div class="c-titre">\d+ GT <span class="fleche"[^>]*>→<\/span> <span class="ptag"[^>]*>Colonie/, 'la première étape : du hub vers la colonie');
     assert.match(h, /Puis, depuis Colonie : Transporter .* vers Planète mère, arrivée vers \d\d:\d\d/);
     assert.ok(!/retour \d/.test(h), 'un Stationner ne revient pas');
   });

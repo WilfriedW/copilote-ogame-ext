@@ -26,7 +26,8 @@ import { REGLES_PAR_ID, NIVEAU_SEV, DOMAINES, regle, ignorerHeures, convoiSeuils
 import { REGLES_ERR } from '../regles/fichier.js';
 import { secu } from '../securite/securite.js';
 import { actsVus, profilCard } from './aujourdhui.js';
-import { noListe, SEV_LABEL } from './carte-action.js';
+import { noListe } from './carte-action.js';
+import { SEV_LABEL } from './carte.js';
 import { bascule, infoBulle } from './commun.js';
 import { defModeleCarte, defPicker } from './defense.js';
 import { MASQUE_CLES, masque, toutMasque } from './entete.js';
