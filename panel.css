@@ -678,3 +678,6 @@ details.card.ligne[style*="--pc"][open]{border-left:3px solid var(--pc)}
 .advice.cartes>li.pour-info{padding-block:var(--sp-1)}
 .advice.cartes .why{margin-top:var(--sp-2)}
 .c-ouvrir{pointer-events:none}
+/* ENH-327 : les lignes d'état d'une carte (files libres, convois de nuit). */
+.c-etats{margin-top:var(--sp-2);font-size:var(--fs-sm)}
+.c-etats .c-ligne+.c-ligne{margin-top:var(--sp-1)}

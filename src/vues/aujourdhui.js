@@ -321,12 +321,18 @@ function envoiRemede(t, verbe, cle, etat){
   return gabRemede({verbe, objet:`<b>${esc(charge || vaisseauxTexte(t.ships) || 'Flotte')}</b> <span class="fl">→</span> ${vers}`, wi, faits, bouton, etat:alerte + (etat || ''), wb});
 }
 
+/* Wilfried (2026-12-02) : une planète du joueur garde sa couleur partout, aussi
+   dans les flottes en vol ; une planète d'un autre joueur reste en texte. */
+function volBout(b){
+  const p = b && S.planets.find(q => q.coords === b.coords || (b.nom && q.name === b.nom));
+  return p ? planetTag(planetRef(p)) : esc((b && (b.nom || b.coords)) || '');
+}
 /** Une flotte en vol, en une ligne. */
 function mouvementLigne(v){
   const camp = v.hostile ? '<span class="pill bad">Hostile</span>' : v.camp === 'neutral' ? '<span class="pill info">Autre joueur</span>' : '';
   const nom = OG_MISSIONS[v.mission] || `mission ${v.mission}`;
   const carg = v.cargaison && v.cargaison.some(x => x > 0) ? ` · ${mcd(v.cargaison)}` : '';
-  return `<li>${camp}<span class="what">${esc(majus(nom))} ${v.sens === 'retour' ? '(retour)' : ''} · ${esc(v.origine.nom || v.origine.coords)} → ${esc(v.cible.nom || v.cible.coords)}</span><span class="why">Arrivée ${formatTime(v.arrivee)}${v.retour ? `, retour ${formatTime(v.retour)}` : ''} · ${esc(shipCourt(v.vaisseaux))}${carg}</span></li>`;
+  return `<li>${camp}<span class="what">${esc(majus(nom))} ${v.sens === 'retour' ? '(retour)' : ''} · ${volBout(v.origine)} → ${volBout(v.cible)}</span><span class="why">Arrivée ${formatTime(v.arrivee)}${v.retour ? `, retour ${formatTime(v.retour)}` : ''} · ${esc(shipCourt(v.vaisseaux))}${carg}</span></li>`;
 }
 
 /**
@@ -353,19 +359,24 @@ function securiteHtml(acts){
      ligne dit l'essentiel : ce qui reste exposé et où part la flotte. */
   const ligne = x => {
     const hue = planetHue(planetRef(x.p));
-    const parts = [];
-    for(const f of x.files) parts.push(`<li><span class="pill warn">File libre</span> <b>${f.file}</b> · ${f.libre <= now ? 'vide maintenant' : `se vide à ${formatTime(f.libre)}`} <span class="note">${f.lance ? `À lancer : ${esc(f.lance)}` : 'Rien de finançable à y mettre.'}</span></li>`);
-    for(const v of x.nuit) parts.push(`<li><span class="pill info">Convoi de nuit</span>${mouvementLigne(v).replace(/^<li>|<\/li>$/g, '')}</li>`);
     const total = x.expose.reduce((a, b) => a + (b || 0), 0);
+    /* ENH-327 (revue des cartes) : la planète se lit en un constat et un
+       remède (gabarit B). Les files libres et les convois de nuit sont des
+       lignes d'état ; le détail de l'exposé et des vaisseaux, derrière le ⓘ. */
+    const etats = x.files.map(f => `<div class="c-ligne"><span class="c-nom"><span class="pill warn">File libre</span> <b>${f.file}</b> <span class="note">${f.lance ? `À lancer : ${esc(f.lance)}` : 'Rien de finançable à y mettre.'}</span></span><span class="c-ech">${f.libre <= now ? 'vide' : formatTime(f.libre)}</span></div>`)
+      .concat(x.nuit.map(v => `<div class="c-ligne"><span class="c-nom"><span class="pill info">Convoi de nuit</span> ${esc(majus(OG_MISSIONS[v.mission] || 'mission'))} · ${volBout(v.origine)} → ${volBout(v.cible)}</span><span class="c-ech">${formatTime(v.arrivee)}</span></div>`));
+    const [wi, wb] = whyParts([`Exposé : ${mcd(x.expose)}.`, `À quai : ${shipCourt(x.aQuai) || 'aucun vaisseau'}.`], 'nuit:' + x.p.id + '.detail', {complet:true});
+    const nVx = Object.values(x.aQuai || {}).reduce((a, b) => a + (b || 0), 0);
+    const constat = gabCarte({sev:x.transport ? 'warn' : 'info', sur:x.coffre ? 'Nuit · coffre-fort' : 'Nuit · exposé au pillage', wi, wb,
+      titre:`${fmtK(total)} en stock${nVx ? `, ${fmtLigne(nVx)} vaisseaux à quai` : ''}`,
+      remedes:[etats.length ? `<div class="c-etats">${etats.join('')}</div>` : '', x.transport ? envoiRemede(x.transport, 'Mettre à l\'abri', 'nuit:' + x.p.id) : '']});
     /* Chaque morceau du résumé reste d'un bloc : « coffre- / fort » ou
        « HQ 88 / 4 » coupés en fin de ligne ne se lisaient plus. */
     const resume = [fmtK(total), x.transport ? `→ ${esc(planetRef(x.transport.dest))}` : x.coffre ? 'coffre\u2011fort' : '',
       x.files.length ? `${x.files.length} file${x.files.length > 1 ? 's' : ''}` : ''].filter(Boolean).map(t => t.replace(/ /g, '\u00a0')).join(' · ');
     return `<details class="card ligne nuit-pl${x.coffre ? ' coffre' : ''}"${hue == null ? '' : ` style="--pc:var(--p${hue})"`}${foldPlanete('nuit:' + x.p.id, x.p, false)}>
       <summary data-fold="nuit:${esc(x.p.id)}" class="plsum"><b>${esc(x.p.name)}</b> <span class="note">${esc(x.p.coords || '')}</span><span class="mono" title="Ressources exposées · où part la flotte · files qui se vident avant le réveil">${resume}</span></summary>
-      <dl class="nuit-faits"><dt>Exposé</dt><dd class="mono">${mcd(x.expose)}</dd><dt>À quai</dt><dd>${esc(shipCourt(x.aQuai)) || 'aucun vaisseau'}</dd></dl>
-      ${parts.length ? `<ul class="nuit-liste">${parts.join('')}</ul>` : ''}
-      ${x.transport ? `<div class="nuit-abri"><h4>Mettre à l'abri</h4>${transportHtml(x.transport)}</div>` : ''}
+      <ul class="advice cartes"><li${gabNiv(x.transport ? 'warn' : 'info')}>${constat}</li></ul>
     </details>`;
   };
   /* Les heures des Réglages sont locales ; la carte les écrit comme toutes
@@ -373,8 +384,7 @@ function securiteHtml(acts){
      recopiait 21:00 pendant que le titre et les transports disaient 08:00. */
   const w = r[0] ? r[0].wake : null;
   const routine = `<details class="card${on ? ' secu-on' : ''}"${on ? ' open' : fold('secu', false)}><summary data-fold="secu" data-fsvu="1">Plan de la nuit ${on ? '<span class="pill warn">Rappel</span>' : ''}<span class="note">${w ? `réveil ${formatTime(w)}` : ''}</span></summary>
-    <p class="note" title="${esc(`Réglés en heure locale du navigateur : rappel ${secu().rappel}, réveil ${secu().reveil}.`)}">Rappel ${r[0] ? formatTime(r[0].rappel) : esc(secu().rappel)} · réveil ${w ? formatTime(w) : esc(secu().reveil)} · ${secu().vaults.length ? 'coffres-forts : ' + secu().vaults.map(id => esc((planetById(id)||{}).name || '')).join(', ') : 'aucun coffre-fort déclaré'} <button class="btn sm ghost" data-goto="settings:defense">Modifier</button></p>
-    ${plierTout('nuit', r.length)}${r.map(ligne).join('')}</details>`;
+    ${plierTout('nuit', r.length, `<span class="note grow" title="${esc(`Réglés en heure locale du navigateur : rappel ${secu().rappel}, réveil ${secu().reveil}.`)}">Rappel ${r[0] ? formatTime(r[0].rappel) : esc(secu().rappel)} · réveil ${w ? formatTime(w) : esc(secu().reveil)} · ${secu().vaults.length ? 'coffres-forts : ' + secu().vaults.map(id => esc((planetById(id)||{}).name || '')).join(', ') : 'aucun coffre-fort déclaré'}</span><button class="btn sm ghost" data-goto="settings:defense">Modifier</button>`)}${r.map(ligne).join('')}</details>`;
   const mv = mouvements().filter(v => v.arrivee > now);
   const vol = `<details class="card"${fold('vols', false)}><summary data-fold="vols">Flottes en vol <span class="note">${mv.length}</span></summary>${mv.length ? `<ul class="advice">${mv.map(mouvementLigne).join('')}</ul>` : '<p class="note">Aucune flotte en vol vue. Ouvre l\'encart des événements ou la page Mouvements de flotte : le copilote ne lit que ce que le jeu affiche.</p>'}</details>`;
   /* Pour l'onglet : chaque attaque est critique, chaque espionnage important. */
