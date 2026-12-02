@@ -2,9 +2,9 @@
    Vue de l'issue #49 : une carte d'action du plan (`actHtml`), ses pourquoi
    repliés (`whyParts`), ses pastilles à recopier (`copyChips`), son « Non »
    et la liste de ce qui est de côté (`noBtn`, `noListe`), le compte à rebours
-   (`rebours`, `majRebours`), et les noms des niveaux (`SEV_LABEL`). */
+   (`rebours`, `majRebours`), et la ligne de ce qui est de côté. Les noms des niveaux (`SEV_LABEL`) vivent dans carte.js. */
 import { S } from '../core/etat.js';
-import { esc, costHtml, qHtml, fmtLigne, planetRef, planetTag } from '../core/format.js';
+import { esc, qHtml, fmtLigne, planetRef, planetTag } from '../core/format.js';
 import { dur, formatTime } from '../core/temps.js';
 import { SHIPS, parseC, SHIP_PLURAL, planeteEn, volsSelonVitesse } from '../flotte/vaisseaux.js';
 import { fleetUrl, commandeUrl, goAttr, goNote } from '../jeu/liens.js';
@@ -14,6 +14,7 @@ import { dailyMissions, NO_KINDS, actKey, noLabel, noCourt } from '../plan/missi
 import { NIVEAU_SEV } from '../regles/moteur.js';
 import { uiOuvert, uiVu, fold } from './navigation.js';
 import { vitessesHtml, vaisseauxTexte } from './itineraire.js';
+import { gabCarte, gabPuces, gabNiv, gabLigne } from './carte.js';
 /* Les valeurs à retaper dans le jeu, en pastilles cliquables. Le presse-papier
    reste du côté du joueur : c'est lui qui colle, l'extension ne remplit aucun
    champ — ce serait jouer à sa place, et c'est ce qui fait bannir un compte.
@@ -77,21 +78,51 @@ export function whyParts(parts, key, opt = {}){
     `<div class="why" id="${id}"${ouvert ? '' : ' hidden'}>${corps.map(x=>`<p>${esc(x)}</p>`).join('')}${etapes}</div>`,
     lead];
 }
-export function actHtml(a, withBtn){
+/**
+ * Une carte d'action du plan, au gabarit A (ENH-325, revue des cartes) : le
+ * niveau au liseré, la rubrique en sur-titre, Lancé et Non en haut à droite,
+ * le titre, puis une ligne de faits (coût en puces étiquetées, durée, fin).
+ * La raison se lit entière derrière le ⓘ : coupée sur la carte, elle
+ * s'arrêtait au milieu d'une phrase (« pour ne pas perdre la… »).
+ * @param {object} a l'action
+ * @param {boolean} withBtn avec ses boutons
+ * @param {{sousPlanete?: boolean}} [opt] la carte se lit sous la ligne de sa
+ *   planète : la rubrique ne la renomme pas
+ */
+export function actHtml(a, withBtn, opt = {}){
   if(a && a.kind === 'transfer' && a.dest && S.planets[a.p]) return volHtml(a, withBtn);
   const ck = actKey(a); uiVu(ck);
-  const [wi, wb, lead] = whyParts([a.why,
+  const sources = [a.why,
     a.src==='estimé' ? 'Prix et durée estimés d\'après les niveaux déjà vus, pas lus sur le jeu ; la durée est probablement sous-estimée.' : a.src==='lu' && a.at ? `Prix lu à ${formatTime(a.at)}.` : '',
-    goNote(a)], ck);
-  const m = [a.cost ? costHtml(a.cost) : '', a.dur ? `<span class="mono">${dur(a.dur)}</span>` : '', a.end ? `<span>fin ${formatTime(a.end)}</span>` : '', copyChips(a)].filter(Boolean).join('');
-  const btn = boutonsAct(a, withBtn);
-  /* Le niveau qu'un constat a donné à la carte : la carte du plan est la
-     réponse à la règle, c'est donc sur elle qu'il se lit. */
-  const niv = a.niveau ? `<span class="pill ${NIVEAU_SEV[a.niveau]}">${SEV_LABEL[NIVEAU_SEV[a.niveau]]}</span> ` : '';
+    goNote(a)];
+  /* Ce que Préparer pose déjà n'a pas à se lire sur la carte : « À recopier »
+     reste derrière le ⓘ, pour le jour où le jeu changerait ses champs. */
+  const cp = copyChips(a);
+  /* La raison en entier sur la carte, sa première phrase sans coupe : coupée
+     à 120 signes, elle s'arrêtait en plein milieu (« pour ne pas perdre
+     la… »). Le ⓘ garde la suite, sans redire cette phrase. */
+  const why = String(a.why || '').trim(), fin = why.search(/(?:[.!?](?=\s)|\s·\s)/);
+  const lead = fin > 0 ? why.slice(0, fin + 1).replace(/[\s·]+$/, '') : why;
+  sources[0] = fin > 0 ? why.slice(fin + 1).replace(/^[\s·.]+/, '') : '';
+  let [wi, wb] = whyParts(sources, ck, {complet:true});
+  if(cp) { if(!wi) [wi, wb] = whyParts(['Si la page du jeu ne reprend pas les valeurs :'], ck, {complet:true}); wb = wb.replace(/<\/div>$/, cp + '</div>'); }
+  const faits = [a.cost ? gabPuces(a.cost) : '', a.dur ? `<span class="mono">${dur(a.dur)}</span>` : '', a.end ? `<span>fin ${formatTime(a.end)}</span>` : '',
+    lead ? `<div class="but">${esc(lead)}</div>` : ''].filter(Boolean).join('');
+  const sev = a.niveau ? NIVEAU_SEV[a.niveau] : '';
   /* Le même lien que Ressources en trop : la case ouverte, et la quantité
      ou le niveau visé que la page sait poser ou entourer. */
-  const envoi = envoiAttr(a);
-  return `<li data-ck="${esc(ck)}"${goAttr(commandeUrl(a))}${envoi}><div><div class="q">${niv}${qHtml(a.q)}${wi}</div><div class="w">${esc(a.titre || a.what)}</div>${lead?`<div class="but">${esc(lead)}</div>`:''}</div>${btn||'<span></span>'}${m?`<div class="m">${m}</div>`:''}${wb}</li>`;
+  return `<li data-ck="${esc(ck)}"${gabNiv(sev)}${goAttr(commandeUrl(a))}${envoiAttr(a)}>`
+    + gabCarte({sev, sur:rubrique(a.q, opt.sousPlanete), titre:esc(a.titre || a.what), faits, wi, wb, boutons:boutonsAct(a, withBtn)}) + `</li>`;
+}
+/**
+ * La rubrique d'une carte : « Bâtiment · Planète mère » nomme sa planète, que
+ * la ligne de planète au-dessus nomme déjà (revue des cartes).
+ * @param {string} q
+ * @param {boolean} [sousPlanete]
+ */
+export function rubrique(q, sousPlanete){
+  const i = String(q || '').indexOf(' · ');
+  return sousPlanete && i >= 0 ? esc(q.slice(0, i)) : qHtml(q);
 }
 
 /** « Lancé » et « Non » d'une carte du plan. */
@@ -99,7 +130,7 @@ function boutonsAct(a, withBtn){
   if(!withBtn) return '';
   if(a.kind==='fleet') return `<button class="btn sm" data-sent="1">Envoyé</button>`;
   const btn = `<button class="btn sm primary" data-launch='${esc(JSON.stringify({kind:a.kind,k:a.k,lvl:a.lvl,pid:(S.planets[a.p]||{}).id,n:a.n,id:a.id,ships:a.ships,cost:a.cost,coords:a.coords,dest:a.dest,mission:a.mission,dur:Math.round(a.dur),what:a.what}))}'>Lancé</button>`;
-  return NO_KINDS[a.kind] ? `<span class="btns">${btn}${noBtn(actKey(a))}</span>` : btn;
+  return NO_KINDS[a.kind] ? btn + noBtn(actKey(a)) : btn;
 }
 /* ENH-311 : ouvrir une carte de transport la retient comme « Préparer »
    (ISS-161) : le vol compte dès que ses vaisseaux ont quitté le quai, et
@@ -134,11 +165,13 @@ function volHtml(a, withBtn){
   let [wi, wb, lead] = whyParts([a.why, goNote(a)], ck);
   if(replie && !wi) [wi, wb, lead] = whyParts([a.why, goNote(a)], ck, {complet:true});
   if(replie && wb) wb = wb.replace(/<\/div>$/, replie + '</div>');
-  const niv = a.niveau ? `<span class="pill ${NIVEAU_SEV[a.niveau]}">${SEV_LABEL[NIVEAU_SEV[a.niveau]]}</span> ` : '';
-  return `<li class="vol" data-ck="${esc(ck)}"${goAttr(commandeUrl(a))}${envoiAttr(a)}><div><div class="q">${niv}${esc(a.titre || 'Flotte')}${wi}</div>`
-    + `<div class="w">${esc(quoi)} <span class="fleche" aria-label="vers">→</span> ${vers}</div></div>${boutonsAct(a, withBtn) || '<span></span>'}`
-    + `<div class="vol-l">${lead ? `<div class="but">${esc(lead)}</div>` : ''}${temps ? `<div class="vol-t">${esc(temps)}</div>` : ''}</div>`
-    + (a.suite ? `<div class="m">${esc(a.suite)}</div>` : '') + `${wb}</li>`;
+  const sev = a.niveau ? NIVEAU_SEV[a.niveau] : '';
+  /* ENH-325 : au gabarit A. Le sur-titre dit le geste, le titre quoi et vers
+     où ; la raison et les heures sur la ligne de faits. */
+  const faits = (lead ? `<div class="but">${esc(lead)}</div>` : '') + (temps ? `<div class="vol-t">${esc(temps)}</div>` : '');
+  return `<li class="vol" data-ck="${esc(ck)}"${gabNiv(sev)}${goAttr(commandeUrl(a))}${envoiAttr(a)}>`
+    + gabCarte({sev, sur:esc(a.titre || 'Flotte'), titre:`${esc(quoi)} <span class="fleche" aria-label="vers">→</span> ${vers}`, faits, wi, wb,
+      boutons:boutonsAct(a, withBtn), remedes:a.suite ? [`<div class="c-faits">${esc(a.suite)}</div>`] : []}) + `</li>`;
 }
 /** Le compte à rebours, « 1 h 02 min 05 s », relu chaque seconde. */
 export function rebours(ms){ const s = Math.max(0, Math.round((ms - Date.now()) / 1000)); return clock(s); }
@@ -159,13 +192,12 @@ export function noListe(){
   // y en a une de côté.
   const miss = keys.some(k=>k.slice(0,2) === 'm:') ? dailyMissions() : [];
   const lignes = keys.map(k=>{ const nom = noLabel(k, miss), court = noCourt(k, miss);
-    return `<div class="row"><span class="note grow"${court !== nom ? ` title="${esc(nom)}"` : ''}>${esc(court)}</span><button class="btn sm ghost" data-noone="${esc(k)}">Remettre</button></div>`; }).join('');
+    // ENH-325 : une ligne d'état (gabarit C), son bouton à droite.
+    return `<li class="refus">` + gabLigne({nom:`<span${court !== nom ? ` title="${esc(nom)}"` : ''}>${esc(court)}</span>`, boutons:`<button class="btn sm ghost" data-noone="${esc(k)}">Remettre</button>`}) + `</li>`; }).join('');
   return `<details class="volet"${fold('refus', false)}><summary class="note" data-fold="refus">Cartes mises de côté (${keys.length})</summary>
-    <div class="mt-2">${lignes}</div>
+    <ul class="advice cartes mt-2">${lignes}</ul>
     <p class="note">Un « Non » met la carte de côté jusqu'à ce que tu la remettes : rien ne la ramène tout seul.</p>
     ${keys.length>1 ? `<div class="row"><button class="btn sm ghost" data-noclear="1">Tout remettre</button></div>` : ''}
   </details>`;
 }
-/* Un seul vocabulaire de niveau dans tout le panneau : celui des règles du
-   moteur. « Urgent » ici et « Critique » là se liraient comme deux échelles. */
-export const SEV_LABEL = {bad:'Critique', warn:'Important', info:'Conseil', good:'Prêt'};
+
