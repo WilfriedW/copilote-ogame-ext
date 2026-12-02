@@ -50,5 +50,29 @@ module.exports = ({ t, assert, runPage }) => {
   t('sur une planète, un bâtiment que personne ne couvre seul ne se partage pas', () => {
     const r = lunePage({ ...SKIN, donors: { [LUNE]: DONS } }, { planetType: 'planet' });
     assert.equal(r.liens().length, 0, JSON.stringify(r.liens()));
+    // ENH-315 : le message « aucune planète » ne parle que d'un lot de défense
+    assert.ok(!/Aucune planète/.test(r.read().eta || ''), r.read().eta);
+  });
+
+  /* Repris des vérifications du partage des lots de défense (ENH-275) :
+     depuis ENH-315, seule la lune partage encore. */
+  t('lune : le partage prend le moins de planètes possible', () => {
+    const petites = [1, 2, 3, 4, 5, 6].map(i => donneuse('P' + i, [60000, 120000, 60000], 10, { cp: '3360' + i }));
+    const r = lunePage({ ...SKIN, donors: { [LUNE]: [...petites, donneuse('Grosse', [300000, 600000, 300000], 60, { cp: '33690' })] } });
+    const liens = r.liens();
+    assert.equal(liens.length, 2, liens.map(x => x.txt).join(' | '));
+    assert.ok(/cp=33690/.test(liens[0].href), 'la grosse d\'abord');
+  });
+
+  t('lune : un partage qui ne couvre pas tout le dit', () => {
+    const v = lunePage({ ...SKIN, donors: { [LUNE]: [donneuse('Proche', [100000, 0, 50000], 60)] } }).read();
+    assert.ok(/^Livrable en partie depuis Proche \(il manquerait encore 220K métal, 640K cristal, 270K deutérium\)$/m.test(v.eta || ''), v.eta);
+  });
+
+  t('lune : le deutérium du vol reste au sol, la soute borne la part', () => {
+    // 2 GT seulement, chacun brûle 1 000 deut. : 48 000 de charge au plus
+    const liens = lunePage({ ...SKIN, donors: { [LUNE]: [donneuse('Proche', [500000, 0, 2000], 2, { f: [1000, 0] })] } }).liens();
+    assert.equal(liens.length, 1);
+    assert.ok(/cpcharge=48000-0-0(&|$)/.test(liens[0].href) && /am203=2(&|$)/.test(liens[0].href), liens[0].href);
   });
 };

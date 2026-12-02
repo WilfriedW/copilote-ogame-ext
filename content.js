@@ -2341,7 +2341,17 @@ width:auto !important;max-width:none !important;background-image:none !important
       if (!fl.sec || (best && fl.sec >= best.sec)) continue;
       best = { ...fl, n: s.n, base: s.base, cp: s.cp, vers: s.vers, mission: s.mission, t: s.t };
     }
-    if (!best) return partager ? partage(miss, worst, d, chantier, lot) : MUET;
+    if (!best) {
+      if (partager) return partage(miss, worst, d, chantier, lot);
+      /* ENH-315 : un lot ne se finit que d'une seule planète. Des parts
+         livrées de cinq planètes laissaient le lot inachevé, et une pastille
+         qui n'envoyait qu'un GT et 787 deutérium ne servait à rien (constaté
+         par Wilfried le 2026-12-02). On le dit, sans bouton. */
+      if (!lot) return MUET;
+      if (livNote === 'stock') livNote = 'aucune ne couvre seule';
+      return { ...MUET, txt: 'Aucune planète ne peut livrer seule tout le lot',
+        titre: `Il manque ${chargeTxt(miss, qte)} : aucune planète n'a à la fois ce stock, le deutérium du vol et les transporteurs à quai pour le porter` };
+    }
     livNote = hms(best.sec);
     const flotte = flotteTxt(best);
     const charge = chargeTxt(miss, qte);
@@ -2507,11 +2517,12 @@ width:auto !important;max-width:none !important;background-image:none !important
     /* Une lune ne produit rien et garde un stock presque vide : c'est tout le
        coût qui manque, et une seule planète l'a rarement (base lunaire 4 → 5,
        640K cristal et 320K deutérium : constaté par Wilfried le 2026-12-01).
-       Elle se fait donc livrer par plusieurs planètes, comme un lot de défense. */
+       Elle se fait donc livrer par plusieurs planètes. */
     const lune = meta('planet-type') === 'moon';
     // le lot voyage avec sa livraison (ENH-311) : la planète, la case, le nombre
     const pour = lot ? { gid: String(meta('planet-id') || ''), tech: String((det.dataset && det.dataset.technologyId) || ''), n: lot.n } : null;
-    const liv = delivery(miss, worst, lot ? null : chantierLivre(det), !!lot || lune, pour);
+    // ENH-315 : seul le bâtiment d'une lune se partage, jamais un lot de défense
+    const liv = delivery(miss, worst, lot ? null : chantierLivre(det), lune && !lot, pour);
     if (!eta && !liv.txt && !modele) { if (vieux) vieux.remove(); return; }
     // Au-dessus de la boîte de coût, pas dedans : cette boîte a sa hauteur et
     // rognait la ligne sans rien laisser voir. Ici elle tombe dans le vide au

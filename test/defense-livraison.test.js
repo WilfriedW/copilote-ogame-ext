@@ -87,52 +87,35 @@ module.exports = ({ t, assert, app, relie, runPage }) => {
     assert.ok(!/component=defenses/.test(r.etaLink), 'le lien prépare la flotte, rien d\'autre');
   });
 
-  t('ENH-275 : personne ne couvre seul, la livraison se partage, un bouton par planète', () => {
-    const skin = { ...SKIN, donors: { [ICI]: [
-      donneuse('Lointaine', [700000, 400000, 1e5], 60, { sec: [1800, 2400], cp: '33602' }),
-      donneuse('Proche', [500000, 0, 1e5], 60, { cp: '33603' }),
-      // sans transporteur à quai : la flotte de base servirait deux fois
-      donneuse('Vide', [900000, 900000, 9e6], 60, { base: 'Mère', out: [100, 100], mission: 4, cp: '33604' })
-    ] } };
-    const r = defensePage(skin);
+  /* ENH-315 : un lot ne se partage plus. Une pastille qui n'envoyait qu'un
+     GT et 787 deutérium ne finissait rien (constaté par Wilfried le
+     2026-12-02) : seule compte la planète qui finit le lot à elle seule. */
+  const DEUX = [
+    donneuse('Lointaine', [700000, 400000, 1e5], 60, { sec: [1800, 2400], cp: '33602' }),
+    donneuse('Proche', [500000, 0, 1e5], 60, { cp: '33603' })];
+  t('ENH-315 : personne ne finit le lot seul, aucun bouton partiel, l\'encart le dit', () => {
+    // à elles deux, elles couvriraient tout : le lot ne se partage pas pour autant
+    const r = defensePage({ ...SKIN, donors: { [ICI]: DEUX } });
     const v = r.read();
-    assert.ok(/^ou livré en 30m depuis Lointaine \+ Proche$/m.test(v.eta), v.eta);
-    const det = r.liens();
-    assert.equal(det.length, 2, JSON.stringify(det));
-    // celle qui donne le plus d'abord, même plus loin ; la suivante, le reste
-    assert.ok(/cp=33602/.test(det[0].href) && /cpcharge=700000-310000-0(&|$)/.test(det[0].href), det[0].href);
-    assert.ok(/cp=33603/.test(det[1].href) && /cpcharge=280000-0-0(&|$)/.test(det[1].href), det[1].href);
-    assert.equal(det[1].txt, 'Proche', 'le nom seul : la flotte et la charge se lisent au survol');
-    assert.ok(/^→ Livrer depuis$/m.test(v.eta), 'une seule étiquette devant les planètes : ' + v.eta);
-    assert.ok(/12 GT/.test(det[1].titre), det[1].titre);
-    assert.ok(/^Livrer 280.000 métal depuis Proche/.test(det[1].titre), det[1].titre);
-    assert.ok(det.every(x => /mission=3/.test(x.href)));
+    assert.equal(r.liens().length, 0, JSON.stringify(r.liens()));
+    assert.ok(!v.etaLink, v.etaLink);
+    assert.ok(!/Livrer depuis|en partie/.test(v.eta), v.eta);
+    assert.ok(/^Aucune planète ne peut livrer seule tout le lot$/m.test(v.eta), v.eta);
+    assert.ok(/^Payable dans /m.test(v.eta), 'l\'attente se dit toujours : ' + v.eta);
   });
 
-  t('ENH-275 : le partage prend le moins de planètes possible', () => {
-    // sept planètes à la même distance : la plus fournie couvre presque tout
-    const petites = [1, 2, 3, 4, 5, 6].map(i => donneuse('P' + i, [60000, 20000, 1e5], 10, { cp: '3360' + i }));
-    const skin = { ...SKIN, donors: { [ICI]: [...petites, donneuse('Grosse', [950000, 300000, 1e5], 60, { cp: '33690' })] } };
-    const r = defensePage(skin);
-    const det = r.liens();
-    assert.equal(det.length, 2, det.map(x => x.txt).join(' | '));
-    assert.ok(/cp=33690/.test(det[0].href), 'la grosse d\'abord');
-    const trois = defensePage({ ...SKIN, donors: { [ICI]: petites.slice(0, 3).map(x => ({ ...x, lc: 60, st: [400000, 120000, 1e5] })) } });
-    assert.ok(/^ou livré en 10m depuis 3 planètes$/m.test(trois.read().eta), 'au-delà de deux, la phrase compte : ' + trois.read().eta);
+  t('ENH-315 : parmi des planètes partielles, seule celle qui finit le lot est proposée', () => {
+    const r = defensePage({ ...SKIN, donors: { [ICI]: [...DEUX, donneuse('Caribou', [2e6, 1e6, 1e5], 60, { sec: [3600, 4800], cp: '33690' })] } });
+    const v = r.read();
+    assert.ok(/^ou livré en 1h 00m depuis Caribou$/m.test(v.eta), v.eta);
+    assert.ok(/cp=33690/.test(v.etaLink), v.etaLink);
+    assert.equal(r.liens().length, 1, 'un seul bouton, pas de pastilles partielles à côté');
   });
 
-  t('ENH-275 : un partage qui ne couvre pas tout le dit', () => {
-    const skin = { ...SKIN, donors: { [ICI]: [donneuse('Proche', [500000, 0, 1e5], 60)] } };
-    const v = defensePage(skin).read();
-    assert.ok(/^livrable en partie depuis Proche \(il manquerait encore 480K métal, 310K cristal\)$/m.test(v.eta), v.eta);
-  });
-
-  t('ENH-275 : le deutérium du vol reste au sol, la soute borne la part', () => {
-    // 2 GT seulement, chacun brûle 1 000 deut. : 48 000 de charge au plus
-    const skin = { ...SKIN, donors: { [ICI]: [donneuse('Proche', [500000, 0, 1e5], 2, { f: [1000, 0] })] } };
-    const det = defensePage(skin).liens();
-    assert.equal(det.length, 1);
-    assert.ok(/cpcharge=48000-0-0(&|$)/.test(det[0].href) && /am203=2(&|$)/.test(det[0].href), det[0].href);
+  t('ENH-315 : un lot de défense sur une lune ne se partage pas non plus', () => {
+    const r = defensePage({ ...SKIN, donors: { [ICI]: DEUX } }, { planetType: 'moon' });
+    assert.equal(r.liens().length, 0, JSON.stringify(r.liens()));
+    assert.ok(/^Aucune planète ne peut livrer seule tout le lot$/m.test(r.read().eta), r.read().eta);
   });
 
   t('ENH-275 : lot tenu ou autre page, l\'encart reste celui d\'une pièce', () => {
@@ -151,14 +134,10 @@ module.exports = ({ t, assert, app, relie, runPage }) => {
   });
   /* ---------- ENH-311 : le lot voyage avec sa livraison ---------- */
 
-  t('ENH-311 : le lien de livraison d\'un lot porte le lot, seule ou partagée', () => {
+  // ENH-315 : un lot ne se partage plus, seule la livraison d'une planète le porte
+  t('ENH-311 : le lien de livraison d\'un lot porte le lot', () => {
     const seule = defensePage({ ...SKIN, donors: { [ICI]: [donneuse('Caribou', [2e6, 1e6, 1e5], 60)] } }).read();
     assert.ok(new RegExp('[?&]cplot=' + ICI + '-403-180(&|$)').test(seule.etaLink), seule.etaLink);
-    const parts = defensePage({ ...SKIN, donors: { [ICI]: [
-      donneuse('Lointaine', [700000, 400000, 1e5], 60, { sec: [1800, 2400], cp: '33602' }),
-      donneuse('Proche', [500000, 0, 1e5], 60, { cp: '33603' })] } }).liens();
-    assert.equal(parts.length, 2);
-    assert.ok(parts.every(x => new RegExp('[?&]cplot=' + ICI + '-403-180(&|$)').test(x.href)), parts.map(x => x.href).join('\n'));
     // une pièce seule n'est pas un lot : rien à porter
     const piece = defensePage({ ...SKIN, defLot: {}, donors: { [ICI]: [donneuse('Caribou', [2e6, 1e6, 1e5], 60)] } }, { stock: [0, 0, 0] }).read();
     assert.ok(piece.etaLink && !/cplot=/.test(piece.etaLink), piece.etaLink);
