@@ -322,7 +322,8 @@ export function brancheEcoutes(){
   view.addEventListener('click', e=>{
     /* Un ⓘ se lit, il n'agit pas : posé dans le libellé d'une bascule ou le
        titre d'un volet, son clic cocherait la case ou replierait le volet. */
-    if(e.target.closest('.infob')){ e.preventDefault(); return; }
+    /* Un lien dans la bulle (la source d'un modèle de défense) reste un lien. */
+    if(e.target.closest('.infob') && !e.target.closest('a[href]')){ e.preventDefault(); return; }
     /* Un renvoi d'abord : posé dans une carte d'action, il ne doit pas ouvrir
        la page du jeu que la carte ouvre au clic. */
     const rv = e.target.closest('[data-aller]'); if(rv){ e.preventDefault(); e.stopPropagation(); allerVers(rv.dataset.aller); return; }
