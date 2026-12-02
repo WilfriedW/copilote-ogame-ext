@@ -33,7 +33,10 @@ function coulMotif(){
      nom empêche « C 90 1 » de prendre le début de « C 90 13 ». */
   const noms = [...coulRang.keys()].sort((a, b) => b.length - a.length).map(coulEchappe);
   const pl = noms.length ? `(?<![\\p{L}\\p{N}])(${noms.join('|')})(?![\\p{L}\\p{N}])` : '(?!)';
-  coulRe = new RegExp(`${pl}|(${COUL_NB}\\s(?:métal|cristal|deutérium|deut))(?![\\p{L}])`, 'gu');
+  /* L'autre ordre, « Cristal 165 037 » : le nom d'abord. Seulement avec un
+     montant d'au moins trois chiffres — « Métal 28 », c'est une mine. */
+  coulRe = new RegExp(`${pl}|(${COUL_NB}\\s(?:métal|cristal|deutérium|deut))(?![\\p{L}])`
+    + `|((?:[Mm]étal|[Cc]ristal|[Dd]eutérium|[Dd]eut)\\s(?:(?:\\d{1,3}(?:[\\u00a0\\u202f .]\\d{3})+|\\d{3,})(?:,\\d+)?(?:\\s?[kMG](?![\\p{L}]))?|\\d+(?:,\\d+)?\\s?[kMG](?![\\p{L}])))(?![\\p{L}\\p{N}])`, 'gu');
   return coulRe;
 }
 function coulSaute(el){
@@ -68,7 +71,7 @@ export function colorie(racine){
       if(m.index > i) frag.appendChild(document.createTextNode(t.slice(i, m.index)));
       const s = document.createElement('span');
       if(m[1]){ s.className = 'ptag-t'; s.style.setProperty('--pc', `var(--p${coulRang.get(m[1])})`); }
-      else { const nom = m[2].match(/(métal|cristal|deutérium|deut)$/)[1]; s.className = 'res-t ' + COUL_RES[nom]; }
+      else { const nom = (m[2] || m[3]).toLowerCase().match(/(métal|cristal|deutérium|deut)/)[1]; s.className = 'res-t ' + COUL_RES[nom]; }
       s.textContent = m[0];
       frag.appendChild(s);
       i = m.index + m[0].length;
@@ -84,6 +87,6 @@ export function colorieTexte(t){
   const re = coulMotif(), out = [];
   re.lastIndex = 0;
   let m;
-  while((m = re.exec(t))) out.push(m[1] ? {planete:m[1], rang:coulRang.get(m[1])} : {res:m[2]});
+  while((m = re.exec(t))) out.push(m[1] ? {planete:m[1], rang:coulRang.get(m[1])} : {res:m[2] || m[3]});
   return out;
 }

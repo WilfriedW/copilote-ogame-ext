@@ -29,9 +29,10 @@ export function copyChips(a){
     if(c) [['galaxie',c[0]],['système',c[1]],['position',c[2]]].forEach(x=>out.push([x[0], String(x[1])]));
   }
   const RES = ['métal','cristal','deutérium'];
-  ((a && a.res) || []).forEach((x,j)=>{ if(x>0) out.push([RES[j], String(Math.floor(x))]); });
+  // ENH-339 : chaque ressource à sa couleur, ici aussi.
+  ((a && a.res) || []).forEach((x,j)=>{ if(x>0) out.push([RES[j], String(Math.floor(x)), ' c-' + 'mcd'[j]]); });
   if(!out.length) return '';
-  return `<div class="cp"><span class="cpl">À recopier</span>` + out.map(([l,v])=>`<button class="chip" data-copy="${esc(v)}" aria-label="Copier ${esc(v)}" title="Copier ${esc(v)}">${esc(l)} <b>${esc(v)}</b><span class="ci" aria-hidden="true">⧉</span></button>`).join('') + `</div>`;
+  return `<div class="cp"><span class="cpl">À recopier</span>` + out.map(([l,v,c])=>`<button class="chip${c || ''}" data-copy="${esc(v)}" aria-label="Copier ${esc(v)}" title="Copier ${esc(v)}">${esc(l)} <b>${esc(v)}</b><span class="ci" aria-hidden="true">⧉</span></button>`).join('') + `</div>`;
 }
 /* Une carte dit d'abord quoi faire, ce que ça coûte et quand c'est fini : le
    reste — pourquoi cette action, d'où viennent les chiffres, ce que le lien
