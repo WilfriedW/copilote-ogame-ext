@@ -765,6 +765,34 @@ module.exports = ({ t, assert, app, lu, JOUR, SOIR, flotteDExpedition }) => {
     assert.match(lu(g.expoCalibHtml()), /borne basse/);
   });
 
+  t('ISS-317 : des soutes souvent pleines ne font plus baisser le facteur', () => {
+    const ships = { pr: 1, lc: 10 };
+    const pts = 5 + 10 * 60;
+    const plein = 10 * 25000 * 1.25; // soute effective des GT, collecteur, sans hyper
+    // 3 pleines sur 12 (25 %), les autres à 100 par point : la médiane tombe sous 200
+    const g = app(s => { FLOTTE(s); s.expoLog = journal(12, i => [i < 3 ? plein : 100 * pts, 0, 0], ships); }, JOUR);
+    const p = g.expoFretPropose(g.S.expoLog, 200);
+    assert.ok(p.prop < 200, JSON.stringify(p));
+    assert.ok(p.bridee, 'un quart de soutes pleines : la soute bride');
+    assert.ok(!p.montre, 'pas de baisse proposée');
+    assert.equal(g.expoCalibHtml(), '');
+    // la même médiane sans soute pleine se propose toujours
+    const h = app(s => { FLOTTE(s); s.expoLog = journal(12, () => [100 * pts, 0, 0], ships); }, JOUR);
+    assert.ok(h.expoFretPropose(h.S.expoLog, 200).montre, 'aucune soute pleine : la baisse se propose');
+    // à la hausse, la soute pleine n'empêche rien
+    const k = app(s => { FLOTTE(s); s.expoLog = journal(12, i => [i < 3 ? plein : 400 * pts, 0, 0], ships); }, JOUR);
+    assert.ok(k.expoFretPropose(k.S.expoLog, 200).montre, 'une hausse reste proposée');
+  });
+
+  t('ISS-317 : le seuil de soutes pleines se règle dans rules.json', () => {
+    const ships = { pr: 1, lc: 10 };
+    const pts = 5 + 10 * 60;
+    const plein = 10 * 25000 * 1.25;
+    const r = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'rules.json'), 'utf8')); r.expeditions = Object.assign({}, r.expeditions, { pleinesSansBaisse: 0.5 });
+    const g = app(s => { FLOTTE(s); s.expoLog = journal(12, i => [i < 3 ? plein : 100 * pts, 0, 0], ships); }, JOUR, null, null, null, r);
+    assert.ok(g.expoFretPropose(g.S.expoLog, 200).montre, 'un quart sous un seuil de moitié : la baisse se propose');
+  });
+
   t("l'historique garde les deux cents dernières", () => {
     const g = app(s => { FLOTTE(s); s.expoLog = journal(200, () => [1, 0, 0]); }, JOUR);
     const plusVieille = g.S.expoLog[0].cle;

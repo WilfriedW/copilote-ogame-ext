@@ -296,7 +296,8 @@ function expoReglages(){
   const r = REGLES.expeditions && typeof REGLES.expeditions === 'object' ? REGLES.expeditions : {};
   const lit = (v, d, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= 0 && +v <= max ? +v : d;
   return {poidsSoute:lit(r.poidsSoute, 3, 100), voisinMax:Math.floor(lit(r.voisinMax, 5, 50)),
-    eclaireursVises:Math.floor(lit(r.eclaireursVises, 1, 1000))};
+    eclaireursVises:Math.floor(lit(r.eclaireursVises, 1, 1000)),
+    pleinesSansBaisse:lit(r.pleinesSansBaisse, 0.2, 1)};
 }
 /**
  * Où envoyer l'expédition d'une planète : la position 16 de son système, ou,
@@ -642,7 +643,7 @@ const mediane = v => { const s = v.slice().sort((a,b)=>a-b), m = s.length >> 1; 
  * @param {object[]} log l'historique
  * @param {number} cur le réglage actuel
  * @returns {{n:number, prop:number|null, cur:number, ecart:number|null,
- *   montre:boolean, pleines:boolean}}
+ *   montre:boolean, pleines:boolean, bridee:boolean, baisseBloquee:boolean}}
  */
 export function expoFretPropose(log, cur){
   cur = Math.max(1, num(cur, EXPO_FRET));
@@ -658,9 +659,14 @@ export function expoFretPropose(log, cur){
      c'est le cas le plus souvent, la médiane est une borne basse. */
   const pleines = L.filter(e => { const s = expoSoute(e.envoi.ships); return s > 0 && expoSomme(e.cargaison) >= 0.98*s; }).length;
   out.pleines = pleines > L.length/2;
+  /* ISS-317 : la soute plafonne la trouvaille ; baisser le facteur sur une
+     médiane bridée rétrécit la soute, qui revient pleine plus souvent, et la
+     médiane suivante descend encore. Une hausse, elle, reste sûre. */
+  out.bridee = pleines >= expoReglages().pleinesSansBaisse*L.length;
+  out.baisseBloquee = out.bridee && out.prop < cur;
   const ign = num(S.expo && S.expo.fretIgnore, 0);
   out.ignoree = ign > 0 && Math.abs(out.prop - ign)/ign <= EXPO_CALIB_ECART;
-  out.montre = out.ecart > EXPO_CALIB_ECART && !out.ignoree;
+  out.montre = out.ecart > EXPO_CALIB_ECART && !out.ignoree && !out.baisseBloquee;
   return out;
 }
 /**
