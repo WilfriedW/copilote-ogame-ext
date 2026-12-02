@@ -91,7 +91,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, lu }) => {
   });
 
   t('ENH-83 : le transfert d\'excédent dessine le même itinéraire', () => {
-    const g = charge(s => { s.planets[0].stock.c = 2e6; s.planets[0].ships = { lc: 200, sc: 0, pr: 4 }; Object.assign(s.planets[1].b, { scrystal: 5 }); });
+    const g = charge(s => { Object.assign(s.settings, { convoiMin: 0, convoiCarburant: 1 }); s.planets[0].stock.c = 2e6; s.planets[0].ships = { lc: 200, sc: 0, pr: 4 }; Object.assign(s.planets[1].b, { scrystal: 5 }); });
     const plan = { sessions: [{ T: JOUR, acts: [], waits: [{ kind: 'b', what: 'Mine de cristal 4', cost: [0, 1e5, 0], p: 1, miss: [0, 1e5, 0] }], goals: [] }], constats: [] };
     const tr = g.solutionsSurplus(g.S.planets[0], 1, plan).find(x => x.type === 'transfert');
     assert.ok(tr, 'un transfert');

@@ -451,7 +451,7 @@
   /* Le panneau publie ce qu'il recommande ; on le montre sur la tuile. On
      n'ajoute qu'une classe et une étiquette inerte : rien n'est cliqué, rien
      n'est envoyé, et l'étiquette ne peut pas intercepter un clic. */
-  let prio = {}, asks = [], hints = {}, commande = {}, rates = {}, donors = {}, defLot = {}, cargo = null, lean = false, tour = {}, rq = 0, band = {}, noshop = false, large = false, peau = false, clair = false, colonne = [], teintes = {}, liseres = {}, panneau = 'relief';
+  let prio = {}, asks = [], hints = {}, commande = {}, rates = {}, donors = {}, defLot = {}, cargo = null, convoi = null, lean = false, tour = {}, rq = 0, band = {}, noshop = false, large = false, peau = false, clair = false, colonne = [], teintes = {}, liseres = {}, panneau = 'relief';
   /* Chaque règle vise un bloc nommé, repéré sur la page, et ne fait que le
      masquer. Elles ne s'appliquent que si le joueur a coché « Épurer », et
      décocher les retire toutes d'un coup. */
@@ -2369,7 +2369,8 @@ width:auto !important;max-width:none !important;background-image:none !important
       bouton: best.mission === 4 ? '→ Envoyer ' + flotte + ' à ' + best.n + ', à vide'
         : '→ Livrer ' + (lot ? '' : chargeCourte + ' ') + '· ' + flotte,
       href: fleetHref({ ...best, charge: miss, prio: chantier, lot }),
-      mission: best.mission
+      mission: best.mission,
+      envoi: { charge: miss, carbu: best.lc * best.f[0] + best.sc * best.f[1] }
     };
   }
   const flotteTxt = b => [b.lc ? b.lc + ' GT' : '', b.sc ? b.sc + ' PT' : ''].filter(Boolean).join(' + ');
@@ -2458,6 +2459,7 @@ width:auto !important;max-width:none !important;background-image:none !important
         : 'livrable en partie depuis ' + noms + ' (il manquerait encore ' + chargeTxt(manque, court) + ')',
       titre: parts.map(p => `${chargeTxt(p.charge, qte)} depuis ${p.n} : ${flotteTxt(p)}, ${hms(p.sec)} de vol`).join('\n'),
       bouton: '', href: '', mission: 3,
+      envoi: { charge: miss.map((m, j) => m - manque[j]), carbu: parts.reduce((a, p) => a + p.lc * p.f[0] + p.sc * p.f[1], 0) },
       parts: parts.map(p => ({
         /* Le nom seul : sept planètes doivent tenir sur une ligne du panneau
            (constaté par Wilfried le 2026-12-01, sept boutons sur trois lignes
@@ -2468,6 +2470,21 @@ width:auto !important;max-width:none !important;background-image:none !important
         href: fleetHref({ ...p, base: null, prio: chantier, lot })
       }))
     };
+  }
+
+  /* ENH-341 — une livraison sous le plancher des convois : le panneau ne la
+     proposerait pas, la page la laisse faire mais le dit. Le carburant d'un
+     petit envoi est faible ; c'est l'emplacement de flotte et l'attention
+     du joueur qu'il prend pour presque rien.
+     @returns {string} vide quand l'envoi vaut le vol */
+  function avisConvoi(envoi) {
+    if (!envoi || !convoi || !Array.isArray(convoi.ratio)) return '';
+    const r = convoi.ratio, c = envoi.charge || [0, 0, 0];
+    const v = c[0] + c[1] * r[0] / r[1] + c[2] * r[0] / r[2];
+    if (!(v > 0)) return '';
+    if (v < +convoi.min) return `Petit envoi : ${court(v)} éq. métal, sous ton minimum de convoi (${court(+convoi.min)})`;
+    if (envoi.carbu > +convoi.carburant * v) return `Vol coûteux : ${qte(envoi.carbu)} deutérium, plus de ${Math.round(convoi.carburant * 100)} % de la charge`;
+    return '';
   }
 
   /* ENH-275 — le lot que le modèle de défense demande encore pour la case
@@ -2539,7 +2556,8 @@ width:auto !important;max-width:none !important;background-image:none !important
     const avant = pied ? null : costs;
     // Tout se refait ensemble, d'un encart neuf : un morceau réécrit seul
     // laisserait l'encart dire deux choses à la fois.
-    const cle = [modele, eta, liv.txt, liv.titre, liv.bouton, liv.href, (liv.parts || []).map(x => x.href).join(' ')].join('|');
+    const avis = liv.txt ? avisConvoi(liv.envoi) : '';
+    const cle = [modele, eta, avis, liv.txt, liv.titre, liv.bouton, liv.href, (liv.parts || []).map(x => x.href).join(' ')].join('|');
     if (!vieux || vieux.dataset.cle !== cle) {
       const el = host.insertBefore(document.createElement('div'), vieux && vieux.parentNode === host && !!vieux.dataset.pied === pied ? vieux : avant);
       if (vieux) vieux.remove();
@@ -2561,6 +2579,7 @@ width:auto !important;max-width:none !important;background-image:none !important
       morceau('cp-eta-quand', eta);
       // seule, la livraison n'est plus « l'autre façon » : elle se dit à plat
       morceau('cp-eta-liv', eta ? liv.txt : liv.txt.replace(/^ou l/, 'L').replace(/^l/, 'L'), liv.titre);
+      morceau('cp-eta-avis', avis, 'Le Copilote ne propose pas de convoi sous ce plancher (Réglages). Tu peux livrer quand même.');
       // un bouton par planète quand la livraison se partage (ENH-275), après une seule étiquette
       if (liv.parts) morceau('cp-eta-depuis', '→ Livrer depuis');
       for (const b of liv.parts || (liv.href ? [liv] : [])) {
@@ -2981,6 +3000,7 @@ color:var(--cp-texte);font:400 12px/1.4 Arial,sans-serif;text-shadow:none}
 border:6px solid transparent;border-top:0;border-bottom-color:var(--cp-accent)}
 .copilote-vols .cp-vol-total{font-weight:700;color:var(--cp-accent-vif)}
 .copilote-eta .cp-eta-liv{color:var(--cp-doux)}
+.copilote-eta .cp-eta-avis{flex-basis:100%;font-weight:700;color:var(--cp-attention)}
 .copilote-eta .copilote-go{margin-left:auto;padding:2px 8px;border-radius:3px;white-space:nowrap;
 background:var(--cp-accent);color:var(--cp-encre) !important;font-weight:700;text-decoration:none}
 .copilote-eta .copilote-go:hover{background:var(--cp-accent-vif);color:var(--cp-encre) !important}
@@ -3181,6 +3201,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       rates = (skin && skin.rates) || {};
       donors = (skin && skin.donors) || {};
       defLot = (skin && skin.defLot) || {};
+      convoi = (skin && skin.convoi) || null;
       cargo = (skin && skin.cargo) || null;
       lean = !!(skin && skin.lean);
       noshop = !!(skin && skin.noshop);

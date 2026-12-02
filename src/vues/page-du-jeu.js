@@ -7,6 +7,7 @@
 
    Vue de l'issue #49 : `gameSkin` lit l'habillage du panneau. */
 import { S } from '../core/etat.js';
+import { convoiSeuils } from '../regles/moteur.js';
 import { fmt, planetRef, PLANET_COLORS, planetHue } from '../core/format.js';
 import { B, levelCost, energieRequise } from '../core/formules.js';
 import { IS_EXT } from '../core/serveur.js';
@@ -260,6 +261,9 @@ export function gameSkin(acts, missions, waits){
           band: bandData(acts, missions, waits),
           colonne: colonneData(acts, missions, waits),
           cargo: [shipStats('lc').cargoEff, shipStats('sc').cargoEff],
+          /* ENH-341 : le plancher des convois, pour que l'encart de livraison
+             prévienne quand l'envoi demandé passe dessous. */
+          convoi: Object.assign({ratio: (S.settings && S.settings.ratio) || [3, 2, 1]}, convoiSeuils()),
           lean: !!S.settings.lean, noshop: !!S.settings.noshop, large: !!S.settings.large,
           peau: !!S.settings.peau, clair: !!S.settings.clair, panneau: habillage()};
 }

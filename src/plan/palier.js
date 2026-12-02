@@ -9,7 +9,8 @@
 import { B, rangeCost } from '../core/formules.js';
 import { expoRes, expoFleet } from '../flotte/expeditions.js';
 import { shipStats, flotteAuSol } from '../flotte/vaisseaux.js';
-import { regleParam } from '../regles/moteur.js';
+import { regleParam, convoiSeuils } from '../regles/moteur.js';
+import { mse } from '../economie/production.js';
 
 /** Les deux façons de livrer une cible, au choix du joueur (Réglages › Profil et plan du jour). */
 export const LIVRAISON = {palier:'Le palier entier, jusqu\'au niveau visé', niveau:'Le niveau suivant seulement'};
@@ -135,6 +136,21 @@ export function soutePour(libres, amount){
  * @returns {number}
  */
 export function surplusMin(){ return regleParam('RES_STORAGE_FULL', 'transfertMin', 5000); }
+
+/**
+ * ENH-341 : un convoi vaut-il le vol ? Le même plancher pour toutes les cartes
+ * de transport que pour le rapatriement : assez de cargaison (équivalent
+ * métal au ratio du joueur), et un carburant qui n'en mange pas une part trop
+ * grosse. Des convois de palier de 11 k de métal passaient sous le seul
+ * `surplusMin`, pour ce que la production de la destination paie en minutes.
+ * @param {number[]} charge la cargaison
+ * @param {number} carbu le deutérium du vol
+ * @returns {boolean}
+ */
+export function convoiVaut(charge, carbu){
+  const s = convoiSeuils(), v = mse(...charge.map(x => +x || 0));
+  return v >= s.min && (+carbu || 0) <= s.carburant * v;
+}
 
 /**
  * La place qu'un convoi de palier peut remplir dans les hangars de la

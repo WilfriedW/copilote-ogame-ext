@@ -6153,6 +6153,7 @@ require('./defense.test')({ t, assert, app, relie, lu, SOIR });
 require('./chantier-bloque.test')({ t, assert, app, relie, SOIR });
 require('./file-chantier.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });
 require('./defense-livraison.test')({ t, assert, app, relie, runPage });
+require('./livraison-plancher.test')({ t, assert, app, relie, runPage });
 require('./lune-livraison.test')({ t, assert, runPage });
 
 /* ---------- inventaire des transporteurs ---------- */
@@ -6843,6 +6844,7 @@ const prePlasma = s => { s.tech.energy = 8; s.tech.laser = 10; s.tech.ion = 5; }
 const POSE = (k, lvl, hors) => s => { s.ui.pose = {k, lvl, hors: hors || {}}; };
 
 require('./plan.test')({ t, assert, app, lu, SOIR, prioLabo, prePlasma, POSE });
+require('./plancher-convoi.test')({ t, assert, loadApp, fixtureState, JOUR, SOIR });
 require('./palier.test')({ t, assert, loadApp, fixtureState, JOUR, SOIR });
 require('./file-vide.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 /* ---------- hangars : un seul délai avant le plafond (ISS-135) ---------- */
@@ -12215,6 +12217,9 @@ const SURPLUS_NOMS = ['S', 'solutionsSurplus', 'surplusListe', 'surplusHtml', 's
 function appSurplus(modifier, ext) {
   const s = fixtureState();
   s.planets.forEach(p => { p.stock.at = SOIR; });
+  /* Un petit empire d'essai : ses transferts restent sous le minimum de convoi
+     (ENH-341). Plancher retiré, pour que ces scènes parlent d'autre chose. */
+  Object.assign(s.settings, { convoiMin: 0, convoiCarburant: 1 });
   if (modifier) modifier(s);
   return loadApp(s, SOIR, SURPLUS_NOMS, null, ext);
 }
@@ -12469,6 +12474,8 @@ function appEnvoi(modifier) {
   const s = fixtureState();
   s.planets.forEach(p => { p.stock.at = SOIR; });
   RELEVE(s); VERS_COLONIE(s);
+  // transferts d'essai sous le minimum de convoi (ENH-341) : plancher retiré
+  Object.assign(s.settings, { convoiMin: 0, convoiCarburant: 1 });
   if (modifier) modifier(s);
   return loadApp(s, SOIR, SURPLUS_NOMS.concat(['envoiPrepare', 'envoisSuivis', 'envoiEnAttente', 'mouvements', 'applyGame', 'livraisons']));
 }
