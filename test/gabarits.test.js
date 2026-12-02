@@ -2,7 +2,7 @@
    — A Action, B Constat, C Ligne d'état — et les Alertes passent les
    premières dessus. Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
-  const W = ['S', 'simulateDay', 'conseilsHtml', 'conseilLignes', 'conseilAFaire', 'gabCarte', 'gabRemede', 'gabLigne', 'gabPuces', 'gabNiv', 'ignKey', 'conseilHtml', 'surplusHtml'];
+  const W = ['S', 'simulateDay', 'conseilsHtml', 'conseilLignes', 'conseilAFaire', 'gabCarte', 'gabRemede', 'gabLigne', 'gabPuces', 'gabNiv', 'ignKey', 'conseilHtml', 'surplusHtml', 'volEnCours'];
   const charge = modifier => {
     const s = fixtureState();
     s.planets.forEach(p => { p.stock.at = SOIR; });
@@ -80,6 +80,15 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.ok(h.includes('Métal au plafond'), 'préalable : une entrée');
     assert.ok(!/la production s'arrête/.test(h), 'la phrase d\'en-tête est partie');
     assert.match(h, /<ul class="advice cartes surplus"><li data-niv="[a-z]+"><div class="c-tete">/);
+  });
+
+  t('ENH-327 : une flotte en vol tient en une ligne, les planètes du joueur à leur couleur', () => {
+    const g = charge();
+    const mere = g.S.planets[0];
+    const h = lu(g.volEnCours({ mission: 3, sens: 'aller', origine: { coords: mere.coords }, cible: { coords: '9:9:9', nom: 'Ailleurs' }, arrivee: SOIR + 3600e3, vaisseaux: { lc: 2 } }));
+    assert.match(h, /^<li><div class="c-ligne"><span class="c-nom">Transport · <span class="ptag"[^>]*>[^<]+<\/span> → Ailleurs<button class="i"/, h);
+    assert.match(h, /<span class="c-ech">\d\d:\d\d<\/span>/, 'l\'arrivée à droite');
+    assert.match(h, /<div class="why"[^>]*hidden><p>[^<]*Vaisseaux/, 'le détail dans le ⓘ');
   });
 
   t('ENH-324 : le liseré de niveau et la grille à plat sont dans la feuille', () => {

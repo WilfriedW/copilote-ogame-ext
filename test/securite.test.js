@@ -217,7 +217,9 @@ module.exports = ({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeW
     assert.equal(blocs.length, r.length, 'autant de blocs que de planètes au plan');
     r.forEach((x, i) => assert.ok(blocs[i].includes(`<b>${x.p.name}</b>`), `bloc ${i} : ${x.p.name} en tête`));
     const tour = blocs[r.findIndex(x => x.p.name === 'Tourtierion')];
-    assert.ok(tour.includes('Mettre à l\'abri') && tour.includes('class="route"'), 'le transport vit dans le bloc de sa planète');
+    /* ENH-327 (revue des cartes, accord de Wilfried du 2026-12-02 : le fond
+       reste, la forme change) : le transport est une ligne de remède. */
+    assert.ok(tour.includes('<span class="c-verbe">Mettre à l\'abri</span>') && tour.includes('<div class="c-rem">'), 'le transport vit dans le bloc de sa planète');
     assert.ok(!blocs[r.findIndex(x => x.p.name === 'Poutinia')].includes('Mettre à l\'abri'), 'un coffre-fort ne se met pas à l\'abri');
   });
 

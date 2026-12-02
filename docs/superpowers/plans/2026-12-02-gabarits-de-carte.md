@@ -24,7 +24,8 @@ des vitesses et « À recopier » derrière le ⓘ.
 - [ ] ENH-325 : Maintenant (après la PR #320).
 - [x] ENH-326 : Ressources en trop (`envoiRemede` dans aujourdhui.js, réutilisable par Sécurité ;
       tests ISS-157 et ISS-192 réécrits avec l'accord de Wilfried : le fond reste, la forme change).
-- [ ] ENH-327 : Sécurité, plan de la nuit.
+- [x] ENH-327 : Sécurité, plan de la nuit (constat + « Mettre à l'abri » via envoiRemede), flottes en vol
+      au gabarit C (volEnCours). L'alerte d'attaque garde son itinéraire (tests ISS d'attaque), à reprendre.
 - [ ] ENH-328 : Expéditions.
 
 ## Tests
