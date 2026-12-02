@@ -22,7 +22,8 @@ des vitesses et « À recopier » derrière le ⓘ.
 - [x] ENH-324 : `src/vues/carte.js` (`gabCarte`, `gabRemede`, `gabLigne`,
       `gabPuces`, `gabNiv`), règles CSS, Alertes (`conseilHtml`).
 - [ ] ENH-325 : Maintenant (après la PR #320).
-- [ ] ENH-326 : Ressources en trop.
+- [x] ENH-326 : Ressources en trop (`envoiRemede` dans aujourdhui.js, réutilisable par Sécurité ;
+      tests ISS-157 et ISS-192 réécrits avec l'accord de Wilfried : le fond reste, la forme change).
 - [ ] ENH-327 : Sécurité, plan de la nuit.
 - [ ] ENH-328 : Expéditions.
 

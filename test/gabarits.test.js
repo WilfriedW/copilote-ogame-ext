@@ -2,7 +2,7 @@
    — A Action, B Constat, C Ligne d'état — et les Alertes passent les
    premières dessus. Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
-  const W = ['S', 'simulateDay', 'conseilsHtml', 'conseilLignes', 'conseilAFaire', 'gabCarte', 'gabRemede', 'gabLigne', 'gabPuces', 'gabNiv', 'ignKey', 'conseilHtml'];
+  const W = ['S', 'simulateDay', 'conseilsHtml', 'conseilLignes', 'conseilAFaire', 'gabCarte', 'gabRemede', 'gabLigne', 'gabPuces', 'gabNiv', 'ignKey', 'conseilHtml', 'surplusHtml'];
   const charge = modifier => {
     const s = fixtureState();
     s.planets.forEach(p => { p.stock.at = SOIR; });
@@ -18,7 +18,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.equal(g.gabNiv('autre'), '', 'un niveau inconnu ne colore rien');
     const h = g.gabCarte({ sev: 'warn', sur: 'Stock', titre: 'Cristal plein', faits: '96 %', boutons: '<button>Ignorer</button>',
       remedes: [g.gabRemede({ objet: 'Hangar de cristal 12', faits: g.gabPuces([2.05e6, 1.02e6, 0]), bouton: '<b>Ouvrir</b>' })] });
-    assert.match(h, /^<div class="c-tete"><span class="c-sur"><span class="niv pill warn">Important<\/span> Stock<\/span><span class="c-bt"><button>Ignorer<\/button><\/span><\/div>/);
+    assert.match(h, /^<div class="c-tete"><span class="c-sur"><span class="pill warn">Important<\/span> Stock<\/span><span class="c-bt"><button>Ignorer<\/button><\/span><\/div>/);
     assert.match(h, /<div class="c-titre">Cristal plein<\/div><div class="c-faits">96 %<\/div><div class="c-rem">/);
     assert.match(h, /<span class="c-objet">Hangar de cristal 12<span class="c-faits"><span class="puces"><span class="c-m">M 2,05 M<\/span><span class="c-c">C 1,02 M<\/span><\/span><\/span><\/span><b>Ouvrir<\/b><\/div>$/,
       'remède à plat, ressource nulle tue, bouton sur sa ligne');
@@ -57,7 +57,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.ok(g.conseilAFaire(l), 'préalable : à faire');
     const li = lu(g.conseilHtml(l, false));
     assert.ok(li.includes(' data-niv="warn"'), 'le liseré');
-    assert.match(li, /<span class="c-sur"><span class="niv pill warn">Important<\/span> Installations<button class="i"/, 'niveau d\'un mot, domaine, ⓘ');
+    assert.match(li, /<span class="c-sur"><span class="pill warn">Important<\/span> Installations<button class="i"/, 'niveau d\'un mot, domaine, ⓘ');
     assert.match(li, /<span class="c-bt"><button[^>]*data-ign="INST_QUEUE_EMPTY/, 'Ignorer en haut à droite');
     assert.match(li, /<div class="c-titre">File de construction vide<\/div><div class="c-faits">Rien ne se construit ici\.<\/div>/, 'la raison en une phrase');
     assert.match(li, /<div class="c-rem">[^]*<b>Usine de robots 7<\/b><span class="c-faits"><span class="puces"><span class="c-m">M 25.600<\/span><span class="c-c">C 7.680<\/span><\/span> <span class="note">payable maintenant<\/span>/, 'le remède et son coût');
@@ -74,9 +74,17 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.match(li, /<div class="why"[^>]* hidden>/, 'la suite repliée');
   });
 
+  t('ENH-326 : Ressources en trop n\'a plus de phrase d\'en-tête, ses entrées suivent le gabarit B', () => {
+    const g = charge(s => { Object.assign(s.planets[0].b, { metal: 20, solar: 1, smetal: 0 }); s.planets[0].stock = { m: 9e9, c: 0, d: 0, at: SOIR }; });
+    const h = lu(g.surplusHtml(g.simulateDay()).html);
+    assert.ok(h.includes('Métal au plafond'), 'préalable : une entrée');
+    assert.ok(!/la production s'arrête/.test(h), 'la phrase d\'en-tête est partie');
+    assert.match(h, /<ul class="advice cartes surplus"><li data-niv="[a-z]+"><div class="c-tete">/);
+  });
+
   t('ENH-324 : le liseré de niveau et la grille à plat sont dans la feuille', () => {
     const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'panel.css'), 'utf8');
-    for (const r of ['.advice.cartes>li{', '[data-niv=bad]', '[data-niv=warn]', '.c-tete{', '.c-bt{', '.c-rem{', '.c-ligne{', '.c-tete .niv'])
+    for (const r of ['.advice.cartes>li{', '[data-niv=bad]', '[data-niv=warn]', '.c-tete{', '.c-bt{', '.c-rem{', '.c-ligne{', '.c-sur>.pill:first-child'])
       assert.ok(css.includes(r), r);
   });
 };
