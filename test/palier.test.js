@@ -15,6 +15,8 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, SOIR }) => {
     Bm.stock = { m: 600000, c: 250000, d: 400000, at: Bm.stock.at };
     Bm.ships = { lc: 60, sc: 4 };
     s.prio = [{ kind: 'b', pid: 'colo', k: 'robot', lvl: 10 }];
+    // un palier d'essai, sous le minimum de convoi (ENH-341) : plancher retiré
+    Object.assign(s.settings, { convoiMin: 0, convoiCarburant: 1 });
   };
   const charge = (now, ...mods) => {
     const s = fixtureState();

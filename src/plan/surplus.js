@@ -25,7 +25,7 @@ import {
   rechercheEnCours, depensesPayables, nextResearch, livraisons,
   projectResources, cardKey, refused, chantierFlou
 } from './journee.js';
-import { flotteLibre, soutePour, surplusMin } from './palier.js';
+import { flotteLibre, soutePour, surplusMin, convoiVaut } from './palier.js';
 import { EVAL, regleActive, regleParam, HANGARS, constatsVus } from '../regles/moteur.js';
 /* ---------- les règles du moteur : stockage ---------- */
 /* Au plafond, la production s'arrête. Ce qui la relance, dans l'ordre :
@@ -260,6 +260,9 @@ function transfertVersBesoin(p, k, plan){
     /* La flotte retaillée à la quantité : moins de vaisseaux, moins de deutérium. */
     ships = soutePour(libres, qte); fl = flight(p.coords, q.coords, ships, 100) || fl;
     const charge = [0, 0, 0]; charge[k] = Math.min(qte, fl.cargo);
+    /* ENH-341 : le même plancher que les convois du plan ; sinon dépenser sur
+       place ou monter le hangar, les deux autres solutions de la carte. */
+    if(!convoiVaut(charge, fl.fuel)) continue;
     cands.push({q, b:Object.assign({}, b, {besoin}), ships, fl, charge, arrivee:now + fl.secs * 1000, d:distance(cp, parseC(q.coords))});
   }
   cands.sort((a, b) => b.b.besoin - a.b.besoin || a.d - b.d);

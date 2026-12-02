@@ -17,6 +17,8 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     Object.assign(s.planets[1].b, { metal: 20, crystal: 18, deut: 15, smetal: 5, scrystal: 5, sdeut: 5, robot: 8, shipyard: 6 });
     s.planets[0].stock = { m: 300000, c: 200000, d: 50000, at: SOIR };
     s.planets[0].ships = Object.assign({}, s.planets[0].ships, { lc: 50 });
+    // un convoi d'essai sous le minimum de convoi (ENH-341) : plancher retiré
+    Object.assign(s.settings, { convoiMin: 0, convoiCarburant: 1 });
     if (modifier) modifier(s);
     return loadApp(s, SOIR, W, null, ext, null, rules);
   };

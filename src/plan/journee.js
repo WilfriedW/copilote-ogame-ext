@@ -57,7 +57,7 @@ import { prios, prioOf, prioDevant, FOCUS, FOCUS_FLOTTE } from './priorites.js';
 import { poidsCat, catActe } from './profil.js';
 import { stationnersEnRoute } from '../flotte/stationner.js';
 import { sortisDepuisSol, calendrier, dansFileLue } from '../flotte/file-chantier.js';
-import { palierDe, besoinPalier, placePalier, choisirSources, livraisonMode, LIVRAISON, flotteLibre, soutePour, surplusMin } from './palier.js';
+import { palierDe, besoinPalier, placePalier, choisirSources, livraisonMode, LIVRAISON, flotteLibre, soutePour, surplusMin, convoiVaut } from './palier.js';
 import { planetAlerts } from '../../app.js';
 
 
@@ -1477,8 +1477,16 @@ function journeeSimulee(){
              palier : la boucle par source enverrait le pas une seconde fois. */
           if(somme(besoin) < surplusMin()){ if(somme(enRoute) > 0) servies.add(dst); continue; }
           const valeur = x=>mse(...x);
-          const picks = choisirSources(besoin, avecSoute, valeur).filter(x=>somme(x.charge) >= surplusMin());
+          /* ENH-341 : chaque convoi doit valoir le vol, comme un rapatriement.
+             Seul le secours d'une planète bridée passe dessous. */
+          const vaut = x => bridees.includes(dst) || convoiVaut(x.charge, (cands.find(c=>c.q===x.q)||{}).fuel || 0);
+          const choix = choisirSources(besoin, avecSoute, valeur).filter(x=>somme(x.charge) >= surplusMin());
+          const picks = choix.filter(vaut);
           const attente = why => { waits.push({q:'Flotte · '+planetRef(dst), what:`Transport pour ${B_SHORT[pal.k]} ${pal.a}`, why, eta:Infinity, miss:besoin, kind:'transfer', p:dst.i}); pal.etat.convoi = why; };
+          if(!picks.length && choix.length){
+            pal.etat.convoi = `Pas de convoi : ce qui manque reste sous ton minimum de convoi (${fmt(convoiSeuils().min)} éq. métal), ${planetRef(dst)} le paiera sur sa production.`;
+            continue;
+          }
           if(!picks.length){
             if(choisirSources(besoin, cands.map(c=>Object.assign({}, c, {soute:Infinity, dist:0})), valeur).some(x=>somme(x.charge) >= surplusMin()))
               attente(`Transport pour ${B_SHORT[pal.k]} ${pal.a} prêt, mais aucun transporteur libre sur les planètes qui ont les ressources : ni kit d'expédition, ni réserve de GT ne partent.`);
@@ -1583,10 +1591,12 @@ function journeeSimulee(){
           if(!vite.length) continue;
           const heures = Math.max(...vite.map(c=>c.secs))/3600, pr = production(dst);
           const {besoin, plafond} = besoinPalier(w.cost, dst.st, [0,0,0], [pr.m,pr.c,pr.d], heures, pr.cap);
-          /* Pas de tonnage minimal ici : c'est le temps de file qu'on rachète,
-             et un petit chantier vaut un petit convoi. */
+          /* Le tonnage minimal se juge sur chaque convoi choisi, plus bas (ENH-341). */
           if(plafond.length || !(somme(besoin) > 0)) continue;
           const picks = choisirSources(besoin, vite, x=>mse(...x));
+          /* ENH-341 : le temps de file racheté ne justifie pas un petit convoi ;
+             seule une planète bridée qu'on secourt passe dessous. */
+          if(!bridees.includes(dst) && picks.some(pk=>!convoiVaut(pk.charge, (vite.find(c=>c.q===pk.q)||{}).fuel || 0))) continue;
           const apporte = picks.reduce((t,x)=>t.map((v,j)=>v+x.charge[j]), [0,0,0]);
           /* Tout ou rien : un convoi qui laisse la file vide n'a rien rempli. */
           if(!picks.length || besoin.some((x,j)=>apporte[j] < x) || picks.length > place()) continue;
