@@ -499,7 +499,7 @@ function expoHtml(){
     'expo.aide', {complet:true});
   /* Wilfried (2026-12-02) : une planète sans rien à lancer reste fermée,
      même la planète ouverte dans le jeu : il n'y a rien dessous. */
-  if(S.tech.astro) parts.push(plierTout('expo', psExpo.length, `<span class="note grow">Durée, fret et réserve : Outils › Flotte${ai}</span>`) + ab + psExpo.map(p => {
+  if(S.tech.astro) parts.push(plierTout('expo', psExpo.length, `<span class="note devant">Réglages : Outils › Flotte${ai}</span>`) + ab + psExpo.map(p => {
     const x = props.find(y => y.p === p);
     const resume = x ? `${fmt(x.f.pts)} pts · retour ${formatTime(x.retour)}` : 'rien à lancer';
     return lignePlanete({p, cle:'expo', resume, n:x ? 1 : 0, ferme:!x, corps:x ? `<ul class="advice cartes">${ligne(x)}</ul>` : ''});
