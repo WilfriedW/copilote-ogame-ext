@@ -1,0 +1,72 @@
+/* ---------- les gabarits de carte ----------
+   La revue des cartes (2026-12-02, ENH-324) a compté treize formes de carte
+   pour dire trois choses : fais ceci (A), voici un problème et ses remèdes
+   (B), voici où en est un chantier (C). Le niveau s'y disait de quatre
+   façons, la planète y revenait trois fois, les boutons changeaient de place
+   d'une carte à l'autre. Ces briques fixent une seule grammaire :
+   - le niveau colore le liseré gauche, et se dit d'un mot en tête du
+     sur-titre (la couleur seule ne se lit pas par tous) ;
+   - les boutons sont en haut à droite, le principal en premier ;
+   - le titre dit quoi, une ligne de faits dit combien et quand ;
+   - le reste se lit derrière le ⓘ.
+   L'élément qui porte la carte (son `<li>`, son lien vers le jeu) reste à
+   l'appelant : chaque liste garde ses attributs et ses écoutes. */
+import { fmt } from '../core/format.js';
+import { SEV_LABEL } from './carte-action.js';
+
+/** Les niveaux qui ont un liseré : un autre code ne colore rien. */
+const NIVEAUX_CARTE = new Set(['bad', 'warn', 'info', 'good']);
+/** L'attribut qui pose la couleur du liseré sur l'élément de la carte. */
+export function gabNiv(sev){ return NIVEAUX_CARTE.has(sev) ? ` data-niv="${sev}"` : ''; }
+/** Le mot du niveau, en tête du sur-titre. */
+export function gabNiveau(sev){ return NIVEAUX_CARTE.has(sev) ? `<span class="pill ${sev}">${SEV_LABEL[sev]}</span> ` : ''; }
+/**
+ * Un coût en puces étiquetées : « M 240 k · C 180 k · D 24 k ». Trois chiffres
+ * nus ne se distinguaient que par leur couleur. Une ressource à zéro se tait.
+ * @param {number[]} c métal, cristal, deutérium
+ */
+export function gabPuces(c){
+  if(!c) return '';
+  const p = [['m', 'M'], ['c', 'C'], ['d', 'D']].map(([k, l], j) => c[j] > 0 ? `<span class="c-${k}">${l} ${fmt(c[j])}</span>` : '').filter(Boolean);
+  return p.length ? `<span class="puces">${p.join('')}</span>` : '';
+}
+/**
+ * Gabarits A et B : une carte d'action, ou un constat suivi de ses remèdes.
+ * @param {object} o
+ * @param {string} [o.sev] bad, warn, info, good
+ * @param {string} [o.sur] le sur-titre, en HTML déjà échappé (domaine, verbe)
+ * @param {string} o.titre le titre, en HTML déjà échappé
+ * @param {string} [o.faits] la ligne de faits, en HTML déjà échappé
+ * @param {string} [o.wi] le bouton ⓘ (whyParts)
+ * @param {string} [o.wb] le texte qu'il ouvre (whyParts)
+ * @param {string} [o.boutons] les boutons, en haut à droite
+ * @param {string[]} [o.remedes] les lignes de remède (gabRemede)
+ */
+export function gabCarte(o){
+  return `<div class="c-tete"><span class="c-sur">${gabNiveau(o.sev)}${o.sur || ''}${o.wi || ''}</span>${o.boutons ? `<span class="c-bt">${o.boutons}</span>` : ''}</div>`
+    + `<div class="c-titre">${o.titre}</div>`
+    + (o.faits ? `<div class="c-faits">${o.faits}</div>` : '')
+    + (o.remedes || []).join('')
+    + (o.wb || '');
+}
+/**
+ * Une ligne de remède du gabarit B : à plat sous le constat, jamais une carte
+ * dans la carte. Un bouton à droite, sur la même ligne que ce qu'il fait.
+ * Le verbe (Dépenser, Envoyer, Agrandir) se lit en tête quand la carte offre
+ * plusieurs remèdes ; seul, une flèche suffit.
+ * @param {{objet: string, verbe?: string, faits?: string, bouton?: string, wi?: string, wb?: string, etat?: string}} r
+ *   HTML déjà échappé ; `wi`/`wb` : le ⓘ du remède et ce qu'il ouvre ; `etat` : une ligne d'état sous le remède
+ */
+export function gabRemede(r){
+  return `<div class="c-rem">${r.verbe ? `<span class="c-verbe">${r.verbe}</span>` : '<span class="fl" aria-hidden="true">→</span>'}<span class="c-objet">${r.objet}${r.wi || ''}${r.faits ? `<span class="c-faits">${r.faits}</span>` : ''}</span>${r.bouton || ''}</div>${r.etat || ''}${r.wb || ''}`;
+}
+/**
+ * Gabarit C : une ligne d'état. Le nom, l'échéance alignée à droite, le ⓘ ;
+ * ce qui manque et pourquoi se lisent dedans.
+ * @param {{nom: string, echeance?: string, wi?: string, wb?: string, boutons?: string}} o HTML déjà échappé
+ */
+export function gabLigne(o){
+  return `<div class="c-ligne"><span class="c-nom">${o.nom}${o.wi || ''}</span>${o.echeance ? `<span class="c-ech">${o.echeance}</span>` : ''}${o.boutons ? `<span class="c-bt">${o.boutons}</span>` : ''}</div>${o.wb || ''}`;
+}
+/** Le faux bouton « Ouvrir » d'une carte qui mène au jeu : le clic part de la carte elle-même (son data-go). */
+export const GAB_OUVRIR = '<span class="btn sm c-ouvrir" aria-hidden="true">Ouvrir</span>';

@@ -1067,4 +1067,49 @@ module.exports = ({ t, assert, app, lu, JOUR, SOIR, flotteDExpedition }) => {
     assert.match(mere, /data-expoprep=/, 'Préparer sous la mère');
     assert.ok(/rien à lancer/.test(colo) && !/data-expoprep=/.test(colo), 'la colonie, sans vaisseau, n\'a rien');
   });
+
+  /* ENH-328 (revue des cartes, demandes de Wilfried du 2026-12-02) : la carte
+     d'expédition au gabarit A ; le compte des emplacements dans l'en-tête, en
+     couleur, plus en tête du corps ; une planète sans rien à lancer reste
+     fermée. */
+  t('ENH-328 : la carte d\'expédition suit le gabarit A', () => {
+    const g = app(FLOTTE, JOUR);
+    const h = lu(g.expoHtml().html);
+    const li = h.slice(h.indexOf('<li data-niv="info" data-ck="expo:'), h.indexOf('</li>', h.indexOf('data-ck="expo:')));
+    assert.ok(li, 'la carte : ' + h.slice(0, 400));
+    assert.match(li, /<span class="c-sur"><span class="pill info">[^<]+<\/span> Expédition · exploration visée \d+ h<button class="i"/, 'sur-titre et ⓘ : ' + li.slice(0, 300));
+    assert.match(li, /<span class="c-bt"><button class="btn sm primary" data-prep=[^>]+>Préparer<\/button><button class="btn sm" data-launch=[^>]+>Lancé<\/button><\/span>/, 'Préparer et Lancé en haut à droite');
+    const titre = li.match(/<div class="c-titre">([^]*?)<\/div>/)[1];
+    assert.match(titre, /^\d+ GT \+ \d+ autres types <span class="fl">→<\/span> /, 'les porteurs, puis le compte des autres : ' + titre);
+    assert.ok(!/CLE/.test(titre), 'pas les chasseurs, qui ne portent rien');
+    assert.equal((li.match(/<div class="c-faits">/g) || []).length, 1, 'une seule ligne de faits');
+    assert.match(li, /<div class="c-faits"><span>vol total [^<]+<\/span><span>arrivée \d\d:\d\d<\/span><span>retour \d\d:\d\d<\/span><span>[^<]+ deut<\/span><span>fret [^<]+<\/span><\/div>/, 'vol, arrivée, retour, carburant, fret');
+    const replie = li.slice(li.indexOf('<div class="why"'));
+    assert.match(replie, /^<div class="why"[^>]* hidden><p>Flotte : [^<]*grands transporteurs[^<]*chasseurs légers/, 'la flotte complète derrière le ⓘ : ' + replie.slice(0, 200));
+    assert.match(replie, /points/, 'les points aussi');
+    assert.match(replie, /Selon la vitesse/, 'et le tableau des vitesses');
+  });
+
+  t('ENH-328 : le compte des emplacements est dans l\'en-tête, en couleur', () => {
+    const r = Math.floor(JOUR / 1000) + 4 * 3600 + 12 * 60;
+    const plein = app(s => { FLOTTE(s); s.slots = { fleet: [2, 9], expo: [2, 2], at: JOUR };
+      s.moves = [{ arrival: r, dest: '1:88:16', mission: 15, origin: '1:142:8', ret: true }]; }, JOUR).expoHtml();
+    assert.equal(lu(plein.sum), '<span class="pill info">2/2 · Prochain retour dans 4h 12m</span>');
+    const h = lu(plein.html);
+    assert.ok(!/<p class="note">Emplacements :/.test(h), 'plus de ligne Emplacements dans le corps');
+    assert.ok(!/<p class="note">Rien à lancer/.test(h), 'plus de « Rien à lancer » dans le corps');
+    assert.match(h, /<div class="why"[^>]*hidden><p>Emplacements : 2 utilisés/, 'le détail reste derrière le ⓘ');
+    assert.match(lu(app(FLOTTE, JOUR).expoHtml().sum), /^<span class="pill good">\d\/\d · Prête maintenant<\/span>/, 'vert quand une expédition part');
+    assert.match(lu(app(s => { FLOTTE(s); s.slots = { fleet: [9, 9], expo: [0, 3], at: JOUR }; }, JOUR).expoHtml().sum), /^<span class="pill warn">/, 'jaune quand la flotte bloque');
+  });
+
+  t('ENH-328 : une planète sans rien à lancer reste fermée, même ouverte dans le jeu', () => {
+    const g = app(FLOTTE, JOUR);
+    g.S.cur = g.S.planets[1].gid;
+    g.UI.etats['expo:' + g.S.planets[1].id] = 'open';
+    const l = lu(g.expoHtml().html).split('<details class="card ligne pl-onglet"').slice(1);
+    const colo = l.find(x => /<b>Colonie<\/b>/.test(x)), mere = l.find(x => /<b>Planète mère<\/b>/.test(x));
+    assert.ok(!/^[^>]* open>/.test(colo), 'la colonie, rien à lancer : fermée');
+    assert.match(mere, /^[^>]* open>/, 'la mère, une expédition à lancer : ouverte');
+  });
 };

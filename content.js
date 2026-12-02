@@ -1073,13 +1073,12 @@ overflow:hidden}
 .cp-colonne .cp-act small{display:block;color:var(--cp-doux);font-weight:400;font-size:11px}
 /* Les six teintes du panneau, recopiées ici : les deux documents n'ont pas
    de feuille commune, et une planète doit garder sa couleur en passant de
-   l'un à l'autre. Elles tournent au-delà de six planètes — deux teintes
-   proches valent mieux que deux indistinguables. */
-html.copilote-peau,.copilote-lisere{--p0:#74b9ff;--p1:#ffa94d;--p2:#63e6a8;--p3:#ff8fb1;--p4:#ffe066;--p5:#c4a0ff}
+   l'un à l'autre. Huit teintes (ENH-339), sans cyan, vert ni gris : ces
+   teintes-là disent les ressources. Elles tournent au-delà de huit planètes. */
+html.copilote-peau,.copilote-lisere{--p0:#8c9eff;--p1:#ffa94d;--p2:#c4a0ff;--p3:#ff6b6b;--p4:#ffe066;--p5:#f783c8;--p6:#ff8fb1;--p7:#e8c07a}
 /* Sur fond clair, les mêmes teintes seraient illisibles : on prend celles du
    panneau en thème clair, qui disent les mêmes planètes en plus sombre. */
-html.copilote-peau.copilote-clair,html.copilote-peau.copilote-clair .copilote-lisere{--p0:#1b6cc9;--p1:#b35c00;--p2:#0b8a5a;
---p3:#c0336a;--p4:#8a6a00;--p5:#6b3fc9}
+html.copilote-peau.copilote-clair,html.copilote-peau.copilote-clair .copilote-lisere{--p0:#3d4fc4;--p1:#b35c00;--p2:#6b3fc9;--p3:#c62828;--p4:#8a6a00;--p5:#a8237a;--p6:#c0336a;--p7:#8a5a1a}
 /* Le liseré de la planète ouverte (ENH-213) : un repère, pas une commande.
    Il encadre toute la fenêtre (ENH-217) : un seul bord se perdait dans la
    marge du jeu. Fixe pour rester vu en défilant, vide au centre et

@@ -26,7 +26,7 @@
   --fg:#e5e9f6; --muted:#8e98b8; --accent:#8aa9ff; --accent-ink:#0c1120;
   --metal:#b9c3d9; --crystal:#6fd2ff; --deut:#4fdeb0; --energy:#ffc95c;
   --good:#4fdeb0; --warn:#ffc95c; --bad:#ff7a8a;
-  --p0:#74b9ff; --p1:#ffa94d; --p2:#63e6a8; --p3:#ff8fb1; --p4:#ffe066; --p5:#c4a0ff;
+  --p0:#8c9eff;--p1:#ffa94d;--p2:#c4a0ff;--p3:#ff6b6b;--p4:#ffe066;--p5:#f783c8;--p6:#ff8fb1;--p7:#e8c07a;
   --f-display:"Oxanium","Segoe UI",system-ui,sans-serif;
   --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
@@ -45,14 +45,14 @@
   --bg:#eef1f8; --surface:#ffffff; --surface-2:#f3f5fb; --line:#d6dcec;
   --fg:#141a2c; --muted:#5b6585; --accent:#3d5fd6; --accent-ink:#ffffff;
   --metal:#59657f; --crystal:#0e86b8; --deut:#0f9a70; --energy:#b07800;
-  --p0:#1b6cc9; --p1:#b35c00; --p2:#0b8a5a; --p3:#c0336a; --p4:#8a6a00; --p5:#6b3fc9;
+  --p0:#3d4fc4;--p1:#b35c00;--p2:#6b3fc9;--p3:#c62828;--p4:#8a6a00;--p5:#a8237a;--p6:#c0336a;--p7:#8a5a1a;
   --good:#0f9a70; --warn:#b07800; --bad:#c8354a; color-scheme:light}}
 :root[data-theme="light"]{
   --bg:#eef1f8; --surface:#ffffff; --surface-2:#f3f5fb; --line:#d6dcec;
   --fg:#141a2c; --muted:#5b6585; --accent:#3d5fd6; --accent-ink:#ffffff;
   --metal:#59657f; --crystal:#0e86b8; --deut:#0f9a70; --energy:#b07800;
   --good:#0f9a70; --warn:#b07800; --bad:#c8354a; color-scheme:light;
-  --p0:#1b6cc9; --p1:#b35c00; --p2:#0b8a5a; --p3:#c0336a; --p4:#8a6a00; --p5:#6b3fc9}
+  --p0:#3d4fc4;--p1:#b35c00;--p2:#6b3fc9;--p3:#c62828;--p4:#8a6a00;--p5:#a8237a;--p6:#c0336a;--p7:#8a5a1a}
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -293,7 +293,20 @@ summary.plsum .pl-afaire.crit{border-color:var(--bad);color:var(--bad)}
 .pl-onglet+.pl-onglet{margin-top:var(--sp-1)}
 .plier-tout{justify-content:flex-end;margin:var(--sp-1) 0}
 /* Le menu « Afficher » partage la barre de Tout ouvrir : à gauche, à la taille des boutons. */
-.plier-tout .cartes-menu{margin:0 auto 0 0}
+.plier-tout .cartes-menu,.plier-tout .filtres{margin:0 auto 0 0}
+.plier-tout .filtres select{font-size:var(--fs-sm);padding:var(--sp-1) var(--sp-2)}
+/* Un nom de planète hors d'une ligne de planète, à sa couleur. */
+.pl-nom[style*="--pc"]>b{color:var(--pc)}
+/* Cibles par planète, déplié (demande de Wilfried, 2026-12-02) : chaque case
+   tient sur une ligne, le nom à gauche, le niveau relevé en simple texte et le
+   champ visé à droite. Deux fois moins haut qu'un titre posé sur deux champs. */
+.cibles .grid.tight{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:var(--sp-1) var(--sp-3)}
+.cibles .grid.tight:not(.lfgrid)>label.f{white-space:nowrap}
+.cibles .grid.tight.lfgrid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.cibles .grid.tight>label.f{flex-direction:row;align-items:center;justify-content:space-between;gap:var(--sp-1);line-height:1.2}
+.cibles .lv{align-items:center;flex:0 0 auto}
+.cibles .lv input[readonly]{width:4.5ch;min-width:4.5ch;padding:0;border:0;background:none;text-align:right;font-family:var(--f-mono)}
+.cibles .lv input.prio{width:42px;padding:var(--sp-05) var(--sp-1)}
 .plier-tout .cartes-menu select{font-size:var(--fs-sm);padding:var(--sp-1) var(--sp-2);line-height:normal}
 /* Le niveau visé est le seul champ de la ligne où le joueur tape : il porte
    l'accent, le niveau relevé d'à côté reste muet. */
@@ -395,7 +408,7 @@ details.vitesses tr.choisie td{color:var(--fg);font-weight:600}
   --bg:#0a0f1e;--surface:#121a30;--surface-2:#18213c;--line:#283457;--fg:#e7ebf7;--muted:#8b96b7;
   --metal:#b9c3d9;--crystal:#6fd2ff;--deut:#4fdeb0;--energy:#ffc95c;
   --good:#4fdeb0;--warn:#ffc95c;--bad:#ff7a8a;
-  --p0:#74b9ff;--p1:#ffa94d;--p2:#63e6a8;--p3:#ff8fb1;--p4:#ffe066;--p5:#c4a0ff}
+  --p0:#8c9eff;--p1:#ffa94d;--p2:#c4a0ff;--p3:#ff6b6b;--p4:#ffe066;--p5:#f783c8;--p6:#ff8fb1;--p7:#e8c07a}
 :root[data-skin=domaine][data-page=today]{--dom:#ffb155}
 :root[data-skin=domaine][data-page=empire]{--dom:#5ec9ff}
 :root[data-skin=domaine][data-page=niveaux]{--dom:#ffd84f}
@@ -418,7 +431,7 @@ details.vitesses tr.choisie td{color:var(--fg);font-weight:600}
   --accent:#39e6c3;--accent-ink:#02140f;
   --metal:#a8c6e0;--crystal:#53d8ff;--deut:#39e6c3;--energy:#ffb23d;
   --good:#39e6c3;--warn:#ffb23d;--bad:#ff5f7a;
-  --p0:#74b9ff;--p1:#ffa94d;--p2:#63e6a8;--p3:#ff8fb1;--p4:#ffe066;--p5:#c4a0ff;
+  --p0:#8c9eff;--p1:#ffa94d;--p2:#c4a0ff;--p3:#ff6b6b;--p4:#ffe066;--p5:#f783c8;--p6:#ff8fb1;--p7:#e8c07a;
   --r:0px;--r-sm:0px}
 :root[data-skin=hud] body{background-image:linear-gradient(rgba(57,230,195,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(57,230,195,.07) 1px,transparent 1px);background-size:26px 26px}
 :root[data-skin=hud] h1,:root[data-skin=hud] h2,:root[data-skin=hud] details.card>summary{font-family:var(--f-mono);letter-spacing:.16em}
@@ -442,7 +455,7 @@ details.vitesses tr.choisie td{color:var(--fg);font-weight:600}
   --fg:#f3efff;--muted:#a79cc9;--accent:#ff5fa2;--accent-ink:#1a0a20;
   --metal:#cfd8ff;--crystal:#6fe0ff;--deut:#5ef0b8;--energy:#ffd166;
   --good:#5ef0b8;--warn:#ffd166;--bad:#ff6b8b;
-  --p0:#74b9ff;--p1:#ffa94d;--p2:#63e6a8;--p3:#ff8fb1;--p4:#ffe066;--p5:#c4a0ff;
+  --p0:#8c9eff;--p1:#ffa94d;--p2:#c4a0ff;--p3:#ff6b6b;--p4:#ffe066;--p5:#f783c8;--p6:#ff8fb1;--p7:#e8c07a;
   --r:18px;--r-sm:12px}
 :root[data-skin=arcade] body{background-image:radial-gradient(520px 260px at 12% -6%,#4b2185,transparent),radial-gradient(460px 240px at 100% 0,#1d3a85,transparent);background-attachment:fixed;background-repeat:no-repeat}
 /* La barre d'onglets colle en haut : opaque, elle posait un rectangle mat sur
@@ -659,3 +672,39 @@ details.card.ligne[style*="--pc"][open]{border-left:3px solid var(--pc)}
 .acts li.vol .w .fleche{color:var(--muted);font-weight:400}
 .acts li.vol .w .mono{font-weight:400;color:var(--muted);font-size:var(--fs-sm)}
 .acts li.vol .why details.vitesses{margin-top:var(--sp-2)}
+/* Les gabarits de carte (ENH-324, revue des cartes du 2026-12-02) : le niveau
+   colore le liseré gauche, les boutons tiennent en haut à droite, le titre et
+   sa ligne de faits prennent toute la largeur, les remèdes se lisent à plat.
+   `.advice.cartes` sort ces cartes de la grille à deux colonnes de
+   `.advice li`, qui écrasait le texte derrière la pastille de niveau. */
+.advice.cartes>li{display:block;position:relative;border-left:3px solid var(--niv,var(--line));padding:var(--sp-2) var(--sp-3)}
+[data-niv=bad]{--niv:var(--bad)}
+[data-niv=warn]{--niv:var(--warn)}
+[data-niv=info]{--niv:var(--accent)}
+[data-niv=good]{--niv:var(--good)}
+.c-tete{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-xs);color:var(--muted)}
+.c-sur{flex:1;min-width:0}
+.c-sur>.pill:first-child,.c-nom>.pill:first-child{border:0;padding:0;margin-right:var(--sp-1);letter-spacing:0;font-size:var(--fs-xs)}
+.c-bt{display:flex;flex:none;gap:var(--sp-1);margin-left:auto;align-items:center}
+.c-titre{font-weight:600;margin-top:var(--sp-05)}
+.c-faits{display:flex;flex-wrap:wrap;gap:0 var(--sp-3);font-size:var(--fs-sm);color:var(--muted)}
+.c-rem{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin-top:var(--sp-2);padding-top:var(--sp-2);border-top:1px solid var(--line)}
+.c-rem .fl{color:var(--muted)}
+.c-rem .c-verbe{flex:0 0 100%;font-size:var(--fs-xs);color:var(--muted)}
+.c-rem .c-objet{flex:1;min-width:0}
+.c-rem .c-objet .c-faits{margin-top:var(--sp-05)}
+.puces{display:inline-flex;flex-wrap:wrap;gap:0 var(--sp-2);font-variant-numeric:tabular-nums}
+.c-ligne{display:flex;align-items:baseline;gap:var(--sp-2)}
+.c-ligne .c-nom{flex:1;min-width:0}
+.c-ligne .c-ech{font-family:var(--f-mono);font-size:var(--fs-sm);color:var(--muted);white-space:nowrap}
+.advice.cartes>li.pour-info{padding-block:var(--sp-1)}
+.advice.cartes .why{margin-top:var(--sp-2)}
+.c-ouvrir{pointer-events:none}
+/* ENH-327 : les lignes d'état d'une carte (files libres, convois de nuit). */
+.c-etats{margin-top:var(--sp-2);font-size:var(--fs-sm)}
+.c-etats .c-ligne+.c-ligne{margin-top:var(--sp-1)}
+/* La ligne de Tout ouvrir / Tout fermer porte parfois un texte (le rappel de la nuit) : au panneau étroit, il passe au-dessus des boutons (ENH-327). */
+.plier-tout>.grow{flex:1 1 100%}
+.plier-tout>.devant{margin:0 auto 0 0}
+/* ENH-339 : un nom de planète à sa couleur, un montant à celle de sa ressource, partout dans le texte. */
+.ptag-t{color:var(--pc);font-weight:600}

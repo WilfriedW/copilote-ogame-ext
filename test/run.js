@@ -6859,7 +6859,9 @@ require('./empire-planetes.test').total({ t, assert, app, lu, SOIR });
 require('./a-faire.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./plier-tout.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./maintenant-volets.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
+require('./gabarits.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./maintenant-hauteur.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
+require('./cartes-compactes.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./livraisons-en-route.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./en-tete.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./navigation.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
@@ -12390,17 +12392,27 @@ t('surplus : rien n\'est envoyé tout seul — un transfert ne se prépare que p
 const transfertRendu = () => {
   const g = appSurplus(VERS_COLONIE);
   const plan = ATTENTE_COLONIE(1e5); plan.constats = g.constats();
-  const h = g.surplusHtml(plan).html, i = h.indexOf('class="sol-flotte"');
-  assert.ok(i >= 0, 'le transfert n\'a pas son bloc Flotte : ' + h.slice(0, 400));
-  return lu(h.slice(i, h.indexOf('</li>', i)));
+  const h = g.surplusHtml(plan).html, i = h.indexOf('<span class="c-verbe">Envoyer</span>');
+  assert.ok(i >= 0, 'le transfert n\'a pas sa ligne de remède : ' + h.slice(0, 400));
+  return lu(h.slice(h.lastIndexOf('<div class="c-rem">', i), h.indexOf('</li>', i)));
 };
 
-t('ISS-157 : un transfert de Ressources en trop a le format des cartes Flotte', () => {
+/* ENH-326 (revue des cartes, choix de Wilfried du 2026-12-02 : le fond reste,
+   la forme change) : le transfert n'est plus une carte Flotte dans la carte,
+   mais une ligne de remède à plat (gabarit B). Le fond d'ISS-157 tient : quoi,
+   vers où, Préparer et les quantités à recopier ; le tableau des vitesses et
+   « À recopier » passent derrière le ⓘ, Préparer posant déjà les quantités
+   (ENH-145). */
+t('ISS-157 : un transfert de Ressources en trop se lit en une ligne de remède', () => {
   const h = transfertRendu();
-  assert.match(h, /^class="sol-flotte"><div class="w" title="Transférer [^"]+ vers Colonie"><b>Transférer vers un besoin<\/b> · Transport<\/div><div class="route">/,
-    'titre et mission, puis l\'itinéraire, la phrase au survol : ' + h.slice(0, 300));
-  assert.ok(h.indexOf('class="note"') > h.indexOf('class="route"'), 'l\'explication vient sous l\'itinéraire');
-  assert.match(h, /<div class="row envoi">(<button[^>]*data-prep[^>]*>Préparer<\/button>)?<div class="cp">/, 'Préparer et À recopier sur une même ligne : ' + h);
+  assert.match(h, /^<div class="c-rem"><span class="c-verbe">Envoyer<\/span><span class="c-objet"><b>[^<]+ cristal<\/b> <span class="fl">→<\/span> <span class="ptag"[^>]*>Colonie<\/span>/,
+    'quoi, vers où : ' + h.slice(0, 300));
+  assert.match(h, /<span class="c-faits"><span>[^<]+<\/span>[^]*<span>vol [^<]+<\/span><span>arrivée \d\d:\d\d<\/span>/, 'vaisseaux, vol, arrivée sur une ligne : ' + h);
+  assert.match(h, /<\/span><\/span>(<button class="btn sm primary" data-prep="[^"]+"[^>]*>Préparer<\/button>)?<\/div>/, 'Préparer à droite de sa ligne : ' + h);
+  const replie = h.slice(h.indexOf('<div class="why"'));
+  assert.match(replie, /^<div class="why"[^>]* hidden>/, 'le détail est replié : ' + replie.slice(0, 200));
+  assert.match(replie, /<div class="cp">[^]*À recopier/, 'À recopier reste, derrière le ⓘ');
+  assert.match(replie, /details class="vitesses"/, 'le tableau des vitesses aussi');
 });
 
 t('ISS-157 : les solutions de Ressources en trop ne sont plus en grille', () => {
@@ -12419,7 +12431,7 @@ t('ENH-160 : une dépense sur place a son bouton Ouvrir vers la page du jeu, l\'
   const d = g.solutionsSurplus(g.S.planets[1], 1, plan)[0];
   assert.equal(d.type, 'depense');
   plan.constats = g.constats();
-  const h = lu(g.surplusHtml(plan).html), i = h.indexOf('<b>Dépenser sur place</b>');
+  const h = lu(g.surplusHtml(plan).html), i = h.indexOf('<span class="c-verbe">Dépenser</span>');
   assert.ok(i >= 0, h.slice(0, 600));
   const li = h.slice(h.lastIndexOf('<li', i), h.indexOf('</li>', i));
   assert.match(li, /<button class="btn sm"[^>]* data-prep="https:\/\/s1-fr\.ogame\.gameforge\.com\/game\/index\.php\?page=ingame&component=research&cp=102"[^>]*>Ouvrir<\/button>/, 'Ouvrir mène à la page du jeu de la bonne planète : ' + li);
@@ -12556,7 +12568,7 @@ t('ENH-228 : une dépense en défense garde sa quantité par case', () => {
 t('ENH-228 : le bouton Ouvrir d\'une dépense en défense ouvre la case et porte la quantité', () => {
   const g = appSurplus(s => { RELEVE(s); s.planets[0].stock.m = 1e9; });
   const plan = PLAN_LANCEURS_N(); plan.constats = g.constats();
-  const h = lu(g.surplusHtml(plan).html), i = h.indexOf('<b>Dépenser sur place</b>');
+  const h = lu(g.surplusHtml(plan).html), i = h.indexOf('<span class="c-verbe">Dépenser</span>');
   assert.ok(i >= 0, h.slice(0, 600));
   const li = h.slice(h.lastIndexOf('<li', i), h.indexOf('</li>', i));
   assert.match(li, /data-prep="https:\/\/s1-fr\.ogame\.gameforge\.com\/game\/index\.php\?page=ingame&component=defenses&cp=101&openTech=401&cpnombre=50"/, li);
@@ -12608,7 +12620,7 @@ t('ENH-236 : le bouton Ouvrir d\'une dépense en bâtiment ouvre la case et port
   plan.constats = g.constats();
   const d = g.depenseSurPlace(g.S.planets[0], 1, plan);
   assert.equal(d && d.lvl, 7, JSON.stringify(d));
-  const h = lu(g.surplusHtml(plan).html), i = h.indexOf('<b>Dépenser sur place</b>');
+  const h = lu(g.surplusHtml(plan).html), i = h.indexOf('<span class="c-verbe">Dépenser</span>');
   assert.ok(i >= 0, h.slice(0, 600));
   const li = h.slice(h.lastIndexOf('<li', i), h.indexOf('</li>', i));
   assert.match(li, /data-prep="https:\/\/s1-fr\.ogame\.gameforge\.com\/game\/index\.php\?page=ingame&component=supplies&cp=101&openTech=24&cpvise=7"/, li);
@@ -12682,14 +12694,17 @@ t('ISS-255 : une attente de bâtiment porte son niveau, et Ouvrir mène à sa ca
 /* ISS-192 : les entrées de Ressources en trop se lisaient en grille pastille |
    texte, solutions décalées et boutons empilés. Elles suivent maintenant la
    carte d'action (actHtml) : contexte, titre, raison, boutons à droite. */
-t('ISS-192 : une entrée de Ressources en trop a la structure des cartes de Maintenant', () => {
+/* ENH-326 : la même structure, au gabarit commun B (revue des cartes) : le
+   niveau au liseré et d'un mot, Ignorer en haut à droite, le titre et sa
+   ligne de faits, puis les remèdes à plat sur toute la largeur. */
+t('ISS-192 : une entrée de Ressources en trop suit le gabarit commun des cartes', () => {
   const g = appEnvoi();
   const plan = ATTENTE_COLONIE(1e5); plan.constats = g.constats();
   const h = lu(g.surplusHtml(plan).html);
-  assert.match(h, /<ul class="acts surplus">/, 'la liste des cartes d\'action : ' + h.slice(0, 400));
-  const i = h.indexOf('Cristal au plafond'), li = h.slice(h.lastIndexOf('<li', i), h.indexOf('</ol>', i));
-  assert.match(li, /^<li><div><div class="q"><span class="pill bad">Critique<\/span> Stock · Planète mère<\/div><div class="w">Cristal au plafond sur Planète mère : [^<]+<\/div><div class="but">[^<]*au-dessus de la capacité[^<]*<\/div><\/div><span class="btns"><button class="btn sm ghost" data-ign="[^"]+"[^>]*>Ignorer<\/button><\/span>/, li.slice(0, 700));
-  assert.match(li, /<ol class="surplus-sol">/, 'les solutions sous la carte, sur toute la largeur');
+  assert.match(h, /<ul class="advice cartes surplus">/, 'la liste des cartes : ' + h.slice(0, 400));
+  const i = h.indexOf('Cristal au plafond'), li = h.slice(h.lastIndexOf('<li', i), h.indexOf('</li>', i));
+  assert.match(li, /^<li data-niv="bad"><div class="c-tete"><span class="c-sur"><span class="pill bad">Critique<\/span> Stock · Planète mère<\/span><span class="c-bt"><button class="btn sm ghost" data-ign="[^"]+"[^>]*>Ignorer<\/button><\/span><\/div><div class="c-titre">Cristal au plafond sur Planète mère : [^<]+<\/div><div class="c-faits">[^<]*au-dessus de la capacité[^<]*<\/div>/, li.slice(0, 700));
+  assert.ok(li.includes('<div class="c-rem">') && !/<ol|<ul/.test(li), 'les remèdes à plat, pas de liste dans la carte');
 });
 
 t('ISS-161 : un envoi préparé jamais parti expire, et le vrai vol lu remplace le vol supposé', () => {

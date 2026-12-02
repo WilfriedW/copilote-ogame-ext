@@ -2,6 +2,7 @@
    domaine : il importe ce que les modules sortis de lui fournissent, et
    n'exporte que ce que la météo et la flotte cible lui empruntent (liste en
    fin de fichier). */
+import { colorie } from './src/vues/couleurs.js';
 import {
   tagTimes, releveLu, header, enScan, setTimeMode, finDeNuit, VIEWS_RELEVE,
   setMasque
@@ -50,7 +51,7 @@ import { litVersions } from './src/vues/version.js';
 import './src/plan/constats.js';
 import { fondReleve } from './src/jeu/releve.js';
 
-const APP_VERSION = '2.86.0';
+const APP_VERSION = '2.94.0';
 
 
 
@@ -117,7 +118,7 @@ function render(){ prioClean(); ignClean(); garderVue(()=>{
 function renderReleve(){ dessinDeReleve = true; try{ render(); } finally { dessinDeReleve = false; } }
 /* Pendant le relevé, les REFRESH écriraient dans des éléments que l'écran du
    relevé n'a pas : ils ne rafraîchissent que ce qui est à l'écran. */
-function refresh(){ garderVue(()=>{ if(!enScan()){ (REFRESH[tab]||(()=>{}))(); cartesSync(); lierRenvois(view); } header(); renderMeteo(); }); }
+function refresh(){ garderVue(()=>{ if(!enScan()){ (REFRESH[tab]||(()=>{}))(); cartesSync(); lierRenvois(view); colorie(view); } header(); renderMeteo(); }); }
 
 /* ---------- les alertes d'une planète ---------- */
 

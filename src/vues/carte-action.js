@@ -83,7 +83,7 @@ export function actHtml(a, withBtn){
     a.src==='estimé' ? 'Prix et durée estimés d\'après les niveaux déjà vus, pas lus sur le jeu ; la durée est probablement sous-estimée.' : a.src==='lu' && a.at ? `Prix lu à ${formatTime(a.at)}.` : '',
     goNote(a)], ck);
   const m = [a.cost ? costHtml(a.cost) : '', a.dur ? `<span class="mono">${dur(a.dur)}</span>` : '', a.end ? `<span>fin ${formatTime(a.end)}</span>` : '', copyChips(a)].filter(Boolean).join('');
-  const btn = boutons(a, withBtn);
+  const btn = boutonsAct(a, withBtn);
   /* Le niveau qu'un constat a donné à la carte : la carte du plan est la
      réponse à la règle, c'est donc sur elle qu'il se lit. */
   const niv = a.niveau ? `<span class="pill ${NIVEAU_SEV[a.niveau]}">${SEV_LABEL[NIVEAU_SEV[a.niveau]]}</span> ` : '';
@@ -94,7 +94,7 @@ export function actHtml(a, withBtn){
 }
 
 /** « Lancé » et « Non » d'une carte du plan. */
-function boutons(a, withBtn){
+function boutonsAct(a, withBtn){
   if(!withBtn) return '';
   if(a.kind==='fleet') return `<button class="btn sm" data-sent="1">Envoyé</button>`;
   const btn = `<button class="btn sm primary" data-launch='${esc(JSON.stringify({kind:a.kind,k:a.k,lvl:a.lvl,pid:(S.planets[a.p]||{}).id,n:a.n,id:a.id,ships:a.ships,cost:a.cost,coords:a.coords,dest:a.dest,mission:a.mission,dur:Math.round(a.dur),what:a.what}))}'>Lancé</button>`;
@@ -135,7 +135,7 @@ function volHtml(a, withBtn){
   if(replie && wb) wb = wb.replace(/<\/div>$/, replie + '</div>');
   const niv = a.niveau ? `<span class="pill ${NIVEAU_SEV[a.niveau]}">${SEV_LABEL[NIVEAU_SEV[a.niveau]]}</span> ` : '';
   return `<li class="vol" data-ck="${esc(ck)}"${goAttr(commandeUrl(a))}${envoiAttr(a)}><div><div class="q">${niv}${esc(a.titre || 'Flotte')}${wi}</div>`
-    + `<div class="w">${esc(quoi)} <span class="fleche" aria-label="vers">→</span> ${vers}</div></div>${boutons(a, withBtn) || '<span></span>'}`
+    + `<div class="w">${esc(quoi)} <span class="fleche" aria-label="vers">→</span> ${vers}</div></div>${boutonsAct(a, withBtn) || '<span></span>'}`
     + `<div class="vol-l">${lead ? `<div class="but">${esc(lead)}</div>` : ''}${temps ? `<div class="vol-t">${esc(temps)}</div>` : ''}</div>`
     + (a.suite ? `<div class="m">${esc(a.suite)}</div>` : '') + `${wb}</li>`;
 }

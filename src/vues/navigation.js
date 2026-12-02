@@ -292,16 +292,19 @@ export function plierLesLignes(racine, cle, ouvert){
  * se lit replié, et le nombre de ce qui s'y fait maintenant. Les onglets
  * d'Aujourd'hui (hors Maintenant) se lisent tous ainsi (ENH-279) : on voit
  * d'un coup d'œil sur quelle planète il y a quelque chose.
- * @param {{p:Object, cle:string, resume:string, n:number, crit?:boolean, corps:string, classe?:string}} o
+ * @param {{p:Object, cle:string, resume:string, n:number, crit?:boolean, corps:string, classe?:string, ferme?:boolean}} o
  *   `cle` préfixe la clé de repli ; une planète qui a quelque chose à faire
- *   s'ouvre par défaut, un critique la garde ouverte
+ *   s'ouvre par défaut, un critique la garde ouverte ; `ferme` : rien dessous,
+ *   la ligne reste fermée quoi qu'en dise l'état retenu
  */
 export function lignePlanete(o){
   const p = o.p, hue = planetHue(planetRef(p));
   const cpt = o.n ? `<span class="pl-afaire${o.crit ? ' crit' : ''}" title="${esc(`${o.n} à faire maintenant sur ${p.name}`)}">${o.n}</span>` : '';
   const k = `${o.cle}:${p.id}`;
+  /* Une ligne fermée faute de contenu retient quand même l'arrivée : elle
+     s'ouvre dès qu'elle a quelque chose à montrer. */
   ouvreSiArrivee(k, p);
-  return `<details class="card ligne pl-onglet${o.classe ? ' ' + o.classe : ''}"${hue == null ? '' : ` style="--pc:var(--p${hue})"`}${fold(k, o.n > 0, !!o.crit)}>
+  return `<details class="card ligne pl-onglet${o.classe ? ' ' + o.classe : ''}"${hue == null ? '' : ` style="--pc:var(--p${hue})"`}${o.ferme ? '' : fold(k, o.n > 0, !!o.crit)}>
       <summary data-fold="${esc(k)}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords || '')}</span><span class="mono">${esc(o.resume)}</span>${cpt}</summary>
       ${o.corps || ''}
     </details>`;
@@ -442,7 +445,7 @@ export function carteDetails(w){
      laisse voir Tes priorités juste dessous (ENH-75). */
   if(a && a.tagName === 'DETAILS') return a.classList && a.classList.contains('pliable') ? null : a;
   const b = a && a.firstElementChild;
-  return b && b.tagName === 'DETAILS' && b.classList && b.classList.contains('card') ? b : null;
+  return b && b.tagName === 'DETAILS' && b.classList && b.classList.contains('card') && !b.classList.contains('pliable') ? b : null;
 }
 /** Le joueur choisit un onglet : il est retenu, et la bascule d'alerte s'efface. */
 export function carteChoisie(id){

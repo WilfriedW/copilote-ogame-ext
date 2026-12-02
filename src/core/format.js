@@ -47,7 +47,7 @@ export function planetRef(p){
 /** La planète au meilleur laboratoire : c'est de là qu'on lance une recherche. */
 /* Autant de couleurs que de planètes raisonnablement suivies ; au-delà, on
    boucle plutôt que de risquer deux teintes indistinguables. */
-export const PLANET_COLORS = 6;
+export const PLANET_COLORS = 8;
 /** Pastille colorée d'une planète, couleur stable sur son rang dans la liste. */
 export function planetTag(name){
   const i = S.planets.findIndex(p => p.name === name || planetRef(p) === name);
