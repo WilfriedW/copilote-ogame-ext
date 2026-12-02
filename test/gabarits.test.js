@@ -2,7 +2,7 @@
    — A Action, B Constat, C Ligne d'état — et les Alertes passent les
    premières dessus. Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
-  const W = ['S', 'simulateDay', 'conseilsHtml', 'conseilLignes', 'conseilAFaire', 'gabCarte', 'gabRemede', 'gabLigne', 'gabPuces', 'gabNiv', 'ignKey', 'conseilHtml', 'surplusHtml', 'volEnCours', 'HANGARS', 'aFaire', 'formatTime', 'surplusListe'];
+  const W = ['S', 'simulateDay', 'conseilsHtml', 'conseilLignes', 'conseilAFaire', 'gabCarte', 'gabRemede', 'gabLigne', 'gabPuces', 'gabNiv', 'ignKey', 'conseilHtml', 'surplusHtml', 'volEnCours', 'HANGARS', 'aFaire', 'formatTime', 'surplusListe', 'colorieTexte', 'PLANET_COLORS'];
   const charge = modifier => {
     const s = fixtureState();
     s.planets.forEach(p => { p.stock.at = SOIR; });
@@ -144,6 +144,26 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.match(h, /<div class="c-ligne"><span class="c-nom"><span class="pill info">Plus tard<\/span> Hangar de cristal 11 <span class="note">il manque<\/span> <span class="puces"><span class="c-m">M [^<]+<\/span><\/span><\/span><\/div>/, 'ce qui manque, sans bouton');
     const r = avec(9e9), y = r.surplusListe(r.simulateDay()).find(z => z.k === 1);
     assert.ok(y.solutions.some(z => z.type === 'hangar') && !y.hangarPlusTard, 'payable, il reste proposé');
+  });
+
+  /* ENH-339 (choix de Wilfried, 2026-12-02) : huit couleurs de planète, sans
+     cyan, vert ni gris ; chaque nom de planète et chaque montant de ressource
+     du texte à sa couleur. */
+  t('ENH-339 : noms de planète et montants de ressource trouvés dans le texte', () => {
+    const g = charge(s => { s.planets.push(Object.assign({}, s.planets[1], { id: 'c13', name: 'C 90 13' }), Object.assign({}, s.planets[1], { id: 'c1', name: 'C 90 1' })); });
+    assert.equal(g.PLANET_COLORS, 8);
+    const r = g.colorieTexte('De C 90 13 : 514 282 cristal · 21 588 métal, vers C 90 1 et Colonie (6 271 deutérium, 1,02 M deut)');
+    assert.deepEqual(r.filter(x => x.planete).map(x => [x.planete, x.rang]), [['C 90 13', 2], ['C 90 1', 3], ['Colonie', 1]], 'le plus long d\'abord, chacun à son rang');
+    assert.deepEqual(r.filter(x => x.res).map(x => x.res), ['514 282 cristal', '21 588 métal', '6 271 deutérium', '1,02 M deut']);
+    assert.equal(g.colorieTexte('Planète mèreX et cristallin').length, 0, 'pas de morceau de mot');
+  });
+
+  t('ENH-339 : huit couleurs de planète dans la feuille et dans la page du jeu', () => {
+    const fs = require('fs'), path = require('path');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'panel.css'), 'utf8'), cs = fs.readFileSync(path.join(__dirname, '..', 'content.js'), 'utf8');
+    for (const src of [css, cs]) for (let i = 0; i < 8; i++) assert.ok(src.includes(`--p${i}:`), '--p' + i);
+    assert.ok(!/--p\d:#(63e6a8|0b8a5a|74b9ff)/.test(css + cs), 'plus de vert ni de bleu cristal chez les planètes');
+    assert.ok(css.includes('.ptag-t{color:var(--pc)'));
   });
 
   t('ENH-324 : le liseré de niveau et la grille à plat sont dans la feuille', () => {
