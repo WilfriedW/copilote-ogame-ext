@@ -2,7 +2,7 @@
    — A Action, B Constat, C Ligne d'état — et les Alertes passent les
    premières dessus. Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
-  const W = ['S', 'simulateDay', 'conseilsHtml', 'conseilLignes', 'conseilAFaire', 'gabCarte', 'gabRemede', 'gabLigne', 'gabPuces', 'gabNiv', 'ignKey', 'conseilHtml', 'surplusHtml', 'volEnCours'];
+  const W = ['S', 'simulateDay', 'conseilsHtml', 'conseilLignes', 'conseilAFaire', 'gabCarte', 'gabRemede', 'gabLigne', 'gabPuces', 'gabNiv', 'ignKey', 'conseilHtml', 'surplusHtml', 'volEnCours', 'HANGARS', 'aFaire', 'formatTime'];
   const charge = modifier => {
     const s = fixtureState();
     s.planets.forEach(p => { p.stock.at = SOIR; });
@@ -89,6 +89,44 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.match(h, /^<li><div class="c-ligne"><span class="c-nom">Transport · <span class="ptag"[^>]*>[^<]+<\/span> → Ailleurs<button class="i"/, h);
     assert.match(h, /<span class="c-ech">\d\d:\d\d<\/span>/, 'l\'arrivée à droite');
     assert.match(h, /<div class="why"[^>]*hidden><p>[^<]*Vaisseaux/, 'le détail dans le ⓘ');
+  });
+
+  /* ENH-335 (choix de Wilfried, 2026-12-02 : « la carte suit ce que je
+     lance ») : un chantier déjà lancé qui répond au constat le sert ; la
+     carte dit « en cours » et sa fin, comme Maintenant, et ne compte plus. */
+  const FIN = SOIR + 3 * 3600e3;
+  const lance = (k, extra) => charge(s => { if (extra) extra(s); s.timers = (s.timers || []).concat([{ id: 'enc', kind: 'b', k, lvl: (s.planets[0].b[k] || 0) + 1, pid: s.planets[0].id, end: FIN, done: false, at: SOIR }]); });
+
+  t('ENH-335 : un conseil dont le chantier est lancé passe en cours, avec sa fin', () => {
+    const g = lance('solar');
+    const plan = g.simulateDay(), c = plan.constats.find(x => x.regle === 'RES_ENERGY_NEGATIVE');
+    assert.ok(c, 'préalable : l\'énergie manque sur la mère');
+    assert.ok(c.enCours && /olaire/.test(c.enCours.what), 'la centrale lancée sert le constat : ' + JSON.stringify(c.enCours));
+    assert.equal(c.enCours.end, FIN);
+    const l = g.conseilLignes(plan).find(x => x.regle === 'RES_ENERGY_NEGATIVE');
+    assert.ok(l && !g.conseilAFaire(l), 'il ne compte plus');
+    assert.ok(!g.aFaire(plan).alertes.some(x => x.regle === 'RES_ENERGY_NEGATIVE' && x.aFaire), 'ni dans les onglets ni dans la météo');
+    const li = lis(g.conseilsHtml(plan)).find(y => y.includes('class="en-cours"'));
+    assert.ok(li, 'une ligne en cours');
+    assert.match(li, /<div class="c-ligne"><span class="c-nom"><span class="pill good">En cours<\/span> [^<]*olaire[^<]*<span class="note">· [^<]*énergie/i, li.slice(0, 400));
+    assert.ok(li.includes(`<span class="c-ech">fin ${g.formatTime(FIN)}</span>`), 'la fin à droite');
+    const ro = plan.constats.find(x => x.regle === 'INST_ROBOTS_TARGET');
+    assert.ok(ro && !ro.enCours, 'un autre bâtiment en cours ne sert pas les robots');
+  });
+
+  t('ENH-335 : sans chantier lancé, rien ne passe en cours', () => {
+    const plan = charge().simulateDay();
+    assert.ok(!plan.constats.some(x => x.enCours));
+  });
+
+  t('ENH-335 : le hangar en construction se lit sous sa ressource en trop', () => {
+    const plein = s => { Object.assign(s.planets[0].b, { metal: 20, solar: 1, smetal: 0 }); s.planets[0].stock = { m: 9e9, c: 0, d: 0, at: SOIR }; };
+    const g = lance('smetal', plein);
+    const h = lu(g.surplusHtml(g.simulateDay()).html);
+    assert.ok(h.includes('Métal au plafond'), 'préalable : une entrée');
+    assert.match(h, /<div class="c-ligne"><span class="c-nom"><span class="pill good">En cours<\/span> [^<]*Hangar de métal 1<\/span><span class="c-ech">fin [^<]*\d\d:\d\d<\/span><\/div>/, h.slice(0, 1500));
+    const sans = charge(plein);
+    assert.ok(!lu(sans.surplusHtml(sans.simulateDay()).html).includes('pill good">En cours'), 'sans chantier, pas de ligne en cours');
   });
 
   t('ENH-324 : le liseré de niveau et la grille à plat sont dans la feuille', () => {
