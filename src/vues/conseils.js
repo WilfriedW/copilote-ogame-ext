@@ -69,10 +69,12 @@ export function conseilsHtml(plan){
   const tri = toutes.filter(x => (!f.domaine || x.domaine === f.domaine) && (!f.niveau || x.niveau === f.niveau)
     && (!f.manque || x.regle === 'FDV_DATA_MISSING'));
   const sel = (k, vide, opts) => `<select data-cf="${k}" class="w-auto"><option value="">${esc(vide)}</option>${opts.map(([v, n]) => `<option value="${esc(v)}" ${f[k] === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
-  const filtres = `<div class="row gap-2 m-0 mt-2 mb-2">`
+  /* Les filtres partagent la ligne de Tout ouvrir / Tout fermer
+     (demande de Wilfried, 2026-12-02) : une ligne de gagnée. */
+  const filtres = `<span class="row gap-2 filtres">`
     + sel('domaine', 'Tous les domaines', Object.entries(DOMAINES))
     + sel('niveau', 'Tous les niveaux', NIVEAUX.map(n => [n, SEV_LABEL[NIVEAU_SEV[n]]]))
-    + `<label class="note row gap-1"><input type="checkbox" data-cf="manque" ${f.manque ? 'checked' : ''} class="interrupteur">Données manquantes</label></div>`;
+    + `<label class="note row gap-1"><input type="checkbox" data-cf="manque" ${f.manque ? 'checked' : ''} class="interrupteur">Données manquantes</label></span>`;
   /* Demande de Wilfried (2026-12-01) : les planètes dans l'ordre du jeu,
      partout le même. La planète ouverte ne passe plus en tête : sa ligne
      s'ouvre au relevé, c'est assez pour la trouver. */
@@ -90,7 +92,7 @@ export function conseilsHtml(plan){
   if(empire.length) lignes.push(`<ul class="advice cartes mt-2">${empire.map(x => conseilHtml(x, true)).join('')}</ul>`);
   const n = toutes.filter(conseilAFaire).length;
   /* Repliable comme toute carte titrée (ENH-75) ; un critique la garde ouverte. */
-  return `<details class="card"${fold('alertes', true, toutes.some(x => x.sev === 'bad' && conseilAFaire(x)))}><summary data-fold="alertes">Conseils${n ? ` <span class="note">(${n})</span>` : ''}</summary>`
-    + filtres + (tri.length ? plierTout('conseils', ps.length) + lignes.join('') : '<p class="note">Aucun conseil pour ces filtres.</p>')
+  return `<details class="card pliable"${fold('alertes', true, toutes.some(x => x.sev === 'bad' && conseilAFaire(x)))}><summary data-fold="alertes">Conseils${n ? ` <span class="note">(${n})</span>` : ''}</summary>`
+    + plierTout('conseils', tri.length ? ps.length : 0, filtres) + (tri.length ? lignes.join('') : '<p class="note">Aucun conseil pour ces filtres.</p>')
     + `</details>`;
 }
