@@ -1,0 +1,82 @@
+/* ENH-324 : la revue des cartes (2026-12-02) a retenu trois gabarits communs
+   — A Action, B Constat, C Ligne d'état — et les Alertes passent les
+   premières dessus. Lancé par test/run.js. */
+module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
+  const W = ['S', 'simulateDay', 'conseilsHtml', 'conseilLignes', 'conseilAFaire', 'gabCarte', 'gabRemede', 'gabLigne', 'gabPuces', 'gabNiv', 'ignKey', 'conseilHtml'];
+  const charge = modifier => {
+    const s = fixtureState();
+    s.planets.forEach(p => { p.stock.at = SOIR; });
+    s.planets[1].stock = { m: 0, c: 0, d: 0, at: SOIR };
+    if (modifier) modifier(s);
+    return loadApp(s, SOIR, W);
+  };
+  const lis = h => lu(h).match(/<li[^>]*>(?:(?!<\/li>)[\s\S])*<\/li>/g) || [];
+
+  t('ENH-324 : le gabarit dit le niveau au liseré et d\'un mot, boutons en haut à droite', () => {
+    const g = charge();
+    assert.equal(g.gabNiv('bad'), ' data-niv="bad"');
+    assert.equal(g.gabNiv('autre'), '', 'un niveau inconnu ne colore rien');
+    const h = g.gabCarte({ sev: 'warn', sur: 'Stock', titre: 'Cristal plein', faits: '96 %', boutons: '<button>Ignorer</button>',
+      remedes: [g.gabRemede({ objet: 'Hangar de cristal 12', faits: g.gabPuces([2.05e6, 1.02e6, 0]), bouton: '<b>Ouvrir</b>' })] });
+    assert.match(h, /^<div class="c-tete"><span class="c-sur"><span class="niv pill warn">Important<\/span> Stock<\/span><span class="c-bt"><button>Ignorer<\/button><\/span><\/div>/);
+    assert.match(h, /<div class="c-titre">Cristal plein<\/div><div class="c-faits">96 %<\/div><div class="c-rem">/);
+    assert.match(h, /<span class="c-objet">Hangar de cristal 12<span class="c-faits"><span class="puces"><span class="c-m">M 2,05 M<\/span><span class="c-c">C 1,02 M<\/span><\/span><\/span><\/span><b>Ouvrir<\/b><\/div>$/,
+      'remède à plat, ressource nulle tue, bouton sur sa ligne');
+    assert.equal(g.gabPuces([0, 0, 0]), '');
+    assert.match(g.gabLigne({ nom: 'Fusion magmatique 7', echeance: 'demain 00:37' }), /^<div class="c-ligne"><span class="c-nom">Fusion magmatique 7<\/span><span class="c-ech">demain 00:37<\/span><\/div>$/);
+  });
+
+  t('ENH-324 : chaque conseil des Alertes suit le gabarit B, « Pour info » le gabarit C', () => {
+    const g = charge();
+    const plan = g.simulateDay(), toutes = g.conseilLignes(plan);
+    const h = g.conseilsHtml(plan), l = lis(h);
+    assert.ok(toutes.some(x => x.action), 'préalable : un conseil avec un remède');
+    assert.ok(toutes.some(x => !g.conseilAFaire(x)), 'préalable : une ligne pour info');
+    assert.equal(l.length, toutes.length);
+    assert.ok(/<ul class="advice cartes"/.test(h), 'la liste prend les gabarits');
+    for (const x of toutes) {
+      const li = l.find(y => y.includes(`data-ign="${x.regle ? g.ignKey(x).replace(/"/g, '&quot;') : ''}`)) || l.find(y => y.includes(x.what));
+      assert.ok(li, x.what);
+      assert.ok(li.includes(` data-niv="${x.sev}"`), x.what + ' : le liseré');
+      assert.ok(!/^<li[^>]*><span class="pill/.test(li), x.what + ' : plus de pastille de niveau en colonne');
+      if (x.regle) assert.match(li, /<span class="c-bt">[^]*data-ign=/, x.what + ' : Ignorer en haut à droite');
+      if (g.conseilAFaire(x)) {
+        assert.ok(li.includes('<div class="c-titre">'), x.what + ' : un titre');
+        if (x.action) assert.match(li, /<div class="c-rem">[^]*<span class="c-objet"><b>/, x.what + ' : le remède à plat');
+      } else {
+        assert.ok(li.includes('<div class="c-ligne">'), x.what + ' : une ligne');
+        assert.ok(!li.includes('<div class="c-titre">'), x.what + ' : pas de titre de carte');
+      }
+    }
+  });
+
+  t('ENH-324 : un conseil à faire : liseré, raison d\'une phrase, remède à plat avec son coût', () => {
+    const g = charge(s => { s.planets[0].stock = { m: 9e7, c: 9e7, d: 9e7, at: SOIR }; });
+    const l = { sev: 'warn', niveau: 'important', domaine: 'installations', regle: 'INST_QUEUE_EMPTY', pid: g.S.planets[0].id,
+      what: 'File de construction vide', why: 'Rien ne se construit ici. Le plan propose Usine de robots 7.', action: 'Usine de robots 7', cost: [25600, 7680, 0] };
+    assert.ok(g.conseilAFaire(l), 'préalable : à faire');
+    const li = lu(g.conseilHtml(l, false));
+    assert.ok(li.includes(' data-niv="warn"'), 'le liseré');
+    assert.match(li, /<span class="c-sur"><span class="niv pill warn">Important<\/span> Installations<button class="i"/, 'niveau d\'un mot, domaine, ⓘ');
+    assert.match(li, /<span class="c-bt"><button[^>]*data-ign="INST_QUEUE_EMPTY/, 'Ignorer en haut à droite');
+    assert.match(li, /<div class="c-titre">File de construction vide<\/div><div class="c-faits">Rien ne se construit ici\.<\/div>/, 'la raison en une phrase');
+    assert.match(li, /<div class="c-rem">[^]*<b>Usine de robots 7<\/b><span class="c-faits"><span class="puces"><span class="c-m">M 25.600<\/span><span class="c-c">C 7.680<\/span><\/span> <span class="note">payable maintenant<\/span>/, 'le remède et son coût');
+    assert.match(li, /<div class="why"[^>]*hidden><p>Le plan propose Usine de robots 7\.<\/p><\/div><\/li>$/, 'la suite dans le ⓘ');
+  });
+
+  t('ENH-324 : la raison d\'un conseil tient en une phrase, la suite dans le ⓘ', () => {
+    const g = charge();
+    const plan = g.simulateDay();
+    const x = g.conseilLignes(plan).find(y => g.conseilAFaire(y) && /\.\s+\S/.test(y.why || ''));
+    if (!x) return; // le décor n'a pas de raison en deux phrases : rien à vérifier
+    const li = lis(g.conseilsHtml(plan)).find(y => y.includes(x.what));
+    assert.match(li, /<div class="c-faits">[^<]+<\/div>/, 'une phrase sur la carte');
+    assert.match(li, /<div class="why"[^>]* hidden>/, 'la suite repliée');
+  });
+
+  t('ENH-324 : le liseré de niveau et la grille à plat sont dans la feuille', () => {
+    const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'panel.css'), 'utf8');
+    for (const r of ['.advice.cartes>li{', '[data-niv=bad]', '[data-niv=warn]', '.c-tete{', '.c-bt{', '.c-rem{', '.c-ligne{', '.c-tete .niv'])
+      assert.ok(css.includes(r), r);
+  });
+};
