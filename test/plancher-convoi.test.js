@@ -50,4 +50,26 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, SOIR }) => {
     assert.equal(tr({}, 1e5), null, '100 k cristal = 150 k éq. métal, sous 500 k');
     assert.ok(tr({ convoiMin: 1e5 }, 1e5), 'le même transfert passe quand le joueur baisse son minimum');
   });
+
+  /** Le décor ISS-166 : la colonie, file vide, attend un chantier que la mère peut payer. */
+  const fileVide = reglages => {
+    const s = fixtureState();
+    s.planets.forEach(p => { p.stock.at = SOIR; p.b.solar = 22; });
+    s.slots = { fleet: [0, 8], at: SOIR }; s.syncAt = SOIR;
+    const fin = SOIR + 3 * 3600e3;
+    s.timers = [{ id: 'b1', kind: 'b', pid: 'mere', k: 'metal', lvl: 15, end: fin },
+      { id: 't1', kind: 't', pid: 'mere', k: 'computer', lvl: 3, end: fin }];
+    s.planets[1].stock = { m: 0, c: 0, d: 0, at: SOIR };
+    Object.assign(s.planets[1].b, { metal: 20, crystal: 18, deut: 15, smetal: 5, scrystal: 5, sdeut: 5, robot: 8, shipyard: 6 });
+    s.planets[0].stock = { m: 300000, c: 200000, d: 50000, at: SOIR };
+    s.planets[0].ships = Object.assign({}, s.planets[0].ships, { lc: 50 });
+    Object.assign(s.settings, reglages || {});
+    return loadApp(s, SOIR, W);
+  };
+  const remplir = g => g.simulateDay().sessions[0].acts.filter(a => a.titre === 'Remplir la file · Transporter');
+
+  t('ENH-341 : remplir une file vide suit aussi le minimum de convoi', () => {
+    assert.equal(remplir(fileVide({ convoiMin: 0, convoiCarburant: 1 })).length, 1, 'sans plancher, le convoi part');
+    assert.equal(remplir(fileVide()).length, 0, 'sous le minimum par défaut (500 k), plus de convoi');
+  });
 };
