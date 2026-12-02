@@ -696,3 +696,4 @@ details.card.ligne[style*="--pc"][open]{border-left:3px solid var(--pc)}
 .c-etats .c-ligne+.c-ligne{margin-top:var(--sp-1)}
 /* La ligne de Tout ouvrir / Tout fermer porte parfois un texte (le rappel de la nuit) : au panneau étroit, il passe au-dessus des boutons (ENH-327). */
 .plier-tout>.grow{flex:1 1 100%}
+.plier-tout>.devant{margin:0 auto 0 0}
