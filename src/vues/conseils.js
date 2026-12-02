@@ -8,6 +8,7 @@
    rien n'y est lu au chargement. */
 import { S } from '../core/etat.js';
 import { esc } from '../core/format.js';
+import { formatTime } from '../core/temps.js';
 import { planetById } from '../core/planetes.js';
 import { meteoVoit } from '../meteo.js';
 import {
@@ -42,6 +43,14 @@ function conseilHtml(l, avecPlanete){
   const titre = `${esc(l.what)}${statutPill(l.statut)}`;
   // l'état ouvert ou fermé du ⓘ suit le conseil, comme son « Ignorer »
   const cle = l.regle ? ignKey(l) : '';
+  /* ENH-335 : déjà lancé, la ligne dit ce qui tourne et quand il finit,
+     comme « Déjà en cours » de Maintenant. Rien à faire, rien ne compte, rien
+     à ignorer : elle part d'elle-même à la fin du chantier. */
+  if(l.enCours){
+    const [wi, wb] = whyParts([l.why], cle, {complet:true});
+    return `<li${goAttr(conseilUrl(l))}${gabNiv('good')} class="en-cours" title="Déjà lancé : cette ligne ne compte pas.">`
+      + gabLigne({nom:`<span class="pill good">En cours</span> ${esc(l.enCours.what)} <span class="note">· ${titre}</span>`, echeance:`fin ${formatTime(l.enCours.end)}`, wi, wb}) + `</li>`;
+  }
   /* Une ligne sans geste possible se lit en retrait, en une ligne (gabarit C) :
      elle ne compte pas, sa raison et son remède attendent derrière le ⓘ. */
   if(!conseilAFaire(l)){
@@ -80,9 +89,11 @@ export function conseilsHtml(plan){
      s'ouvre au relevé, c'est assez pour la trouver. */
   const ps = (S.planets || []).filter(p => typeof meteoVoit !== 'function' || meteoVoit({pid:p.id}));
   const lignes = ps.map(p => {
-    const siennes = tri.filter(x => x.pid === p.id), faire = siennes.filter(conseilAFaire), info = siennes.filter(x => !faire.includes(x));
-    const resume = siennes.length ? [faire.length ? `${faire.length} à faire` : '', info.length ? `${info.length} pour info` : ''].filter(Boolean).join(' · ') : 'rien à signaler';
+    const siennes = tri.filter(x => x.pid === p.id), faire = siennes.filter(conseilAFaire), cours = siennes.filter(x => x.enCours),
+      info = siennes.filter(x => !faire.includes(x) && !cours.includes(x));
+    const resume = siennes.length ? [faire.length ? `${faire.length} à faire` : '', cours.length ? `${cours.length} en cours` : '', info.length ? `${info.length} pour info` : ''].filter(Boolean).join(' · ') : 'rien à signaler';
     const corps = (faire.length ? `<ul class="advice cartes">${faire.map(x => conseilHtml(x, false)).join('')}</ul>` : '')
+      + (cours.length ? `<p class="note mt-2">En cours (${cours.length})</p><ul class="advice cartes">${cours.map(x => conseilHtml(x, false)).join('')}</ul>` : '')
       + (info.length ? `<p class="note pour-info mt-2" title="Un conseil, ou rien de faisable maintenant : ces lignes ne comptent ni dans le chiffre de l'onglet ni dans la météo.">Pour info · rien à faire maintenant (${info.length})</p>`
         + `<ul class="advice cartes">${info.map(x => conseilHtml(x, false)).join('')}</ul>` : '');
     return lignePlanete({p, cle:'conseils', resume, n:faire.length, crit:faire.some(x => x.sev === 'bad'), corps});

@@ -246,11 +246,11 @@ function surplusHtml(plan, liste){
     const partis = mouvements().filter(v => v.sens === 'aller' && !v.hostile && v.origine.coords === x.p.coords && [3, 4].includes(v.mission)
       && v.arrivee > now && v.cargaison && v.cargaison[x.k] > 0)
       .map(v => `<p class="note sol-etat"><span class="pill good">En route</span> ${fmt(v.cargaison[x.k])} ${NOM_RES[x.k]} vers ${esc(v.cible.nom || v.cible.coords)}, arrivée ${formatTime(v.arrivee)}.</p>`).join('');
-    const remedes = x.solutions.length ? x.solutions.map(s => solHtml(s, x))
+    const remedes = x.solutions.length ? x.solutions.map(s => solHtml(s, x)) : x.enCours ? []
       : [`<p class="note sol-etat" title="${esc(`Rien d'utile à financer ici, et aucune planète qui en manque n'a la place. Le hangar ne se propose qu'après ${recur} débordements en 7 jours (${n} pour l'instant) : un plafond ponctuel redescend avec la prochaine dépense.`)}">Rien à faire maintenant : la prochaine dépense le fera redescendre.</p>`];
     return `<li${gabNiv(sev)}>` + gabCarte({sev, sur:`Stock · ${esc(x.p.name)}`, titre:esc(titre), faits:`${c.vars.cause ? esc(c.vars.cause) : ''}${esc(detail)}`,
       boutons:`<button class="btn sm ghost" data-ign="${esc(ignKey(c))}" title="Masqué jusqu'à ce que la situation change, ou 24 h">Ignorer</button>`,
-      remedes:[partis, ...remedes]}) + `</li>`;
+      remedes:[partis, ...remedes, x.enCours ? gabLigne({nom:`<span class="pill good">En cours</span> ${esc(x.enCours.what)}`, echeance:`fin ${formatTime(x.enCours.end)}`}) : '']}) + `</li>`;
   };
   const items = l.map(x => ({sev:NIVEAU_SEV[niveauSurplus(x)] || 'warn', key:x.c.what, aFaire:!!x.aFaire}));
   return {items,

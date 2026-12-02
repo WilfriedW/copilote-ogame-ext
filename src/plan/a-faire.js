@@ -60,6 +60,8 @@ export function conseilPayable(l){
  */
 export function conseilFaisable(l){
   if(!l) return false;
+  /* Déjà lancé : le geste est fait, la ligne attend la fin (ENH-335). */
+  if(l.enCours) return false;
   if(l.vars && typeof l.vars.url === 'string' && l.vars.url) return true;
   if(!l.action) return false;
   return conseilPayable(l) !== false;

@@ -10,7 +10,7 @@
    dans src/economie/debordements.js. */
 import { S } from '../core/etat.js';
 import { fmt, fmtK, majus } from '../core/format.js';
-import { T, levelCost } from '../core/formules.js';
+import { B, T, levelCost } from '../core/formules.js';
 import { planetById } from '../core/planetes.js';
 import { buildTime } from '../core/serveur.js';
 import { dur, formatTime } from '../core/temps.js';
@@ -158,6 +158,17 @@ function utilesSurPlace(p, plan, dispo, k){
 function fileBatimentsTourne(p){
   const now = Date.now();
   return (S.timers || []).some(t => t && !t.done && t.end > now && t.pid === p.id && t.kind === 'b');
+}
+/**
+ * Le hangar de la ressource `k` déjà en construction sur `p` (ENH-335) : la
+ * carte le dit, avec sa fin, au lieu de se taire sur « Agrandir ».
+ * @returns {{what:string, end:number}|null}
+ */
+function hangarEnCours(p, k){
+  const now = Date.now(), cle = HANGARS[k] && HANGARS[k][1];
+  const t = cle && (S.timers || []).find(x => x && !x.done && x.end > now && x.pid === p.id && x.kind === 'b' && x.k === cle);
+  /* La carte est déjà rangée sous sa planète : le nom seul. */
+  return t ? {what:`${B[cle].n} ${t.lvl}`, end:t.end} : null;
 }
 /** Le chantier spatial de `p` tourne : un lot lancé (« Lancé » ou file lue dans le jeu), ou un compte au sol pas encore relu. */
 function chantierTourne(p){
@@ -315,7 +326,7 @@ export function surplusListe(plan){
     if(!p || ![0, 1, 2].includes(k) || vus.has(cle)) continue;
     vus.add(cle);
     const pr = production(p), st = stockNow(p), l = pertesParHeure(p, k, pr);
-    out.push({c, p, k, plein:c.regle === 'RES_STORAGE_FULL', st, cap:pr.cap[k], pertes:l, solutions:solutionsSurplus(p, k, plan)});
+    out.push({c, p, k, plein:c.regle === 'RES_STORAGE_FULL', st, cap:pr.cap[k], pertes:l, solutions:solutionsSurplus(p, k, plan), enCours:hangarEnCours(p, k)});
   }
   /* Un plafond atteint passe devant un plafond à venir ; à état égal, la
      perte horaire décide. */
