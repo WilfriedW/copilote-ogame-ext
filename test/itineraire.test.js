@@ -69,9 +69,10 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, lu }) => {
     assert.equal(a.titre, 'Rapatrier · Transporter');
     assert.match(a.what, /^Rapatrier vers Planète mère : /, 'la clé de la carte et du minuteur ne bouge pas');
     const h = lu(g.actHtml(a, true));
-    assert.match(h, /<div class="w">Rapatrier · Transporter<\/div>/);
-    assert.match(h, /class="route"/);
-    assert.match(h, /Vol .* · arrivée \d\d:\d\d · retour \d\d:\d\d/, 'un Transporter revient');
+    // Maquette B : le titre de la mission passe en tête, la charge et la destination font le titre.
+    assert.match(h, /<div class="q">Rapatrier · Transporter</);
+    assert.match(h, /class="vol-l"/);
+    assert.match(h, /vol .* · arrivée \d\d:\d\d · retour \d\d:\d\d/, 'un Transporter revient');
     assert.ok(!/<span>fin \d/.test(h), 'plus de « fin » sans libellé');
     const exact = a.res.find(x => x > 0);
     assert.ok(h.includes(String(Math.floor(exact))), 'les pastilles à recopier gardent la valeur exacte');
@@ -82,7 +83,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, lu }) => {
     assert.ok(a, 'une carte');
     assert.equal(a.titre, 'Envoyer à vide · Stationner');
     const h = lu(g.actHtml(a, true));
-    assert.match(h, /Planète mère<\/span> <span class="mono">1:142:8<\/span><\/span><span class="fleche"[^>]*>→<\/span><span class="bout"><span class="ptag"[^>]*>Colonie/, 'la première étape : du hub vers la colonie');
+    // Maquette B : le départ est la ligne de la planète qui porte la carte.
+    assert.equal(a.p, 0, 'la carte se range sous le hub');
+    assert.match(h, /<div class="w">\d+ GT <span class="fleche"[^>]*>→<\/span> <span class="ptag"[^>]*>Colonie/, 'la première étape : du hub vers la colonie');
     assert.match(h, /Puis, depuis Colonie : Transporter .* vers Planète mère, arrivée vers \d\d:\d\d/);
     assert.ok(!/retour \d/.test(h), 'un Stationner ne revient pas');
   });
