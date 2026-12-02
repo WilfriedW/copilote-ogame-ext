@@ -2,7 +2,7 @@
    — A Action, B Constat, C Ligne d'état — et les Alertes passent les
    premières dessus. Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
-  const W = ['S', 'simulateDay', 'conseilsHtml', 'conseilLignes', 'conseilAFaire', 'gabCarte', 'gabRemede', 'gabLigne', 'gabPuces', 'gabNiv', 'ignKey', 'conseilHtml', 'surplusHtml', 'volEnCours', 'HANGARS', 'aFaire', 'formatTime', 'surplusListe', 'colorieTexte', 'PLANET_COLORS'];
+  const W = ['S', 'simulateDay', 'conseilsHtml', 'conseilLignes', 'conseilAFaire', 'gabCarte', 'gabRemede', 'gabLigne', 'gabPuces', 'gabNiv', 'ignKey', 'conseilHtml', 'surplusHtml', 'volEnCours', 'HANGARS', 'aFaire', 'formatTime', 'surplusListe', 'colorieTexte', 'PLANET_COLORS', 'copyChips'];
   const charge = modifier => {
     const s = fixtureState();
     s.planets.forEach(p => { p.stock.at = SOIR; });
@@ -164,6 +164,17 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     for (const src of [css, cs]) for (let i = 0; i < 8; i++) assert.ok(src.includes(`--p${i}:`), '--p' + i);
     assert.ok(!/--p\d:#(63e6a8|0b8a5a|74b9ff)/.test(css + cs), 'plus de vert ni de bleu cristal chez les planètes');
     assert.ok(css.includes('.ptag-t{color:var(--pc)'));
+  });
+
+  /* Wilfried (2026-12-02, capture du thème Arcade) : « Cristal 165 037 ·
+     Deutérium 1 421 » d'une carte de flotte restait sans couleur. */
+  t('ENH-339 : un montant écrit nom d\'abord se colore aussi, pas un niveau de mine', () => {
+    const g = charge();
+    assert.deepEqual(g.colorieTexte('Cristal 165 037 · Deutérium 1 421 · Métal 1,02 M').map(x => x.res), ['Cristal 165 037', 'Deutérium 1 421', 'Métal 1,02 M']);
+    assert.equal(g.colorieTexte('La centrale avant Métal 28, Cristal 18').length, 0, 'un niveau n\'est pas un montant');
+    const h = g.copyChips({ res: [0, 165037, 1421] });
+    assert.match(h, /<button class="chip c-c"[^>]*>cristal <b>165037<\/b>/);
+    assert.match(h, /<button class="chip c-d"[^>]*>deutérium <b>1421<\/b>/);
   });
 
   t('ENH-324 : le liseré de niveau et la grille à plat sont dans la feuille', () => {
