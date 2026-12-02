@@ -4,16 +4,16 @@
    et la liste de ce qui est de côté (`noBtn`, `noListe`), le compte à rebours
    (`rebours`, `majRebours`), et les noms des niveaux (`SEV_LABEL`). */
 import { S } from '../core/etat.js';
-import { esc, costHtml, qHtml } from '../core/format.js';
+import { esc, costHtml, qHtml, fmtLigne, planetRef, planetTag } from '../core/format.js';
 import { dur, formatTime } from '../core/temps.js';
-import { SHIPS, parseC, SHIP_PLURAL } from '../flotte/vaisseaux.js';
+import { SHIPS, parseC, SHIP_PLURAL, planeteEn, volsSelonVitesse } from '../flotte/vaisseaux.js';
 import { fleetUrl, commandeUrl, goAttr, goNote } from '../jeu/liens.js';
 import { clock } from '../minuteurs/minuteurs.js';
 import { whyLead } from '../plan/journee.js';
 import { dailyMissions, NO_KINDS, actKey, noLabel, noCourt } from '../plan/missions.js';
 import { NIVEAU_SEV } from '../regles/moteur.js';
 import { uiOuvert, uiVu, fold } from './navigation.js';
-import { routeHtml } from './itineraire.js';
+import { vitessesHtml, vaisseauxTexte } from './itineraire.js';
 /* Les valeurs à retaper dans le jeu, en pastilles cliquables. Le presse-papier
    reste du côté du joueur : c'est lui qui colle, l'extension ne remplit aucun
    champ — ce serait jouer à sa place, et c'est ce qui fait bannir un compte.
@@ -78,35 +78,68 @@ export function whyParts(parts, key, opt = {}){
     lead];
 }
 export function actHtml(a, withBtn){
+  if(a && a.kind === 'transfer' && a.dest && S.planets[a.p]) return volHtml(a, withBtn);
   const ck = actKey(a); uiVu(ck);
   const [wi, wb, lead] = whyParts([a.why,
     a.src==='estimé' ? 'Prix et durée estimés d\'après les niveaux déjà vus, pas lus sur le jeu ; la durée est probablement sous-estimée.' : a.src==='lu' && a.at ? `Prix lu à ${formatTime(a.at)}.` : '',
     goNote(a)], ck);
-  /* Une carte qui déplace des vaisseaux d'une planète à l'autre dit d'où,
-     vers où, quoi et quand dans son itinéraire (ENH-83) : la durée et l'heure
-     y sont libellées, la ligne du bas ne garde que les pastilles à recopier.
-     Un Transporter revient à son départ, un Stationner non. */
-  const route = a.kind === 'transfer' && a.dest ? routeHtml({src:S.planets[a.p], dest:a.dest, ships:a.ships, res:a.res, dur:a.dur, end:a.end,
-    retour:a.mission === 3 && a.end && a.dur ? a.end + a.dur*1000 : 0, suite:a.suite}) : '';
-  const m = [a.cost ? costHtml(a.cost) : '', a.dur && !route ? `<span class="mono">${dur(a.dur)}</span>` : '', a.end && !route ? `<span>fin ${formatTime(a.end)}</span>` : '', copyChips(a)].filter(Boolean).join('');
-  let btn = '';
-  if(withBtn && a.kind==='fleet') btn = `<button class="btn sm" data-sent="1">Envoyé</button>`;
-  else if(withBtn) btn = `<button class="btn sm primary" data-launch='${esc(JSON.stringify({kind:a.kind,k:a.k,lvl:a.lvl,pid:(S.planets[a.p]||{}).id,n:a.n,id:a.id,ships:a.ships,cost:a.cost,coords:a.coords,dest:a.dest,mission:a.mission,dur:Math.round(a.dur),what:a.what}))}'>Lancé</button>`;
-  if(withBtn && NO_KINDS[a.kind]) btn = `<span class="btns">${btn}${noBtn(actKey(a))}</span>`;
+  const m = [a.cost ? costHtml(a.cost) : '', a.dur ? `<span class="mono">${dur(a.dur)}</span>` : '', a.end ? `<span>fin ${formatTime(a.end)}</span>` : '', copyChips(a)].filter(Boolean).join('');
+  const btn = boutonsAct(a, withBtn);
   /* Le niveau qu'un constat a donné à la carte : la carte du plan est la
      réponse à la règle, c'est donc sur elle qu'il se lit. */
   const niv = a.niveau ? `<span class="pill ${NIVEAU_SEV[a.niveau]}">${SEV_LABEL[NIVEAU_SEV[a.niveau]]}</span> ` : '';
   /* Le même lien que Ressources en trop : la case ouverte, et la quantité
      ou le niveau visé que la page sait poser ou entourer. */
-  /* ENH-311 : ouvrir une carte de transport la retient comme « Préparer »
-     (ISS-161) : le vol compte dès que ses vaisseaux ont quitté le quai, et
-     Maintenant peut rappeler la livraison sans attendre que le jeu la montre. */
-  const de = S.planets[a.p];
-  const envoi = a.kind === 'transfer' && (a.mission === 3 || a.mission === 4) && de && de.coords && (a.res || []).some(x => x > 0) && fleetUrl(a)
-    ? ` data-envoi="${esc(JSON.stringify({de:de.coords, dest:a.dest, mission:a.mission, ships:a.ships, charge:a.res}))}"` : '';
-  return `<li data-ck="${esc(ck)}"${goAttr(commandeUrl(a))}${envoi}><div><div class="q">${niv}${qHtml(a.q)}${wi}</div><div class="w">${esc(a.titre || a.what)}</div>${route}${lead?`<div class="but">${esc(lead)}</div>`:''}</div>${btn||'<span></span>'}${m?`<div class="m">${m}</div>`:''}${wb}</li>`;
+  const envoi = envoiAttr(a);
+  return `<li data-ck="${esc(ck)}"${goAttr(commandeUrl(a))}${envoi}><div><div class="q">${niv}${qHtml(a.q)}${wi}</div><div class="w">${esc(a.titre || a.what)}</div>${lead?`<div class="but">${esc(lead)}</div>`:''}</div>${btn||'<span></span>'}${m?`<div class="m">${m}</div>`:''}${wb}</li>`;
 }
 
+/** « Lancé » et « Non » d'une carte du plan. */
+function boutonsAct(a, withBtn){
+  if(!withBtn) return '';
+  if(a.kind==='fleet') return `<button class="btn sm" data-sent="1">Envoyé</button>`;
+  const btn = `<button class="btn sm primary" data-launch='${esc(JSON.stringify({kind:a.kind,k:a.k,lvl:a.lvl,pid:(S.planets[a.p]||{}).id,n:a.n,id:a.id,ships:a.ships,cost:a.cost,coords:a.coords,dest:a.dest,mission:a.mission,dur:Math.round(a.dur),what:a.what}))}'>Lancé</button>`;
+  return NO_KINDS[a.kind] ? `<span class="btns">${btn}${noBtn(actKey(a))}</span>` : btn;
+}
+/* ENH-311 : ouvrir une carte de transport la retient comme « Préparer »
+   (ISS-161) : le vol compte dès que ses vaisseaux ont quitté le quai, et
+   Maintenant peut rappeler la livraison sans attendre que le jeu la montre. */
+function envoiAttr(a){
+  const de = S.planets[a.p];
+  return a.kind === 'transfer' && (a.mission === 3 || a.mission === 4) && de && de.coords && (a.res || []).some(x => x > 0) && fleetUrl(a)
+    ? ` data-envoi="${esc(JSON.stringify({de:de.coords, dest:a.dest, mission:a.mission, ships:a.ships, charge:a.res}))}"` : '';
+}
+const RES_COURT = ['métal', 'cristal', 'deut'];
+/* La carte de flotte de Maintenant tient en un titre et une ligne (maquette
+   B, choisie par Wilfried) : elle se lit sous la ligne de sa planète, qui
+   nomme déjà le départ ; la redire en pastille deux fois, puis recopier la
+   charge en bas, faisait trois lignes pour une seule information. Ce qui sert
+   rarement (les valeurs à copier, que le lien pose déjà, et le tableau des
+   vitesses) passe derrière le ⓘ. La raison et les heures prennent toute la
+   largeur, au lieu de laisser la moitié droite vide sous les boutons. */
+function volHtml(a, withBtn){
+  const ck = actKey(a); uiVu(ck);
+  const de = S.planets[a.p], dst = planeteEn(a.dest);
+  const charge = (a.res || []).map((x, j) => x > 0 ? `${fmtLigne(x)} ${RES_COURT[j]}` : '').filter(Boolean).join(' · ');
+  const vx = vaisseauxTexte(a.ships);
+  const quoi = charge || vx || 'Flotte';
+  const vers = `${dst ? planetTag(planetRef(dst)) + ' ' : ''}<span class="mono">${esc(a.dest)}</span>`;
+  const retour = a.mission === 3 && a.end && a.dur ? a.end + a.dur*1000 : 0;
+  const depart = a.end && a.dur ? a.end - a.dur*1000 : Date.now();
+  const vols = de.coords && vx ? volsSelonVitesse(de.coords, a.dest, a.ships, {depart, retour:!!retour}) : [];
+  const fuel = vols.length ? vols[0].fuel : 0;
+  const temps = [charge ? vx : '', a.dur ? `vol ${dur(a.dur)}` : '', a.end ? `arrivée ${formatTime(a.end)}` : '', retour ? `retour ${formatTime(retour)}` : '',
+    fuel > 0 ? `${fmtLigne(fuel)} deut de carburant` : ''].filter(Boolean).join(' · ');
+  const replie = copyChips(a) + vitessesHtml(vols);
+  let [wi, wb, lead] = whyParts([a.why, goNote(a)], ck);
+  if(replie && !wi) [wi, wb, lead] = whyParts([a.why, goNote(a)], ck, {complet:true});
+  if(replie && wb) wb = wb.replace(/<\/div>$/, replie + '</div>');
+  const niv = a.niveau ? `<span class="pill ${NIVEAU_SEV[a.niveau]}">${SEV_LABEL[NIVEAU_SEV[a.niveau]]}</span> ` : '';
+  return `<li class="vol" data-ck="${esc(ck)}"${goAttr(commandeUrl(a))}${envoiAttr(a)}><div><div class="q">${niv}${esc(a.titre || 'Flotte')}${wi}</div>`
+    + `<div class="w">${esc(quoi)} <span class="fleche" aria-label="vers">→</span> ${vers}</div></div>${boutonsAct(a, withBtn) || '<span></span>'}`
+    + `<div class="vol-l">${lead ? `<div class="but">${esc(lead)}</div>` : ''}${temps ? `<div class="vol-t">${esc(temps)}</div>` : ''}</div>`
+    + (a.suite ? `<div class="m">${esc(a.suite)}</div>` : '') + `${wb}</li>`;
+}
 /** Le compte à rebours, « 1 h 02 min 05 s », relu chaque seconde. */
 export function rebours(ms){ const s = Math.max(0, Math.round((ms - Date.now()) / 1000)); return clock(s); }
 export function majRebours(){

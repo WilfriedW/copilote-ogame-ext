@@ -663,6 +663,15 @@ details.card.ligne[style*="--pc"][open]{border-left:3px solid var(--pc)}
 .nuit-liste .note{display:block}
 .nuit-abri{margin-top:var(--sp-2);padding-top:var(--sp-2);border-top:1px solid color-mix(in srgb,var(--pc) 30%,transparent)}
 .nuit-abri h4{margin:0;font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+/* La carte de flotte de Maintenant (maquette B) : la raison à gauche, les
+   heures à côté, sur toute la largeur de la carte ; au panneau étroit, les
+   heures passent sous la raison. */
+.acts li.vol .vol-l{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--sp-1) var(--sp-4)}
+.acts li.vol .vol-l .but{margin-top:0;flex:1 1 14em}
+.acts li.vol .vol-t{font-size:var(--fs-sm);color:var(--muted);font-variant-numeric:tabular-nums}
+.acts li.vol .w .fleche{color:var(--muted);font-weight:400}
+.acts li.vol .w .mono{font-weight:400;color:var(--muted);font-size:var(--fs-sm)}
+.acts li.vol .why details.vitesses{margin-top:var(--sp-2)}
 /* Les gabarits de carte (ENH-324, revue des cartes du 2026-12-02) : le niveau
    colore le liseré gauche, les boutons tiennent en haut à droite, le titre et
    sa ligne de faits prennent toute la largeur, les remèdes se lisent à plat.

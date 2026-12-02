@@ -31,7 +31,7 @@ import { LF_MODE, lfMode } from './place-formes-de-vie.js';
 import { remplacementSats, satsReglages } from './satellites.js';
 import { rankUpgrades, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
-  HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, enCoursPour, convoiSeuils,
+  HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, enCoursPour, convoiSeuils, secoursEnergieMax,
   regle, NIVEAUX
 } from '../regles/moteur.js';
 import { KITS, colShipAt, colSentNow, colBuilt, maxPlanets, coloTarget, coloFleet } from '../colonisation/colonisation.js';
@@ -1378,8 +1378,10 @@ function journeeSimulee(){
          un objectif d'épargne : une recherche repoussée ne coûte que du temps,
          une mine au ralenti coûte de la production à chaque heure. Pas de
          manque, pas de livraison — une planète bridée qui a le cristal
-         reconstruit toute seule. */
-      const bridees = P.filter(d=>production(d).factor<1 && mse(...manqueDe.get(d))>0)
+         reconstruit toute seule. Et pas de secours pour une planète à peine
+         bridée : elle perd peu, et le secours passe outre le minimum d'un
+         rapatriement (choix de Wilfried, une mère à 82 % attirait 7 000 deut). */
+      const bridees = P.filter(d=>production(d).factor<secoursEnergieMax() && mse(...manqueDe.get(d))>0)
         .sort((a,b)=>mse(...manqueDe.get(b))-mse(...manqueDe.get(a)));
       /* Un transport va sinon vers la planète qui attend : celle qui porte un
          objectif, le hub seulement à défaut. Viser le hub en dur laissait la
