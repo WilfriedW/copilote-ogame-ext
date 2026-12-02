@@ -256,10 +256,12 @@ export function foldPlanete(k, p, def, force){
  * clics pour replier huit lignes, c'était le seul moyen.
  * @param {string} cle le préfixe des clés de repli de la liste
  * @param {number} n combien de lignes : sous deux, la barre ne sert à rien
+ * @param {string} [menu] le menu « Afficher » de la liste, posé à gauche sur la
+ *   même ligne pour ne pas en coûter une de plus (demande de Wilfried, 2026-12-02)
  */
-export function plierTout(cle, n){
-  if(!(n > 1)) return '';
-  return `<div class="row plier-tout"><button class="btn sm ghost" data-plier="${esc(cle)}" data-sens="open">Tout ouvrir</button><button class="btn sm ghost" data-plier="${esc(cle)}" data-sens="closed">Tout fermer</button></div>`;
+export function plierTout(cle, n, menu = ''){
+  if(!(n > 1)) return menu ? `<div class="row plier-tout">${menu}</div>` : '';
+  return `<div class="row plier-tout">${menu}<button class="btn sm ghost" data-plier="${esc(cle)}" data-sens="open">Tout ouvrir</button><button class="btn sm ghost" data-plier="${esc(cle)}" data-sens="closed">Tout fermer</button></div>`;
 }
 /**
  * Ouvre ou ferme d'un coup les lignes d'une liste de planètes, et l'enregistre

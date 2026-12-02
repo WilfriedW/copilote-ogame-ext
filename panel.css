@@ -292,6 +292,9 @@ summary.plsum .pl-afaire{margin-left:var(--sp-1);min-width:1.6em;padding:0 var(-
 summary.plsum .pl-afaire.crit{border-color:var(--bad);color:var(--bad)}
 .pl-onglet+.pl-onglet{margin-top:var(--sp-1)}
 .plier-tout{justify-content:flex-end;margin:var(--sp-1) 0}
+/* Le menu « Afficher » partage la barre de Tout ouvrir : à gauche, à la taille des boutons. */
+.plier-tout .cartes-menu{margin:0 auto 0 0}
+.plier-tout .cartes-menu select{font-size:var(--fs-sm);padding:var(--sp-1) var(--sp-2);line-height:normal}
 /* Le niveau visé est le seul champ de la ligne où le joueur tape : il porte
    l'accent, le niveau relevé d'à côté reste muet. */
 .lv input.prio{border-color:var(--accent)}
@@ -514,9 +517,10 @@ details.vitesses tr.choisie td{color:var(--fg);font-weight:600}
 .en-onglets>.carte>details.card:first-child>summary::-webkit-details-marker,.en-onglets>.carte>div>details.card:first-child>summary::-webkit-details-marker{display:none}
 .en-onglets>.carte>details.card:first-child>summary::after,.en-onglets>.carte>div>details.card:first-child>summary::after{content:none}
 /* Une carte pliable reste repliable seule dans son onglet (ENH-75) : Maintenant fermé laisse voir Tes priorités. */
-.en-onglets>.carte>details.card.pliable>summary{pointer-events:auto;cursor:pointer}
-.en-onglets>.carte>details.card.pliable>summary::after{content:"+"}
-.en-onglets>.carte>details.card.pliable[open]>summary::after{content:"–"}
+/* Tes priorités aussi, premier volet de son bloc #tdPrios : sans ces lignes, la règle d'inertie ci-dessus lui ôtait son − / +. */
+.en-onglets>.carte>details.card.pliable>summary,.en-onglets>.carte>div>details.card.pliable>summary{pointer-events:auto;cursor:pointer}
+.en-onglets>.carte>details.card.pliable>summary::after,.en-onglets>.carte>div>details.card.pliable>summary::after{content:"+"}
+.en-onglets>.carte>details.card.pliable[open]>summary::after,.en-onglets>.carte>div>details.card.pliable[open]>summary::after{content:"–"}
 .seg .cpt{font:700 var(--fs-xs) var(--f-mono);margin-left:var(--sp-05)}
 .seg .cpt.crit{color:var(--bad)}
 .seg .cpt.imp{color:var(--warn)}

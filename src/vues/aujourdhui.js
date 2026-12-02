@@ -167,7 +167,7 @@ function maintenantParPlanete(cartes){
     return [n ? `${n} à faire` : '', ...liv.map(c => `livraison ${formatTime(c.arrivee)}`)].filter(Boolean).join(' · '); };
   const lignes = S.planets.filter(p => groupes.has(p)).map(p => [p, groupes.get(p)]).map(([p, l]) => lignePlanete({p, cle:'maintenant', resume:resume(l),
     n:l.filter(c => !c.info).length, crit:l.some(c => c.crit), corps:listeCartes('maintenant', l, 'acts')}));
-  return plierTout('maintenant', lignes.length) + lignes.join('') + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes('maintenant', empire, 'acts')}` : '');
+  return plierTout('maintenant', lignes.length, cartesMenu('maintenant')) + lignes.join('') + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes('maintenant', empire, 'acts')}` : '');
 }
 /**
  * « En attente de ressources » et « Déjà en cours », rangés comme Maintenant
@@ -503,7 +503,7 @@ today(){
     /* Maintenant se replie, même seul dans son onglet : fermé, il laisse voir
        Tes priorités juste dessous (ENH-75). */
     maintenant: carteHtml('maintenant', 'Maintenant <span class="note" id="tdNowN"></span>',
-      `<div class="row liste-tete">${cartesMenu('maintenant')}</div><div id="tdNow"></div>`, {ouvert:true, pliable:true})
+      `<div id="tdNow"></div>`, {ouvert:true, pliable:true})
       + `<div id="tdPrios"></div>`,
     surplus: `<div id="tdSurplus"></div>`,
     alertes: `<div id="tdAlerts"></div>`,
