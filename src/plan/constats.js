@@ -18,10 +18,11 @@ import {
   fileDe, enCours, fileBat, mineEnRetard, signe, naniteRetard, naniteRentable,
   robotsOuNanites, laboEnRetard, labOkPour, profilVise, robotsEnRetard
 } from '../economie/chantiers.js';
-import { production, stockNow, upLabel, bridage } from '../economie/production.js';
+import { production, stockNow, upLabel, bridage, waitFor } from '../economie/production.js';
 import { planeteRecherche, labPlanet, reqOk } from '../economie/centre.js';
 import { rechercheEnCours, nextResearch, casesBasses, casesLibres, derniereCase, nanitesVars } from './journee.js';
-import { fmt } from '../core/format.js';
+import { fmt, coutTexte } from '../core/format.js';
+import { dur } from '../core/temps.js';
 import { energyOptions, energyLine } from './missions.js';
 import { prios } from './priorites.js';
 import { rankUpgrades } from './vocations.js';
@@ -29,15 +30,34 @@ import { EVAL, HANGARS, regleActive } from '../regles/moteur.js';
 import { aSoi } from '../regles/fichier.js';
 import { LUNE_B, luneCases, luneEnCours, luneNomDe, luneOrdre, luneProchain, lunePage, luneUrl } from '../lunes/lunes.js';
 /* L'option satellites est respectée par energyOptions : un satellite écarté
-   ne sort pas comme la solution, il se dit à part dans planetAlerts. */
+   ne sort pas comme la solution, il se dit à part dans planetAlerts.
+   La solution proposée est la moins chère par point qui se paie sur le stock
+   du moment : la plus avantageuse menait à une centrale de fusion que le jeu
+   refusait faute de deutérium. Quand rien ne se paie, la moins chère reste
+   nommée avec son prix : la ligne passe « pas encore payable », hors compte,
+   et dit ce qui manque. */
 EVAL.energyBalance = p => {
   const pr = production(p);
   if(!(pr.factor < 1)) return [];
-  const ok = energyOptions(p).filter(o => o.prete), best = ok[0];
-  return [{valeur:0, repond:{kinds:['b', 'sats'], ks:['solar', 'fusion']},
-    vars:{pct:Math.round(pr.factor * 100), quoi:best ? best.label : B.solar.n,
-      options:best ? `Le moins cher par point d'énergie : ${energyLine(best)}.${ok.length > 1 ? ` Sinon ${ok.slice(1).map(energyLine).join(', ')}.` : ''}`
-        : 'Monte la centrale solaire.'}}];
+  const ok = energyOptions(p).filter(o => o.prete), st = stockNow(p);
+  const paie = o => o.pas.every((x, j) => x <= st[j]);
+  const best = ok.find(paie) || ok[0];
+  let options = 'Monte la centrale solaire.';
+  if(best){
+    const autres = ok.filter(o => o !== best);
+    const sinon = autres.length ? ` Sinon ${autres.map(energyLine).join(', ')}.` : '';
+    if(!paie(best)){
+      const manque = best.pas.map((x, j) => Math.max(0, x - st[j])), w = waitFor(p, best.pas);
+      const quand = isFinite(w.sec) ? `, soit ${dur(w.sec)} de production ici` : '';
+      options = `Rien n'est payable ici : ${best.pasLabel} demande encore ${coutTexte(manque)}${quand}. Le moins cher par point d'énergie : ${energyLine(best)}.${sinon}`;
+    } else if(best !== ok[0]){
+      options = `Payable maintenant : ${energyLine(best)}. Moins cher par point d'énergie, mais pas encore payable : ${energyLine(ok[0])}.${autres.length > 1 ? ` Sinon ${autres.slice(1).map(energyLine).join(', ')}.` : ''}`;
+    } else options = `Le moins cher par point d'énergie : ${energyLine(best)}.${sinon}`;
+  }
+  /* Le bouton Ouvrir mène à la case de la première centrale nommée. */
+  const ks = best && best.kind === 'fusion' ? ['fusion', 'solar'] : ['solar', 'fusion'];
+  return [{valeur:0, cost:best ? best.pas : null, repond:{kinds:['b', 'sats'], ks},
+    vars:{pct:Math.round(pr.factor * 100), quoi:best ? best.pasLabel : B.solar.n, options}}];
 };
 /* Le meilleur pas du classement ne tient pas dans le hangar : le plan monte le
    hangar d'abord (pickBuildings). Sans cette règle l'attente serait infinie et

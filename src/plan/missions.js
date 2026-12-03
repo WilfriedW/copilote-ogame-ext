@@ -16,7 +16,7 @@ import { IS_EXT, API } from '../core/serveur.js';
 import { dur, formatTime } from '../core/temps.js';
 import { DEF, defMixList } from '../defense/defense.js';
 import { debordeTexte } from '../economie/debordements.js';
-import { production, mse, stockNow } from '../economie/production.js';
+import { production, mse, stockNow, combustionFusion } from '../economie/production.js';
 import { labPlanet, reqOk } from '../economie/centre.js';
 import { flotteCible, reequilibreCartes, flotteAjout, retourTrouvesCartes } from '../flotte/cible.js';
 import { expoFleet, expoCap, astroForExpo, expoWanted } from '../flotte/expeditions.js';
@@ -55,13 +55,18 @@ import { occupied } from '../univers/univers.js';
  * forfait de forme de vie s'appliquent à la production d'énergie entière, et un
  * gain calculé à part les aurait tous oubliés.
  *
+ * `pas` et `pasLabel` sont le premier geste de l'option, celui que le bouton
+ * Ouvrir mène à lancer : le niveau suivant d'une centrale, le lot entier de
+ * satellites. C'est lui qui se paie ou non sur le stock du moment.
+ *
  * `prete` dit si l'option est proposable — la fusion demande ses prérequis, les
  * satellites un chantier spatial et l'accord du joueur. Une option écartée
  * reste dans la liste avec sa raison : c'est elle qui permet de dire « les
  * satellites auraient coûté moins cher » sans pour autant les proposer.
  * @param {object} p planète de S.planets
  * @returns {{kind:string, label:string, cost:number[], gain:number,
- *   perPoint:number, note:string, prete:boolean, pourquoiPas:string}[]}
+ *   perPoint:number, note:string, prete:boolean, pourquoiPas:string,
+ *   pas:number[], pasLabel:string}[]}
  */
 export function energyOptions(p){
   const base = production(p), manque = Math.max(0, base.eCons - base.eProd), out = [];
@@ -76,17 +81,22 @@ export function energyOptions(p){
     const de = p.b[k] || 0;
     for(let n = 1; n <= 15; n++){
       const gain = production(p, {[k]: de + n}).eProd - base.eProd;
-      if(gain >= manque || n === 15) return {lvl: de + n, n, gain, cost: rangeCost(def, de, de + n)};
+      if(gain >= manque || n === 15) return {lvl: de + n, n, gain, cost: rangeCost(def, de, de + n), pas: levelCost(def, de + 1), pasLvl: de + 1};
     }
   };
   const sol = palier('solar', B.solar);
   add({kind:'solar', label:`Centrale solaire ${sol.lvl}`, cost:sol.cost, gain:sol.gain,
+       pas:sol.pas, pasLabel:`Centrale solaire ${sol.pasLvl}`,
        note: sol.n > 1 ? `${sol.n} niveaux à monter` : ''});
   /* La fusion brûle du deutérium tous les jours : le dire fait partie du prix,
      et `production` le retranche déjà de la production de la planète. */
   const fus = palier('fusion', B.fusion), fusMiss = reqOk(B.fusion.req, p);
-  const brule = base.d - production(p, {fusion:fus.lvl}).d;
+  /* La seule combustion, pas l'écart de production : les mines remises à
+     plein rendement font plus de deutérium que la centrale n'en brûle, et
+     l'écart disait « brûle -4 266 ». */
+  const brule = combustionFusion(fus.lvl) - combustionFusion(p.b.fusion || 0);
   add({kind:'fusion', label:`Centrale de fusion ${fus.lvl}`, cost:fus.cost, gain:fus.gain,
+       pas:fus.pas, pasLabel:`Centrale de fusion ${fus.pasLvl}`,
        note:[fus.n > 1 ? `${fus.n} niveaux à monter` : '', `brûle ${fmt(brule)} de deutérium par heure`].filter(Boolean).join(', '),
        prete: !fusMiss.length, pourquoiPas: fusMiss.length ? `il manque ${fusMiss.join(', ')}` : ''});
   /* Un satellite de plus se simule sur une copie : `production` lit `p.sats`,
@@ -95,7 +105,8 @@ export function energyOptions(p){
   const un = avec(1);
   if(un > 0){
     const n = Math.max(1, Math.ceil(manque / un));
-    add({kind:'sats', label:`${n} satellite${n>1?'s':''} solaire${n>1?'s':''}`, cost:SAT_COST.map(x=>x*n),
+    const lot = `${n} satellite${n>1?'s':''} solaire${n>1?'s':''}`;
+    add({kind:'sats', label:lot, cost:SAT_COST.map(x=>x*n), pas:SAT_COST.map(x=>x*n), pasLabel:lot,
          gain: avec(n), note:`${un} d'énergie par satellite à ${p.tmax} °C`,
          prete: satsOk(p) && p.b.shipyard >= 1,
          pourquoiPas: !satsOk(p) ? 'tu ne les autorises pas (Réglages › Énergie)' : 'il manque Chantier spatial 1'});
