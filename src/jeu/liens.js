@@ -260,6 +260,8 @@ export function conseilUrl(l){
     const vise = Number.isInteger(v.vise) ? v.vise : (p.b[k] || 0) + 1;
     return avecCase(goUrl(GO_FACILITIES.has(k) ? 'facilities' : 'supplies', pi), BUILD_ID[k], vise);
   }
+  // ENH-356 : un lot de satellites, le champ Nombre pré-rempli
+  if(kinds.includes('sats') && !kinds.includes('b') && v.n >= 1) return commandeUrl({kind:'sats', n:v.n, p:pi});
   if(kinds.includes('ship')) return goUrl('shipyard', pi);
   if(l.regle === 'INST_NANITES_OVER_ROBOTS') return avecCase(goUrl('facilities', pi), BUILD_ID.nanite, v.nanite);
   if(l.regle === 'FDV_OVER_CAP' && l.valeur != null) return goUrl(lfQueue(l.valeur) === 'lfresearch' ? 'lfresearch' : 'lfbuildings', pi);

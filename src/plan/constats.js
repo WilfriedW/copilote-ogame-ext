@@ -13,7 +13,7 @@
 import { colSentNow, maxPlanets, coloFrom } from '../colonisation/colonisation.js';
 import { S } from '../core/etat.js';
 import { B, B_SHORT, T, levelCost } from '../core/formules.js';
-import { hyperCargoPct } from '../core/serveur.js';
+import { hyperCargoPct, buildTime } from '../core/serveur.js';
 import {
   fileDe, enCours, fileBat, mineEnRetard, signe, naniteRetard, naniteRentable,
   robotsOuNanites, laboEnRetard, labOkPour, profilVise, robotsEnRetard
@@ -24,6 +24,8 @@ import { rechercheEnCours, nextResearch, casesBasses, casesLibres, derniereCase,
 import { fmt, coutTexte } from '../core/format.js';
 import { dur } from '../core/temps.js';
 import { energyOptions, energyLine } from './missions.js';
+import { satsTemporaires } from './satellites.js';
+import { goulotDeut } from './goulot.js';
 import { prios } from './priorites.js';
 import { rankUpgrades } from './vocations.js';
 import { EVAL, HANGARS, regleActive } from '../regles/moteur.js';
@@ -36,12 +38,20 @@ import { LUNE_B, luneCases, luneEnCours, luneNomDe, luneOrdre, luneProchain, lun
    refusait faute de deutérium. Quand rien ne se paie, la moins chère reste
    nommée avec son prix : la ligne passe « pas encore payable », hors compte,
    et dit ce qui manque. */
+/**
+ * L'option que la carte d'énergie nomme : la moins chère par point qui se paie
+ * sur le stock, sinon la moins chère. Partagée avec les satellites temporaires
+ * (ENH-356), qui se comparent à elle.
+ */
+function energieRetenue(p, opts){
+  const ok = (opts || energyOptions(p)).filter(o => o.prete), st = stockNow(p);
+  const paie = o => o.pas.every((x, j) => x <= st[j]);
+  return {ok, paie, best:ok.find(paie) || ok[0]};
+}
 EVAL.energyBalance = p => {
   const pr = production(p);
   if(!(pr.factor < 1)) return [];
-  const ok = energyOptions(p).filter(o => o.prete), st = stockNow(p);
-  const paie = o => o.pas.every((x, j) => x <= st[j]);
-  const best = ok.find(paie) || ok[0];
+  const {ok, paie, best} = energieRetenue(p), st = stockNow(p);
   let options = 'Monte la centrale solaire.';
   if(best){
     const autres = ok.filter(o => o !== best);
@@ -58,6 +68,49 @@ EVAL.energyBalance = p => {
   const ks = best && best.kind === 'fusion' ? ['fusion', 'solar'] : ['solar', 'fusion'];
   return [{valeur:0, cost:best ? best.pas : null, repond:{kinds:['b', 'sats'], ks},
     vars:{pct:Math.round(pr.factor * 100), quoi:best ? best.pasLabel : B.solar.n, options}}];
+};
+/* ENH-356 (demande de Wilfried) : des satellites posés le temps que la
+   centrale se construise, revendus ensuite au ferrailleur. Ils ne se
+   proposent que s'ils se remboursent avant que la centrale nommée par la carte
+   d'énergie soit prête : sinon la perte à la revente l'emporte. Proposés même
+   refusés dans les Réglages : le refus dit de ne pas en dépendre, et ceux-là
+   repartent. Quand les satellites sont déjà la solution de la carte
+   d'énergie, elle les dit seule. */
+EVAL.energySatsTemp = (p, par) => {
+  if(!(production(p).factor < 1) || !((p.b.shipyard || 0) >= 1)) return [];
+  const opts = energyOptions(p), lot = opts.find(o => o.kind === 'sats');
+  if(!lot || !(lot.n >= 1)) return [];
+  const {best} = energieRetenue(p, opts);
+  if(best && best.kind === 'sats') return [];
+  const t = satsTemporaires(p, lot.n), maxH = +(par && par.remboursementMaxH) > 0 ? +par.remboursementMaxH : 48;
+  if(!(t.rembourseH <= maxH)) return [];
+  const central = best && best.kind !== 'sats' ? best : null;
+  /* La centrale est prête quand ses ressources sont là et ses niveaux bâtis ;
+     la file des bâtiments, déjà prise, la retarderait encore : c'est un « au
+     plus tôt ». */
+  let pretH = Infinity;
+  if(central){
+    const w = waitFor(p, central.cost).sec;
+    let b = 0; for(let L = central.lvl - central.n + 1; L <= central.lvl; L++) b += buildTime(central.k, L, p);
+    pretH = (w + b) / 3600;
+  }
+  if(!(t.rembourseH < pretH)) return [];
+  const h = x => dur(Math.max(60, Math.round(x * 3600)));
+  const gainH = t.gain.map(x => Math.max(0, Math.round(x)));
+  const centrale = !central ? 'Aucune centrale n\'est à portée : ils servent jusqu\'à ce qu\'une le soit. '
+    : isFinite(pretH) ? `${central.label} sera prête au plus tôt dans ${h(pretH)} : d'ici là, ils rapportent environ ${fmt(Math.round(t.gainMse * pretH - t.perteMse))} de plus que leur perte, en équivalent métal. `
+    : `${central.label} n'est pas en vue (hangars trop petits) : ils servent jusqu'à ce qu'elle le soit. `;
+  /* Sous le goulot deut (ENH-352), les satellites coûtent aussi du
+     deutérium : le joueur compare ce qu'ils en prennent à la centrale. */
+  let deut = '';
+  if(goulotDeut()){
+    const cd = central ? central.cost[2] || 0 : 0;
+    deut = `Le deutérium retient tes priorités : ils en coûtent ${fmt(t.cost[2])}, dont ${fmt(t.perte[2])} perdus à la revente${central ? `, ${central.label} ${cd ? `en demande ${fmt(cd)}` : 'n\'en demande pas'}${central.kind === 'fusion' ? ` et ${central.note.replace(/.*brûle/, 'brûle')}` : ''}` : ''}. `;
+  }
+  const pct = Math.round(production(p).factor * 100);
+  return [{valeur:t.n, cost:t.cost, repond:{kinds:['sats']}, vars:{n:t.n, energie:fmt(Math.round(t.energie)), pct,
+    gain:coutTexte(gainH) || '0', cout:coutTexte(t.cost), rendu:coutTexte(t.rendu), perte:coutTexte(t.perte),
+    taux:Math.round(t.taux * 100), rembourse:h(t.rembourseH), centrale, deut}}];
 };
 /* Le meilleur pas du classement ne tient pas dans le hangar : le plan monte le
    hangar d'abord (pickBuildings). Sans cette règle l'attente serait infinie et
