@@ -710,6 +710,9 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
         carre: c ? c.dataset.res : null };
     }),
     listeClasse: () => (listePlanetes ? listePlanetes.className : ''),
+    /** Les classes de cadre de chaque tuile de la liste des planètes (ENH-359). */
+    cadres: () => Object.fromEntries(tuilesPlanetes.map(sp => [sp.id.replace('planet-', ''),
+      sp.className.split(' ').filter(c => c.startsWith('cp-grp')).join(' ')])),
     /** La classe du dernier enfant du panneau de détail : ce qui s'y pose en bas. */
     /** L'encart : son cadre, s'il se pose sous la saisie, sa hauteur, et ce qui le suit dans le cadre (ENH-275). */
     encart: () => {

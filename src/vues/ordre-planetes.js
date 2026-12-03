@@ -61,15 +61,21 @@ export function planetesEnOrdre(ps = S.planets){
 export function ordreListeJeu(){
   const mode = ordrePlanetesChoisi(), carre = !!(S.settings && S.settings.carrePl);
   if(mode === 'jeu' && !carre) return null;
-  let rang = null, res = null;
+  let rang = null, res = null, grp = null;
+  const spe = (carre || mode === 'ressource') ? specialites() : {};
   if(mode !== 'jeu'){
     rang = {};
     planetesEnOrdre().forEach((p, i) => { if(p.gid) rang[p.gid] = i; });
   }
   if(carre){
     res = {};
-    const spe = specialites();
     for(const p of S.planets) if(p.gid && spe[p.id]) res[p.gid] = spe[p.id];
   }
-  return {rang, res};
+  /* ENH-359 : rangées par ressource, les planètes d'un groupe se suivent ; la
+     page les entoure d'un cadre à sa couleur, carré allumé ou non. */
+  if(mode === 'ressource'){
+    grp = {};
+    for(const p of S.planets) if(p.gid && spe[p.id]) grp[p.gid] = spe[p.id];
+  }
+  return grp ? {rang, res, grp} : {rang, res};
 }
