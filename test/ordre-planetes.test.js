@@ -18,7 +18,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, runPage, SOIR }) => {
     s.planets = PL.map(([id, name, coords, tmax, gid]) => Object.assign(JSON.parse(JSON.stringify(modele)),
       { id, name, coords, tmax, gid, stock: { m: 0, c: 0, d: 0, at: SOIR } }));
     if (mod) mod(s);
-    return loadApp(s, SOIR, ['S', 'specialites', 'planetesEnOrdre', 'ordreListeJeu', 'VIEWS', 'flotteCibleHtml', 'meteoHtml']);
+    return loadApp(s, SOIR, ['S', 'specialites', 'planetesEnOrdre', 'ordreListeJeu', 'VIEWS', 'flotteCibleHtml', 'meteoHtml', 'gameSkin']);
   };
   const ids = l => l.map(p => p.id);
 
@@ -114,6 +114,26 @@ module.exports = ({ t, assert, loadApp, fixtureState, runPage, SOIR }) => {
     r.majSkin({});
     assert.deepEqual(r.planetesJeu(), TUILES.map(x => ({ id: x.id, ordre: null, carre: null })));
     assert.equal(r.listeClasse(), '');
+  });
+
+  /* Demande de Wilfried (2026-12-03), maquette A choisie : la planète
+     ouverte se voyait mal dans la liste du jeu. */
+  t('ENH-365 : la planète ouverte est surlignée dans la liste du jeu, une seule', () => {
+    const r = runPage({ planetes: TUILES, planetId: '103', skin: { ici: true } });
+    assert.deepEqual(r.ici(), ['103']);
+    r.majSkin({ ici: false });
+    assert.deepEqual(r.ici(), [], 'coupé dans les Réglages : rien');
+  });
+
+  t('ENH-365 : sur une lune, c\'est la planète de la lune qui est surlignée', () => {
+    const lune = { href: '/game/index.php?page=ingame&component=overview&cp=9001', tip: '<b>Lune [1:90:1]</b><br/>8.660km (2/4)' };
+    const r = runPage({ planetes: TUILES.map(x => x.id === '103' ? { ...x, lune } : x), planetId: '9001', planetType: 'moon', skin: { ici: true } });
+    assert.deepEqual(r.ici(), ['103']);
+  });
+
+  t('ENH-365 : le surlignage est allumé par défaut et se coupe dans les Réglages', () => {
+    assert.equal(charge().gameSkin([], [], []).ici, true);
+    assert.equal(charge(s => { s.settings.iciPl = false; }).gameSkin([], [], []).ici, false);
   });
 
   t('ENH-359 : un cadre à la couleur de la ressource entoure chaque groupe, du premier au dernier rang', () => {

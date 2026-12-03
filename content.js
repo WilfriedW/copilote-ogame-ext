@@ -476,7 +476,7 @@
   /* Le panneau publie ce qu'il recommande ; on le montre sur la tuile. On
      n'ajoute qu'une classe et une étiquette inerte : rien n'est cliqué, rien
      n'est envoyé, et l'étiquette ne peut pas intercepter un clic. */
-  let prio = {}, asks = [], hints = {}, commande = {}, rates = {}, donors = {}, defLot = {}, cargo = null, convoi = null, lean = false, tour = {}, rq = 0, band = {}, noshop = false, large = false, peau = false, clair = false, colonne = [], teintes = {}, liseres = {}, panneau = 'relief', ordrePl = null, ferraille = null;
+  let prio = {}, asks = [], hints = {}, commande = {}, rates = {}, donors = {}, defLot = {}, cargo = null, convoi = null, lean = false, tour = {}, rq = 0, band = {}, noshop = false, large = false, peau = false, clair = false, colonne = [], teintes = {}, liseres = {}, panneau = 'relief', ordrePl = null, ferraille = null, ici = false;
   /* Chaque règle vise un bloc nommé, repéré sur la page, et ne fait que le
      masquer. Elles ne s'appliquent que si le joueur a coché « Épurer », et
      décocher les retire toutes d'un coup. */
@@ -2975,6 +2975,20 @@ width:auto !important;max-width:none !important;background-image:none !important
     }
   }
 
+  /* ENH-365 : la planète ouverte se voyait mal — le jeu ne fait que verdir
+     son nom. Sa tuile porte un fond, une barre et un contour (maquette A de
+     Wilfried). Sur une lune, c'est la tuile de sa planète : la lune y est
+     accrochée. Une classe seulement, retirée quand le réglage est coupé. */
+  function poseIci() {
+    const id = meta('planet-id');
+    const tuiles = [...document.querySelectorAll(SEL_PLANETES)];
+    const la = !ici || !id ? null : tuiles.find(sp => sp.id === 'planet-' + id)
+      || tuiles.find(sp => { const l = luneDeTuile(sp); return l && l.id === String(id); }) || null;
+    for (const sp of tuiles) {
+      if (sp.classList.contains('cp-ici') !== (sp === la)) sp.classList.toggle('cp-ici', sp === la);
+    }
+  }
+
   function poseOrdrePlanetes() {
     const liste = document.getElementById('planetList');
     if (!liste) return;
@@ -3146,6 +3160,7 @@ width:auto !important;max-width:none !important;background-image:none !important
 
   const STYLE = `.copilote-heure{text-decoration:underline dotted;text-underline-offset:3px}
 #planetList.copilote-ordre{display:flex;flex-direction:column}
+#planetList .smallplanet.cp-ici{background:rgba(153,204,0,.16);box-shadow:inset 4px 0 0 #9c0,0 0 0 1px #9c0;border-radius:6px}
 #planetList.copilote-ordre.cp-planetes-haut{flex-direction:row}
 .cp-carre{display:inline-block;width:8px;height:8px;margin-right:4px;border-radius:1px;box-shadow:0 0 0 1px #000;vertical-align:middle}
 .cp-carre-metal{background:#b9c3d9}.cp-carre-crystal{background:#6fd2ff}.cp-carre-deut{background:#4fdeb0}
@@ -3321,6 +3336,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
        dans une page dont le cadre a déjà sa forme. */
     try { poseLargeur(); } catch (e) { largeEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     try { poseOrdrePlanetes(); } catch (e) {}
+    try { poseIci(); } catch (e) {}
     const dit = marques(meta('planet-id'));
     const aFaire = aCommander(meta('planet-id'));
     document.querySelectorAll('li.technology.copilote-next').forEach(li => {
@@ -3441,6 +3457,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       rq = (skin && skin.rq) || 0;
       band = (skin && skin.band) || {};
       ordrePl = (skin && skin.ordrePl) || null;
+      ici = !!(skin && skin.ici);
       ferraille = (skin && skin.ferraille) || null;
     };
     chrome.storage.local.get('skin', v => { take(v && v.skin); paint(); });

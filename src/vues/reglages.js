@@ -236,6 +236,7 @@ settings(){
         <label class="f">Ordre<select id="sOrdrePl" data-set="ordrePl">${Object.entries(ORDRES_PLANETES).map(([k,l])=>`<option value="${k}" ${ordrePlanetesChoisi()===k?'selected':''}>${l}</option>`).join('')}</select></label>
       </div>
       <div class="bascules">
+        ${bascule('sIciPl','data-set="iciPl"','Surligner la planète ouverte', s.iciPl !== false, 'Dans la liste des planètes du jeu, la planète où tu es porte un fond vert, une barre à gauche et un contour.')}
         ${bascule('sCarrePl','data-set="carrePl"','Carré de ressource', s.carrePl, 'Devant chaque nom de la liste du jeu, un carré à la couleur de la ressource que le sol de la planète produit le mieux, comparé au reste de l\'empire.')}
       </div>
       <p class="note">Allure seulement : rien ne change dans les calculs.</p>

@@ -710,6 +710,8 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
         carre: c ? c.dataset.res : null };
     }),
     listeClasse: () => (listePlanetes ? listePlanetes.className : ''),
+    /** Les tuiles de la liste des planètes surlignées comme planète ouverte (ENH-365). */
+    ici: () => tuilesPlanetes.filter(sp => sp.className.split(' ').includes('cp-ici')).map(sp => sp.id.replace('planet-', '')),
     /** Les classes de cadre de chaque tuile de la liste des planètes (ENH-359). */
     cadres: () => Object.fromEntries(tuilesPlanetes.map(sp => [sp.id.replace('planet-', ''),
       sp.className.split(' ').filter(c => c.startsWith('cp-grp')).join(' ')])),
