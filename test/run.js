@@ -6851,6 +6851,7 @@ require('./file-vide.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 /* ---------- hangars : un seul délai avant le plafond (ISS-135) ---------- */
 require('./hangars.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./hangar-raison.test')({ t, assert, loadApp, fixtureState, SOIR });
+require('./energie-payable.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./hangar-vocation.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./rapatriements.test')({ t, assert, loadApp, fixtureState, JOUR });
 require('./itineraire.test')({ t, assert, loadApp, fixtureState, JOUR, lu });
