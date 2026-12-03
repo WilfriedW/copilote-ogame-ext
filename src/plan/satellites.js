@@ -5,19 +5,32 @@
    centrale rend ceux qui sont au sol superflus. */
 
 import { REGLES } from '../regles/fichier.js';
-import { B, rangeCost } from '../core/formules.js';
+import { B, rangeCost, SAT_COST } from '../core/formules.js';
 import { production, mse } from '../economie/production.js';
 import { reqOk } from '../economie/centre.js';
+import { mineurReglages } from '../flotte/surplus.js';
 
 /**
  * Les réglages, lus dans `satellites` de rules.json. Une valeur illisible ou
  * hors bornes reprend celle de l'issue : 5 % de marge sur la consommation, et
  * une vente au ferrailleur qui doit faire gagner au moins 2 h à un besoin.
+ * `soirH` (ENH-352) : les heures avant le coucher où le remplacement se
+ * propose, parce que c'est la nuit qu'un raid les emporte.
  */
 export function satsReglages(){
   const r = REGLES.satellites && typeof REGLES.satellites === 'object' ? REGLES.satellites : {};
   const lit = (v, d, min, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= min && +v <= max ? +v : d;
-  return {margeEnergie: lit(r.margeEnergie, 0.05, 0, 1), gainMinH: lit(r.gainMinH, 2, 0, 168)};
+  return {margeEnergie: lit(r.margeEnergie, 0.05, 0, 1), gainMinH: lit(r.gainMinH, 2, 0, 168), soirH: lit(r.soirH, 3, 0, 24)};
+}
+
+/**
+ * ENH-352 : l'énergie tient-elle avec les satellites au sol ? Tant qu'oui, les
+ * remplacer n'a rien d'urgent (choix de Wilfried) : la centrale se propose
+ * le soir ou sur des ressources en trop, elle ne prend plus la file.
+ */
+export function satsTiennent(p){
+  const pr = production(p);
+  return pr.eProd >= pr.eCons;
 }
 
 /**
@@ -48,4 +61,28 @@ export function remplacementSats(p){
     }
   }
   return best;
+}
+
+/**
+ * ENH-356 : des satellites posés le temps qu'une centrale se construise, puis
+ * revendus au ferrailleur. Leur prix, ce que la revente rend au taux réglé
+ * (le même que le mode mineur), la production qu'ils rendent aux mines
+ * bridées, et en combien d'heures cette production rembourse la perte.
+ * La comparaison se fait en équivalent métal, au ratio du joueur : le gain
+ * vient surtout en métal, la perte en cristal.
+ * @param {object} p planète de S.planets
+ * @param {number} n satellites du lot
+ * @returns {{n:number, energie:number, cost:number[], rendu:number[],
+ *   perte:number[], gain:number[], gainMse:number, perteMse:number,
+ *   rembourseH:number, taux:number}}
+ */
+export function satsTemporaires(p, n){
+  const taux = mineurReglages().tauxFerrailleur;
+  const base = production(p), avec = production(Object.assign({}, p, {sats:(p.sats || 0) + n}));
+  const cost = SAT_COST.map(x => x * n), rendu = cost.map(x => Math.floor(x * taux));
+  const perte = cost.map((x, j) => x - rendu[j]);
+  const gain = [avec.m - base.m, avec.c - base.c, avec.d - base.d];
+  const gainMse = mse(...gain), perteMse = mse(...perte);
+  return {n, energie:avec.eProd - base.eProd, cost, rendu, perte, gain, gainMse, perteMse,
+    rembourseH:gainMse > 0 ? perteMse / gainMse : Infinity, taux};
 }

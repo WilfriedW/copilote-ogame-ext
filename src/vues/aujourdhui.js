@@ -55,6 +55,7 @@ import {
 } from './navigation.js';
 import { gameSkin } from './page-du-jeu.js';
 import { on } from '../../app.js';
+import { planetesEnOrdre } from './ordre-planetes.js';
 
 /* Ce qu'une ligne de forme de vie dit d'elle-même. Cinq états, et aucun ne se
    confond avec un autre : le relevé n'a jamais vu la case (le joueur a posé
@@ -166,7 +167,7 @@ function maintenantParPlanete(cartes){
      son heure pour qu'on la voie sans ouvrir. */
   const resume = l => { const n = l.filter(c => !c.info).length, liv = l.filter(c => c.info);
     return [n ? `${n} à faire` : '', ...liv.map(c => `livraison ${formatTime(c.arrivee)}`)].filter(Boolean).join(' · '); };
-  const lignes = S.planets.filter(p => groupes.has(p)).map(p => [p, groupes.get(p)]).map(([p, l]) => lignePlanete({p, cle:'maintenant', resume:resume(l),
+  const lignes = planetesEnOrdre().filter(p => groupes.has(p)).map(p => [p, groupes.get(p)]).map(([p, l]) => lignePlanete({p, cle:'maintenant', resume:resume(l),
     n:l.filter(c => !c.info).length, crit:l.some(c => c.crit), corps:listeCartes('maintenant', l, 'advice cartes')}));
   return plierTout('maintenant', lignes.length, cartesMenu('maintenant')) + lignes.join('') + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes('maintenant', empire, 'advice cartes')}` : '');
 }
@@ -188,7 +189,7 @@ function rangeParPlanete(cle, cartes, mot){
     if(!groupes.has(p)) groupes.set(p, []);
     groupes.get(p).push(c);
   }
-  return S.planets.filter(p => groupes.has(p)).map(p => { const l = groupes.get(p);
+  return planetesEnOrdre().filter(p => groupes.has(p)).map(p => { const l = groupes.get(p);
     return lignePlanete({p, cle, resume:`${l.length} ${mot}`, n:0, corps:listeCartes(cle, l, 'advice cartes')}); }).join('')
     + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes(cle, empire, 'advice cartes')}` : '');
 }
@@ -276,7 +277,7 @@ function surplusHtml(plan, liste){
  * @param {function} ligne le rendu d'une ligne
  */
 function surplusParPlanete(l, ligne){
-  const ps = S.planets.filter(p => typeof meteoVoit !== 'function' || meteoVoit({pid:p.id}));
+  const ps = planetesEnOrdre().filter(p => typeof meteoVoit !== 'function' || meteoVoit({pid:p.id}));
   return plierTout('surplus', ps.length) + ps.map(p => {
     const siennes = l.filter(x => x.p === p), faire = siennes.filter(x => x.aFaire);
     /* Le résumé replié : quelles ressources, pleines ou bientôt, sans ouvrir. */
@@ -407,8 +408,12 @@ function securiteHtml(acts){
      ses autres heures, dans le fuseau affiché. En heure serveur, la ligne
      recopiait 21:00 pendant que le titre et les transports disaient 08:00. */
   const w = r[0] ? r[0].wake : null;
+  /* Les lignes dans l'ordre d'affichage choisi (ENH-353) ; `r[0]` garde le
+     rappel et le réveil, qui ne dépendent pas de l'ordre. */
+  const rangs = new Map(planetesEnOrdre().map((p, i) => [p, i]));
+  const enOrdre = l => l.slice().sort((x, y) => (rangs.get(x.p) ?? 0) - (rangs.get(y.p) ?? 0));
   const routine = `<details class="card${on ? ' secu-on' : ''}"${on ? ' open' : fold('secu', false)}><summary data-fold="secu" data-fsvu="1">Plan de la nuit ${on ? '<span class="pill warn">Rappel</span>' : ''}<span class="note">${w ? `réveil ${formatTime(w)}` : ''}</span></summary>
-    ${plierTout('nuit', r.length, `<span class="note grow" title="${esc(`Réglés en heure locale du navigateur : rappel ${secu().rappel}, réveil ${secu().reveil}.`)}">Rappel ${r[0] ? formatTime(r[0].rappel) : esc(secu().rappel)} · réveil ${w ? formatTime(w) : esc(secu().reveil)} · ${secu().vaults.length ? 'coffres-forts : ' + secu().vaults.map(id => esc((planetById(id)||{}).name || '')).join(', ') : 'aucun coffre-fort déclaré'}</span><button class="btn sm ghost" data-goto="settings:defense">Modifier</button>`)}${r.map(ligne).join('')}</details>`;
+    ${plierTout('nuit', r.length, `<span class="note grow" title="${esc(`Réglés en heure locale du navigateur : rappel ${secu().rappel}, réveil ${secu().reveil}.`)}">Rappel ${r[0] ? formatTime(r[0].rappel) : esc(secu().rappel)} · réveil ${w ? formatTime(w) : esc(secu().reveil)} · ${secu().vaults.length ? 'coffres-forts : ' + secu().vaults.map(id => esc((planetById(id)||{}).name || '')).join(', ') : 'aucun coffre-fort déclaré'}</span><button class="btn sm ghost" data-goto="settings:defense">Modifier</button>`)}${enOrdre(r).map(ligne).join('')}</details>`;
   const mv = mouvements().filter(v => v.arrivee > now);
   const vol = `<details class="card"${fold('vols', false)}><summary data-fold="vols">Flottes en vol <span class="note">${mv.length}</span></summary>${mv.length ? `<ul class="advice cartes">${mv.map(volEnCours).join('')}</ul>` : '<p class="note">Aucune flotte en vol vue. Ouvre l\'encart des événements ou la page Mouvements de flotte : le copilote ne lit que ce que le jeu affiche.</p>'}</details>`;
   /* Pour l'onglet : chaque attaque est critique, chaque espionnage important. */
@@ -498,7 +503,7 @@ function expoHtml(){
      un conseil. */
   /* Une ligne par planète, comme les autres onglets d'Aujourd'hui (ENH-279) :
      celle qui a une expédition à lancer s'ouvre et la compte. */
-  const psExpo = S.planets.filter(p => typeof meteoVoit !== 'function' || meteoVoit({pid:p.id}));
+  const psExpo = planetesEnOrdre().filter(p => typeof meteoVoit !== 'function' || meteoVoit({pid:p.id}));
   /* La durée, le fret et la réserve se règlent ailleurs : le dire évite de
      chercher, et rappelle que ces chiffres sont des réglages, pas des lois du
      jeu. Le tout derrière un ⓘ, sur la ligne des boutons. */

@@ -114,7 +114,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     });
   });
 
-  t('ENH-279 : une file vide sans rien de payable ne colore plus la météo', () => {
+  /* Remplace ENH-279 (choix de Wilfried, 2026-12-02) : la météo dit l'état de
+     l'empire. Une file vide reste une file vide, même sans geste possible. */
+  t('Météo état réel : une file vide sans rien de payable met Activité à l\'orange', () => {
     /* La colonie, file vide, ne peut rien payer ; personne ne peut la livrer. */
     const g = charge(s => {
       s.planets[1].stock = { m: 0, c: 0, d: 0, at: SOIR };
@@ -125,7 +127,8 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.ok(l && !l.aFaire, 'préalable : rien à faire : ' + (l && l.why));
     const el = g.meteoElements().filter(e => e.pid === 'colo' && e.regle === 'INST_QUEUE_EMPTY');
     assert.equal(el.length, 1);
-    assert.equal(el[0].niveau, 'conseil');
+    assert.equal(el[0].niveau, 'important', 'baissée d\'un cran (ISS-166), mais toujours là');
+    assert.equal(g.domainColor(g.meteoElements(), 'colo', 'act'), 'warn');
   });
 
   t('ENH-279 : Sécurité ne compte rien le jour, même rappel allumé', () => {

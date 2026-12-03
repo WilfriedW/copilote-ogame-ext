@@ -15,8 +15,7 @@ import { planetById } from '../core/planetes.js';
 import { IS_EXT, API } from '../core/serveur.js';
 import { dur, formatTime } from '../core/temps.js';
 import { DEF, defMixList } from '../defense/defense.js';
-import { debordeTexte } from '../economie/debordements.js';
-import { production, mse, stockNow } from '../economie/production.js';
+import { production, mse, stockNow, combustionFusion } from '../economie/production.js';
 import { labPlanet, reqOk } from '../economie/centre.js';
 import { flotteCible, reequilibreCartes, flotteAjout, retourTrouvesCartes } from '../flotte/cible.js';
 import { expoFleet, expoCap, astroForExpo, expoWanted } from '../flotte/expeditions.js';
@@ -30,11 +29,13 @@ import {
   lfAOuvrirCase, lfCandidates, foundLifeforms, lfPourPos, lfRaisonPos,
   lfConseilPlanete
 } from '../formes-de-vie/formes-de-vie.js';
-import { coordLink } from '../jeu/liens.js';
-import { constatsDe } from '../regles/moteur.js';
+import { coordLink, commandeUrl } from '../jeu/liens.js';
+import { debordeTexte, horizonPlein } from '../economie/debordements.js';
+import { constatsDe, regleParam } from '../regles/moteur.js';
 import { raidTargets, raidPlan } from '../pillage/pillage.js';
 import { astroForPlanet, nextResearch, satsOk, cardKey, simulateDay } from './journee.js';
-import { remplacementSats, satsReglages } from './satellites.js';
+import { remplacementSats, satsReglages, satsTiennent } from './satellites.js';
+import { goulot, goulotDeut, besoinPriorites } from './goulot.js';
 import { mineurReglages } from '../flotte/surplus.js';
 import { moonDf } from '../flotte/lune.js';
 import { poseHeure, heureTxt, isNight, nightLen, absenceJour, wakeTime } from './nuit.js';
@@ -55,13 +56,20 @@ import { occupied } from '../univers/univers.js';
  * forfait de forme de vie s'appliquent à la production d'énergie entière, et un
  * gain calculé à part les aurait tous oubliés.
  *
+ * `pas` et `pasLabel` sont le premier geste de l'option, celui que le bouton
+ * Ouvrir mène à lancer : le niveau suivant d'une centrale, le lot entier de
+ * satellites. C'est lui qui se paie ou non sur le stock du moment.
+ *
  * `prete` dit si l'option est proposable — la fusion demande ses prérequis, les
  * satellites un chantier spatial et l'accord du joueur. Une option écartée
  * reste dans la liste avec sa raison : c'est elle qui permet de dire « les
  * satellites auraient coûté moins cher » sans pour autant les proposer.
  * @param {object} p planète de S.planets
  * @returns {{kind:string, label:string, cost:number[], gain:number,
- *   perPoint:number, note:string, prete:boolean, pourquoiPas:string}[]}
+ *   perPoint:number, note:string, prete:boolean, pourquoiPas:string,
+ *   pas:number[], pasLabel:string, n:number, k?:string, lvl?:number}[]}
+ *   `n` : les niveaux à monter, ou les satellites du lot ; `k` et `lvl` : la
+ *   centrale et le niveau visé.
  */
 export function energyOptions(p){
   const base = production(p), manque = Math.max(0, base.eCons - base.eProd), out = [];
@@ -76,17 +84,22 @@ export function energyOptions(p){
     const de = p.b[k] || 0;
     for(let n = 1; n <= 15; n++){
       const gain = production(p, {[k]: de + n}).eProd - base.eProd;
-      if(gain >= manque || n === 15) return {lvl: de + n, n, gain, cost: rangeCost(def, de, de + n)};
+      if(gain >= manque || n === 15) return {lvl: de + n, n, gain, cost: rangeCost(def, de, de + n), pas: levelCost(def, de + 1), pasLvl: de + 1};
     }
   };
   const sol = palier('solar', B.solar);
-  add({kind:'solar', label:`Centrale solaire ${sol.lvl}`, cost:sol.cost, gain:sol.gain,
+  add({kind:'solar', label:`Centrale solaire ${sol.lvl}`, cost:sol.cost, gain:sol.gain, k:'solar', lvl:sol.lvl, n:sol.n,
+       pas:sol.pas, pasLabel:`Centrale solaire ${sol.pasLvl}`,
        note: sol.n > 1 ? `${sol.n} niveaux à monter` : ''});
   /* La fusion brûle du deutérium tous les jours : le dire fait partie du prix,
      et `production` le retranche déjà de la production de la planète. */
   const fus = palier('fusion', B.fusion), fusMiss = reqOk(B.fusion.req, p);
-  const brule = base.d - production(p, {fusion:fus.lvl}).d;
-  add({kind:'fusion', label:`Centrale de fusion ${fus.lvl}`, cost:fus.cost, gain:fus.gain,
+  /* La seule combustion, pas l'écart de production : les mines remises à
+     plein rendement font plus de deutérium que la centrale n'en brûle, et
+     l'écart disait « brûle -4 266 ». */
+  const brule = combustionFusion(fus.lvl) - combustionFusion(p.b.fusion || 0);
+  add({kind:'fusion', label:`Centrale de fusion ${fus.lvl}`, cost:fus.cost, gain:fus.gain, k:'fusion', lvl:fus.lvl, n:fus.n,
+       pas:fus.pas, pasLabel:`Centrale de fusion ${fus.pasLvl}`,
        note:[fus.n > 1 ? `${fus.n} niveaux à monter` : '', `brûle ${fmt(brule)} de deutérium par heure`].filter(Boolean).join(', '),
        prete: !fusMiss.length, pourquoiPas: fusMiss.length ? `il manque ${fusMiss.join(', ')}` : ''});
   /* Un satellite de plus se simule sur une copie : `production` lit `p.sats`,
@@ -95,7 +108,8 @@ export function energyOptions(p){
   const un = avec(1);
   if(un > 0){
     const n = Math.max(1, Math.ceil(manque / un));
-    add({kind:'sats', label:`${n} satellite${n>1?'s':''} solaire${n>1?'s':''}`, cost:SAT_COST.map(x=>x*n),
+    const lot = `${n} satellite${n>1?'s':''} solaire${n>1?'s':''}`;
+    add({kind:'sats', label:lot, n, cost:SAT_COST.map(x=>x*n), pas:SAT_COST.map(x=>x*n), pasLabel:lot,
          gain: avec(n), note:`${un} d'énergie par satellite à ${p.tmax} °C`,
          prete: satsOk(p) && p.b.shipyard >= 1,
          pourquoiPas: !satsOk(p) ? 'tu ne les autorises pas (Réglages › Énergie)' : 'il manque Chantier spatial 1'});
@@ -149,6 +163,50 @@ export function satsMargeCartes(plan){
       why:`Tes centrales couvrent la consommation sans les ${fmt(n)} satellites : ils restent en marge, jamais comptés pour justifier une mine. ${peu} ${risque}`,
       how:['Rien à faire : garde-les tant qu\'un raid ne les emporte pas.']};
   });
+}
+
+/**
+ * ENH-352 : la centrale qui remplacerait des satellites refusés, quand
+ * l'énergie tient encore avec eux. Choix de Wilfried : ce n'est plus la
+ * priorité, le plan ne la pose plus ; elle se propose à deux moments
+ * seulement. Le soir, dans les `soirH` heures avant le coucher, parce que la
+ * nuit est le moment où un raid les emporte. Et quand la planète a une
+ * ressource au plafond ou bientôt pleine que le niveau suivant dépense, et
+ * qu'elle le paie sur place : c'est alors une dépense, pas une épargne prise
+ * à un chantier plus utile.
+ * @param {number} now
+ */
+export function satsRemplaceCartes(now){
+  const out = [], NOMS_RES = ['métal', 'cristal', 'deutérium'];
+  const a = +S.day.nightStart, nd = poseHeure(new Date(now), a);
+  if(nd.getTime() <= now) nd.setDate(nd.getDate()+1);
+  const soir = a !== +S.day.nightEnd && !isNight(now) && nd.getTime() - now <= satsReglages().soirH * 3600e3;
+  const plafond = regleParam('RES_STORAGE_FULL', 'seuil', .98);
+  S.planets.forEach((p, i) => {
+    if(!(p && p.sats > 0 && p.stock) || satsOk(p) || !satsTiennent(p)) return;
+    const rs = remplacementSats(p);
+    if(!rs) return;
+    const pas = levelCost(B[rs.k], rs.lvl), st = stockNow(p), pr = production(p), rates = [pr.m, pr.c, pr.d];
+    const manque = pas.map((x, j) => Math.max(0, x - st[j])), payable = manque.every(x => x <= 0);
+    /* En trop : au plafond, ou plein avant le délai où un hangar sortirait —
+       la même mesure que Ressources en trop. */
+    const trop = [0, 1, 2].find(j => pas[j] > 0 && (st[j] >= pr.cap[j] * plafond
+      || (rates[j] > 0 && (pr.cap[j] * plafond - st[j]) / rates[j] * 3600 < horizonPlein(p, j))));
+    const enTrop = payable && trop != null;
+    if(!soir && !enTrop) return;
+    const nom = B[rs.k].n, e = Math.round(pr.eProd - pr.eCons);
+    const debris = Math.floor(SAT_COST[1] * p.sats * moonDf() / 100);
+    const brule = rs.k === 'fusion' ? ` Elle brûle ${fmt(combustionFusion(rs.vise) - combustionFusion(p.b.fusion || 0))} de deutérium par heure de plus.` : '';
+    const raison = enTrop ? `Tu as du ${NOMS_RES[trop]} en trop ici : la dépense le fait redescendre.`
+      : `La nuit approche : un raid emporterait les ${fmt(p.sats)} satellites, soit ${fmt(debris)} de cristal en débris.`;
+    out.push({id:'sats-remplace:' + p.id, q:'Énergie · ' + planetRef(p), every:12, sev:'info', p:i,
+      url:commandeUrl({kind:'b', k:rs.k, lvl:rs.lvl, p:i}),
+      what:`Remplacer les ${fmt(p.sats)} satellites solaires : ${nom} ${rs.lvl}`,
+      why:`${raison} Ton énergie tient avec eux (+${fmt(e)}) ; sans eux, il manquerait ${fmt(rs.manque)}. ${nom} ${rs.vise} ${rs.couvre ? 'les couvre' : 'en comble ' + fmt(rs.gain)}.${brule} ${payable ? 'Le niveau suivant se paie ici.' : `Il manque encore ${coutTexte(manque)} ici.`}`,
+      how:[`${nom} ${rs.lvl}${rs.n > 1 ? `, puis jusqu'au niveau ${rs.vise}` : ''}.`,
+        'Le plan ne la pose pas tant que ton énergie tient avec les satellites : rien ne presse.']});
+  });
+  return out;
 }
 
 /** Context-aware to-do items that sit outside the build and research queues. */
@@ -226,6 +284,26 @@ export function dailyMissions(plan){
         how:['Marchand › Échange de ressources : choisis la ressource à céder, puis celle à recevoir.',
           'Le taux du Marchand dépend de ton antimatière : vérifie qu\'il reste proche de ton taux réglé avant de valider.',
           'Sans antimatière, fais venir la ressource manquante depuis une colonie.']});
+    }
+  }
+  /* ENH-352 : même geste, à l'échelle des priorités. Quand le deutérium les
+     retient et qu'une autre ressource dort au-delà de ce qu'elles demandent,
+     le Marchand rend tout de suite ce que la production mettrait des heures
+     à faire. La planète qui cède est celle qui en a le plus. */
+  const gd = goulotDeut() ? goulot() : null;
+  if(gd){
+    const r = S.settings.ratio, besoin = besoinPriorites(), tot = [0, 0, 0];
+    for(const p of S.planets) if(p && p.stock){ const st = stockNow(p); for(let j = 0; j < 3; j++) tot[j] += st[j]; }
+    const src = [0, 1].map(k => ({k, reste: tot[k] - besoin[k]})).filter(x => x.reste > 0).sort((a, b) => b.reste - a.reste)[0];
+    const chez = src && S.planets.filter(p => p && p.stock).map(p => ({p, st:stockNow(p)[src.k]})).sort((a, b) => b.st - a.st)[0];
+    if(src && chez && chez.st > 0){
+      const donne = Math.min(gd.manque * r[src.k] / r[2], src.reste, chez.st), recoit = donne * r[2] / r[src.k];
+      out.push({id:'merchant:' + chez.p.id, info:true, q:'Marchand', every:6, sev:'good', p:S.planets.indexOf(chez.p),
+        what:`Échanger du ${NOMS_RES[src.k]} contre du deutérium pour tes priorités`,
+        why:`Le deutérium retient tes priorités : il en manque ${fmt(gd.manque)}, soit ${dur(gd.heures * 3600)} de production. Ton empire a ${fmt(src.reste)} de ${NOMS_RES[src.k]} de plus qu'elles n'en demandent. Au taux ${r.join(':')}, ${fmt(donne)} de ${NOMS_RES[src.k]} depuis ${chez.p.name} rapportent ${fmt(recoit)} de deutérium.`,
+        how:[`Marchand › Échange de ressources, depuis ${chez.p.name} : cède du ${NOMS_RES[src.k]}, reçois du deutérium.`,
+          'Le taux du Marchand dépend de ton antimatière : vérifie qu\'il reste proche de ton taux réglé avant de valider.',
+          'Envoie ensuite le deutérium là où la priorité se paie.']});
     }
   }
   /* Une découverte prend un emplacement de flotte comme n'importe quelle autre
@@ -365,6 +443,7 @@ export function dailyMissions(plan){
   // ENH-239 : en mode mineur, une expédition qui ramène des vaisseaux dit où ils vont.
   out.push(...retourTrouvesCartes(now, fcR));
   out.push(...satsMargeCartes(plan));
+  out.push(...satsRemplaceCartes(now));
   const reeqVers = new Set(reeq.map(m => m.dstId));
   /* « Ramène… » était critique dès midi pour un vol de 25 minutes : la carte
      passait devant les constructions avec dix heures d'avance. Elle ne

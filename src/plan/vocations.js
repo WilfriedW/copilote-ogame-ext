@@ -17,6 +17,7 @@ import { shipReqOk, shipTime } from '../flotte/coques.js';
 import { S } from '../core/etat.js';
 import { planetRef } from '../core/format.js';
 import { parseC } from '../flotte/vaisseaux.js';
+import { goulot } from './goulot.js';
 /**
  * Ce que vaut une ressource à la marge, pour cet empire-là, par rapport à son cours.
  *
@@ -45,7 +46,13 @@ export function besoinEmpire(){
      donc le facteur haut. */
   const tot = P.reduce((a,x)=>a+Math.max(0,x), 0);
   if(!(tot > 0)) return [1,1,1];
-  return P.map((x,i) => x > 0 ? Math.min(Math.max((r[i]/som)/(x/tot), .5), 2) : 2);
+  const w = P.map((x,i) => x > 0 ? Math.min(Math.max((r[i]/som)/(x/tot), .5), 2) : 2);
+  /* ENH-352 : le mélange ne voit ni le stock ni ce que les priorités
+     attendent. La ressource qui les retient prend la borne haute, quel que
+     soit son mélange : ce sont ses mines qui passent devant. */
+  const g = goulot(P);
+  if(g) w[g.k] = 2;
+  return w;
 }
 /** Comme `mse`, mais au prix que ces ressources ont pour cet empire-là. */
 export function mseW(m,c,d,w){ const r=S.settings.ratio; return m*w[0] + c*w[1]*r[0]/r[1] + d*w[2]*r[0]/r[2]; }
@@ -138,6 +145,32 @@ export function vocations(){
   for(const x of lus){
     const e = out[x.p.id];
     if(e) e.why = e.keys.map(k => vocWhy(x.p, k, tenants[k])).join(' · ');
+  }
+  return out;
+}
+/**
+ * La spécialité de chaque planète (ENH-353) : la ressource où son sol
+ * s'approche le plus du meilleur de l'empire. Contrairement à `vocations`,
+ * chaque planète en reçoit une — le carré de la liste du jeu en veut un par
+ * planète — mais la mesure reste relative : une planète tiède en position 4
+ * n'est « à métal » que parce qu'elle y perd le moins.
+ * À égalité, l'ordre de VOC_KEYS (métal, cristal, deutérium) départage.
+ * @returns {Object<string,string>} par id de planète : 'metal', 'crystal' ou
+ *   'deut' ; vide quand moins de deux sols se lisent, rien à comparer.
+ */
+export function specialites(){
+  const lus = S.planets.map(p => ({p, r: terrainRates(p)})).filter(x => x.r);
+  const out = {};
+  if(lus.length < 2) return out;
+  const max = {};
+  for(const k of VOC_KEYS){ const f = VOC_RATE[k]; max[k] = Math.max(...lus.map(x => x.r[f])); }
+  for(const x of lus){
+    let best = null, part = -Infinity;
+    for(const k of VOC_KEYS){
+      const v = max[k] > 0 ? x.r[VOC_RATE[k]] / max[k] : 0;
+      if(v > part){ part = v; best = k; }
+    }
+    out[x.p.id] = best;
   }
   return out;
 }
