@@ -451,7 +451,7 @@
   /* Le panneau publie ce qu'il recommande ; on le montre sur la tuile. On
      n'ajoute qu'une classe et une étiquette inerte : rien n'est cliqué, rien
      n'est envoyé, et l'étiquette ne peut pas intercepter un clic. */
-  let prio = {}, asks = [], hints = {}, commande = {}, rates = {}, donors = {}, defLot = {}, cargo = null, convoi = null, lean = false, tour = {}, rq = 0, band = {}, noshop = false, large = false, peau = false, clair = false, colonne = [], teintes = {}, liseres = {}, panneau = 'relief';
+  let prio = {}, asks = [], hints = {}, commande = {}, rates = {}, donors = {}, defLot = {}, cargo = null, convoi = null, lean = false, tour = {}, rq = 0, band = {}, noshop = false, large = false, peau = false, clair = false, colonne = [], teintes = {}, liseres = {}, panneau = 'relief', ferraille = null;
   /* Chaque règle vise un bloc nommé, repéré sur la page, et ne fait que le
      masquer. Elles ne s'appliquent que si le joueur a coché « Épurer », et
      décocher les retire toutes d'un coup. */
@@ -2237,6 +2237,115 @@ width:auto !important;max-width:none !important;background-image:none !important
     placeVols(volsEl, volsEl.children[0], b);
   }
 
+  /* Page Ferrailleur (demande de Wilfried, 2026-12-03). Le jeu refuse un lot
+     qui rendrait plus que la place libre des entrepôts, sans dire de combien
+     ni à cause de quelle ressource. L'encart le chiffre avant le clic, type
+     par type : ce que rapporte le lot entier au taux affiché, combien tiennent
+     dans la place libre et quelle ressource bloque, et, quand le panneau en
+     conseille une, la vente du plan. Il ne lit que ce que la page affiche
+     (quantités des cases, taux de l'offre, stocks et capacités de la barre de
+     ressources) et n'écrit rien dans ses champs. */
+  let ferrailleEl = null, ferrailleErr = '';
+  const ferrailleNb = t => { const n = parseInt(String(t || '').replace(/[^\d]/g, ''), 10); return Number.isFinite(n) ? n : null; };
+  /* La capacité est la deuxième valeur de l'infobulle de la barre (après
+     « Disponible ») : on la prend par sa place, pas par son libellé, qui
+     change avec la langue du serveur. */
+  function capaciteLue(id) {
+    const e = document.getElementById(id + '_box');
+    const tip = e ? (e.getAttribute('data-tooltip-title') || (e.dataset && e.dataset.tooltipTitle) || '') : '';
+    const v = [...String(tip).matchAll(/<td[^>]*>\s*(?:<span[^>]*>)?\s*([\d.,\s  ]+)\s*</gi)].map(m => ferrailleNb(m[1]));
+    return v.length >= 2 && v[1] != null ? v[1] : null;
+  }
+  /**
+   * Le calcul de l'encart, sans DOM : une ligne par type en stock.
+   * @param {Array<{id:string, n:number}>} items les cases de l'onglet ouvert
+   * @param {number} taux part du coût rendue (0,35 sans négociation)
+   * @param {Object<string, number[]>} couts coût de construction par identifiant du jeu
+   * @param {number[]|null} libre place libre [métal, cristal, deutérium], null si inconnue
+   * @param {Object<string, number>} vente vente conseillée par le panneau
+   */
+  function estimeFerraille(items, taux, couts, libre, vente) {
+    const lignes = [];
+    for (const { id, n } of items) {
+      const c = couts[id];
+      if (!c || !(n > 0)) continue;
+      const un = c.map(x => x * taux);
+      // 45 000 × 0,35 × 2 vaut 31 499,999… en flottant : on arrondit avant de tronquer
+      const tout = un.map(x => Math.floor(Math.round(x * n * 1e6) / 1e6));
+      let max = n, bloque = -1;
+      if (libre) for (let j = 0; j < 3; j++) {
+        if (!(un[j] > 0)) continue;
+        const k = Math.floor(libre[j] / un[j]);
+        if (k < max) { max = k; bloque = j; }
+      }
+      lignes.push({ id, n, un, tout, max: libre ? Math.max(0, max) : null, bloque, conseil: (vente && vente[id]) || 0 });
+    }
+    return lignes;
+  }
+  const RES_COURT = ['M', 'C', 'D'];
+  function peintFerraille() {
+    const hote = document.getElementById('div_scrap');
+    const f = ferraille;
+    if (!hote || !f || !f.couts) { if (ferrailleEl) { ferrailleEl.remove(); ferrailleEl = null; } return; }
+    const defense = !!hote.querySelector('.scrap_defense.selected');
+    const liste = document.getElementById(defense ? 'js_anythingSliderDefense' : 'js_anythingSliderShips');
+    const items = liste ? [...liste.querySelectorAll('.item[data-technology-id]')]
+      .map(e => ({ id: String(e.dataset.technologyId), n: ferrailleNb(e.dataset.quantity) || 0 })) : [];
+    const offre = hote.querySelector('.js_scrap_offer_amount');
+    const pct = offre ? ferrailleNb(offre.textContent) : null;
+    const taux = pct != null && pct > 0 && pct <= 100 ? pct / 100 : (f.taux || 0.35);
+    const ici = meta('planet-id');
+    const capsPanneau = (f.caps || {})[ici] || null;
+    const caps = ['metal', 'crystal', 'deuterium'].map((r, j) => capaciteLue(r) ?? (capsPanneau ? capsPanneau[j] : null));
+    const stock = ['metal', 'crystal', 'deuterium'].map(rawRes);
+    const libre = caps.every(x => x != null) && stock.every(x => x != null) ? caps.map((x, j) => Math.max(0, x - stock[j])) : null;
+    const lignes = estimeFerraille(items, taux, f.couts, libre, (f.vente || {})[ici]);
+    const noms = f.noms || {};
+    const somme = lignes.reduce((a, l) => a.map((x, j) => x + l.tout[j]), [0, 0, 0]);
+    const cle = JSON.stringify([defense, taux, libre, lignes.map(l => [l.id, l.n, l.max, l.conseil])]);
+    if (ferrailleEl && ferrailleEl.parentNode === hote && ferrailleEl.dataset.cle === cle) return;
+    if (ferrailleEl) ferrailleEl.remove();
+    const el = ferrailleEl = hote.appendChild(document.createElement('div'));
+    el.className = 'copilote-ferraille';
+    el.dataset.cle = cle;
+    const tete = el.appendChild(document.createElement('div'));
+    tete.className = 'cp-fer-tete';
+    tete.textContent = 'Copilote · ce que rapporte la ferraille, au taux de ' + Math.round(taux * 100) + ' %';
+    const place = el.appendChild(document.createElement('div'));
+    place.className = 'cp-fer-place';
+    place.textContent = libre
+      ? 'Place libre dans les entrepôts : ' + libre.map((x, j) => RES_NOMS[j] + ' ' + qte(x)).join(' · ')
+      : 'Place libre inconnue : ouvre le panneau du Copilote pour la calculer.';
+    if (!lignes.length) {
+      const vide = el.appendChild(document.createElement('div'));
+      vide.className = 'cp-fer-vide';
+      vide.textContent = defense ? 'Aucune défense à mettre à la ferraille ici.' : 'Aucun vaisseau à mettre à la ferraille ici.';
+      return;
+    }
+    const tab = el.appendChild(document.createElement('table'));
+    const ent = tab.appendChild(document.createElement('tr'));
+    for (const h of [defense ? 'Défense' : 'Vaisseau', 'Tu en as', 'Tout rendrait', 'Tient dans les entrepôts', 'Conseil']) {
+      const th = ent.appendChild(document.createElement('th')); th.textContent = h;
+    }
+    for (const l of lignes) {
+      const tr = tab.appendChild(document.createElement('tr'));
+      tr.dataset.technology = l.id;
+      const cellule = (txt, cls, titre) => { const td = tr.appendChild(document.createElement('td')); td.textContent = txt; if (cls) td.className = cls; if (titre) td.title = titre; return td; };
+      cellule(noms[l.id] || ('Case ' + l.id));
+      cellule(qte(l.n));
+      cellule(l.tout.map((x, j) => x > 0 ? qte(x) + ' ' + RES_COURT[j] : '').filter(Boolean).join(' · ') || '0', null,
+        'Un seul rend ' + l.un.map((x, j) => qte(x) + ' ' + RES_NOMS[j]).join(', '));
+      if (l.max == null) cellule('?');
+      else if (l.max >= l.n) cellule('tous', 'cp-fer-ok');
+      else cellule(qte(l.max) + ' au plus : ' + RES_NOMS[l.bloque] + ' plein', l.max ? 'cp-fer-limite' : 'cp-fer-bloque');
+      cellule(l.conseil ? 'en vendre ' + qte(Math.min(l.conseil, l.n)) : '—', l.conseil ? 'cp-fer-conseil' : null);
+    }
+    const pied = el.appendChild(document.createElement('div'));
+    pied.className = 'cp-fer-pied';
+    pied.textContent = 'Tout vendre rendrait ' + somme.map((x, j) => qte(x) + ' ' + RES_NOMS[j]).join(', ')
+      + '. La vente reste ton clic ; le Copilote ne négocie pas (antimatière).';
+  }
+
   /* ENH-207 — la page Flotte ouverte par le bouton Livrer demande au panneau
      le chantier que cette livraison paie. Sans cela, la livraison arrivait et
      plus rien ne rappelait de lancer le chantier, ni ne gardait ses
@@ -2992,6 +3101,18 @@ color:var(--cp-texte);font:400 12px/1.5 Arial,sans-serif;text-shadow:none}
 .copilote-eta .cp-eta-depuis{font-weight:700;color:var(--cp-accent-vif)}
 .copilote-eta .copilote-go.cp-part{margin-left:0;padding:0 5px;font-size:11px}
 .copilote-eta .copilote-go+.copilote-go{margin-left:0}
+.copilote-ferraille{clear:both;margin:8px 10px 6px;padding:8px 10px;border:1px solid color-mix(in srgb,var(--cp-accent) 45%,transparent);
+border-left:3px solid var(--cp-accent);border-radius:4px;background:var(--cp-surface);color:var(--cp-texte);
+font:400 12px/1.4 Arial,sans-serif;text-shadow:none}
+.copilote-ferraille .cp-fer-tete{font-weight:700;color:var(--cp-accent-vif);margin-bottom:2px}
+.copilote-ferraille .cp-fer-place,.copilote-ferraille .cp-fer-pied,.copilote-ferraille .cp-fer-vide{color:var(--cp-doux)}
+.copilote-ferraille table{width:100%;border-collapse:collapse;margin:6px 0}
+.copilote-ferraille th{text-align:left;font-weight:700;color:var(--cp-doux);padding:2px 4px;border-bottom:1px solid color-mix(in srgb,var(--cp-accent) 30%,transparent)}
+.copilote-ferraille td{padding:2px 4px;vertical-align:top}
+.copilote-ferraille .cp-fer-ok{color:var(--cp-bon,inherit)}
+.copilote-ferraille .cp-fer-limite{color:var(--cp-attention);font-weight:700}
+.copilote-ferraille .cp-fer-bloque{color:var(--cp-mauvais);font-weight:700}
+.copilote-ferraille .cp-fer-conseil{font-weight:700;color:var(--cp-accent-vif)}
 .copilote-vols{clear:both;position:relative;z-index:2;height:30px;margin:4px 20px 0}
 .copilote-vols .cp-vol-ligne{position:absolute;top:6px;display:inline-flex;gap:10px;white-space:nowrap;padding:3px 8px;
 border:1px solid color-mix(in srgb,var(--cp-accent) 45%,transparent);border-radius:4px;background:var(--cp-surface);
@@ -3146,6 +3267,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
     try { demandePrioLivree(); } catch (e) { prioLivEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     try { demandeLotLivre(); } catch (e) { lotLivEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     try { peintVols(); volsErr = ''; } catch (e) { volsErr = String((e && e.message) || e).slice(0, 40); }
+    try { peintFerraille(); ferrailleErr = ''; } catch (e) { ferrailleErr = String((e && e.message) || e).slice(0, 40); }
     /* Le témoin se lit après : une anomalie de la page ne doit pas emporter le
        seul moyen de savoir ce qui s'est passé. */
     try { peintBande(); bandeErr = ''; } catch (e) { bandeErr = String((e && e.message) || e).slice(0, 60); }
@@ -3166,6 +3288,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       'charge=' + chargeEtat,
       'expo=' + dureeEtat,
       'vols=' + (volsErr || (volsEl ? 'posé' : '-')),
+      'ferraille=' + (ferrailleErr || (ferrailleEl ? 'posé' : '-')),
       // ENH-228 : le champ Nombre d'une case ouverte par Ressources en trop
       'nombre=' + nombreEtat,
       // ENH-207 : la priorité demandée par une page Flotte ouverte par Livrer
@@ -3215,6 +3338,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       tour = (skin && skin.tour) || {};
       rq = (skin && skin.rq) || 0;
       band = (skin && skin.band) || {};
+      ferraille = (skin && skin.ferraille) || null;
     };
     chrome.storage.local.get('skin', v => { take(v && v.skin); paint(); });
     /* Un miroir synchrone de `prioAsk` : le dessin d'une carte ne peut pas

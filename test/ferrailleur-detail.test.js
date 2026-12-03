@@ -49,9 +49,9 @@ module.exports = ({ t, assert, lu }) => {
     assert.equal(c.url, undefined);
   });
 
-  t('ENH-346 : la carte ouvre la page Marchand de la planète de départ', () => {
+  t('ENH-346 : la carte ouvre la page Ferrailleur de la planète de départ', () => {
     const c = cartes(charge(gros))[0];
-    assert.equal(c.url, `https://${HOST}/game/index.php?page=ingame&component=trader&cp=101`);
+    assert.equal(c.url, `https://${HOST}/game/index.php?page=ingame&component=trader&cp=101&action=scrap`);
     // serveur inconnu : pas de lien inventé
     const sans = cartes(charge(s => { gros(s); delete s.host; }))[0];
     assert.equal(sans.url, undefined);
@@ -65,6 +65,6 @@ module.exports = ({ t, assert, lu }) => {
     assert.ok(i > 0, 'la carte de retour est dans Maintenant');
     const li = h.slice(h.lastIndexOf('<li', i), h.indexOf('</li>', i));
     assert.match(lu(li), /À vendre : 34 éclaireurs, 47 croiseurs/);
-    assert.match(li, /data-go="https:\/\/s1-fr\.ogame\.gameforge\.com\/game\/index\.php\?page=ingame&amp;component=trader&amp;cp=101"/);
+    assert.match(li, /data-go="https:\/\/s1-fr\.ogame\.gameforge\.com\/game\/index\.php\?page=ingame&amp;component=trader&amp;cp=101&amp;action=scrap"/);
   });
 };

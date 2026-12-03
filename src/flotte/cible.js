@@ -481,9 +481,9 @@ export function retourTrouvesCartes(now, r){
     /* « 81 sont à vendre » ne disait pas lesquels : le joueur devait refaire
        le partage de tête avant d'ouvrir le Ferrailleur. */
     const vente = F ? nomsVaisseaux(ferr) : '';
-    /* Le Ferrailleur est un onglet de la page Marchand, que le jeu ouvre sans
-       paramètre à nous : le lien s'arrête à la page, et rien n'y est rempli. */
-    const url = F ? goUrl('trader', S.planets.indexOf(p)) : null;
+    /* Le Ferrailleur est la page Marchand ouverte sur `action=scrap`, l'adresse
+       que le menu du jeu lui donne (relevée le 2026-12-03). Rien n'y est rempli. */
+    const g = F ? goUrl('trader', S.planets.indexOf(p)) : null, url = g ? g + '&action=scrap' : null;
     out.push(Object.assign({id: 'expo-trouves:' + e.cle, info: true, q: 'Exploration', every: 24 * 7, sev: 'info', tags: [planetRef(p)],
       what: `Expédition depuis ${p.name} : ${fmtLigne(N)} vaisseau${N > 1 ? 'x' : ''} trouvé${N > 1 ? 's' : ''} (${shipCourt(e.trouves)})`,
       why: `Mode mineur : dont ${parts.length > 1 ? parts.slice(0, -1).join(', ') + ' et ' + parts[parts.length - 1] : parts[0]}.`,

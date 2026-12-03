@@ -96,6 +96,7 @@ function el(tag, attrs = {}) {
  * @param {object} opts.dureeExpo le menu « Temps d'expédition » de la page Flotte : `{ visible, valeur, options }` ; absent, la page n'en a pas
  * @param {object} opts.champNombre le champ « Nombre » du panneau de détail (Défense, Chantier spatial) : `{ valeur, visible }` ; absent, la page n'en a pas
  * @param {string} opts.fileChantier contenu de l'encadré « Chantier spatial » (`#productionboxshipyardcomponent`) ; absent, la page ne le porte pas
+ * @param {object} opts.ferrailleur la page Ferrailleur : `{ ships: {id: n}, defs: {id: n}, defense, offre: '35%', caps: [m, c, d] }` ; caps absent, la barre n'a pas d'infobulle
  * @param {object[]} opts.planetes tuiles de la liste des planètes : `{ id, nom, coords, tip, lune: { href, tip } }`
  * @returns {object} { html, eta, dataset }
  */
@@ -103,7 +104,8 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   search = '?page=ingame&component=research', tiles = [], vieuxStyle = null, intruse = false,
   casesIntruses = false, planetList = true, menuMuet = false, champsFlotte = false,
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
-  prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [], briefing = null, fileChantier = null }) {
+  prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [], briefing = null, fileChantier = null,
+  ferrailleur = null }) {
   const html = el('html');
   const head = el('head');
   const body = el('body');
@@ -374,6 +376,37 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
        rend le focus au champ, et le jeu le vide : Construire lisait alors
        `'' || 1`, une seule pièce. */
     nombre.blur = () => { nombre.floute = (nombre.floute || 0) + 1; if (document.activeElement === nombre) document.activeElement = body; };
+  }
+
+  /* La page Ferrailleur, relevée sur le jeu le 2026-12-03 : `#div_scrap`, ses
+     deux onglets (l'ouvert porte `selected`), une liste de cases par onglet,
+     chaque case avec son identifiant et sa quantité, l'offre en pourcent, et
+     l'infobulle de la barre de ressources qui dit la capacité. */
+  let scrap = null;
+  if (ferrailleur) {
+    scrap = el('div', { id: 'div_scrap' });
+    const offre = el('div', { className: 'js_scrap_offer_amount scrap_offer_amount', textContent: ferrailleur.offre || '35%' });
+    const ongletDef = ferrailleur.defense ? el('div', { className: 'scrap_defense selected' }) : null;
+    scrap.querySelector = sel => {
+      if (sel === '.scrap_defense.selected') return ongletDef;
+      if (sel === '.js_scrap_offer_amount') return offre;
+      throw new Error('sélecteur non prévu par la page Ferrailleur : ' + sel);
+    };
+    const liste = (id, o) => {
+      const ul = el('ul', { id });
+      const items = Object.entries(o || {}).map(([t, n]) => el('div', { className: 'item', dataset: { technologyId: t, quantity: String(n) } }));
+      ul.querySelectorAll = sel => { if (sel !== '.item[data-technology-id]') throw new Error('sélecteur non prévu par la liste : ' + sel); return items; };
+      return ul;
+    };
+    byId.div_scrap = scrap;
+    byId.js_anythingSliderShips = liste('js_anythingSliderShips', ferrailleur.ships);
+    byId.js_anythingSliderDefense = liste('js_anythingSliderDefense', ferrailleur.defs);
+    if (ferrailleur.caps) ['metal', 'crystal', 'deuterium'].forEach((r, j) => {
+      const b = el('div', { id: r + '_box' });
+      const tip = `Res|<table class="resourceTooltip"><tr><th>Disponible</th><td><span class="">${stock[j]}</span></td></tr><tr><th>Capacité de stockage</th><td><span class="">${ferrailleur.caps[j].toLocaleString('de-DE')}</span></td></tr><tr><th>Production</th><td><span class="undermark">+1.234</span></td></tr></table>`;
+      b.getAttribute = n => (n === 'data-tooltip-title' ? tip : null);
+      byId[r + '_box'] = b;
+    });
   }
 
   // Sélecteurs exacts employés par content.js, et ce que la vraie page y répond.
@@ -717,6 +750,19 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     etapeRessources: () => { Object.values(champsCharge).forEach(c => { c.offsetParent = milieu; }); if (menuExpo) menuExpo.offsetParent = milieu; secousse && secousse(); },
     /** Le menu de durée d'expédition : valeur affichée et événements reçus. */
     expo: () => ({ valeur: menuExpo.value, recus: menuExpo.recus.slice() }),
+    /** L'encart de la page Ferrailleur : sa tête, la place libre, ses lignes (cellules en texte, classe et titre), le pied, et combien sont posés. */
+    ferraille: () => {
+      const e = scrap && scrap.children.find(c => c.className === 'copilote-ferraille');
+      if (!e) return null;
+      const txt = cls => (e.children.find(c => c.className === cls) || {}).textContent || '';
+      const tab = e.children.find(c => c.tagName === 'TABLE');
+      return { tete: txt('cp-fer-tete'), place: txt('cp-fer-place'), pied: txt('cp-fer-pied'), vide: txt('cp-fer-vide'),
+        lignes: tab ? tab.children.slice(1).map(tr => tr.children.map(td => ({ txt: td.textContent, cls: td.className, titre: td.title }))) : [],
+        n: scrap.children.filter(c => c.className === 'copilote-ferraille').length };
+    },
+    /** Le joueur passe d'un onglet du Ferrailleur à l'autre. */
+    ongletFerraille: defense => { ferrailleur.defense = defense; const sel = defense ? el('div', { className: 'scrap_defense selected' }) : null;
+      const avant = scrap.querySelector; scrap.querySelector = q => q === '.scrap_defense.selected' ? sel : avant(q); secousse && secousse(); },
     /** La ligne du vol sous la case choisie (ENH-240) : ses morceaux, et combien d'encarts sont posés. */
     vols: () => {
       const e = cadreVitesse && cadreVitesse.children.find(c => c.className === 'copilote-vols');
