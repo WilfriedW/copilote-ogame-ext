@@ -168,6 +168,8 @@ export function production(p, ov){
   return {m, c, d:dRaw - dFus + lf[2] + (+adj[2]||0), eProd, eCons, eBal:eProd-eCons, factor,
           cap:[storageCap(b.smetal), storageCap(b.scrystal), storageCap(b.sdeut)]};
 }
+/** Le deutérium qu'une centrale de fusion de ce niveau brûle par heure. */
+export function combustionFusion(lvl){ return lvl > 0 ? 10*g11(lvl)*ecoSpeed() : 0; }
 export function mse(m,c,d){ const r=S.settings.ratio; return m + c*r[0]/r[1] + d*r[0]/r[2]; }
 
 /* ---------- ce qui manque à l'empire ---------- */
