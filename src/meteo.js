@@ -2,6 +2,11 @@
    Un coup d'œil, sans lire : une icône pour l'empire, et pour chaque planète
    une icône et quatre pastilles — Sécurité, Activité, Économie, Défense.
 
+   La météo dit l'état de l'empire, pas l'état des cartes (choix de Wilfried,
+   2026-12-02) : ignorer une carte la masque, et une file vide faute de
+   ressources reste une file vide même quand aucun geste n'y répond. Les
+   compteurs d'onglets, eux, ne comptent que ce qui se fait maintenant.
+
    La météo n'a AUCUNE règle à elle. Elle ne fait que relire les niveaux que les
    autres modules ont déjà posés : les constats du moteur de règles (rules.json),
    les alertes de planetAlerts qui ne viennent pas d'une règle, les mouvements
@@ -10,7 +15,7 @@
    ici ; une règle de météo qui dirait autre chose que le reste du panneau
    ferait lire deux copilotes qui se contredisent.
 
-   Module ES, importé par app.js et important d'app.js (S, constatsVus,
+   Module ES, importé par app.js et important d'app.js (S,
    planetAlerts, defPlan…) : ce cycle tient parce que les fonctions n'y
    touchent qu'à l'appel, jamais au chargement — le module s'évalue avant
    app.js, comme quand il était un script chargé avant lui.
@@ -19,13 +24,13 @@
 import { S } from './core/etat.js';
 import { fmt, esc, planetRef } from './core/format.js';
 import { planetById } from './core/planetes.js';
-import { formatTime } from './core/temps.js';
+import { formatTime, dur } from './core/temps.js';
 import { DEF, DEF_ABR, defPlan } from './defense/defense.js';
 import { poidsCat } from './plan/profil.js';
-import { SEV_NIVEAU, constatsVus, niveauRetenu } from './regles/moteur.js';
+import { SEV_NIVEAU, chantierConseille } from './regles/moteur.js';
+import { REGLES } from './regles/fichier.js';
 import { simulateDay } from './plan/journee.js';
 import { SURPLUS_REGLES } from './plan/surplus.js';
-import { aFaire, aFaireConnu, sansAction } from './plan/a-faire.js';
 import { tab } from './vues/navigation.js';
 import { render, planetAlerts, toast, allerVers } from '../app.js';
 
@@ -119,23 +124,27 @@ function meteoHostiles(){
     && (METEO_ATTAQUE.has(m.mission) || m.mission === METEO_ESPION) && +m.arrival * 1000 > now);
 }
 /**
- * Tout ce qui colore la météo, sur l'état réel. Les éléments ignorés
- * (« Ignorer ») n'y sont pas ; ceux qu'une liste coupe à l'affichage, si.
- * @returns {Array<{pid:string, dom:string, niveau:string, txt:string, tempete?:boolean}>}
+ * Tout ce qui colore la météo, sur l'état réel. Un constat ignoré y reste :
+ * « Ignorer » range une carte, il ne guérit pas la planète.
+ * @param {Object} [plan] le plan du jour ; sans lui, `simulateDay` (gardé 15 s)
+ * @returns {Array<{pid:string, dom:string, niveau:string, txt:string, tempete?:boolean, manque?:boolean}>}
  */
-function meteoElements(){
+function meteoElements(plan){
   const out = [], ps = S.planets || [];
-  /* 1. Les constats du moteur de règles, ignorés retirés, au niveau que le
-     plan a retenu : une file vide sans rien de payable n'est plus rouge
-     (ISS-219). */
+  let pl = plan;
+  try{ if(!pl) pl = simulateDay(); }catch(e){ meteoErreur('plan', e); }
+  /* 1. Les constats du moteur de règles, tous, au niveau que le plan a
+     retenu : une file vide sans rien de payable passe du rouge à l'orange
+     (ISS-219). Elle ne disparaît pas pour autant, même sans geste possible :
+     la planète ne travaille pas, et c'est ce que la pastille doit dire. */
   try{
-    for(const c of constatsVus()){
+    for(const c of (pl && pl.constats) || []){
       const dom = METEO_DE_REGLE[c.domaine];
-      /* Sans geste possible, il ne colore plus rien (ENH-279) : la pastille
-         dit qu'il y a quelque chose à faire, comme le chiffre des onglets. */
-      if(dom) out.push({pid:c.pid, dom, niveau:sansAction(c) ? 'conseil' : niveauRetenu(c), regle:c.regle, txt:meteoCourt(c.what, c.vars && c.vars.sur)});
+      if(dom) out.push({pid:c.pid, dom, niveau:c.niveau, regle:c.regle, txt:meteoCourt(c.what, c.vars && c.vars.sur)});
     }
   }catch(e){ meteoErreur('constats', e); }
+  // 1 bis. Ce qui manque pour répondre à ces constats : la cause, côté Économie.
+  try{ if(pl) out.push(...meteoManques(pl)); }catch(e){ meteoErreur('manques', e); }
   // 2. Les alertes qui ne viennent pas d'une règle (emplacements, bridage…).
   for(const p of ps){
     let al = [];
@@ -174,6 +183,41 @@ function meteoElements(){
         txt:`palier incomplet${anc ? ` (${fmt(anc.n)} / ${fmt(anc.cible)} ${abr(d.ancre)})` : ''}`});
     }
   }catch(e){ meteoErreur('défense', e); }
+  return out;
+}
+/* Au-delà de ce délai, la ressource qui manque passe Économie au rouge
+   (rules.json, `meteo.manqueRougeH`). */
+function manqueRougeH(){
+  const f = REGLES.meteo && typeof REGLES.meteo === 'object' ? REGLES.meteo : {}, v = f.manqueRougeH;
+  return v != null && v !== '' && Number.isFinite(+v) && +v > 0 ? +v : 12;
+}
+const METEO_RES = ['Métal', 'Cristal', 'Deutérium'];
+/**
+ * Ce qui manque, planète par planète : pour chaque constat Important ou
+ * Critique qu'aucune carte ne sert ni aucun chantier en cours, le chantier
+ * que le plan attend en réponse (le même que nomme la carte, ISS-166) et les
+ * ressources qui lui font défaut. Orange quand la production les réunit
+ * avant `manqueRougeH` heures, rouge au-delà ou jamais.
+ * @param {Object} plan le plan du jour (simulateDay)
+ * @returns {Array<{pid:string, dom:'eco', niveau:string, txt:string, manque:true}>}
+ */
+function meteoManques(plan){
+  const out = [], ps = S.planets || [], s0 = plan && plan.sessions && plan.sessions[0], vus = new Set();
+  if(!s0) return out;
+  const seuil = manqueRougeH() * 3600;
+  for(const c of plan.constats || []){
+    if(!(c.niveau in METEO_RANG) || c.servi || c.enCours) continue;
+    const i = ps.findIndex(p => p.id === c.pid);
+    const w = i < 0 ? null : chantierConseille(c, s0.waits, i);
+    if(!w || !Array.isArray(w.miss) || !w.miss.some(x => x > 0)) continue;
+    const cle = `${c.pid}|${w.what}`;
+    if(vus.has(cle)) continue;
+    vus.add(cle);
+    const secs = w.fin && w.fin.statut === 'jamais' ? Infinity : Number.isFinite(+w.eta) ? +w.eta : Infinity;
+    const quoi = w.miss.map((x, j) => x > 0 ? `${METEO_RES[j]} ${fmt(x)}` : '').filter(Boolean).join(', ');
+    out.push({pid:c.pid, dom:'eco', manque:true, niveau:secs > seuil ? 'critique' : 'important',
+      txt:`manque ${quoi} pour ${w.what} (${isFinite(secs) ? 'réunis dans ' + dur(secs) : 'pas réunis dans la journée'})`});
+  }
   return out;
 }
 /* Une source cassée ne casse pas la météo : elle le dit une fois, et les
@@ -241,6 +285,8 @@ function meteoDestination(elems, pid, dom, plan){
   if(dom === 'def') return {vue:'defense'};
   if(dom === 'sec') return {vue:'today', carte:'attaque'};
   const e = l[0];
+  // Le chantier qui attend ses ressources se lit dans Maintenant, « En attente ».
+  if(e.manque) return {vue:'today', carte:'maintenant'};
   if(e.regle && SURPLUS_REGLES.includes(e.regle)) return {vue:'today', carte:'surplus'};
   const c = e.regle && ((plan && plan.constats) || []).find(x => x.pid === pid && x.regle === e.regle);
   return {vue:'today', carte: c && c.servi ? 'maintenant' : 'alertes'};
@@ -294,9 +340,6 @@ function meteoPuceHtml(){
 /** Redessine le bandeau, la grille et la puce. Appelée à chaque recalcul. */
 export function renderMeteo(){
   const box = document.getElementById('meteo'), puce = document.getElementById('meteoFiltre');
-  /* Ouvert sur une page qui ne calcule pas le plan, le panneau ne sait pas
-     encore ce qui se fait : il le calcule une fois. */
-  if(box && !aFaireConnu()) try{ aFaire(simulateDay()); }catch(e){ meteoErreur('à faire', e); }
   if(box){ let el = []; try{ el = meteoElements(); }catch(e){ meteoErreur('calcul', e); } box.innerHTML = meteoHtml(el); }
   if(puce){ puce.innerHTML = meteoPuceHtml(); puce.hidden = !meteoFiltre(); }
 }
