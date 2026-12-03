@@ -2928,11 +2928,39 @@ width:auto !important;max-width:none !important;background-image:none !important
      déplacée garderait ses liens mais perdrait sa place au rechargement.
      Le carré se pose dans le nom, vide de texte : le nom relu reste le même.
      Option coupée, la page reçoit null et retire ce qu'elle avait posé. */
+  /* ENH-359 : rangées par ressource, les planètes d'un même groupe se
+     suivent à l'écran sans se suivre dans la page. Pas d'enveloppe possible
+     sans déplacer les tuiles du jeu : chaque tuile du groupe porte ses
+     bords, et la première et la dernière ferment le cadre. Le nom de la
+     ressource, choisi par Wilfried (cadre titré), est un ::before de la
+     première : aucun nœud de plus dans la page. */
+  function poseCadres(rang, grp) {
+    const tuiles = [...document.querySelectorAll(SEL_PLANETES)].map(sp => ({ sp, g: (sp.id || '').replace('planet-', '') }));
+    const voulu = new Map(tuiles.map(x => [x.sp, []]));
+    if (rang && grp) {
+      const vues = tuiles.filter(x => rang[x.g] != null && grp[x.g]).sort((a, b) => rang[a.g] - rang[b.g]);
+      vues.forEach((x, i) => {
+        const k = grp[x.g], l = voulu.get(x.sp);
+        l.push('cp-grp', 'cp-grp-' + k);
+        if (!i || grp[vues[i - 1].g] !== k) l.push('cp-grp-debut');
+        if (i === vues.length - 1 || grp[vues[i + 1].g] !== k) l.push('cp-grp-fin');
+      });
+    }
+    for (const [sp, l] of voulu) {
+      const avant = sp.className.split(' ').filter(c => c.startsWith('cp-grp'));
+      // n'écrire que ce qui change : la page observe ses mutations et redessine
+      if (avant.join(' ') === l.join(' ')) continue;
+      for (const c of avant) sp.classList.remove(c);
+      for (const c of l) sp.classList.add(c);
+    }
+  }
+
   function poseOrdrePlanetes() {
     const liste = document.getElementById('planetList');
     if (!liste) return;
     const rang = ordrePl && ordrePl.rang, res = ordrePl && ordrePl.res;
     liste.classList.toggle('copilote-ordre', !!rang);
+    poseCadres(rang, ordrePl && ordrePl.grp);
     for (const sp of document.querySelectorAll(SEL_PLANETES)) {
       const g = (sp.id || '').replace('planet-', '');
       const n = rang && rang[g] != null ? String(rang[g]) : null;
@@ -3101,6 +3129,17 @@ width:auto !important;max-width:none !important;background-image:none !important
 #planetList.copilote-ordre.cp-planetes-haut{flex-direction:row}
 .cp-carre{display:inline-block;width:8px;height:8px;margin-right:4px;border-radius:1px;box-shadow:0 0 0 1px #000;vertical-align:middle}
 .cp-carre-metal{background:#b9c3d9}.cp-carre-crystal{background:#6fd2ff}.cp-carre-deut{background:#4fdeb0}
+.cp-grp-metal{--cp-grp:rgba(185,195,217,.7)}.cp-grp-crystal{--cp-grp:rgba(111,210,255,.7)}.cp-grp-deut{--cp-grp:rgba(79,222,176,.7)}
+#planetList.copilote-ordre:not(.cp-planetes-haut) .cp-grp{border-left:1px solid var(--cp-grp);border-right:1px solid var(--cp-grp);box-sizing:border-box;margin-top:0;margin-bottom:0}
+#planetList.copilote-ordre:not(.cp-planetes-haut) .cp-grp-debut{border-top:1px solid var(--cp-grp);border-radius:6px 6px 0 0;margin-top:6px !important}
+#planetList.copilote-ordre:not(.cp-planetes-haut) .cp-grp-fin{border-bottom:1px solid var(--cp-grp);border-bottom-left-radius:6px;border-bottom-right-radius:6px}
+#planetList.copilote-ordre:not(.cp-planetes-haut) .cp-grp-debut.cp-grp-fin{border-radius:6px}
+#planetList.copilote-ordre:not(.cp-planetes-haut) .cp-grp-debut{position:relative;margin-top:16px !important}
+#planetList.copilote-ordre:not(.cp-planetes-haut) .cp-grp-debut::before{position:absolute;left:8px;top:-14px;
+font:700 9px/12px Arial,sans-serif;letter-spacing:.08em;color:var(--cp-grp);pointer-events:none}
+#planetList.copilote-ordre:not(.cp-planetes-haut) .cp-grp-debut.cp-grp-metal::before{content:"MÉTAL"}
+#planetList.copilote-ordre:not(.cp-planetes-haut) .cp-grp-debut.cp-grp-crystal::before{content:"CRISTAL"}
+#planetList.copilote-ordre:not(.cp-planetes-haut) .cp-grp-debut.cp-grp-deut::before{content:"DEUTÉRIUM"}
 li.technology.copilote-next{position:relative;outline:2px solid var(--cp-accent);outline-offset:2px;border-radius:4px}
 .copilote-tag{position:absolute;top:3px;right:3px;z-index:5;pointer-events:none;max-width:calc(100% - 6px);
 overflow:hidden;background:var(--cp-accent);color:var(--cp-encre) !important;font:700 11px/1.5 Arial,sans-serif;padding:0 5px;

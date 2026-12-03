@@ -67,6 +67,12 @@ module.exports = ({ t, assert, loadApp, fixtureState, runPage, SOIR }) => {
       ['mere:0', 'c90:2', 'd90:3', 'c85:4', 'm79:1']);
   });
 
+  t('ENH-359 : rangée par ressource, la page reçoit le groupe de chaque planète, carré ou non', () => {
+    const g = charge(s => { s.settings.ordrePl = 'ressource'; });
+    assert.deepEqual(g.ordreListeJeu().grp, { 101: 'metal', 102: 'metal', 103: 'crystal', 104: 'deut', 105: 'crystal' });
+    assert.equal(charge(s => { s.settings.ordrePl = 'eloignement'; }).ordreListeJeu().grp, undefined, 'pas de groupe hors ordre par ressource');
+  });
+
   /* ---------- la page du jeu ---------- */
   const TUILES = PL.map(([, nom, coords, , gid]) => ({ id: gid, nom, coords, tip: nom + ' [' + coords + ']' }));
 
@@ -94,5 +100,19 @@ module.exports = ({ t, assert, loadApp, fixtureState, runPage, SOIR }) => {
     r.majSkin({});
     assert.deepEqual(r.planetesJeu(), TUILES.map(x => ({ id: x.id, ordre: null, carre: null })));
     assert.equal(r.listeClasse(), '');
+  });
+
+  t('ENH-359 : un cadre à la couleur de la ressource entoure chaque groupe, du premier au dernier rang', () => {
+    // métal : 101 puis 102 ; cristal : 103, 105 ; deutérium : 104 — affichés dans cet ordre
+    const skin = { ordrePl: { rang: { 101: 0, 102: 1, 103: 2, 105: 3, 104: 4 },
+      grp: { 101: 'metal', 102: 'metal', 103: 'crystal', 104: 'deut', 105: 'crystal' } } };
+    const r = runPage({ planetes: TUILES, skin });
+    assert.deepEqual(r.cadres(), {
+      101: 'cp-grp cp-grp-metal cp-grp-debut', 102: 'cp-grp cp-grp-metal cp-grp-fin',
+      103: 'cp-grp cp-grp-crystal cp-grp-debut', 105: 'cp-grp cp-grp-crystal cp-grp-fin',
+      104: 'cp-grp cp-grp-deut cp-grp-debut cp-grp-fin' });
+    // un autre ordre : plus de cadre
+    r.majSkin({ ordrePl: { rang: skin.ordrePl.rang } });
+    assert.deepEqual(r.cadres(), { 101: '', 102: '', 103: '', 104: '', 105: '' });
   });
 };
