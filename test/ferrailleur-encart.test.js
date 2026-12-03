@@ -87,4 +87,21 @@ module.exports = ({ t, assert }) => {
     const ailleurs = runPage({ search: '?page=ingame&component=research', skin: SKIN });
     assert.equal(ailleurs.ferraille(), null);
   });
+
+  /* ISS-361 : après une vente, le panneau comptait encore les vaisseaux vendus
+     tant que la page Flotte n'était pas rouverte (Surplus de flotte disait
+     129 Éclaireurs à vendre sur D 90 13, le Ferrailleur en montrait 1). La
+     page Ferrailleur est un relevé comme les autres. */
+  t('ISS-361 : la page dit au panneau ce qui est à quai', () => {
+    const snap = page().envois().find(m => m.type === 'snapshot').data;
+    assert.deepEqual(snap.ships, { 202: 40, 203: 676, 204: 0, 206: 9 });
+    assert.equal(snap.def, 399);
+    assert.deepEqual(snap.defs, { rl: 399 });
+  });
+
+  t('ISS-361 : hors de cette page, rien n\'est lu dans ses listes', () => {
+    const snap = runPage({ search: '?page=ingame&component=research', skin: SKIN }).envois().find(m => m.type === 'snapshot').data;
+    assert.deepEqual(snap.ships, {});
+    assert.equal(snap.def, null);
+  });
 };
