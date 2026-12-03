@@ -29,6 +29,7 @@ import {
 } from '../economie/production.js';
 import { LF_MODE, lfMode } from './place-formes-de-vie.js';
 import { remplacementSats, satsReglages, satsTiennent } from './satellites.js';
+import { goulotDeut, goulot } from './goulot.js';
 import { rankUpgrades, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
   HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, enCoursPour, convoiSeuils, secoursEnergieMax,
@@ -706,7 +707,10 @@ function pickBuildings(p, ctx){
   /* ENH-245 : satellites refusés, ceux qui sont au sol ne justifient plus une
      mine. Le plan travaille comme si le prochain raid les emportait ; la
      production affichée, elle, reste celle du jeu (choix de Wilfried). */
-  const ranked = rankUpgrades(satsOk(p) ? p : Object.assign({}, p, {sats:0})).filter(u=>u.payback<Infinity && B[u.key]);
+  /* ENH-352 : sauf quand le deutérium retient les priorités. Le synthétiseur
+     attendait alors une centrale payée en deutérium : les satellites au sol
+     comptent le temps du goulot, et la carte du soir rappelle le risque. */
+  const ranked = rankUpgrades(satsOk(p) || goulotDeut() ? p : Object.assign({}, p, {sats:0})).filter(u=>u.payback<Infinity && B[u.key]);
   const satsSoon = p.satPending && p.satPending > ctx.T;
   if(pr.factor<1 && !satsSoon && regleActive('RES_ENERGY_NEGATIVE')) add('solar', regleTexte('RES_ENERGY_NEGATIVE', 'plan', 'Énergie négative : tes mines tournent au ralenti'), true);
   const plafond = regleParam('RES_STORAGE_FULL', 'seuil', .98), plafondOn = regleActive('RES_STORAGE_FULL'), bientotOn = regleActive('RES_STORAGE_SOON');
@@ -788,6 +792,12 @@ function pickBuildings(p, ctx){
      ressources en trop. */
   const rs = satsOk(p) || satsTiennent(p) ? null : remplacementSats(p);
   if(rs) add(rs.k, `Remplace les ${fmt(p.sats)} satellites solaires : sans eux, il manquerait ${fmt(rs.manque)} d'énergie, marge de ${Math.round(satsReglages().margeEnergie * 100)} % comprise. ${B[rs.k].n} ${rs.vise} ${rs.couvre ? 'les couvre' : 'en comble ' + fmt(rs.gain)}, le moins cher par point d'énergie`);
+  /* ENH-352 : le deutérium retient les priorités du joueur. Le synthétiseur
+     passe devant le classement : le seul chantier qui le rétablit sans en
+     dépenser. Seulement s'il ne fait pas tomber l'énergie (extraSolar). */
+  const gd = goulotDeut() ? goulot() : null, syn = gd && ranked.find(u => u.key === 'deut');
+  if(syn && !syn.extraSolar)
+    add('deut', `Le deutérium retient tes priorités : il en manque ${fmt(gd.manque)}, soit ${dur(gd.heures*3600)} de production. Le synthétiseur le rétablit sans en dépenser`);
   const best = ranked[0];
   if(best){ const bc = best.extraSolar ? levelCost(B.solar,p.b.solar+1) : levelCost(B[best.key],best.lvl); for(let j=0;j<3;j++) if(bc[j]>pr.cap[j]) add(sk[j], regleTexte('RES_MINE_BLOCKED_BY_STORAGE', 'raison', 'Hangar trop petit pour la suite', {mine:upLabel(best)})); }
   for(const g of ctx.goals||[]) if(g.p===p) for(let j=0;j<3;j++) if(g.cost[j]>pr.cap[j]) add(sk[j], `Hangar trop petit pour ${g.label}`);
@@ -840,6 +850,13 @@ function pickBuildings(p, ctx){
      jeu refuse de le lancer, priorité du joueur comprise. ISS-226 : c'est la
      production qui compte, pas le bilan — le jeu a lancé un Terraformeur 5 à
      16 000 avec 16 288 produits et un bilan de +3 886. */
+  /* ENH-352 : sous le goulot du deutérium, un chantier hors priorité qui en
+     coûte recule derrière ceux qui n'en coûtent pas ; l'ordre reste le même
+     à l'intérieur des deux groupes. */
+  if(gd){
+    const sansDeut = o => o.prio || !(levelCost(B[o.k], o.lvl)[2] > 0);
+    out.splice(0, out.length, ...out.filter(sansDeut), ...out.filter(o => !sansDeut(o)));
+  }
   const permis = out.filter(o => { const e = energieRequise(B[o.k], o.lvl); return !e || e <= pr.eProd; });
   /* ISS-226 : la dernière case libre est celle du Terraformeur. Tout autre
      bâtiment la prendrait, et la planète resterait pleine pour de bon. Seule
