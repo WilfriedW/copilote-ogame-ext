@@ -67,7 +67,9 @@ import { occupied } from '../univers/univers.js';
  * @param {object} p planète de S.planets
  * @returns {{kind:string, label:string, cost:number[], gain:number,
  *   perPoint:number, note:string, prete:boolean, pourquoiPas:string,
- *   pas:number[], pasLabel:string}[]}
+ *   pas:number[], pasLabel:string, n:number, k?:string, lvl?:number}[]}
+ *   `n` : les niveaux à monter, ou les satellites du lot ; `k` et `lvl` : la
+ *   centrale et le niveau visé.
  */
 export function energyOptions(p){
   const base = production(p), manque = Math.max(0, base.eCons - base.eProd), out = [];
@@ -86,7 +88,7 @@ export function energyOptions(p){
     }
   };
   const sol = palier('solar', B.solar);
-  add({kind:'solar', label:`Centrale solaire ${sol.lvl}`, cost:sol.cost, gain:sol.gain,
+  add({kind:'solar', label:`Centrale solaire ${sol.lvl}`, cost:sol.cost, gain:sol.gain, k:'solar', lvl:sol.lvl, n:sol.n,
        pas:sol.pas, pasLabel:`Centrale solaire ${sol.pasLvl}`,
        note: sol.n > 1 ? `${sol.n} niveaux à monter` : ''});
   /* La fusion brûle du deutérium tous les jours : le dire fait partie du prix,
@@ -96,7 +98,7 @@ export function energyOptions(p){
      plein rendement font plus de deutérium que la centrale n'en brûle, et
      l'écart disait « brûle -4 266 ». */
   const brule = combustionFusion(fus.lvl) - combustionFusion(p.b.fusion || 0);
-  add({kind:'fusion', label:`Centrale de fusion ${fus.lvl}`, cost:fus.cost, gain:fus.gain,
+  add({kind:'fusion', label:`Centrale de fusion ${fus.lvl}`, cost:fus.cost, gain:fus.gain, k:'fusion', lvl:fus.lvl, n:fus.n,
        pas:fus.pas, pasLabel:`Centrale de fusion ${fus.pasLvl}`,
        note:[fus.n > 1 ? `${fus.n} niveaux à monter` : '', `brûle ${fmt(brule)} de deutérium par heure`].filter(Boolean).join(', '),
        prete: !fusMiss.length, pourquoiPas: fusMiss.length ? `il manque ${fusMiss.join(', ')}` : ''});
@@ -107,7 +109,7 @@ export function energyOptions(p){
   if(un > 0){
     const n = Math.max(1, Math.ceil(manque / un));
     const lot = `${n} satellite${n>1?'s':''} solaire${n>1?'s':''}`;
-    add({kind:'sats', label:lot, cost:SAT_COST.map(x=>x*n), pas:SAT_COST.map(x=>x*n), pasLabel:lot,
+    add({kind:'sats', label:lot, n, cost:SAT_COST.map(x=>x*n), pas:SAT_COST.map(x=>x*n), pasLabel:lot,
          gain: avec(n), note:`${un} d'énergie par satellite à ${p.tmax} °C`,
          prete: satsOk(p) && p.b.shipyard >= 1,
          pourquoiPas: !satsOk(p) ? 'tu ne les autorises pas (Réglages › Énergie)' : 'il manque Chantier spatial 1'});

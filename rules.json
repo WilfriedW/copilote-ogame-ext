@@ -113,6 +113,22 @@
       "actif_par_defaut": true
     },
     {
+      "id": "RES_ENERGY_SATS_TEMP",
+      "nom": "Satellites temporaires",
+      "domaine": "ressources",
+      "cat": "mines",
+      "niveau": "important",
+      "condition": "energySatsTemp",
+      "effet": "signaler",
+      "parametres": {"remboursementMaxH": 48},
+      "message": "{n} satellites temporaires{sur}",
+      "raison": "Ils rendent {energie} d'énergie : tes mines passent de {pct} % à 100 %, soit {gain} de plus par heure. Ils coûtent {cout} ; revendus au ferrailleur ({taux} %), ils rendent {rendu} : tu perds {perte}, remboursés en {rembourse} de production. {centrale}{deut}Risque : un satellite ne part pas en mise à l'abri et tombe en débris à la première attaque ; revends-les dès que la centrale tourne.",
+      "action": "{n} satellites solaires",
+      "source": "https://ogame.fandom.com/wiki/Solar_Satellite",
+      "statut": "heuristique",
+      "actif_par_defaut": true
+    },
+    {
       "id": "RES_STORAGE_SOON",
       "nom": "Stockage bientôt plein",
       "domaine": "ressources",

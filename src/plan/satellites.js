@@ -5,9 +5,10 @@
    centrale rend ceux qui sont au sol superflus. */
 
 import { REGLES } from '../regles/fichier.js';
-import { B, rangeCost } from '../core/formules.js';
+import { B, rangeCost, SAT_COST } from '../core/formules.js';
 import { production, mse } from '../economie/production.js';
 import { reqOk } from '../economie/centre.js';
+import { mineurReglages } from '../flotte/surplus.js';
 
 /**
  * Les réglages, lus dans `satellites` de rules.json. Une valeur illisible ou
@@ -60,4 +61,28 @@ export function remplacementSats(p){
     }
   }
   return best;
+}
+
+/**
+ * ENH-356 : des satellites posés le temps qu'une centrale se construise, puis
+ * revendus au ferrailleur. Leur prix, ce que la revente rend au taux réglé
+ * (le même que le mode mineur), la production qu'ils rendent aux mines
+ * bridées, et en combien d'heures cette production rembourse la perte.
+ * La comparaison se fait en équivalent métal, au ratio du joueur : le gain
+ * vient surtout en métal, la perte en cristal.
+ * @param {object} p planète de S.planets
+ * @param {number} n satellites du lot
+ * @returns {{n:number, energie:number, cost:number[], rendu:number[],
+ *   perte:number[], gain:number[], gainMse:number, perteMse:number,
+ *   rembourseH:number, taux:number}}
+ */
+export function satsTemporaires(p, n){
+  const taux = mineurReglages().tauxFerrailleur;
+  const base = production(p), avec = production(Object.assign({}, p, {sats:(p.sats || 0) + n}));
+  const cost = SAT_COST.map(x => x * n), rendu = cost.map(x => Math.floor(x * taux));
+  const perte = cost.map((x, j) => x - rendu[j]);
+  const gain = [avec.m - base.m, avec.c - base.c, avec.d - base.d];
+  const gainMse = mse(...gain), perteMse = mse(...perte);
+  return {n, energie:avec.eProd - base.eProd, cost, rendu, perte, gain, gainMse, perteMse,
+    rembourseH:gainMse > 0 ? perteMse / gainMse : Infinity, taux};
 }
