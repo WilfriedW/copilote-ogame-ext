@@ -696,7 +696,7 @@ today(){
   /* Une info sans planète parle de l'empire : un constat (gabarit B). */
   const info = m => { const sur = !!S.planets[m.p], [wi, wb, lead] = whyParts([m.why], 'info:' + m.id, {complet:sur});
     return sur ? `<li class="busy">` + gabLigne({nom:`<span class="note">${rubrique(m.q, true)}</span> ${esc(m.what)}`, wi, wb}) + `</li>`
-      : `<li class="busy"${gabNiv('info')}>` + gabCarte({sev:'info', sur:qHtml(m.q), titre:esc(m.what), faits:lead ? `<span>${esc(lead)}</span>` : '', wi, wb}) + `</li>`; };
+      : `<li class="busy"${gabNiv('info')}${goAttr(m.url ? missionGo(m) : null)}>` + gabCarte({sev:'info', sur:qHtml(m.q), titre:esc(m.what), faits:(m.faits || []).map(f => `<span>${esc(f)}</span>`).join('') + (lead ? `<span>${esc(lead)}</span>` : ''), wi, wb}) + `</li>`; };
   if(busy0.length || infoMs.length) nowParts.push(`<details class="volet"${fold('encours', false)}><summary class="note" data-fold="encours">Déjà en cours (${busy0.length + infoMs.length})</summary>${cartesMenu('encours')}${rangeParPlanete('encours', busy0.map(b=>({crit:false, p:b.p, html:ligneEnCours(b)})).concat(infoMs.map(m=>({crit:false, p:m.p, html:info(m)}))), 'en cours')}</details>`);
   const nextS = plan.sessions.slice(1).find(x=>actsVus(x).length);
   if(!a0.length && !nowMs.length) nowParts.unshift(`<p class="note">Rien à lancer pour l'instant.${nextS?` Prochaine action à <b>${formatTime(nextS.T)}</b>.`:''}</p>`);

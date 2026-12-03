@@ -152,7 +152,7 @@ export function satsMargeCartes(plan){
     const risque = `Au premier raid, ils partent en débris : ${fmt(debris)} de cristal pour qui te pille.`;
     if(best && best.gain >= minH){
       const tot = best.gain === Infinity ? 'le rend possible' : `le fait partir ${dur(best.gain * 3600)} plus tôt`;
-      return {id:'sats-ferraille:' + p.id, q:'Énergie · ' + planetRef(p), every:24, sev:'info',
+      return {id:'sats-ferraille:' + p.id, q:'Énergie · ' + planetRef(p), every:24, sev:'info', vend:{sat:n},
         what:`Vendre ${fmt(n)} satellites solaires au ferrailleur`,
         why:`Tes centrales couvrent la consommation sans eux. Le ferrailleur rend environ ${coutTexte(rendu)} (${Math.round(taux * 100)} %), et ${best.w.what} ${tot}. ${risque}`,
         how:[`Marchand › Ferrailleur, depuis ${p.name} : vends les ${fmt(n)} satellites solaires.`, `Ils apportaient ${fmt(energie)} d'énergie que le plan ne comptait plus.`]};

@@ -13,10 +13,14 @@ import { B, levelCost, energieRequise } from '../core/formules.js';
 import { IS_EXT } from '../core/serveur.js';
 import { formatTime } from '../core/temps.js';
 import { production, stockNow } from '../economie/production.js';
-import { shipStats, flight } from '../flotte/vaisseaux.js';
+import { shipStats, flight, SHIPS } from '../flotte/vaisseaux.js';
+import { SHIP_COST } from '../flotte/coques.js';
+import { SAT_COST, CRAWLER_COST } from '../core/formules.js';
+import { flotteCible } from '../flotte/cible.js';
+import { modeMineur, mineurReglages } from '../flotte/surplus.js';
 import { lfCost } from '../formes-de-vie/formes-de-vie.js';
-import { defPlan } from '../defense/defense.js';
-import { commandeUrl, missionGo, BUILD_ID, planHints, chantierHints, prioHints } from '../jeu/liens.js';
+import { defPlan, DEF } from '../defense/defense.js';
+import { commandeUrl, missionGo, BUILD_ID, planHints, chantierHints, prioHints, SHIP_ID } from '../jeu/liens.js';
 import { habillage } from './navigation.js';
 import { ordreListeJeu } from './ordre-planetes.js';
 /**
@@ -229,6 +233,39 @@ export function colonneData(acts, missions, waits){
   }
   return l;
 }
+/* Ce que la page Ferrailleur ne dit qu'après coup : un lot trop gros pour
+   les hangars est refusé sans dire de combien (demande de Wilfried,
+   2026-12-03). Le panneau publie de quoi le chiffrer avant le clic : le prix
+   de chaque coque, le taux de base, la capacité des hangars de chaque planète
+   et, quand il en conseille une, la vente du plan. Tout est indexé par
+   identifiant du jeu, la seule chose que la page connaisse. */
+export function ferrailleData(missions, now){
+  const couts = {}, noms = {}, ids = Object.assign({}, SHIP_ID, {sat:'212', crawl:'217'});
+  for(const [k, id] of Object.entries(ids)){
+    const c = k === 'sat' ? SAT_COST : k === 'crawl' ? CRAWLER_COST : SHIP_COST[k];
+    if(c) couts[id] = c.slice(0, 3);
+    noms[id] = k === 'sat' ? 'Satellite solaire' : k === 'crawl' ? 'Foreuse' : SHIPS[k] ? SHIPS[k].n : k;
+  }
+  // l'onglet Installations de défense se vend aussi
+  for(const [id, k] of Object.entries(OG_DEF)) if(DEF[k]){ couts[id] = DEF[k].c.slice(0, 3); noms[id] = DEF[k].n; }
+  const caps = {}, vente = {};
+  for(const p of S.planets) if(p.gid) caps[p.gid] = production(p).cap;
+  const vend = (p, k, n) => {
+    if(!p || !p.gid || !ids[k] || !(n > 0)) return;
+    const v = vente[p.gid] = vente[p.gid] || {};
+    v[ids[k]] = (v[ids[k]] || 0) + n;
+  };
+  if(modeMineur()){
+    const r = flotteCible(now);
+    for(const p of S.planets) for(const [k, n] of Object.entries((r.par[p.id] || {}).ferrailleur || {})) vend(p, k, n);
+  }
+  for(const m of missions || []){
+    if(!m || !m.vend || !/^sats-ferraille:/.test(m.id || '')) continue;
+    const p = S.planets.find(x => 'sats-ferraille:' + x.id === m.id);
+    for(const [k, n] of Object.entries(m.vend)) vend(p, k, n);
+  }
+  return {taux: mineurReglages().tauxFerrailleur, couts, noms, caps, vente};
+}
 export function gameSkin(acts, missions, waits){
   // Les débits suivent les indices : la page du jeu sait lire un coût et un
   // stock, mais pas à quelle vitesse une planète produit.
@@ -261,6 +298,7 @@ export function gameSkin(acts, missions, waits){
   return {hints: planHints(acts), commande: chantierHints(acts), prio: prioHints(), rates, donors: donorsOf(), defLot: defLots(), tour: tourData(), rq, teintes, liseres,
           band: bandData(acts, missions, waits),
           colonne: colonneData(acts, missions, waits),
+          ferraille: ferrailleData(missions),
           cargo: [shipStats('lc').cargoEff, shipStats('sc').cargoEff],
           /* ENH-341 : le plancher des convois, pour que l'encart de livraison
              prévienne quand l'envoi demandé passe dessous. */

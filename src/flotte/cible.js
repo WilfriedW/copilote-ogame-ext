@@ -27,8 +27,9 @@ import { EXPO_GROS, EXPO_XP, expoRes, expoFleet, expoCap } from './expeditions.j
 import { modeMineur, mineurReglages, exposPrevues, partageSurplus, valeurFerrailleur } from './surplus.js';
 import {
   SHIPS, souteUtile, shipStats, flight, shipList, SHIP_COURT, shipCourt,
-  mcd, planeteEn, mouvements, aQuai
+  mcd, planeteEn, mouvements, aQuai, SHIP_PLURAL
 } from './vaisseaux.js';
+import { goUrl } from '../jeu/liens.js';
 import { projectResources } from '../plan/journee.js';
 import { secu, prochaineHeure, attaquesEntrantes, transportSuggere } from '../securite/securite.js';
 import { tab, aide, fold } from '../vues/navigation.js';
@@ -439,6 +440,14 @@ function surplusFlotteHtml(r){
 
 /* ---------- mode mineur : ce que rapporte une expédition ---------- */
 
+/** « 34 éclaireurs, 1 croiseur » : dans l'ordre des coques du jeu, quel que
+    soit l'ordre du rapport d'expédition. */
+function nomsVaisseaux(ships){
+  const ordre = Object.keys(SHIPS).concat(Object.keys(ships).filter(k => !SHIPS[k]));
+  return ordre.filter(k => (ships[k] || 0) > 0)
+    .map(k => `${fmtLigne(ships[k])} ${ships[k] > 1 ? SHIP_PLURAL[k] || k : SHIPS[k] ? SHIPS[k].n.toLowerCase() : SHIP_PLURAL[k] || k}`).join(', ');
+}
+
 /** Les retours d'expédition plus vieux ne font plus de carte : le surplus les a déjà comptés. */
 const RETOUR_CARTE_MS = 24 * 3600e3;
 
@@ -469,12 +478,19 @@ export function retourTrouvesCartes(now, r){
     if(R) parts.push(`${fmtLigne(R)} ${R > 1 ? 'serviront' : 'servira'} de remplissage aux prochaines expéditions`);
     if(F) parts.push(`${fmtLigne(F)} ${F > 1 ? 'sont' : 'est'} à vendre au ferrailleur (environ ${fmtCourt(valeurFerrailleur(ferr).mse)} en équivalent métal)`);
     if(G) parts.push(`${fmtLigne(G)} ${G > 1 ? 'rejoignent' : 'rejoint'} ta flotte utile`);
-    out.push({id: 'expo-trouves:' + e.cle, info: true, q: 'Exploration', every: 24 * 7, sev: 'info', tags: [planetRef(p)],
+    /* « 81 sont à vendre » ne disait pas lesquels : le joueur devait refaire
+       le partage de tête avant d'ouvrir le Ferrailleur. */
+    const vente = F ? nomsVaisseaux(ferr) : '';
+    /* Le Ferrailleur est la page Marchand ouverte sur `action=scrap`, l'adresse
+       que le menu du jeu lui donne (relevée le 2026-12-03). Rien n'y est rempli. */
+    const g = F ? goUrl('trader', S.planets.indexOf(p)) : null, url = g ? g + '&action=scrap' : null;
+    out.push(Object.assign({id: 'expo-trouves:' + e.cle, info: true, q: 'Exploration', every: 24 * 7, sev: 'info', tags: [planetRef(p)],
       what: `Expédition depuis ${p.name} : ${fmtLigne(N)} vaisseau${N > 1 ? 'x' : ''} trouvé${N > 1 ? 's' : ''} (${shipCourt(e.trouves)})`,
       why: `Mode mineur : dont ${parts.length > 1 ? parts.slice(0, -1).join(', ') + ' et ' + parts[parts.length - 1] : parts[0]}.`,
       how: [R ? 'Le remplissage se fait seul : les prochaines expéditions préparées les emportent.' : null,
-        F ? 'La vente se fait dans le jeu, page Ferrailleur, et reste ton clic. Jamais d\'antimatière pour négocier.' : null,
-        'Le détail, planète par planète : Outils › Flotte › Surplus de flotte.'].filter(Boolean)});
+        F ? `Marchand › Ferrailleur, depuis ${p.name} : vends ${vente}. La vente reste ton clic. Jamais d'antimatière pour négocier.` : null,
+        'Le détail, planète par planète : Outils › Flotte › Surplus de flotte.'].filter(Boolean)},
+      F ? {faits: [`À vendre : ${vente}`]} : {}, url ? {url} : {}));
   }
   return out;
 }
