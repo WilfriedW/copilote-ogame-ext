@@ -61,6 +61,17 @@
   const SEL_PLANETES = '#planetList .smallplanet';
   /* L'encadré du chantier spatial, présent sur la Vue d'ensemble, le Chantier et la Défense. */
   const SEL_FILE_CHANTIER = '#productionboxshipyardcomponent';
+  /* La page Ferrailleur (Marchand, `action=scrap`), relevée le 2026-12-03 :
+     son cadre, une liste de cases par onglet, l'onglet ouvert, l'offre. */
+  const FERRAILLE = { hote: 'div_scrap', vaisseaux: 'js_anythingSliderShips', defense: 'js_anythingSliderDefense',
+    cases: '.item[data-technology-id]', ongletDefense: '.scrap_defense.selected', offre: '.js_scrap_offer_amount' };
+  /** Les cases d'un onglet du Ferrailleur : identifiant du jeu et quantité à quai, ou null hors de la page. */
+  function casesFerraille(liste) {
+    const ul = document.getElementById(FERRAILLE[liste]);
+    if (!ul) return null;
+    return [...ul.querySelectorAll(FERRAILLE.cases)]
+      .map(e => ({ id: String(e.dataset.technologyId), n: parseInt(String(e.dataset.quantity || '').replace(/[^\d]/g, ''), 10) || 0 }));
+  }
   function luneDeTuile(sp) {
     const a = sp.querySelector(SEL_LUNE);
     if (!a) return null;
@@ -173,6 +184,10 @@
     }
 
     const ships = {};
+    /* La page Ferrailleur dit aussi ce qui est à quai, type par type : après
+       une vente, c'est elle qui sait, et le panneau comptait encore les
+       vaisseaux vendus tant que la page Flotte n'était pas rouverte. */
+    const surFerraille = !!document.getElementById(FERRAILLE.hote);
     if (/fleetdispatch|shipyard/i.test(component)) {
       document.querySelectorAll('[data-technology]').forEach(el => {
         const id = +el.dataset.technology;
@@ -180,6 +195,8 @@
         const a = el.querySelector('.amount[data-value]') || el.querySelector('.level[data-value]');
         if (a) ships[id] = +a.dataset.value || 0;
       });
+    } else if (surFerraille) {
+      for (const c of casesFerraille('vaisseaux') || []) { const id = +c.id; if (id >= 200 && id < 300) ships[id] = c.n; }
     }
 
     /* La page Défense se lit comme le chantier : même balisage, identifiants
@@ -203,6 +220,11 @@
         const k = OG_DEF[id];
         if (k) defs[k] = n;
       });
+    }
+    const ferDefense = def == null && surFerraille ? casesFerraille('defense') : null;
+    if (ferDefense && ferDefense.length) {
+      def = 0; defs = {};
+      for (const c of ferDefense) { const k = OG_DEF[+c.id]; if (!k) continue; def += c.n; defs[k] = c.n; }
     }
 
     /* Les mouvements de flotte, miens et hostiles, tels que le jeu les affiche
@@ -2287,14 +2309,12 @@ width:auto !important;max-width:none !important;background-image:none !important
   }
   const RES_COURT = ['M', 'C', 'D'];
   function peintFerraille() {
-    const hote = document.getElementById('div_scrap');
+    const hote = document.getElementById(FERRAILLE.hote);
     const f = ferraille;
     if (!hote || !f || !f.couts) { if (ferrailleEl) { ferrailleEl.remove(); ferrailleEl = null; } return; }
-    const defense = !!hote.querySelector('.scrap_defense.selected');
-    const liste = document.getElementById(defense ? 'js_anythingSliderDefense' : 'js_anythingSliderShips');
-    const items = liste ? [...liste.querySelectorAll('.item[data-technology-id]')]
-      .map(e => ({ id: String(e.dataset.technologyId), n: ferrailleNb(e.dataset.quantity) || 0 })) : [];
-    const offre = hote.querySelector('.js_scrap_offer_amount');
+    const defense = !!hote.querySelector(FERRAILLE.ongletDefense);
+    const items = casesFerraille(defense ? 'defense' : 'vaisseaux') || [];
+    const offre = hote.querySelector(FERRAILLE.offre);
     const pct = offre ? ferrailleNb(offre.textContent) : null;
     const taux = pct != null && pct > 0 && pct <= 100 ? pct / 100 : (f.taux || 0.35);
     const ici = meta('planet-id');
