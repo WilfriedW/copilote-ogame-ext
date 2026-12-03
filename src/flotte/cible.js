@@ -34,6 +34,7 @@ import { projectResources } from '../plan/journee.js';
 import { secu, prochaineHeure, attaquesEntrantes, transportSuggere } from '../securite/securite.js';
 import { tab, aide, fold } from '../vues/navigation.js';
 import { routeHtml } from '../vues/itineraire.js';
+import { planetesEnOrdre } from '../vues/ordre-planetes.js';
 
 /** Les transporteurs : ce qui compte dans la soute du soir. */
 const FC_SOUTE = ['lc', 'sc'];
@@ -369,7 +370,8 @@ function fcDetail(cible, actuel, types){
 export function flotteCibleHtml(now){
   if(!S.planets.length) return '';
   const r = flotteCible(now);
-  const lignes = S.planets.map(p => {
+  // dans l'ordre d'affichage choisi (ENH-353), comme les autres listes
+  const lignes = planetesEnOrdre().map(p => {
     const t = r.par[p.id], a = t.actuel;
     const noyau = t.noyau.manque.length ? `<span class="pill warn">kit incomplet : il manque ${esc(t.noyau.manque.join(', '))}</span>` : '<span class="pill good">ok</span>';
     const nk = t.kits.length;
@@ -416,7 +418,7 @@ export function flotteCibleHtml(now){
 function surplusFlotteHtml(r){
   const s = r.surplus; if(!s) return '';
   const c = mineurReglages();
-  const avec = S.planets.filter(p => Object.keys(r.par[p.id].surplusSol || {}).length);
+  const avec = planetesEnOrdre().filter(p => Object.keys(r.par[p.id].surplusSol || {}).length);
   const lignes = avec.map(p => {
     const t = r.par[p.id], f = Object.keys(t.ferrailleur).length ? valeurFerrailleur(t.ferrailleur) : null;
     return `<tr><td>${esc(p.name)}</td><td>${esc(shipCourt(t.remplissage))}</td><td>${esc(shipCourt(t.ferrailleur))}</td>`

@@ -34,7 +34,7 @@ import { MASQUE_CLES, masque, toutMasque } from './entete.js';
 import { fold, cardLayout, affichageCard, HABILLAGES, habillage } from './navigation.js';
 import { VERSIONS, MAJ, plusRecente } from './version.js';
 import { APP_VERSION } from '../../app.js';
-import { ORDRES_PLANETES, ordrePlanetesChoisi } from './ordre-planetes.js';
+import { ORDRES_PLANETES, ordrePlanetesChoisi, planetesEnOrdre } from './ordre-planetes.js';
 /** Réglages › Formes de vie : la race de chaque planète, d'où elle vient, et de quoi la corriger. */
 function raceRows(){
   const ps = (S.planets || []).filter(p => lfIds(p).length || p.race);
@@ -120,7 +120,7 @@ function secuCard(){
   const c = secu(), J = ['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'];
   return `<div class="card"><h2>Sécurité et mise à l'abri</h2>${infoBulle('<p class="note">Les jours cochés, à l\'allumage du mode nuit (le coucher moins « Allumage avant le coucher », Réglages › Plan du jour), l\'icône du Copilote affiche « FS » jusqu\'à ce que tu ouvres le plan de la nuit. Aucune notification. Le réveil est la fin de nuit du profil.</p>')}
     <p class="note">Coffres-forts : les planètes où mettre ta flotte à l'abri. Le plan choisit le plus proche, même galaxie d'abord, jamais un coffre-fort attaqué.</p>
-    <div class="chips">${S.planets.map(p=>`<label class="chip"><input type="checkbox" data-secu-vault="${esc(p.id)}" ${c.vaults.includes(p.id)?'checked':''}> ${esc(p.name)} <span class="note">${esc(p.coords||'')}</span></label>`).join('')}</div>
+    <div class="chips">${planetesEnOrdre().map(p=>`<label class="chip"><input type="checkbox" data-secu-vault="${esc(p.id)}" ${c.vaults.includes(p.id)?'checked':''}> ${esc(p.name)} <span class="note">${esc(p.coords||'')}</span></label>`).join('')}</div>
     <div class="chips mt-2">${[1,2,3,4,5,6,0].map(j=>`<label class="chip"><input type="checkbox" data-secu-jour="${j}" ${c.jours.includes(j)?'checked':''}> ${J[j]}</label>`).join('')}</div>
   </div>`;
 }
