@@ -13,11 +13,23 @@ import { reqOk } from '../economie/centre.js';
  * Les réglages, lus dans `satellites` de rules.json. Une valeur illisible ou
  * hors bornes reprend celle de l'issue : 5 % de marge sur la consommation, et
  * une vente au ferrailleur qui doit faire gagner au moins 2 h à un besoin.
+ * `soirH` (ENH-352) : les heures avant le coucher où le remplacement se
+ * propose, parce que c'est la nuit qu'un raid les emporte.
  */
 export function satsReglages(){
   const r = REGLES.satellites && typeof REGLES.satellites === 'object' ? REGLES.satellites : {};
   const lit = (v, d, min, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= min && +v <= max ? +v : d;
-  return {margeEnergie: lit(r.margeEnergie, 0.05, 0, 1), gainMinH: lit(r.gainMinH, 2, 0, 168)};
+  return {margeEnergie: lit(r.margeEnergie, 0.05, 0, 1), gainMinH: lit(r.gainMinH, 2, 0, 168), soirH: lit(r.soirH, 3, 0, 24)};
+}
+
+/**
+ * ENH-352 : l'énergie tient-elle avec les satellites au sol ? Tant qu'oui, les
+ * remplacer n'a rien d'urgent (choix de Wilfried) : la centrale se propose
+ * le soir ou sur des ressources en trop, elle ne prend plus la file.
+ */
+export function satsTiennent(p){
+  const pr = production(p);
+  return pr.eProd >= pr.eCons;
 }
 
 /**

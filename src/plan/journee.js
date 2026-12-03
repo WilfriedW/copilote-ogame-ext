@@ -28,7 +28,7 @@ import {
   stockNow, production, mse, NOM_RES, storageNote, upLabel
 } from '../economie/production.js';
 import { LF_MODE, lfMode } from './place-formes-de-vie.js';
-import { remplacementSats, satsReglages } from './satellites.js';
+import { remplacementSats, satsReglages, satsTiennent } from './satellites.js';
 import { rankUpgrades, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
   HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, enCoursPour, convoiSeuils, secoursEnergieMax,
@@ -781,8 +781,12 @@ function pickBuildings(p, ctx){
      raid qui les a épargnés) sont un pont, pas une centrale. Celle qui couvre
      la consommation sans eux, marge comprise, passe avant le classement par
      amortissement ; la priorité du joueur reste devant. Autorisés, ils restent
-     l'énergie de base que le joueur a choisie. */
-  const rs = satsOk(p) ? null : remplacementSats(p);
+     l'énergie de base que le joueur a choisie.
+     ENH-352 : seulement quand l'énergie ne tient plus avec eux. Tant qu'elle
+     tient, la centrale coûtait la file et du deutérium à des chantiers plus
+     utiles ; la carte `satsRemplaceCartes` la propose le soir ou sur des
+     ressources en trop. */
+  const rs = satsOk(p) || satsTiennent(p) ? null : remplacementSats(p);
   if(rs) add(rs.k, `Remplace les ${fmt(p.sats)} satellites solaires : sans eux, il manquerait ${fmt(rs.manque)} d'énergie, marge de ${Math.round(satsReglages().margeEnergie * 100)} % comprise. ${B[rs.k].n} ${rs.vise} ${rs.couvre ? 'les couvre' : 'en comble ' + fmt(rs.gain)}, le moins cher par point d'énergie`);
   const best = ranked[0];
   if(best){ const bc = best.extraSolar ? levelCost(B.solar,p.b.solar+1) : levelCost(B[best.key],best.lvl); for(let j=0;j<3;j++) if(bc[j]>pr.cap[j]) add(sk[j], regleTexte('RES_MINE_BLOCKED_BY_STORAGE', 'raison', 'Hangar trop petit pour la suite', {mine:upLabel(best)})); }

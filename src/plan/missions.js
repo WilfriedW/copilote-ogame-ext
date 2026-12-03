@@ -15,7 +15,6 @@ import { planetById } from '../core/planetes.js';
 import { IS_EXT, API } from '../core/serveur.js';
 import { dur, formatTime } from '../core/temps.js';
 import { DEF, defMixList } from '../defense/defense.js';
-import { debordeTexte } from '../economie/debordements.js';
 import { production, mse, stockNow, combustionFusion } from '../economie/production.js';
 import { labPlanet, reqOk } from '../economie/centre.js';
 import { flotteCible, reequilibreCartes, flotteAjout, retourTrouvesCartes } from '../flotte/cible.js';
@@ -30,11 +29,12 @@ import {
   lfAOuvrirCase, lfCandidates, foundLifeforms, lfPourPos, lfRaisonPos,
   lfConseilPlanete
 } from '../formes-de-vie/formes-de-vie.js';
-import { coordLink } from '../jeu/liens.js';
-import { constatsDe } from '../regles/moteur.js';
+import { coordLink, commandeUrl } from '../jeu/liens.js';
+import { debordeTexte, horizonPlein } from '../economie/debordements.js';
+import { constatsDe, regleParam } from '../regles/moteur.js';
 import { raidTargets, raidPlan } from '../pillage/pillage.js';
 import { astroForPlanet, nextResearch, satsOk, cardKey, simulateDay } from './journee.js';
-import { remplacementSats, satsReglages } from './satellites.js';
+import { remplacementSats, satsReglages, satsTiennent } from './satellites.js';
 import { mineurReglages } from '../flotte/surplus.js';
 import { moonDf } from '../flotte/lune.js';
 import { poseHeure, heureTxt, isNight, nightLen, absenceJour, wakeTime } from './nuit.js';
@@ -160,6 +160,50 @@ export function satsMargeCartes(plan){
       why:`Tes centrales couvrent la consommation sans les ${fmt(n)} satellites : ils restent en marge, jamais comptés pour justifier une mine. ${peu} ${risque}`,
       how:['Rien à faire : garde-les tant qu\'un raid ne les emporte pas.']};
   });
+}
+
+/**
+ * ENH-352 : la centrale qui remplacerait des satellites refusés, quand
+ * l'énergie tient encore avec eux. Choix de Wilfried : ce n'est plus la
+ * priorité, le plan ne la pose plus ; elle se propose à deux moments
+ * seulement. Le soir, dans les `soirH` heures avant le coucher, parce que la
+ * nuit est le moment où un raid les emporte. Et quand la planète a une
+ * ressource au plafond ou bientôt pleine que le niveau suivant dépense, et
+ * qu'elle le paie sur place : c'est alors une dépense, pas une épargne prise
+ * à un chantier plus utile.
+ * @param {number} now
+ */
+export function satsRemplaceCartes(now){
+  const out = [], NOMS_RES = ['métal', 'cristal', 'deutérium'];
+  const a = +S.day.nightStart, nd = poseHeure(new Date(now), a);
+  if(nd.getTime() <= now) nd.setDate(nd.getDate()+1);
+  const soir = a !== +S.day.nightEnd && !isNight(now) && nd.getTime() - now <= satsReglages().soirH * 3600e3;
+  const plafond = regleParam('RES_STORAGE_FULL', 'seuil', .98);
+  S.planets.forEach((p, i) => {
+    if(!(p && p.sats > 0 && p.stock) || satsOk(p) || !satsTiennent(p)) return;
+    const rs = remplacementSats(p);
+    if(!rs) return;
+    const pas = levelCost(B[rs.k], rs.lvl), st = stockNow(p), pr = production(p), rates = [pr.m, pr.c, pr.d];
+    const manque = pas.map((x, j) => Math.max(0, x - st[j])), payable = manque.every(x => x <= 0);
+    /* En trop : au plafond, ou plein avant le délai où un hangar sortirait —
+       la même mesure que Ressources en trop. */
+    const trop = [0, 1, 2].find(j => pas[j] > 0 && (st[j] >= pr.cap[j] * plafond
+      || (rates[j] > 0 && (pr.cap[j] * plafond - st[j]) / rates[j] * 3600 < horizonPlein(p, j))));
+    const enTrop = payable && trop != null;
+    if(!soir && !enTrop) return;
+    const nom = B[rs.k].n, e = Math.round(pr.eProd - pr.eCons);
+    const debris = Math.floor(SAT_COST[1] * p.sats * moonDf() / 100);
+    const brule = rs.k === 'fusion' ? ` Elle brûle ${fmt(combustionFusion(rs.vise) - combustionFusion(p.b.fusion || 0))} de deutérium par heure de plus.` : '';
+    const raison = enTrop ? `Tu as du ${NOMS_RES[trop]} en trop ici : la dépense le fait redescendre.`
+      : `La nuit approche : un raid emporterait les ${fmt(p.sats)} satellites, soit ${fmt(debris)} de cristal en débris.`;
+    out.push({id:'sats-remplace:' + p.id, q:'Énergie · ' + planetRef(p), every:12, sev:'info', p:i,
+      url:commandeUrl({kind:'b', k:rs.k, lvl:rs.lvl, p:i}),
+      what:`Remplacer les ${fmt(p.sats)} satellites solaires : ${nom} ${rs.lvl}`,
+      why:`${raison} Ton énergie tient avec eux (+${fmt(e)}) ; sans eux, il manquerait ${fmt(rs.manque)}. ${nom} ${rs.vise} ${rs.couvre ? 'les couvre' : 'en comble ' + fmt(rs.gain)}.${brule} ${payable ? 'Le niveau suivant se paie ici.' : `Il manque encore ${coutTexte(manque)} ici.`}`,
+      how:[`${nom} ${rs.lvl}${rs.n > 1 ? `, puis jusqu'au niveau ${rs.vise}` : ''}.`,
+        'Le plan ne la pose pas tant que ton énergie tient avec les satellites : rien ne presse.']});
+  });
+  return out;
 }
 
 /** Context-aware to-do items that sit outside the build and research queues. */
@@ -376,6 +420,7 @@ export function dailyMissions(plan){
   // ENH-239 : en mode mineur, une expédition qui ramène des vaisseaux dit où ils vont.
   out.push(...retourTrouvesCartes(now, fcR));
   out.push(...satsMargeCartes(plan));
+  out.push(...satsRemplaceCartes(now));
   const reeqVers = new Set(reeq.map(m => m.dstId));
   /* « Ramène… » était critique dès midi pour un vol de 25 minutes : la carte
      passait devant les constructions avec dix heures d'avance. Elle ne

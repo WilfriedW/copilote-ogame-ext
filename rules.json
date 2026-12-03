@@ -3,7 +3,7 @@
   "ignorerHeures": 24,
   "expeditions": {"poidsSoute": 3, "voisinMax": 5, "eclaireursVises": 1, "pleinesSansBaisse": 0.2},
   "modeMineur": {"jours": 2, "exposParJour": 3, "tauxFerrailleur": 0.35, "margeEclaireurs": 1},
-  "satellites": {"margeEnergie": 0.05, "gainMinH": 2},
+  "satellites": {"margeEnergie": 0.05, "gainMinH": 2, "soirH": 3},
   "foreuses": {"reserveMinesN": 2, "energieSure": true},
   "rapatriement": {"convoiMin": 500000, "carburantMax": 0.05, "placeMax": 0.95},
   "secours": {"energieMax": 0.7},

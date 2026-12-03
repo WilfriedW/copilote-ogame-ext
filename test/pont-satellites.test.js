@@ -31,17 +31,21 @@ module.exports = ({ t, assert }) => {
   };
   const batis = g => g.simulateDay().sessions[0].acts.filter(a => a.kind === 'b' && a.p === 1);
 
+  /* ENH-352 (accord de Wilfried pour adapter ce test) : le plan ne pose plus
+     la centrale tant que l'énergie tient avec les satellites. Le cas garde son
+     sens quand elle ne tient plus : 20 satellites au lieu de 130. */
+  const peu = s => { s.planets[1].sats = 20; };
   t('ENH-245 : cas Poutinia, la fusion remplace les satellites refusés, 14 puis 15', () => {
-    const g = charge();
+    const g = charge(peu);
     const r = g.remplacementSats(g.S.planets[1]);
     assert.equal(r.k, 'fusion');
     assert.deepEqual([r.lvl, r.vise], [14, 15]);
     assert.equal(r.manque, Math.ceil(1200 + 0.05 * g.production(g.S.planets[1]).eCons), 'les 1 200 manquants, plus 5 % de la consommation');
     const b = batis(g);
     assert.equal(b[0] && b[0].what, 'Centrale électrique de fusion 14', b.map(a => a.what).join(', '));
-    assert.match(b[0].why, /^Remplace les 130 satellites solaires : sans eux, il manquerait .+ d'énergie, marge de 5 % comprise\. Centrale électrique de fusion 15 les couvre/, b[0].why);
+    assert.match(b[0].why, /^Remplace les 20 satellites solaires : sans eux, il manquerait .+ d'énergie, marge de 5 % comprise\. Centrale électrique de fusion 15 les couvre/, b[0].why);
     // une fois la 14 posée, la 15 suit
-    const h = charge(s => { s.planets[1].b.fusion = 14; });
+    const h = charge(s => { peu(s); s.planets[1].b.fusion = 14; });
     assert.equal(batis(h)[0].what, 'Centrale électrique de fusion 15');
   });
 
