@@ -103,7 +103,10 @@
         coords: clean(sp.querySelector('.planet-koords')?.textContent).replace(/[\[\]]/g, ''),
         tmax: temps.length ? Math.max(...temps) : null,
         cases: c,
-        lune: luneDeTuile(sp)
+        lune: luneDeTuile(sp),
+        /* La planète mère, que le jeu signale pour son aide en ligne : l'ordre
+           par éloignement (ENH-353) part d'elle. */
+        ...(link && link.dataset.ipiHint === 'ipiPlanetHomeplanet' ? { mere: true } : {})
       };
     }).filter(p => p.id);
 
@@ -451,7 +454,7 @@
   /* Le panneau publie ce qu'il recommande ; on le montre sur la tuile. On
      n'ajoute qu'une classe et une étiquette inerte : rien n'est cliqué, rien
      n'est envoyé, et l'étiquette ne peut pas intercepter un clic. */
-  let prio = {}, asks = [], hints = {}, commande = {}, rates = {}, donors = {}, defLot = {}, cargo = null, convoi = null, lean = false, tour = {}, rq = 0, band = {}, noshop = false, large = false, peau = false, clair = false, colonne = [], teintes = {}, liseres = {}, panneau = 'relief';
+  let prio = {}, asks = [], hints = {}, commande = {}, rates = {}, donors = {}, defLot = {}, cargo = null, convoi = null, lean = false, tour = {}, rq = 0, band = {}, noshop = false, large = false, peau = false, clair = false, colonne = [], teintes = {}, liseres = {}, panneau = 'relief', ordrePl = null;
   /* Chaque règle vise un bloc nommé, repéré sur la page, et ne fait que le
      masquer. Elles ne s'appliquent que si le joueur a coché « Épurer », et
      décocher les retire toutes d'un coup. */
@@ -2801,9 +2804,44 @@ width:auto !important;max-width:none !important;background-image:none !important
     const rang = g => { const i = ordre.indexOf(g); return i < 0 ? ordre.length : i; };
     return pins.sort((a, b) => rang(a.g) - rang(b.g));
   }
-  /** Les gid des planètes, dans l'ordre de la liste du jeu (colonne de droite). */
+  /** Les gid des planètes, dans l'ordre où la liste du jeu s'affiche (colonne de droite). */
   function ordrePlanetes() {
-    return [...document.querySelectorAll(SEL_PLANETES)].map(sp => (sp.id || '').replace('planet-', '')).filter(Boolean);
+    const ids = [...document.querySelectorAll(SEL_PLANETES)].map(sp => (sp.id || '').replace('planet-', '')).filter(Boolean);
+    // ENH-353 : la liste rangée à l'affichage, la rangée suit la même
+    const r = ordrePl && ordrePl.rang;
+    return r ? ids.sort((a, b) => (r[a] ?? ids.length) - (r[b] ?? ids.length)) : ids;
+  }
+
+  /* ENH-353 : la liste des planètes rangée par éloignement ou par ressource,
+     et un carré de spécialité devant chaque nom. Affichage seulement : un
+     `order` CSS sur chaque tuile, la liste en flex. Le DOM du jeu ne bouge
+     pas — le relevé (`snapshot`) lit toujours l'ordre du jeu, et une tuile
+     déplacée garderait ses liens mais perdrait sa place au rechargement.
+     Le carré se pose dans le nom, vide de texte : le nom relu reste le même.
+     Option coupée, la page reçoit null et retire ce qu'elle avait posé. */
+  function poseOrdrePlanetes() {
+    const liste = document.getElementById('planetList');
+    if (!liste) return;
+    const rang = ordrePl && ordrePl.rang, res = ordrePl && ordrePl.res;
+    liste.classList.toggle('copilote-ordre', !!rang);
+    for (const sp of document.querySelectorAll(SEL_PLANETES)) {
+      const g = (sp.id || '').replace('planet-', '');
+      const n = rang && rang[g] != null ? String(rang[g]) : null;
+      // n'écrire que ce qui change : la page observe ses mutations et redessine
+      if (n == null) { if (sp.style.order) sp.style.removeProperty('order'); }
+      else if (sp.style.order !== n) sp.style.setProperty('order', n);
+      const nom = sp.querySelector('.planet-name');
+      if (!nom) continue;
+      let c = [...nom.children].find(x => x.classList.contains('cp-carre'));
+      const k = res && res[g];
+      if (!k) { if (c) c.remove(); continue; }
+      if (!c) { c = document.createElement('span'); nom.insertBefore(c, nom.firstChild || null); }
+      if (c.dataset.res !== k) {
+        c.dataset.res = k;
+        c.className = 'cp-carre cp-carre-' + k;
+        c.title = 'Spécialité : ' + ({ metal: 'métal', crystal: 'cristal', deut: 'deutérium' })[k];
+      }
+    }
   }
   /* Le nom de la tuile dont on fait le tour, tel que le jeu l'écrit. Le titre
      « la même tuile ailleurs » demandait au joueur de se souvenir de ce qu'il
@@ -2950,6 +2988,10 @@ width:auto !important;max-width:none !important;background-image:none !important
   }
 
   const STYLE = `.copilote-heure{text-decoration:underline dotted;text-underline-offset:3px}
+#planetList.copilote-ordre{display:flex;flex-direction:column}
+#planetList.copilote-ordre.cp-planetes-haut{flex-direction:row}
+.cp-carre{display:inline-block;width:8px;height:8px;margin-right:4px;border-radius:1px;box-shadow:0 0 0 1px #000;vertical-align:middle}
+.cp-carre-metal{background:#b9c3d9}.cp-carre-crystal{background:#6fd2ff}.cp-carre-deut{background:#4fdeb0}
 li.technology.copilote-next{position:relative;outline:2px solid var(--cp-accent);outline-offset:2px;border-radius:4px}
 .copilote-tag{position:absolute;top:3px;right:3px;z-index:5;pointer-events:none;max-width:calc(100% - 6px);
 overflow:hidden;background:var(--cp-accent);color:var(--cp-encre) !important;font:700 11px/1.5 Arial,sans-serif;padding:0 5px;
@@ -3098,6 +3140,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
     /* La largeur se pose avant le reste : la bande et les pastilles se placent
        dans une page dont le cadre a déjà sa forme. */
     try { poseLargeur(); } catch (e) { largeEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
+    try { poseOrdrePlanetes(); } catch (e) {}
     const dit = marques(meta('planet-id'));
     const aFaire = aCommander(meta('planet-id'));
     document.querySelectorAll('li.technology.copilote-next').forEach(li => {
@@ -3215,6 +3258,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       tour = (skin && skin.tour) || {};
       rq = (skin && skin.rq) || 0;
       band = (skin && skin.band) || {};
+      ordrePl = (skin && skin.ordrePl) || null;
     };
     chrome.storage.local.get('skin', v => { take(v && v.skin); paint(); });
     /* Un miroir synchrone de `prioAsk` : le dessin d'une carte ne peut pas

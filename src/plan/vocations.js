@@ -149,6 +149,32 @@ export function vocations(){
   return out;
 }
 /**
+ * La spécialité de chaque planète (ENH-353) : la ressource où son sol
+ * s'approche le plus du meilleur de l'empire. Contrairement à `vocations`,
+ * chaque planète en reçoit une — le carré de la liste du jeu en veut un par
+ * planète — mais la mesure reste relative : une planète tiède en position 4
+ * n'est « à métal » que parce qu'elle y perd le moins.
+ * À égalité, l'ordre de VOC_KEYS (métal, cristal, deutérium) départage.
+ * @returns {Object<string,string>} par id de planète : 'metal', 'crystal' ou
+ *   'deut' ; vide quand moins de deux sols se lisent, rien à comparer.
+ */
+export function specialites(){
+  const lus = S.planets.map(p => ({p, r: terrainRates(p)})).filter(x => x.r);
+  const out = {};
+  if(lus.length < 2) return out;
+  const max = {};
+  for(const k of VOC_KEYS){ const f = VOC_RATE[k]; max[k] = Math.max(...lus.map(x => x.r[f])); }
+  for(const x of lus){
+    let best = null, part = -Infinity;
+    for(const k of VOC_KEYS){
+      const v = max[k] > 0 ? x.r[VOC_RATE[k]] / max[k] : 0;
+      if(v > part){ part = v; best = k; }
+    }
+    out[x.p.id] = best;
+  }
+  return out;
+}
+/**
  * Les réglages des foreuses, lus dans `foreuses` de rules.json (ENH-301).
  * `reserveMinesN` : combien de prochains niveaux de mine gardent leur énergie
  * avant que les foreuses y puisent. `energieSure` : les foreuses ne comptent

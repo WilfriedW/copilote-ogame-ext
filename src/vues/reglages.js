@@ -34,6 +34,7 @@ import { MASQUE_CLES, masque, toutMasque } from './entete.js';
 import { fold, cardLayout, affichageCard, HABILLAGES, habillage } from './navigation.js';
 import { VERSIONS, MAJ, plusRecente } from './version.js';
 import { APP_VERSION } from '../../app.js';
+import { ORDRES_PLANETES, ordrePlanetesChoisi } from './ordre-planetes.js';
 /** Réglages › Formes de vie : la race de chaque planète, d'où elle vient, et de quoi la corriger. */
 function raceRows(){
   const ps = (S.planets || []).filter(p => lfIds(p).length || p.race);
@@ -230,7 +231,14 @@ settings(){
         ${bascule('sNoShop','data-set="noshop"','Masquer les menus payants', s.noshop, 'Marchand, Mess des officiers, boutiques.')}
       </div>
       <div class="row"><button class="btn" type="button" data-masque-tout>${toutMasque() ? 'Tout afficher' : 'Tout masquer'}</button></div>
-      <p class="note">Allure seulement : la page du jeu, pas ce panneau, ni les calculs.</p>
+      <h3 class="mt-2">Liste des planètes ${infoBulle('Range la liste des planètes du jeu, et les listes par planète de ce panneau, autrement que dans l\'ordre du jeu. Éloignement : la planète mère, puis la distance de vol depuis elle. Ressource : métal, cristal, deutérium, puis l\'éloignement. Le jeu garde son ordre, ses flèches « planète précédente / suivante » aussi, et le plan ne change pas.')}</h3>
+      <div class="grid large">
+        <label class="f">Ordre<select id="sOrdrePl" data-set="ordrePl">${Object.entries(ORDRES_PLANETES).map(([k,l])=>`<option value="${k}" ${ordrePlanetesChoisi()===k?'selected':''}>${l}</option>`).join('')}</select></label>
+      </div>
+      <div class="bascules">
+        ${bascule('sCarrePl','data-set="carrePl"','Carré de ressource', s.carrePl, 'Devant chaque nom de la liste du jeu, un carré à la couleur de la ressource que le sol de la planète produit le mieux, comparé au reste de l\'empire.')}
+      </div>
+      <p class="note">Allure seulement : rien ne change dans les calculs.</p>
     </div>`,
     moteur: `
     ${reglesCard()}`,

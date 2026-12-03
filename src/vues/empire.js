@@ -33,6 +33,7 @@ import { REGLES_PAR_ID, regleParam } from '../regles/moteur.js';
 import { gauge, infoBulle } from './commun.js';
 import { fold, foldPlanete, plierTout, cardLayout, carteHtml, lignePlanete } from './navigation.js';
 import { VIEWS, REFRESH } from '../../app.js';
+import { planetesEnOrdre } from './ordre-planetes.js';
 
 /* Les règles qu'on coupe pour une planète seulement — « pas de Terraformeur
    sur mon coffre-fort ». Sur la planète, donc sur ce poste : un id local ne
@@ -185,7 +186,7 @@ function ciblesParPlanete(){
   /* À la couleur de la planète, comme les autres listes (demande de
      Wilfried, 2026-12-02). La ligne reste fermée par défaut : n ne compte
      pas des choses à faire, seulement des niveaux visés. */
-  const corps = S.planets.map(p => {
+  const corps = planetesEnOrdre().map(p => {
     const n = prioCount(p.id);
     const ligne = lignePlanete({p, cle:'cib', resume: n ? `${n} priorité${n > 1 ? 's' : ''}` : '', classe:'cibles', corps:`
       <div class="grid tight mt-2">
@@ -210,7 +211,7 @@ planets(){
     ${S.sample ? `<div class="example">Données d'exemple : remplace-les par tes niveaux réels (planète mère, mine de métal 1). Les cases se sauvegardent dans ce navigateur.</div>` : ''}
     ${carteHtml('empireProd', 'Empire · production / heure', `<div class="row"><span id="empireFactor"></span>${infoBulle('<span class="note" id="empireMix"></span>', 'Pourquoi ce classement')}</div><div class="res" id="empireRes"></div>`, {ouvert:true})}
     ${plierTout('pl', S.planets.filter(p => meteoVoit(p.id)).length)}
-    ${(()=>{ const voc = vocations(), ci = centreIndex(), auto = centreIndex(true); return S.planets.map((p,i)=>`
+    ${(()=>{ const voc = vocations(), ci = centreIndex(), auto = centreIndex(true); return planetesEnOrdre().map(p => [p, S.planets.indexOf(p)]).map(([p,i])=>`
     <details class="card ligne" data-pi="${i}" style="--pc:var(--p${i % PLANET_COLORS})"${foldPlanete('pl:' + p.id, p, false)}${meteoVoit(p.id) ? '' : ' hidden'}>
       <summary data-fold="pl:${p.id}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords)}</span><span class="mono" id="psum-${i}"></span></summary>
       <div class="planet-head">

@@ -19,6 +19,7 @@ import { whyParts } from './carte-action.js';
 import { gabCarte, gabRemede, gabLigne, gabPuces, gabNiv, gabNiveau, GAB_OUVRIR, SEV_LABEL } from './carte.js';
 import { fold, lignePlanete, plierTout } from './navigation.js';
 import { conseilLignes, conseilPayable, conseilAFaire } from '../plan/a-faire.js';
+import { planetesEnOrdre } from './ordre-planetes.js';
 
 /* ---------- les règles du moteur : le bloc des conseils ---------- */
 /** La planète ouverte dans le jeu : `S.cur` est le gid que chaque instantané reprend. */
@@ -87,7 +88,7 @@ export function conseilsHtml(plan){
   /* Demande de Wilfried (2026-12-01) : les planètes dans l'ordre du jeu,
      partout le même. La planète ouverte ne passe plus en tête : sa ligne
      s'ouvre au relevé, c'est assez pour la trouver. */
-  const ps = (S.planets || []).filter(p => typeof meteoVoit !== 'function' || meteoVoit({pid:p.id}));
+  const ps = planetesEnOrdre().filter(p => typeof meteoVoit !== 'function' || meteoVoit({pid:p.id}));
   const lignes = ps.map(p => {
     const siennes = tri.filter(x => x.pid === p.id), faire = siennes.filter(conseilAFaire), cours = siennes.filter(x => x.enCours),
       info = siennes.filter(x => !faire.includes(x) && !cours.includes(x));

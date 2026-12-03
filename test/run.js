@@ -6870,6 +6870,7 @@ require('./livraisons-en-route.test')({ t, assert, loadApp, fixtureState, SOIR, 
 require('./en-tete.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./navigation.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./lunes.test')({ t, assert, loadApp, fixtureState, runPage, lu, SOIR });
+require('./ordre-planetes.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });
 
 /* ---------- une carte en attente dit ce qui la retient ---------- */
 

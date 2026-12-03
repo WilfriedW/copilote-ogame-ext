@@ -16,6 +16,7 @@ import {
   defBloqueTexte, defPlan, defPalierOpts, DEF_SOURCE, DEF_ABR, defAncreRecette,
   defRecette, packCost, defLigne
 } from '../defense/defense.js';
+import { planetesEnOrdre } from './ordre-planetes.js';
 /** Une planète dans l'onglet Défense : son modèle, ses pièces, son manque.
     Les deux menus portent `data-dp` : c'est lui qui distingue la surcharge
     d'une planète du réglage global, qui n'en a pas. */
@@ -61,7 +62,7 @@ defense(){
       <p class="note"><b>${esc(DEF_MODELES[s.defModele].n)}</b> · ${s.defPalier === 'fill' ? 'compléter l\'existant' : `${s.defPalier} ${esc(DEF[anc].p)}`} <button class="btn sm ghost" data-goto="settings:defense">Modifier</button></p>
       ${defModeleCarte(s.defModele, {sansSource:true})}
 `, {ouvert:true, pliable:true})}
-    ${(ps => plierTout('def', ps.length) + ps.map(defCarte).join(''))(S.planets.filter(p=>meteoVoit(p.id)))}
+    ${(ps => plierTout('def', ps.length) + ps.map(defCarte).join(''))(planetesEnOrdre().filter(p=>meteoVoit(p.id)))}
   </section>`;
 },
 };
