@@ -208,7 +208,7 @@ export function pushLook(){
   if(!IS_EXT) return;
   try{ chrome.storage.local.get('skin', v => chrome.storage.local.set({
     skin: Object.assign({}, (v && v.skin) || {}, {lean: !!S.settings.lean, noshop: !!S.settings.noshop, large: !!S.settings.large,
-      peau: !!S.settings.peau, clair: !!S.settings.clair, panneau: habillage(), ordrePl: ordreListeJeu()})
+      peau: !!S.settings.peau, clair: !!S.settings.clair, panneau: habillage(), ordrePl: ordreListeJeu(), ici: S.settings.iciPl !== false})
   })); }catch(e){}
 }
 /* Ce que le panneau sait, mis à plat pour la colonne de droite de la page :
@@ -306,5 +306,7 @@ export function gameSkin(acts, missions, waits){
           lean: !!S.settings.lean, noshop: !!S.settings.noshop, large: !!S.settings.large,
           peau: !!S.settings.peau, clair: !!S.settings.clair, panneau: habillage(),
           /* ENH-353 : l'ordre et le carré de la liste des planètes du jeu, null option coupée. */
-          ordrePl: ordreListeJeu()};
+          ordrePl: ordreListeJeu(),
+          /* ENH-365 : la planète ouverte surlignée dans la liste du jeu, allumé par défaut. */
+          ici: S.settings.iciPl !== false};
 }

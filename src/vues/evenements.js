@@ -191,7 +191,7 @@ export function bind(){
   view.querySelectorAll('[data-set]').forEach(el=>el.addEventListener(el.tagName==='SELECT'?'change':'input',()=>{
     const k=el.dataset.set, s=S.settings;
     if(k==='ratio'){ const r=el.value.split(':').map(Number); if(r.length===3 && r.every(x=>x>0)) s.ratio=r; }
-    else if(['geo','eng','colCargo','lean','noshop','large','peau','clair','crawlerOverload','muet','sats','carrePl'].includes(k)) s[k]=el.checked;
+    else if(['geo','eng','colCargo','lean','noshop','large','peau','clair','crawlerOverload','muet','sats','carrePl','iciPl'].includes(k)) s[k]=el.checked;
     else if(k==='skin') s.skin=el.value;
     else if(k==='ordrePl') s.ordrePl=el.value;
     else s[k]=Math.max(k==='top1'||k==='expoRes'?0:1, parseFloat(el.value)||0);
@@ -201,7 +201,7 @@ export function bind(){
     if(k==='muet' && IS_EXT) try{ chrome.storage.local.set({muet: s.muet}); }catch(e){}
     /* `changed()` ne redessine pas : la peau se pose sur <html>, pas dans la vue. */
     if(k==='skin') header();
-    if(k==='lean' || k==='noshop' || k==='large' || k==='peau' || k==='clair' || k==='skin' || k==='ordrePl' || k==='carrePl') pushLook();
+    if(k==='lean' || k==='noshop' || k==='large' || k==='peau' || k==='clair' || k==='skin' || k==='ordrePl' || k==='carrePl' || k==='iciPl') pushLook();
   }));
   view.querySelectorAll('[data-masque]').forEach(el=>el.addEventListener('change',()=>{
     setMasque(Object.assign({}, masque, {[el.dataset.masque]: el.checked}));
