@@ -8,6 +8,7 @@
   "foreuses": {"reserveMinesN": 2, "energieSure": true},
   "rapatriement": {"convoiMin": 500000, "carburantMax": 0.05, "placeMax": 0.95},
   "secours": {"energieMax": 0.7},
+  "meteo": {"manqueRougeH": 12},
   "lune": {"ordre": [{"k": "phalanx", "lvl": 1}, {"k": "robot", "lvl": 2}, {"k": "shipyard", "lvl": 1}, {"k": "jumpGate", "lvl": 1}]},
   "lfPlafonds": {"11201": {"niveau": 1, "portee": "compte", "source": "https://forum.origin.ogame.gameforge.com/forum/thread/153-lifeforms-faq/"}},
   "lfUtiles": [],
