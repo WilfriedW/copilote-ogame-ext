@@ -18,6 +18,7 @@ import { lfCost } from '../formes-de-vie/formes-de-vie.js';
 import { defPlan } from '../defense/defense.js';
 import { commandeUrl, missionGo, BUILD_ID, planHints, chantierHints, prioHints } from '../jeu/liens.js';
 import { habillage } from './navigation.js';
+import { ordreListeJeu } from './ordre-planetes.js';
 /**
  * Ce que la page du jeu doit savoir des autres planètes pour proposer une
  * tournée : leur nom, le niveau de chaque tuile, le prix du niveau suivant, la
@@ -203,7 +204,7 @@ export function pushLook(){
   if(!IS_EXT) return;
   try{ chrome.storage.local.get('skin', v => chrome.storage.local.set({
     skin: Object.assign({}, (v && v.skin) || {}, {lean: !!S.settings.lean, noshop: !!S.settings.noshop, large: !!S.settings.large,
-      peau: !!S.settings.peau, clair: !!S.settings.clair, panneau: habillage()})
+      peau: !!S.settings.peau, clair: !!S.settings.clair, panneau: habillage(), ordrePl: ordreListeJeu()})
   })); }catch(e){}
 }
 /* Ce que le panneau sait, mis à plat pour la colonne de droite de la page :
@@ -265,5 +266,7 @@ export function gameSkin(acts, missions, waits){
              prévienne quand l'envoi demandé passe dessous. */
           convoi: Object.assign({ratio: (S.settings && S.settings.ratio) || [3, 2, 1]}, convoiSeuils()),
           lean: !!S.settings.lean, noshop: !!S.settings.noshop, large: !!S.settings.large,
-          peau: !!S.settings.peau, clair: !!S.settings.clair, panneau: habillage()};
+          peau: !!S.settings.peau, clair: !!S.settings.clair, panneau: habillage(),
+          /* ENH-353 : l'ordre et le carré de la liste des planètes du jeu, null option coupée. */
+          ordrePl: ordreListeJeu()};
 }

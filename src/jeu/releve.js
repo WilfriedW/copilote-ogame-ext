@@ -31,6 +31,9 @@ export function fondReleve(g){
   if(m.fleet) S.settings.fleet = m.fleet;
   if(m.cls) S.settings.cls = m.cls;
   Object.assign(S.tech, g.tech || {});
+  /* ENH-353 : la planète mère, telle que la liste du jeu la désigne ; l'ordre
+     par éloignement part d'elle. */
+  if(g.mere) S.mereGid = g.mere;
   const ids = (g.order && g.order.length) ? g.order : Object.keys(g.planets || {});
   const kept = [];
   for(const id of ids){

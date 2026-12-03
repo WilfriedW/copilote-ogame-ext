@@ -192,6 +192,9 @@ async function merge(s) {
   game.planets = game.planets || {};
   game.tech = game.tech || {};
   if (s.planets.length) game.order = s.planets.map(p => p.id);
+  // la planète mère, que la liste du jeu désigne (ENH-353)
+  const mere = s.planets.find(p => p.mere);
+  if (mere) game.mere = mere.id;
   for (const p of s.planets) {
     const cur = game.planets[p.id] = game.planets[p.id] || { b: {} };
     cur.name = p.name || cur.name;

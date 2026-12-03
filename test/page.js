@@ -24,7 +24,9 @@ function el(tag, attrs = {}) {
     children: [],
     /* Le script peint par variables CSS — les entrées du menu, la couleur
        d'une planète : on garde ce qu'il écrit, pour pouvoir le vérifier. */
-    style: { props: {}, setProperty(k, v) { this.props[k] = v; }, removeProperty(k) { delete this.props[k]; } },
+    style: { props: {}, setProperty(k, v) { this.props[k] = v; }, removeProperty(k) { delete this.props[k]; },
+      // comme le navigateur : une propriété posée se relit, une absente vaut ''
+      get order() { return this.props.order != null ? String(this.props.order) : ''; } },
     title: '',
     content: attrs.content,
     classList: {
@@ -424,12 +426,13 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
      en a une (`a.moonlink`, son infobulle dans `data-tooltip-title`). */
   const tuilesPlanetes = planetes.map(pl => {
     const sp = el('div', { id: 'planet-' + pl.id, className: 'smallplanet' });
-    const lien = el('a', { className: 'planetlink', dataset: { tooltipTitle: pl.tip || '' } });
+    const lien = el('a', { className: 'planetlink', dataset: { tooltipTitle: pl.tip || '', ...(pl.ipi ? { ipiHint: pl.ipi } : {}) } });
     const nom = el('span', { className: 'planet-name', textContent: pl.nom || '' });
     const koords = el('span', { className: 'planet-koords', textContent: '[' + (pl.coords || '') + ']' });
     const lune = pl.lune ? el('a', { className: 'moonlink', dataset: { tooltipTitle: pl.lune.tip || '' } }) : null;
     if (lune) lune.getAttribute = n => (n === 'href' ? pl.lune.href : null);
     sp.querySelector = q => ({ '.planetlink': lien, '.planet-name': nom, '.planet-koords': koords, 'a.moonlink': lune })[q] || null;
+    sp.nom = nom;
     return sp;
   });
   const pick = (sel, all) => {
@@ -667,6 +670,13 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     read,
     /** Les instantanés envoyés par la page. */
     envois: () => envois,
+    /** La liste des planètes du jeu telle que la page l'a laissée (ENH-353) : l'ordre posé et le carré. */
+    planetesJeu: () => tuilesPlanetes.map(sp => {
+      const c = sp.nom.children.find(x => x.className.split(' ').includes('cp-carre'));
+      return { id: sp.id.replace('planet-', ''), ordre: sp.style.props.order != null ? sp.style.props.order : null,
+        carre: c ? c.dataset.res : null };
+    }),
+    listeClasse: () => (listePlanetes ? listePlanetes.className : ''),
     /** La classe du dernier enfant du panneau de détail : ce qui s'y pose en bas. */
     /** L'encart : son cadre, s'il se pose sous la saisie, sa hauteur, et ce qui le suit dans le cadre (ENH-275). */
     encart: () => {
