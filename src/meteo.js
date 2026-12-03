@@ -33,6 +33,7 @@ import { simulateDay } from './plan/journee.js';
 import { SURPLUS_REGLES } from './plan/surplus.js';
 import { tab } from './vues/navigation.js';
 import { render, planetAlerts, toast, allerVers } from '../app.js';
+import { planetesEnOrdre } from './vues/ordre-planetes.js';
 
 /** Les quatre domaines, dans l'ordre des colonnes. */
 const METEO_DOM = [
@@ -328,7 +329,7 @@ function meteoHtml(elems){
       <span class="${METEO_CLS[e.sev]}">${meteoIcone(rang, 'mt-big')}</span></button>
     <div class="mt-grid mt-pop"${ouvert ? '' : ' hidden'}>
       <table><thead><tr><th></th><th>Planète</th>${METEO_DOM.map(d => `<th><abbr title="${d.n}">${d.court}</abbr></th>`).join('')}</tr></thead>
-      <tbody>${ps.map(ligne).join('')}</tbody></table>
+      <tbody>${planetesEnOrdre(ps).map(ligne).join('')}</tbody></table>
       <p class="mt-leg">${METEO_ETATS.map((x, i) => `<span class="${METEO_CLS[x.sev]}">${meteoIcone(i)}</span>${x.n}`).join(' ')}</p>
     </div>`;
 }
