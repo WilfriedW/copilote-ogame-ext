@@ -12013,6 +12013,8 @@ require('./plafond-expedition.test')({ t, assert });
 require('./seuils-satellites.test')({ t, assert, app, SOIR });
 require('./pont-satellites.test')({ t, assert });
 require('./marge-satellites.test')({ t, assert });
+require('./remplace-satellites.test')({ t, assert });
+require('./goulot-deut.test')({ t, assert });
 require('./foreuses-energie.test')({ t, assert });
 require('./fdv-nanites.test')({ t, assert, app, SOIR, CASE_OK, vieSur, premierLf, avant143 });
 require('./formes-de-vie-releve.test')({ t, assert, app, appRegles, SOIR });

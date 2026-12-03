@@ -17,6 +17,7 @@ import { shipReqOk, shipTime } from '../flotte/coques.js';
 import { S } from '../core/etat.js';
 import { planetRef } from '../core/format.js';
 import { parseC } from '../flotte/vaisseaux.js';
+import { goulot } from './goulot.js';
 /**
  * Ce que vaut une ressource à la marge, pour cet empire-là, par rapport à son cours.
  *
@@ -45,7 +46,13 @@ export function besoinEmpire(){
      donc le facteur haut. */
   const tot = P.reduce((a,x)=>a+Math.max(0,x), 0);
   if(!(tot > 0)) return [1,1,1];
-  return P.map((x,i) => x > 0 ? Math.min(Math.max((r[i]/som)/(x/tot), .5), 2) : 2);
+  const w = P.map((x,i) => x > 0 ? Math.min(Math.max((r[i]/som)/(x/tot), .5), 2) : 2);
+  /* ENH-352 : le mélange ne voit ni le stock ni ce que les priorités
+     attendent. La ressource qui les retient prend la borne haute, quel que
+     soit son mélange : ce sont ses mines qui passent devant. */
+  const g = goulot(P);
+  if(g) w[g.k] = 2;
+  return w;
 }
 /** Comme `mse`, mais au prix que ces ressources ont pour cet empire-là. */
 export function mseW(m,c,d,w){ const r=S.settings.ratio; return m*w[0] + c*w[1]*r[0]/r[1] + d*w[2]*r[0]/r[2]; }
