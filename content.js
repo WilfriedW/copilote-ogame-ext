@@ -476,7 +476,7 @@
   /* Le panneau publie ce qu'il recommande ; on le montre sur la tuile. On
      n'ajoute qu'une classe et une étiquette inerte : rien n'est cliqué, rien
      n'est envoyé, et l'étiquette ne peut pas intercepter un clic. */
-  let prio = {}, asks = [], hints = {}, commande = {}, rates = {}, donors = {}, defLot = {}, cargo = null, convoi = null, lean = false, tour = {}, rq = 0, band = {}, noshop = false, large = false, peau = false, clair = false, colonne = [], teintes = {}, liseres = {}, panneau = 'relief', ordrePl = null, ferraille = null, ici = false;
+  let prio = {}, asks = [], hints = {}, commande = {}, rates = {}, donors = {}, defLot = {}, cargo = null, convoi = null, lean = false, tour = {}, rq = 0, band = {}, noshop = false, large = false, peau = false, clair = false, colonne = [], teintes = {}, liseres = {}, panneau = 'relief', ordrePl = null, ferraille = null, ici = false, livs = {};
   /* Chaque règle vise un bloc nommé, repéré sur la page, et ne fait que le
      masquer. Elles ne s'appliquent que si le joueur a coché « Épurer », et
      décocher les retire toutes d'un coup. */
@@ -1113,7 +1113,7 @@ html.copilote-peau.copilote-clair,html.copilote-peau.copilote-clair .copilote-li
 z-index:2147483646;pointer-events:none;background:transparent}
 .copilote-lisere.copilote-lisere-lune{border-style:dashed}
 .cp-colonne .cp-act .cp-ou{color:var(--pc,var(--cp-doux));font-weight:700}
-html.copilote-peau-grille #middle .maincontent > *:not(.copilote-peau-panneau){
+html.copilote-peau-grille #middle .maincontent > *:not(.copilote-peau-panneau):not(.copilote-livraisons){
 position:absolute !important;left:-99999px !important;top:0 !important;width:900px !important}
 .copilote-peau-panneau{font:400 13px/1.5 Arial,sans-serif;color:var(--cp-texte);text-shadow:none;
 display:flex;flex-direction:column;gap:14px;padding:4px 0 24px 10px}
@@ -3158,6 +3158,52 @@ width:auto !important;max-width:none !important;background-image:none !important
     laBande = hud;
   }
 
+  /* ENH-371 : demande de Wilfried (2026-12-04). Une livraison envoyée ne se
+     rappelait que dans le panneau ; en jouant, on oubliait pour quel chantier
+     on avait fait venir la charge. La page dit donc, sur la planète qui
+     reçoit, « Livraison en cours pour … », et la liste des planètes porte un
+     camion sur chaque planète qui attend. Tout vient du panneau, déjà en
+     phrases ; la page ne fait que retirer ce qui est arrivé. Rien n'est lu
+     du jeu, rien n'y est écrit hors de nos nœuds. */
+  let livsEl = null, livsErr = '';
+  /** Les livraisons encore en vol vers la planète `gid`. */
+  const livsDe = (gid, now) => (Array.isArray(livs[gid]) ? livs[gid] : [])
+    .filter(l => l && Number.isFinite(+l.arrivee) && +l.arrivee > now);
+  /** La phrase d'une livraison : pour quoi, d'où, quoi, quand. */
+  function livPhrase(l, now) {
+    const charge = (Array.isArray(l.cargo) ? l.cargo : []).map((x, i) => +x > 0 ? court(+x) + ' ' + RES_NOMS[i] : '')
+      .filter(Boolean).join(', ');
+    return ['Livraison en cours' + (l.pour ? ' pour ' + l.pour : ''), l.de ? 'de ' + l.de : '', charge,
+      'arrivée ' + (l.heure || '') + ' (dans ' + bref((+l.arrivee - now) / 1000) + ')'].filter(Boolean).join(' · ');
+  }
+  function peintLivraisons() {
+    const now = Date.now();
+    /* Le camion se pose à côté du nom, jamais dedans : le relevé lit le nom
+       de la planète dans cette liste. */
+    for (const sp of document.querySelectorAll(SEL_PLANETES)) {
+      const l = livsDe((sp.id || '').replace('planet-', ''), now);
+      let c = [...sp.children].find(x => x.className === 'cp-liv');
+      if (!l.length) { if (c) c.remove(); continue; }
+      if (!c) { c = sp.appendChild(document.createElement('span')); c.className = 'cp-liv'; }
+      const titre = l.map(x => livPhrase(x, now)).join('\n');
+      if (c.title !== titre) c.title = titre;
+    }
+    const l = livsDe(meta('planet-id'), now);
+    const racine = document.querySelector('#middle .maincontent');
+    const vieux = livsEl && racine && livsEl.parentNode === racine ? livsEl : null;
+    if (!racine || !l.length) { if (livsEl) livsEl.remove(); livsEl = null; return; }
+    const lignes = l.map(x => livPhrase(x, now));
+    // Ne refaire l'encart que si ce qu'il dit change : la page ne bouge pas pour rien.
+    const cle = lignes.join('\n');
+    if (vieux && vieux.dataset.cle === cle) return;
+    if (livsEl) livsEl.remove();
+    const e = livsEl = document.createElement('div');
+    e.className = 'copilote-livraisons';
+    e.dataset.cle = cle;
+    for (const x of lignes) e.appendChild(document.createElement('div')).textContent = x;
+    if (racine.children[0]) racine.insertBefore(e, racine.children[0]); else racine.appendChild(e);
+  }
+
   const STYLE = `.copilote-heure{text-decoration:underline dotted;text-underline-offset:3px}
 #planetList.copilote-ordre{display:flex;flex-direction:column}
 #planetList .smallplanet.cp-ici{background:rgba(153,204,0,.16);box-shadow:inset 4px 0 0 #9c0,0 0 0 1px #9c0;border-radius:6px}
@@ -3277,6 +3323,12 @@ flex-basis:100%;grid-column:1/-1;
 margin:8px 0 12px;padding:7px 10px;border:1px solid color-mix(in srgb,var(--cp-accent) 45%,transparent);
 border-left:3px solid var(--cp-accent);background:var(--cp-surface);box-shadow:0 2px 10px var(--cp-ombre-portee);
 font:400 12px/1.6 Arial,sans-serif;color:var(--cp-texte);text-shadow:none}
+.copilote-livraisons{margin:8px 0;padding:6px 10px;border:1px solid color-mix(in srgb,var(--cp-accent) 45%,transparent);
+border-left:3px solid var(--cp-accent);background:var(--cp-surface);font:400 12px/1.6 Arial,sans-serif;color:var(--cp-texte);text-shadow:none}
+.copilote-livraisons > div::before{content:"🚚 "}
+#planetList .smallplanet{position:relative}
+#planetList .smallplanet .cp-liv{position:absolute;right:2px;bottom:2px;z-index:3;font:12px/1 Arial,sans-serif;cursor:help}
+#planetList .smallplanet .cp-liv::before{content:"🚚"}
 .copilote-zone{min-width:0}
 .copilote-zone[data-zone="tour"]{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
 .copilote-zone[data-zone="tour"]::before{flex:0 0 100%}
@@ -3386,6 +3438,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
     try { demandeLotLivre(); } catch (e) { lotLivEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     try { peintVols(); volsErr = ''; } catch (e) { volsErr = String((e && e.message) || e).slice(0, 40); }
     try { peintFerraille(); ferrailleErr = ''; } catch (e) { ferrailleErr = String((e && e.message) || e).slice(0, 40); }
+    try { peintLivraisons(); livsErr = ''; } catch (e) { livsErr = String((e && e.message) || e).slice(0, 40); }
     /* Le témoin se lit après : une anomalie de la page ne doit pas emporter le
        seul moyen de savoir ce qui s'est passé. */
     try { peintBande(); bandeErr = ''; } catch (e) { bandeErr = String((e && e.message) || e).slice(0, 60); }
@@ -3407,6 +3460,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       'expo=' + dureeEtat,
       'vols=' + (volsErr || (volsEl ? 'posé' : '-')),
       'ferraille=' + (ferrailleErr || (ferrailleEl ? 'posé' : '-')),
+      'livraisons=' + (livsErr || (livsEl ? 'posé' : '-')),
       // ENH-228 : le champ Nombre d'une case ouverte par Ressources en trop
       'nombre=' + nombreEtat,
       // ENH-207 : la priorité demandée par une page Flotte ouverte par Livrer
@@ -3459,6 +3513,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       ordrePl = (skin && skin.ordrePl) || null;
       ici = !!(skin && skin.ici);
       ferraille = (skin && skin.ferraille) || null;
+      livs = (skin && skin.livs) || {};
     };
     chrome.storage.local.get('skin', v => { take(v && v.skin); paint(); });
     /* Un miroir synchrone de `prioAsk` : le dessin d'une carte ne peut pas
