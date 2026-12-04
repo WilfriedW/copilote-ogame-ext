@@ -360,7 +360,9 @@ EVAL.lfQueueEmpty = (p, prm, r) => {
   if(l.some(enCours)) return [];
   /* ENH-143 : rien d'utile à y mettre, rien à signaler. */
   if(!lfCandidates(p, r.file).length) return [];
-  return [{valeur:l.reduce((m, t) => Math.max(m, +t.end || 0), 0), repond:{kinds:['lf'], lfq:r.file}, vars:{}}];
+  /* ISS-368 : `remplit`, comme la file de construction (ISS-166) : sans
+     case payable, un convoi de l'empire la remplit, sinon la ligne le dit. */
+  return [{valeur:l.reduce((m, t) => Math.max(m, +t.end || 0), 0), repond:{kinds:['lf'], lfq:r.file, remplit:r.file}, vars:{}}];
 };
 /* Les cases que la population bloque : le jeu ne dit pas si c'est la
    nourriture ou le logement, la nourriture passe donc d'abord (lfPousses). */

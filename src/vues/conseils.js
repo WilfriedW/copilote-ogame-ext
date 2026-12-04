@@ -16,7 +16,7 @@ import {
 } from '../regles/moteur.js';
 import { goAttr, conseilUrl } from '../jeu/liens.js';
 import { whyParts } from './carte-action.js';
-import { gabCarte, gabRemede, gabLigne, gabPuces, gabNiv, gabNiveau, GAB_OUVRIR, SEV_LABEL } from './carte.js';
+import { gabCarte, gabRemede, gabLigne, gabPuces, gabNiv, gabNiveau, SEV_LABEL } from './carte.js';
 import { fold, lignePlanete, plierTout } from './navigation.js';
 import { conseilLignes, conseilPayable, conseilAFaire } from '../plan/a-faire.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
@@ -38,9 +38,10 @@ function conseilHtml(l, avecPlanete){
      cartes : le copilote ne navigue jamais seul. */
   const boutons = `${l.vars && l.vars.url ? `<button class="btn sm" data-prep="${esc(l.vars.url)}">Scanner</button>` : ''}`
     + `${l.regle ? `<button class="btn sm ghost" data-ign="${esc(ignKey(l))}" title="Masqué jusqu'à ce que la situation change, ou 24 h">Ignorer</button>` : ''}`;
-  /* ENH-324 (revue des cartes) : le remède se lit à plat sous le constat, sa
-     ligne porte le bouton qui mène au jeu ; le coût en puces étiquetées. */
-  const remede = l.action ? gabRemede({objet:`<b>${esc(l.action)}</b>`, faits:prix ? gabPuces(prix) + payable : '', bouton:GAB_OUVRIR}) : '';
+  /* ENH-324 (revue des cartes) : le remède se lit à plat sous le constat, le
+     coût en puces étiquetées. ISS-368 : sans bouton « Ouvrir » — la carte
+     entière mène déjà au jeu (ENH-291), le bouton ne faisait que la répéter. */
+  const remede = l.action ? gabRemede({objet:`<b>${esc(l.action)}</b>`, faits:prix ? gabPuces(prix) + payable : ''}) : '';
   const titre = `${esc(l.what)}${statutPill(l.statut)}`;
   // l'état ouvert ou fermé du ⓘ suit le conseil, comme son « Ignorer »
   const cle = l.regle ? ignKey(l) : '';
