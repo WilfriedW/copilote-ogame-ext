@@ -68,7 +68,9 @@ export function tourData(){
     /* ISS-209, ISS-226 : le seuil d'énergie se compare à la production de la
        planète (écart lu dans le jeu compris, #144), pas à son bilan. */
     out[p.gid] = {n: planetRef(p), b, cost, ce, ep: Math.round(production(p).eProd), bq: fin(p, 'building'), lfq: Math.max(fin(p, 'lfbuilding'), nanites(p)), lfn: nanites(p),
-                  lfr: fin(p, 'lfresearch'), at: Date.now(),
+                  lfr: fin(p, 'lfresearch'),
+                  // ISS-367 : la file des bâtiments de forme de vie tient aussi Robots et Nanites.
+                  lfb: fin(p, 'lfbuilding'), at: Date.now(),
                   st: stockNow(p).map(x=>Math.round(x))};
   }
   return out;
