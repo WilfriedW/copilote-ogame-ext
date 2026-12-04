@@ -710,6 +710,16 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
         carre: c ? c.dataset.res : null };
     }),
     listeClasse: () => (listePlanetes ? listePlanetes.className : ''),
+    /** L'encart des livraisons en cours (ENH-371) : ses lignes, et combien d'encarts sont posés ; null sans encart. */
+    livraisons: () => {
+      const l = principal.children.filter(c => c.className === 'copilote-livraisons');
+      return l.length ? { lignes: l[0].children.map(c => c.textContent), n: l.length } : null;
+    },
+    /** Le camion de la liste des planètes (ENH-371) : { gid: infobulle }. */
+    camions: () => Object.fromEntries(tuilesPlanetes.map(sp => [sp.id.replace('planet-', ''), sp.children.find(c => c.className === 'cp-liv')])
+      .filter(([, c]) => c).map(([g, c]) => [g, c.title])),
+    /** Le nom de chaque planète tel que le jeu le relit. */
+    nomsPlanetes: () => tuilesPlanetes.map(sp => sp.nom.textContent),
     /** Les tuiles de la liste des planètes surlignées comme planète ouverte (ENH-365). */
     ici: () => tuilesPlanetes.filter(sp => sp.className.split(' ').includes('cp-ici')).map(sp => sp.id.replace('planet-', '')),
     /** Les classes de cadre de chaque tuile de la liste des planètes (ENH-359). */

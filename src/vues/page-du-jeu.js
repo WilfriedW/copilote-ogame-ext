@@ -23,6 +23,7 @@ import { defPlan, DEF } from '../defense/defense.js';
 import { commandeUrl, missionGo, BUILD_ID, planHints, chantierHints, prioHints, SHIP_ID } from '../jeu/liens.js';
 import { habillage } from './navigation.js';
 import { ordreListeJeu } from './ordre-planetes.js';
+import { livraisonsEnRoute } from '../plan/livraisons.js';
 /**
  * Ce que la page du jeu doit savoir des autres planètes pour proposer une
  * tournée : leur nom, le niveau de chaque tuile, le prix du niveau suivant, la
@@ -268,7 +269,30 @@ export function ferrailleData(missions, now){
   }
   return {taux: mineurReglages().tauxFerrailleur, couts, noms, caps, vente};
 }
-export function gameSkin(acts, missions, waits){
+/* ENH-371 : demande de Wilfried (2026-12-04). La carte « Livraison en route »
+   (ENH-311) ne se lisait que dans le panneau ; en jouant, on oubliait pour
+   quel chantier on avait fait venir la charge. La page ne sait relier ni un
+   vol à un chantier, ni l'heure à la façon du panneau : on lui publie la
+   phrase toute faite, rangée par gid de la planète qui reçoit. L'arrivée
+   reste en chiffre, pour que la page retire d'elle-même ce qui est arrivé. */
+/**
+ * Les livraisons en vol, pour la page du jeu.
+ * @param {object} plan simulateDay()
+ * @param {number} [now]
+ * @returns {Object<string, Array<{de:string, cargo:number[], arrivee:number, heure:string, pour:string}>>}
+ */
+export function livData(plan, now){
+  const out = {};
+  if(!plan) return out;
+  for(const l of livraisonsEnRoute(plan, now)){
+    const p = S.planets[l.p], a = l.chantier;
+    if(!p || !p.gid) continue;
+    (out[p.gid] = out[p.gid] || []).push({de: l.de.name || planetRef(l.de), cargo: l.cargo, arrivee: l.arrivee,
+      heure: formatTime(l.arrivee), pour: a ? (a.titre || a.what || '') : ''});
+  }
+  return out;
+}
+export function gameSkin(acts, missions, waits, plan){
   // Les débits suivent les indices : la page du jeu sait lire un coût et un
   // stock, mais pas à quelle vitesse une planète produit.
   const rates = {};
@@ -310,5 +334,6 @@ export function gameSkin(acts, missions, waits){
           /* ENH-353 : l'ordre et le carré de la liste des planètes du jeu, null option coupée. */
           ordrePl: ordreListeJeu(),
           /* ENH-365 : la planète ouverte surlignée dans la liste du jeu, allumé par défaut. */
-          ici: S.settings.iciPl !== false};
+          ici: S.settings.iciPl !== false,
+          livs: livData(plan)};
 }
