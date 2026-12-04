@@ -70,5 +70,3 @@ export function gabRemede(r){
 export function gabLigne(o){
   return `<div class="c-ligne"><span class="c-nom">${o.nom}${o.wi || ''}</span>${o.echeance ? `<span class="c-ech">${o.echeance}</span>` : ''}${o.boutons ? `<span class="c-bt">${o.boutons}</span>` : ''}</div>${o.wb || ''}`;
 }
-/** Le faux bouton « Ouvrir » d'une carte qui mène au jeu : le clic part de la carte elle-même (son data-go). */
-export const GAB_OUVRIR = '<span class="btn sm c-ouvrir" aria-hidden="true">Ouvrir</span>';

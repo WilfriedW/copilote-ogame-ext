@@ -1522,6 +1522,21 @@ t('un bâtiment de forme de vie lit toujours la file des bâtiments', () => {
   assert.ok(/· 2h/.test(pins(r.tour)['Colonie'].txt), pins(r.tour)['Colonie'].txt);
 });
 
+t('ISS-367 : un bâtiment de forme de vie qui monte tient Robots et Nanites dans la tournée', () => {
+  for (const tuile of ['14', '15']) {
+    const skin = lf => ({ hints: {}, rates: {}, lean: false, tour: {
+      '33657643': { n: 'Planète mère', b: { [tuile]: 3 }, cost: {}, bq: 0, lfq: 0, lfr: 0, lfb: 0, st: [0, 0, 0] },
+      '102': { n: 'Colonie', b: { [tuile]: 2 }, cost: {}, bq: 0, lfq: lf, lfr: 0, lfb: lf, st: [0, 0, 0] }
+    } });
+    const voir = lf => pins(runPage({ skin: skin(lf), tiles: [tuile],
+      search: '?page=ingame&component=facilities&openTech=' + tuile }).tour)['Colonie'];
+    assert.ok(!/forme de vie/.test(voir(0).txt + voir(0).titre), 'témoin : file libre');
+    const p = voir(Date.now() + 5400000);
+    assert.ok(/· 2h/.test(p.txt), tuile + ' : ' + p.txt);
+    assert.ok(/forme de vie/.test(p.txt + ' ' + p.titre), tuile + ' : ' + p.txt + ' / ' + p.titre);
+  }
+});
+
 t('une page que le copilote ne connaît pas ne reçoit rien', () => {
   /* Le copilote ne dessine que sur les pages où ses propres liens mènent.
      Une URL forgée — ouverte depuis un message, ou nommant deux fois la page
@@ -6151,6 +6166,7 @@ t('la ligne de vocation se remet à jour sans tout redessiner', () => {
 
 require('./defense.test')({ t, assert, app, relie, lu, SOIR });
 require('./chantier-bloque.test')({ t, assert, app, relie, SOIR });
+require('./lf-bloque-usines.test')({ t, assert, app, loadApp, fixtureState, JOUR });
 require('./file-chantier.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });
 require('./defense-livraison.test')({ t, assert, app, relie, runPage });
 require('./livraison-plancher.test')({ t, assert, app, relie, runPage });
@@ -6848,6 +6864,7 @@ require('./plan.test')({ t, assert, app, lu, SOIR, prioLabo, prePlasma, POSE });
 require('./plancher-convoi.test')({ t, assert, loadApp, fixtureState, JOUR, SOIR });
 require('./palier.test')({ t, assert, loadApp, fixtureState, JOUR, SOIR });
 require('./file-vide.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
+require('./file-fdv-vide.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 /* ---------- hangars : un seul délai avant le plafond (ISS-135) ---------- */
 require('./hangars.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./hangar-raison.test')({ t, assert, loadApp, fixtureState, SOIR });

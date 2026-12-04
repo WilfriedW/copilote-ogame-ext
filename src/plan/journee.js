@@ -92,6 +92,8 @@ export function casesLibres(p){
    désaturer un stock. Les hangars eux-mêmes sont écartés : c'est eux qu'on
    contourne. */
 const PUITS = ['lab', 'robot', 'shipyard', 'nanite'];
+/* La règle dont une file vide lit son gain minimal de convoi (ISS-166, ISS-368). */
+const GAIN_REGLE = {b:'INST_QUEUE_EMPTY', t:'RECH_LAB_IDLE', lfbuilding:'FDV_QUEUE_EMPTY', lfresearch:'FDV_RESEARCH_IDLE'};
 /**
  * Le chantier spatial ne produit rien pendant l'amélioration de l'Usine de
  * nanites ou du Chantier spatial : le jeu refuse défense, satellites et
@@ -124,6 +126,19 @@ export function naniteBloqueLf(p, T){
  */
 export function chantierOccupe(p, k, T){
   return (k === 'nanite' || k === 'shipyard') && p.sq > T;
+}
+/**
+ * Le pendant d'ISS-309 : tant qu'un bâtiment de forme de vie monte, le jeu
+ * refuse d'améliorer l'Usine de robots et l'Usine de nanites de la planète
+ * (« Ferme biosphérique est en cours d'extension »), alors que sa file de
+ * bâtiments est vide (ISS-367).
+ * @param {object} p planète de la simulation (`lfq`)
+ * @param {string} k bâtiment envisagé
+ * @param {number} T instant de la session
+ * @returns {boolean}
+ */
+export function lfOccupe(p, k, T){
+  return (k === 'robot' || k === 'nanite') && !!p.lfq && p.lfq.lfbuilding > T;
 }
 /** Une recherche tourne-t-elle en ce moment ? Le jeu n'en permet qu'une. */
 export function rechercheEnCours(){
@@ -703,7 +718,7 @@ function pickBuildings(p, ctx){
      que le joueur attend quand il met le hangar de côté pour monter son usine.
      La priorité du joueur, plus bas, ne passe pas par `add` : elle ne peut pas
      s'écarter elle-même. */
-  const add = (k, why, libre)=>{ if(!out.some(o=>o.k===k) && !refused(cardKey('b', p.id, k)) && !chantierOccupe(p, k, ctx.T)) out.push({k, lvl:p.b[k]+1, why, libre:!!libre}); };
+  const add = (k, why, libre)=>{ if(!out.some(o=>o.k===k) && !refused(cardKey('b', p.id, k)) && !chantierOccupe(p, k, ctx.T) && !lfOccupe(p, k, ctx.T)) out.push({k, lvl:p.b[k]+1, why, libre:!!libre}); };
   /* ENH-245 : satellites refusés, ceux qui sont au sol ne justifient plus une
      mine. Le plan travaille comme si le prochain raid les emportait ; la
      production affichée, elle, reste celle du jeu (choix de Wilfried). */
@@ -1323,6 +1338,17 @@ function journeeSimulee(){
           prioEtat.push({id, etat:dit});
           continue;
         }
+        /* ISS-367 : un bâtiment de forme de vie qui monte tient Robots et
+           Nanites. La zone Bâtiment du jeu se dit vide, la carte « Lancé »
+           envoyait le joueur se heurter au refus, et le palier serait parti
+           attendre à quai pendant toute la montée. */
+        if(lfOccupe(pp, pas.k, Tm)){
+          const dit = `Le jeu ne monte pas ${B[pas.k].n} tant qu'un bâtiment de forme de vie monte : il finit à ${formatTime(pp.lfq.lfbuilding)}.`;
+          waits.push({q:'Bâtiment · '+planetRef(pp), what:`${B[pas.k].n} ${pas.lvl}`, why:`${pas.why} ${dit}`,
+            eta:(pp.lfq.lfbuilding-Tm)/1000, miss:[0,0,0], kind:'b', k:pas.k, lvl:pas.lvl, p:pp.i});
+          prioEtat.push({id, etat:dit});
+          continue;
+        }
         prioPas.set(pp.id, pas);
         const c = levelCost(B[pas.k], pas.lvl);
         /* La clé porte le pas, comme celle d'une recherche porte son niveau :
@@ -1566,9 +1592,13 @@ function journeeSimulee(){
           if(!dst.coords || palRecoit.has(dst) || palEnvoie.has(dst)) continue;
           const bVide = dst.bq<=Tm && !acts.some(a=>a.kind==='b' && a.p===dst.i);
           const tVide = dst===labP && sim.rq<=Tm && !acts.some(a=>a.kind==='t');
-          for(const [kind, vide] of [['b', bVide], ['t', tVide]]){
+          /* ISS-368 : les deux files de forme de vie se vident comme les autres,
+             et leur case attend ses ressources de la même façon. */
+          const lfVide = q => dst.lfq[q]<=Tm && !acts.some(a=>a.kind==='lf' && a.p===dst.i && lfQueue(a.id)===q);
+          for(const [kind, vide] of [['b', bVide], ['t', tVide], ['lfbuilding', lfVide('lfbuilding')], ['lfresearch', lfVide('lfresearch')]]){
             if(!vide) continue;
-            const w = waits.filter(x=>x.kind===kind && x.p===dst.i && x.cost && !x.held && x.eta>0).sort((a,b)=>a.eta-b.eta)[0];
+            const lf = kind.startsWith('lf');
+            const w = waits.filter(x=>(lf ? x.kind==='lf' && lfQueue(x.id)===kind : x.kind===kind) && x.p===dst.i && x.cost && !x.held && x.eta>0).sort((a,b)=>a.eta-b.eta)[0];
             if(w) vides.push({dst, w, kind});
           }
         }
@@ -1607,7 +1637,7 @@ function journeeSimulee(){
           /* Le vol le plus lent des deux décide de l'arrivée : il doit battre
              d'au moins `gainMin` minutes l'heure à laquelle la planète paierait
              seule, sinon le vol ne rapproche presque rien. */
-          const gain = regleParam(kind === 't' ? 'RECH_LAB_IDLE' : 'INST_QUEUE_EMPTY', 'gainMin', 15) * 60;
+          const gain = regleParam(GAIN_REGLE[kind] || 'INST_QUEUE_EMPTY', 'gainMin', 15) * 60;
           const vite = cands.filter(c=>c.secs + gain <= w.eta);
           if(!vite.length) continue;
           const heures = Math.max(...vite.map(c=>c.secs))/3600, pr = production(dst);
@@ -1632,7 +1662,7 @@ function journeeSimulee(){
             sim.ev.push({at:arrive, fn:()=>{ sent.forEach((x,j)=>dst.st[j]+=x); dst.liv = dst.liv.filter(e=>e!==l); }});
             sim.ev.push({at:back, fn:()=>{ for(const [kk,nn] of Object.entries(ships)) q.ships[kk]=(q.ships[kk]||0)+nn; }});
             acts.push({q:'Flotte · '+planetRef(q), what:`Transporter ${fmt(sent[0])} M, ${fmt(sent[1])} C, ${fmt(sent[2])} D vers ${planetRef(dst)}`,
-              why:`De quoi lancer ${w.what} sur ${planetRef(dst)}, ${kind === 't' ? 'dont le labo' : 'dont la file'} est vide : seule, la planète le paierait vers ${formatTime(Tm + w.eta*1000)}. ${shipList(ships)} · mission Transporter · arrivée vers ${formatTime(arrive)}.`,
+              why:`De quoi lancer ${w.what} sur ${planetRef(dst)}, ${kind === 't' ? 'dont le labo' : kind === 'lfresearch' ? 'dont la recherche de forme de vie' : kind === 'lfbuilding' ? 'dont la file de forme de vie' : 'dont la file'} est vide : seule, la planète le paierait vers ${formatTime(Tm + w.eta*1000)}. ${shipList(ships)} · mission Transporter · arrivée vers ${formatTime(arrive)}.`,
               dur:fl.secs, end:arrive, kind:'transfer', ships, p:q.i, dest:dst.coords, res:sent, mission:3, titre:'Remplir la file · Transporter', remplit:dst.i, remplitKind:kind});
             libres--;
           }
