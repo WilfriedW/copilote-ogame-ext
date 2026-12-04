@@ -127,6 +127,19 @@ export function naniteBloqueLf(p, T){
 export function chantierOccupe(p, k, T){
   return (k === 'nanite' || k === 'shipyard') && p.sq > T;
 }
+/**
+ * Le pendant d'ISS-309 : tant qu'un bâtiment de forme de vie monte, le jeu
+ * refuse d'améliorer l'Usine de robots et l'Usine de nanites de la planète
+ * (« Ferme biosphérique est en cours d'extension »), alors que sa file de
+ * bâtiments est vide (ISS-367).
+ * @param {object} p planète de la simulation (`lfq`)
+ * @param {string} k bâtiment envisagé
+ * @param {number} T instant de la session
+ * @returns {boolean}
+ */
+export function lfOccupe(p, k, T){
+  return (k === 'robot' || k === 'nanite') && !!p.lfq && p.lfq.lfbuilding > T;
+}
 /** Une recherche tourne-t-elle en ce moment ? Le jeu n'en permet qu'une. */
 export function rechercheEnCours(){
   return (S.timers || []).some(t => t.kind === 't' && !t.done && t.end > Date.now());
@@ -705,7 +718,7 @@ function pickBuildings(p, ctx){
      que le joueur attend quand il met le hangar de côté pour monter son usine.
      La priorité du joueur, plus bas, ne passe pas par `add` : elle ne peut pas
      s'écarter elle-même. */
-  const add = (k, why, libre)=>{ if(!out.some(o=>o.k===k) && !refused(cardKey('b', p.id, k)) && !chantierOccupe(p, k, ctx.T)) out.push({k, lvl:p.b[k]+1, why, libre:!!libre}); };
+  const add = (k, why, libre)=>{ if(!out.some(o=>o.k===k) && !refused(cardKey('b', p.id, k)) && !chantierOccupe(p, k, ctx.T) && !lfOccupe(p, k, ctx.T)) out.push({k, lvl:p.b[k]+1, why, libre:!!libre}); };
   /* ENH-245 : satellites refusés, ceux qui sont au sol ne justifient plus une
      mine. Le plan travaille comme si le prochain raid les emportait ; la
      production affichée, elle, reste celle du jeu (choix de Wilfried). */
@@ -1322,6 +1335,17 @@ function journeeSimulee(){
           const dit = `Le jeu ne monte pas ${B[pas.k].n} tant que le chantier spatial produit : il finit à ${formatTime(pp.sq)}.`;
           waits.push({q:'Bâtiment · '+planetRef(pp), what:`${B[pas.k].n} ${pas.lvl}`, why:`${pas.why} ${dit}`,
             eta:(pp.sq-Tm)/1000, miss:[0,0,0], kind:'b', k:pas.k, lvl:pas.lvl, p:pp.i});
+          prioEtat.push({id, etat:dit});
+          continue;
+        }
+        /* ISS-367 : un bâtiment de forme de vie qui monte tient Robots et
+           Nanites. La zone Bâtiment du jeu se dit vide, la carte « Lancé »
+           envoyait le joueur se heurter au refus, et le palier serait parti
+           attendre à quai pendant toute la montée. */
+        if(lfOccupe(pp, pas.k, Tm)){
+          const dit = `Le jeu ne monte pas ${B[pas.k].n} tant qu'un bâtiment de forme de vie monte : il finit à ${formatTime(pp.lfq.lfbuilding)}.`;
+          waits.push({q:'Bâtiment · '+planetRef(pp), what:`${B[pas.k].n} ${pas.lvl}`, why:`${pas.why} ${dit}`,
+            eta:(pp.lfq.lfbuilding-Tm)/1000, miss:[0,0,0], kind:'b', k:pas.k, lvl:pas.lvl, p:pp.i});
           prioEtat.push({id, etat:dit});
           continue;
         }

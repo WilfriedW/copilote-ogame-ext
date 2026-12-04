@@ -2862,8 +2862,11 @@ width:auto !important;max-width:none !important;background-image:none !important
          qu'une recherche tourne — une seule pour tout l'empire — le jeu refuse
          de le monter, où qu'il soit. La planète a beau être libre, la tuile ne
          part pas, et l'annoncer prête envoyait le joueur se heurter au jeu. */
+      /* ISS-367 : un bâtiment de forme de vie qui monte tient aussi Robots et
+         Nanites, alors que la file des bâtiments de la planète est vide. */
+      const usine = OG_BUILD[tuile] === 'robot' || OG_BUILD[tuile] === 'nanite';
       const fin = Math.max((+tuile >= 11000 ? (lfQueue(tuile) === 'lfresearch' ? e.lfr : e.lfq) : e.bq) || 0,
-        OG_BUILD[tuile] === 'lab' ? rq : 0);
+        OG_BUILD[tuile] === 'lab' ? rq : 0, usine ? +e.lfb || 0 : 0);
       const c = (e.cost || {})[tuile];
       /* Le stock part du panneau, qui ne republie que toutes les trente
          secondes et seulement ouvert sur Aujourd'hui : gelé, il grise une
@@ -2884,7 +2887,8 @@ width:auto !important;max-width:none !important;background-image:none !important
       // planète : « file occupée » sur un labo libre ne s'explique pas tout seul.
       if (fin > maintenant) { etat = 'file'; delai = (fin - maintenant) / 1000;
         note = (fin === rq && OG_BUILD[tuile] === 'lab' ? 'recherche '
-          : +tuile >= 11000 && lfQueue(tuile) !== 'lfresearch' && e.lfn && fin === e.lfn ? 'nanites ' : '') + bref(delai); }
+          : +tuile >= 11000 && lfQueue(tuile) !== 'lfresearch' && e.lfn && fin === e.lfn ? 'nanites '
+          : usine && e.lfb && fin === e.lfb && fin !== e.bq ? 'forme de vie ' : '') + bref(delai); }
       else if (Array.isArray(c)) {
         // La plus grosse ressource manquante suffit à nommer ce qui bloque ;
         // le délai, lui, est celui de la dernière à tomber.
