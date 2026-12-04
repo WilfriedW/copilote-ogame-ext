@@ -260,6 +260,18 @@ export function convoiSeuils(){
     carburant:lit(s.convoiCarburant, lit(f.carburantMax, .05, 1), 1),
     place:lit(f.placeMax, .95, 1)};
 }
+/**
+ * ISS-372 — ce qu'une planète qui livre garde pour ses propres chantiers :
+ * les `chantiers` premiers que sa file de bâtiments enchaînera, tant qu'ils
+ * démarrent dans les `heures` qui viennent. Au-delà, sa production les paiera,
+ * et tout garder figerait les convois de l'empire. Lu dans `gardeSource` de
+ * rules.json ; une valeur illisible ou hors bornes reprend 3 chantiers, 12 h.
+ */
+export function gardeSourceReglages(){
+  const f = REGLES.gardeSource && typeof REGLES.gardeSource === 'object' ? REGLES.gardeSource : {};
+  const lit = (v, d, min, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= min && +v <= max ? +v : d;
+  return {chantiers:Math.round(lit(f.chantiers, 3, 1, 10)), heures:lit(f.heures, 12, 0, 168)};
+}
 /* Sous ce facteur d'énergie, une planète qui ne peut pas payer sa centrale
    est secourue même par un petit convoi. Au-dessus, elle perd peu, et la
    secourir faisait partir quelques milliers de deut sous le minimum que le
