@@ -23,6 +23,7 @@ import { defPlan, DEF } from '../defense/defense.js';
 import { commandeUrl, missionGo, BUILD_ID, planHints, chantierHints, prioHints, SHIP_ID } from '../jeu/liens.js';
 import { habillage } from './navigation.js';
 import { ordreListeJeu } from './ordre-planetes.js';
+import { livraisonsEnRoute } from '../plan/livraisons.js';
 /**
  * Ce que la page du jeu doit savoir des autres planètes pour proposer une
  * tournée : leur nom, le niveau de chaque tuile, le prix du niveau suivant, la
@@ -169,7 +170,7 @@ export function defLots(){
  * @param {object[]} acts actions de la session en cours
  * @param {object[]} [missions] missions du jour restantes
  * @param {object[]} [waits] ce que le plan attend faute de ressources
- * @param {object} [dispo] ce que chaque planète peut donner (`simulateDay().dispo`)
+ * @param {object} [plan] simulateDay() : ses livraisons en vol, et `dispo`, ce que chaque planète peut donner
  * @returns {object} charge utile pour le script de page
  */
 /**
@@ -276,7 +277,30 @@ export function ferrailleData(missions, now){
   }
   return {taux: mineurReglages().tauxFerrailleur, couts, noms, caps, vente};
 }
-export function gameSkin(acts, missions, waits, dispo){
+/* ENH-371 : demande de Wilfried (2026-12-04). La carte « Livraison en route »
+   (ENH-311) ne se lisait que dans le panneau ; en jouant, on oubliait pour
+   quel chantier on avait fait venir la charge. La page ne sait relier ni un
+   vol à un chantier, ni l'heure à la façon du panneau : on lui publie la
+   phrase toute faite, rangée par gid de la planète qui reçoit. L'arrivée
+   reste en chiffre, pour que la page retire d'elle-même ce qui est arrivé. */
+/**
+ * Les livraisons en vol, pour la page du jeu.
+ * @param {object} plan simulateDay()
+ * @param {number} [now]
+ * @returns {Object<string, Array<{de:string, cargo:number[], arrivee:number, heure:string, pour:string}>>}
+ */
+export function livData(plan, now){
+  const out = {};
+  if(!plan) return out;
+  for(const l of livraisonsEnRoute(plan, now)){
+    const p = S.planets[l.p], a = l.chantier;
+    if(!p || !p.gid) continue;
+    (out[p.gid] = out[p.gid] || []).push({de: l.de.name || planetRef(l.de), cargo: l.cargo, arrivee: l.arrivee,
+      heure: formatTime(l.arrivee), pour: a ? (a.titre || a.what || '') : ''});
+  }
+  return out;
+}
+export function gameSkin(acts, missions, waits, plan){
   // Les débits suivent les indices : la page du jeu sait lire un coût et un
   // stock, mais pas à quelle vitesse une planète produit.
   const rates = {};
@@ -305,7 +329,7 @@ export function gameSkin(acts, missions, waits, dispo){
      elle, une tournée de labos annonce « prête » une tuile qui ne partira pas.
      Une file sans planète se publie à part de la tournée, rangée par planète. */
   const rq = (S.timers || []).reduce((a,t)=> t.queue==='research' && !t.done && t.end>a ? t.end : a, 0);
-  return {hints: planHints(acts), commande: chantierHints(acts), prio: prioHints(), rates, donors: donorsOf(dispo), defLot: defLots(), tour: tourData(), rq, teintes, liseres,
+  return {hints: planHints(acts), commande: chantierHints(acts), prio: prioHints(), rates, donors: donorsOf(plan && plan.dispo), defLot: defLots(), tour: tourData(), rq, teintes, liseres,
           band: bandData(acts, missions, waits),
           colonne: colonneData(acts, missions, waits),
           ferraille: ferrailleData(missions),
@@ -318,5 +342,6 @@ export function gameSkin(acts, missions, waits, dispo){
           /* ENH-353 : l'ordre et le carré de la liste des planètes du jeu, null option coupée. */
           ordrePl: ordreListeJeu(),
           /* ENH-365 : la planète ouverte surlignée dans la liste du jeu, allumé par défaut. */
-          ici: S.settings.iciPl !== false};
+          ici: S.settings.iciPl !== false,
+          livs: livData(plan)};
 }

@@ -59,7 +59,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR }) => {
     assert.deepEqual(plan.dispo[c.id].slice(0, 2), [0, 0], 'tout est gardé pour ses chantiers : ' + plan.dispo[c.id]);
     const brut = g.donorsOf()[m.gid].find(x => x.n === c.name);
     assert.ok(brut.st[0] >= 20000, 'sans plan, le stock brut comme avant');
-    const don = g.gameSkin([], [], [], plan.dispo).donors[m.gid].find(x => x.n === c.name);
+    const don = g.gameSkin([], [], [], plan).donors[m.gid].find(x => x.n === c.name);
     assert.deepEqual(don.st, plan.dispo[c.id]);
   });
 };
