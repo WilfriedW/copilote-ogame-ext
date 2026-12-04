@@ -6864,6 +6864,7 @@ require('./plan.test')({ t, assert, app, lu, SOIR, prioLabo, prePlasma, POSE });
 require('./plancher-convoi.test')({ t, assert, loadApp, fixtureState, JOUR, SOIR });
 require('./palier.test')({ t, assert, loadApp, fixtureState, JOUR, SOIR });
 require('./file-vide.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
+require('./file-fdv-vide.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 /* ---------- hangars : un seul délai avant le plafond (ISS-135) ---------- */
 require('./hangars.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./hangar-raison.test')({ t, assert, loadApp, fixtureState, SOIR });
