@@ -33,7 +33,7 @@ import { goulotDeut, goulot } from './goulot.js';
 import { rankUpgrades, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
   HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, enCoursPour, convoiSeuils, secoursEnergieMax,
-  regle, NIVEAUX
+  regle, NIVEAUX, gardeSourceReglages
 } from '../regles/moteur.js';
 import { KITS, colShipAt, colSentNow, colBuilt, maxPlanets, coloTarget, coloFleet } from '../colonisation/colonisation.js';
 import { COL_SHIP_COST, SHIP_COST, shipReqOk, shipTime } from '../flotte/coques.js';
@@ -1143,6 +1143,48 @@ function journeeSimulee(){
       goals.push(g); return g;
     };
     const dropGoal = key=>{ goals = goals.filter(g=>g.key!==key); };
+    /* ISS-372 — ce qu'une planète qui livre garde pour elle : les chantiers
+       que sa file de bâtiments enchaînera (`gardeSource` de rules.json), et
+       l'épargne de ses objectifs. Seul le prochain était gardé : le deuxième
+       chantier prévu partait dans un convoi, et la planète attendait ensuite
+       sa propre production pour le lancer. Un chantier suivant ne retient que
+       ce que la production n'aura pas couvert à son départ ; le premier se
+       garde en entier, comme avant.
+       La chaîne ne dépend que de la planète à cette session : on la garde,
+       sauf si un paiement a changé son stock. L'épargne, elle, suit les
+       objectifs et se relit à chaque appel. */
+    const chaines = new Map();
+    const dispo = {};
+    const chaineDe = (q, Tm)=>{
+      const c0 = chaines.get(q), cle = `${Tm}|${q.st.join(',')}|${q.bq}`;
+      if(c0 && c0.cle === cle) return c0.pas;
+      const {chantiers, heures} = gardeSourceReglages(), pas = [];
+      /* Le chantier en cours monte déjà : la copie le compte acquis, sans quoi
+         `pickBuildings` le reproposait et la garde payait deux fois le même. */
+      const b = Object.assign({}, q.b);
+      if(q.bq > Tm && q.bqKey && B[q.bqKey]) b[q.bqKey] = (b[q.bqKey]||0) + 1;
+      let t = Math.max(Tm, q.bq||Tm);
+      for(let n=0; n<chantiers; n++){
+        if(n > 0 && t - Tm > heures*3600e3) break;
+        const copie = Object.assign({}, q, {b});
+        const c = pickBuildings(copie, {T:Tm, iv, goals:[]})[0];
+        if(!c) break;
+        pas.push({cost:levelCost(B[c.k], c.lvl), h:(t-Tm)/3600e3, premier:n === 0});
+        t += buildTime(c.k, c.lvl, copie)*1000;
+        b[c.k] = c.lvl;
+      }
+      chaines.set(q, {cle, pas});
+      return pas;
+    };
+    /* `seul` : le secours d'une planète bridée ne laisse à la source que son
+       prochain chantier. La bridée perd de la production à chaque heure, un
+       chantier suivant de la source ne perd que du temps. */
+    const gardeSource = (q, Tm, seul)=>{
+      const pr = production(q), r = [pr.m,pr.c,pr.d].map(x=>Math.max(0, x||0)), mise = reserveOf(q, Tm);
+      const keep = [0,0,0], cumul = [0,0,0];
+      for(const x of chaineDe(q, Tm).slice(0, seul ? 1 : Infinity)) x.cost.forEach((c,j)=>{ cumul[j] += c; keep[j] = Math.max(keep[j], x.premier ? cumul[j] : cumul[j] - r[j]*x.h); });
+      return keep.map((x,j)=>x+mise[j]);
+    };
     /* `reserveOf` somme les objectifs d'une même planète : deux réserves la
        gèlent entière, jusqu'à ce que les deux soient payables. Tant qu'une
        priorité du joueur épargne ici, le moteur ne s'en donne donc pas un
@@ -1506,10 +1548,8 @@ function journeeSimulee(){
                lui-même fait partir l'occupe. */
             if(q===dst || !q.coords || ((q.transferAt||0)>Tm && q.transferAt !== q.volJeu) || recoit.has(q)) continue;
             if(refused(cardKey('transfer', (real.planets[q.i]||{}).id, dst.coords))) continue;
-            /* Ce que la source garde : le même `keep` que les rapatriements,
-               son prochain chantier et ses propres réserves. */
-            const mise = reserveOf(q, Tm), suivant = pickBuildings(q, {T:Tm, iv, goals:[]})[0];
-            const keep = (suivant ? levelCost(B[suivant.k], suivant.lvl) : [0,0,0]).map((x,j)=>x+mise[j]);
+            // Ce que la source garde : ses chantiers prévus et ses réserves (`gardeSource`).
+            const keep = gardeSource(q, Tm);
             const fl0 = flotteLibre(q), soute = (fl0.lc||0)*lcC + (fl0.sc||0)*scC;
             const ships = soutePour(fl0, Math.min(soute, estime)), fl = Object.keys(ships).length ? flight(q.coords, dst.coords, ships, 100) : null;
             const libre = q.st.map((x,j)=>Math.max(0, x-keep[j] - (j===2 && fl ? fl.fuel : 0)));
@@ -1607,11 +1647,6 @@ function journeeSimulee(){
            prend pas (choix de Wilfried, ISS-154). La ligne d'attente le dira. */
         const prioG = goals.filter(g=>g.key.startsWith('prio:') && isFinite(g.rang)).sort((a,b)=>a.rang-b.rang)[0];
         if(prioG){ for(const v of vides) v.w.pourPrio = prioG.label; return; }
-        /* Le prochain chantier d'une source ne change pas d'une file vide à la
-           suivante, sauf si elle vient de partir en convoi : on l'oublie alors.
-           Le redemander pour chaque file coûtait un tiers de la journée simulée. */
-        const suivants = new Map();
-        const suivantDe = q => { if(!suivants.has(q)) suivants.set(q, pickBuildings(q, {T:Tm, iv, goals:[]})[0]); return suivants.get(q); };
         for(const {dst, w, kind} of vides){
           /* Un rapatriement de cette session qui apporte de quoi payer le
              chantier remplit déjà la file : c'est lui qui répond au constat. */
@@ -1627,8 +1662,7 @@ function journeeSimulee(){
           for(const q of P){
             if(q===dst || !q.coords || palRecoit.has(q) || (q.transferAt||0)>Tm || (q.liv||[]).length) continue;
             if(refused(cardKey('transfer', (real.planets[q.i]||{}).id, dst.coords))) continue;
-            const suivant = suivantDe(q);
-            const keep = (suivant ? levelCost(B[suivant.k], suivant.lvl) : [0,0,0]).map((x,j)=>x+reserveOf(q, Tm)[j]);
+            const keep = gardeSource(q, Tm);
             const fl0 = flotteLibre(q), soute = (fl0.lc||0)*lcC + (fl0.sc||0)*scC;
             const ships = soutePour(fl0, Math.min(soute, somme(w.cost))), fl = Object.keys(ships).length ? flight(q.coords, dst.coords, ships, 100) : null;
             if(!fl) continue;
@@ -1656,7 +1690,6 @@ function journeeSimulee(){
             const fl = flight(q.coords, dst.coords, ships, 100);
             const sent = pk.charge.slice(), arrive = Tm + fl.secs*1000, back = arrive + fl.secs*1000;
             sent.forEach((x,j)=>q.st[j]-=x); q.st[2] = Math.max(0, q.st[2]-fl.fuel); q.transferAt = back;
-            suivants.delete(q); suivants.delete(dst);
             for(const [kk,nn] of Object.entries(ships)) q.ships[kk]-=nn;
             const l = {at:arrive, cargo:sent}; (dst.liv = dst.liv || []).push(l);
             sim.ev.push({at:arrive, fn:()=>{ sent.forEach((x,j)=>dst.st[j]+=x); dst.liv = dst.liv.filter(e=>e!==l); }});
@@ -1710,13 +1743,11 @@ function journeeSimulee(){
         });
         const want = besoin.map((b,j)=>Math.max(b, vidage[j]));
         const pour = [...new Set(pourRes.flat())];
-        /* Ce que la planète garde : son prochain chantier, et ce qu'elle met
-           elle-même de côté. `pickBuildings` est appelé ici sans les objectifs,
+        /* Ce que la planète garde : ses chantiers prévus, et ce qu'elle met
+           elle-même de côté. `pickBuildings` est appelé sans les objectifs,
            donc il ignore l'épargne — un rapatriement vidait la réserve de la
            priorité qu'il était censé servir. */
-        const mise = reserveOf(q, Tm);
-        const keep = (()=>{ const c = pickBuildings(q, {T:Tm, iv, goals:[]})[0]; return c ? levelCost(B[c.k],c.lvl) : [0,0,0]; })()
-          .map((x,j)=>x+mise[j]);
+        const keep = gardeSource(q, Tm, secours);
         const amt = want.map((w,j)=>Math.max(0, Math.min(w, q.st[j]-keep[j])));
         const sum = amt[0]+amt[1]+amt[2]; if(sum < surplusMin()) continue;
         const own = (q.ships.lc||0)+(q.ships.sc||0) > 0, src = own ? q : hubP, lcC = shipStats('lc').cargoEff, scC = shipStats('sc').cargoEff;
@@ -2103,6 +2134,11 @@ function journeeSimulee(){
       /* Le statut de chaque conseil en attente : finançable à quelle heure, et
          grâce à quoi — un convoi, ou la production. */
       for(const w of waits) if(w.cost && P[w.p]) w.fin = finance(P[w.p], w.cost);
+      /* ISS-372 : ce que chaque planète peut donner maintenant, une fois payé
+         ce que cette connexion lance et gardé ce qui suit. L'encart « Livrer
+         depuis » de la page du jeu part de là, plus du stock brut qui vidait
+         une planète au chantier prévu. */
+      if(!sessions.length) for(const q of P){ const g = gardeSource(q, Tm); dispo[q.id] = q.st.map((x,j)=>Math.max(0, Math.floor(x - g[j]))); }
       sessions.push({T:Tm, acts, waits,
         prio:prioEtat.map(e=>({id:e.id, etat:e.etat, recoit:e === recoit})),
         goals:goals.map(g=>({key:g.key, label:g.label, deadline:g.deadline, res:g.res, rang:g.rang, p:g.p.i, cost:g.cost.slice()}))});
@@ -2162,7 +2198,7 @@ function journeeSimulee(){
        joueur a choisi la cible ; tant que ses ressources ne sont pas parties,
        les autres cartes de la planète puisent dans le même stock. */
     for(const x of sessions) x.acts.sort((a, b) => (b.livrePrio ? 1 : 0) - (a.livrePrio ? 1 : 0) || poidsCat(catActe(b)) - poidsCat(catActe(a)));
-    return {now, sessions, busy, startV, endV, ups, alerts, constats:cs};
+    return {now, sessions, busy, startV, endV, ups, alerts, constats:cs, dispo};
   } finally { S.tech = real.tech; S.planets = real.planets; }
 }
 /* La raison tient en une phrase : c'est elle que la carte montre, sous le quoi

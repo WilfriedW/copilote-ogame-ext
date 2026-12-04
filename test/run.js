@@ -6875,6 +6875,7 @@ require('./itineraire.test')({ t, assert, loadApp, fixtureState, JOUR, lu });
 require('./a-vide.test')({ t, assert, loadApp, fixtureState, JOUR, lu });
 require('./carte-vol.test')({ t, assert, loadApp, fixtureState, JOUR, lu });
 require('./secours-rapatriement.test')({ t, assert, loadApp, fixtureState, JOUR });
+require('./garde-source.test')({ t, assert, loadApp, fixtureState, JOUR });
 require('./empire-planetes.test')({ t, assert, app, lu, SOIR });
 require('./empire-planetes.test').total({ t, assert, app, lu, SOIR });
 require('./a-faire.test')({ t, assert, loadApp, fixtureState, SOIR, lu });

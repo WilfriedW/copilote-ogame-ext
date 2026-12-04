@@ -87,9 +87,13 @@ export function tourData(){
  * dans la durée annoncée.
  * ponytail: les vaisseaux datent de la dernière visite de leur planète, et le
  * deutérium du vol n'est pas déduit ; ajouter si ça trompe à l'usage.
+ * ISS-372 : `st` est ce que la planète peut donner (`dispo` du plan : son
+ * stock, moins ce que la connexion lance et ce que ses chantiers prévus et
+ * ses priorités gardent), plus son stock brut. Sans plan, le stock brut.
+ * @param {object} [dispo] { [id planète]: [m, c, d] }, du plan du jour
  * @returns {object} { [gid destination, planète ou lune]: [{n, st, lc, sc, sec, out, base, cp, vers, mission, t?}] }
  */
-export function donorsOf(){
+export function donorsOf(dispo){
   const cargoOf = p => { const sh = p.ships || {}; return (sh.lc||0)*25000 + (sh.sc||0)*5000; };
   const base = S.planets.reduce((a,p)=>(cargoOf(p) > (a ? cargoOf(a) : 0) ? p : a), null);
   if(!base || !base.coords || !cargoOf(base)) return {};
@@ -123,7 +127,8 @@ export function donorsOf(){
       // l'aller à vide qui les y amène. Le jeu remplit son formulaire à
       // partir de là ; le second trajet se lance depuis la planète donneuse,
       // une fois les vaisseaux posés.
-      list.push({n:src.name, st:stockNow(src).map(Math.floor), lc:f.lc||0, sc:f.sc||0,
+      const libre = dispo && Array.isArray(dispo[src.id]) ? dispo[src.id] : null;
+      list.push({n:src.name, st:libre ? libre.slice() : stockNow(src).map(Math.floor), lc:f.lc||0, sc:f.sc||0,
         sec:[vol(src.coords, dst.coords, 'lc'), vol(src.coords, dst.coords, 'sc')],
         f:[plein('lc'), plein('sc')],
         out:own ? [0,0] : [vol(from.coords, src.coords, 'lc'), vol(from.coords, src.coords, 'sc')],
@@ -162,6 +167,9 @@ export function defLots(){
  * de chaque planète, de quoi annoncer une livraison, et si le joueur a demandé
  * qu'on allège sa mise en page.
  * @param {object[]} acts actions de la session en cours
+ * @param {object[]} [missions] missions du jour restantes
+ * @param {object[]} [waits] ce que le plan attend faute de ressources
+ * @param {object} [dispo] ce que chaque planète peut donner (`simulateDay().dispo`)
  * @returns {object} charge utile pour le script de page
  */
 /**
@@ -268,7 +276,7 @@ export function ferrailleData(missions, now){
   }
   return {taux: mineurReglages().tauxFerrailleur, couts, noms, caps, vente};
 }
-export function gameSkin(acts, missions, waits){
+export function gameSkin(acts, missions, waits, dispo){
   // Les débits suivent les indices : la page du jeu sait lire un coût et un
   // stock, mais pas à quelle vitesse une planète produit.
   const rates = {};
@@ -297,7 +305,7 @@ export function gameSkin(acts, missions, waits){
      elle, une tournée de labos annonce « prête » une tuile qui ne partira pas.
      Une file sans planète se publie à part de la tournée, rangée par planète. */
   const rq = (S.timers || []).reduce((a,t)=> t.queue==='research' && !t.done && t.end>a ? t.end : a, 0);
-  return {hints: planHints(acts), commande: chantierHints(acts), prio: prioHints(), rates, donors: donorsOf(), defLot: defLots(), tour: tourData(), rq, teintes, liseres,
+  return {hints: planHints(acts), commande: chantierHints(acts), prio: prioHints(), rates, donors: donorsOf(dispo), defLot: defLots(), tour: tourData(), rq, teintes, liseres,
           band: bandData(acts, missions, waits),
           colonne: colonneData(acts, missions, waits),
           ferraille: ferrailleData(missions),

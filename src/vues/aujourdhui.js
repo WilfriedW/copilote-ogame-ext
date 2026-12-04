@@ -616,7 +616,7 @@ today(){
   /* La page du jeu surligne ce que le plan recommande et pose la bande du bas.
      Elle n'en fait rien d'autre : aucun clic, aucun envoi, ce sont des repères.
      Publié ici, après les missions, parce que la bande les porte. */
-  if(IS_EXT) try{ chrome.storage.local.set({skin: gameSkin(s0.acts, missions, s0.waits)}); }catch(e){}
+  if(IS_EXT) try{ chrome.storage.local.set({skin: gameSkin(s0.acts, missions, s0.waits, plan.dispo)}); }catch(e){}
   /* Les focus qui n'ont rien à déplacer en ce moment : leur catégorie existe,
      mais aucune carte à l'écran ne la porte. C'est dit ici et non à la
      composition de la carte, parce que seul le rafraîchissement connaît le

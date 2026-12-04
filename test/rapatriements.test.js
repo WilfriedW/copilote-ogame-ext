@@ -19,7 +19,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR }) => {
     const capD = 255000;
     c.stock = { m: opts.m == null ? 2500000 : opts.m, c: opts.c == null ? 1500000 : opts.c, d: Math.round(capD * (opts.plein == null ? .99 : opts.plein)), at: JOUR };
     if (opts.settings) Object.assign(s.settings, opts.settings);
-    return loadApp(s, JOUR, W);
+    return loadApp(s, JOUR, W, undefined, undefined, undefined, opts.rules);
   };
   const vols = g => g.simulateDay().sessions[0].acts.filter(a => a.kind === 'transfer' && a.p === 1);
 
@@ -61,7 +61,11 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR }) => {
   });
 
   t('ISS-137 : un convoi sous le minimum n\'est pas proposé, et le minimum se règle', () => {
-    const petit = { m: 20000, c: 30000 };
+    /* ISS-372 : la colonie garderait ses 50 k pour Robots 8 et 9 ; le décor
+       ne garde que son prochain chantier, comme quand ce test a été écrit. */
+    const r = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'rules.json'), 'utf8'));
+    r.gardeSource = { chantiers: 1, heures: 12 };
+    const petit = { m: 20000, c: 30000, rules: r };
     assert.equal(vols(scene(petit)).length, 0, 'un convoi de 46 k ne vaut pas le vol');
     assert.equal(vols(scene(Object.assign({ settings: { convoiMin: 10000 } }, petit))).length, 1,
       'avec un minimum de 10 000, il part');
