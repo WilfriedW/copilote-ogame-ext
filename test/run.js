@@ -12042,6 +12042,7 @@ require('./satellites-temporaires.test')({ t, assert });
 require('./foreuses-energie.test')({ t, assert });
 require('./fdv-nanites.test')({ t, assert, app, SOIR, CASE_OK, vieSur, premierLf, avant143 });
 require('./formes-de-vie-releve.test')({ t, assert, app, appRegles, SOIR });
+require('./colonie-kit.test')({ t, assert, app, lu });
 
 /* ---------- cartes en onglets : la bascule sur alerte critique ---------- */
 const presentes = l => l.map(([cardId, critiques]) => ({c: {cardId}, r: critiques ? {critiques} : null}));

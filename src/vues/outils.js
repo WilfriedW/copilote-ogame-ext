@@ -517,7 +517,10 @@ colony(){
         <div class="row gap-2"><span class="note">Charge :</span>${costHtml(F.rest)}<span class="note mono">vol ${L2?dur(L2.secs):'–'} · ${L2?fmt(L2.fuel*2):'–'} deut aller-retour</span></div></div></li>`
         : `<li><div class="note">Tout le kit tient dans le vaisseau de colonisation (soute ${fmt(F.col.cargoEff)}).</div></li>`}
     </ul>
-    <p class="note">Le kit ${esc(F.kit.n.toLowerCase())} couvre ${Object.entries(F.kit.lv).map(([k,l])=>`${B_SHORT[k]} ${l}`).join(', ') || 'aucun bâtiment'}. Carburant estimé.</p>
+    <p class="note">Le kit ${esc(F.kit.n.toLowerCase())} couvre ${Object.entries(F.kit.lv).map(([k,l])=>`${B_SHORT[k]} ${l}`).join(', ') || 'aucun bâtiment'}.${
+      F.kit.ordre ? ` Ordre conseillé à l'arrivée : ${F.kit.ordre.map(g=>g.filter(k=>k in F.kit.lv).map(k=>`${B_SHORT[k]} ${F.kit.lv[k]}`).join(', ')).filter(Boolean).join(', puis ')}.` : ''}${
+      F.kit.exclus.map(x=>` ${B_SHORT[x.k]} ${x.L} exclues : ${esc(x.nom)} ${x.lvl} requis.`).join('')}${
+      F.grands && F.grands < F.n ? ` ${F.grands} grands transporteurs au lieu de ${F.n} petits feraient le même trajet.` : ''} Carburant estimé.</p>
     ${aide('cotransport', '<p class="note">Les transporteurs partent après l\'arrivée du vaisseau : on ne peut pas transporter vers une position encore vide.</p>')}`;
 
   const fpos = +S.colo.fpos || (parseC(coloTarget())||[])[2], v = coloVerdict(+S.colo.fields, fpos);

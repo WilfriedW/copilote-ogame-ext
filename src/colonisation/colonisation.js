@@ -13,7 +13,7 @@
    appelés et jamais lus au chargement. */
 import { S } from '../core/etat.js';
 import { fmt } from '../core/format.js';
-import { B, rangeCost, POS } from '../core/formules.js';
+import { B, T, rangeCost, POS } from '../core/formules.js';
 import { planetById } from '../core/planetes.js';
 import { API, ecoSpeed } from '../core/serveur.js';
 import { dur } from '../core/temps.js';
@@ -28,7 +28,15 @@ import { wrapSys, occupied, myScore, isInactive, isActive } from '../univers/uni
 export const KITS = {
   none: {n:'Aucun', lv:{}},
   light:{n:'Léger', lv:{metal:5, crystal:4, deut:2, solar:5}},
-  std:  {n:'Standard', lv:{metal:8, crystal:6, deut:4, solar:8, robot:2}},
+  /* ENH-375 : l'ancien Standard, gardé pour l'empire qui ne paie pas encore
+     les robots et les nanites du nouveau. */
+  lightplus:{n:'Léger+', lv:{metal:8, crystal:6, deut:4, solar:8, robot:2}},
+  /* ENH-375 (Geof) : la colonie arrive avec de quoi monter Robots 10 puis
+     Nanites 1 ; elle construit ensuite deux fois plus vite au lieu d'attendre
+     des jours que ses propres mines paient ces deux bâtiments. `ordre` est
+     l'ordre conseillé à l'arrivée, par groupes. */
+  std:  {n:'Standard', lv:{metal:8, crystal:6, deut:4, solar:8, robot:10, nanite:1},
+         ordre:[['robot'], ['nanite'], ['solar','metal','crystal','deut']]},
   fast: {n:'Rapide', lv:{metal:12, crystal:10, deut:6, solar:12, robot:4, shipyard:2}},
   big:  {n:'Avancé', lv:{metal:15, crystal:13, deut:9, solar:15, robot:6, shipyard:4}},
 };
@@ -72,9 +80,20 @@ export function rankPositions(){
 }
 function bestPosition(){ const r = rankPositions().filter(x=>x.ok).sort((a,b)=>b.score-a.score)[0]; return r ? r.pos : 8; }
 export function coloTarget(){ if(parseC(S.colo.target)) return S.colo.target; const c = API && API.planets ? colonyCandidates()[0] : null; if(c) return c.coords; const [g,sy] = coloSystem(); return `${g}:${sy}:${bestPosition()}`; }
+/** Le kit choisi, privé des bâtiments dont une recherche manque (Nanites 1
+ *  demande Ordinateur 10) : `exclus` dit lesquels et pourquoi. */
+export function kitChoisi(){
+  const kit = KITS[S.colo.kit] || KITS.std, lv = {}, exclus = [];
+  for(const [k,L] of Object.entries(kit.lv)){
+    const manque = Object.entries(((B[k]||{}).req||{}).t || {}).find(([r,n]) => (S.tech[r]||0) < n);
+    if(manque) exclus.push({k, L, tech:manque[0], lvl:manque[1], nom:T[manque[0]].n.replace(/^Technologie /,'')});
+    else lv[k] = L;
+  }
+  return Object.assign({}, kit, {lv, exclus});
+}
 /** Starter kit cost and the fleet that delivers it. */
 export function coloFleet(){
-  const dp = coloFrom(), kit = KITS[S.colo.kit] || KITS.std, target = coloTarget();
+  const dp = coloFrom(), kit = kitChoisi(), target = coloTarget();
   const kitCost = [0,0,0];
   for(const [k,L] of Object.entries(kit.lv)){ const c = rangeCost(B[k], 0, L); kitCost[0]+=c[0]; kitCost[1]+=c[1]; kitCost[2]+=c[2]; }
   const col = shipStats('col'), tr = shipStats(S.colo.tr);
@@ -85,13 +104,15 @@ export function coloFleet(){
   const rest = kitCost.map((x,i)=>x-colLoad[i]);
   const restSum = rest[0]+rest[1]+rest[2];
   const n = restSum>0 ? Math.ceil(restSum/tr.cargoEff) : 0;
+  // Avec des petits, combien de grands feraient le même trajet.
+  const grands = S.colo.tr==='sc' && n ? Math.ceil(restSum/shipStats('lc').cargoEff) : 0;
   const leg1 = flight(dp.coords, target, {col:1}, 100);
   const leg2 = n ? flight(dp.coords, target, {[S.colo.tr]:n}, 100) : null;
   const fuel = (leg1 ? leg1.fuel : 0) + (leg2 ? leg2.fuel*2 : 0);
   const ship = colBuilt() ? [0,0,0] : COL_SHIP_COST;
   const need = [ship[0]+kitCost[0], ship[1]+kitCost[1], ship[2]+kitCost[2]+fuel];
   const shipTime = colBuilt() ? 0 : (COL_SHIP_COST[0]+COL_SHIP_COST[1]) / (2500*(1+dp.b.shipyard)*Math.pow(2,dp.b.nanite)*ecoSpeed()) * 3600;
-  return {dp, kit, kitCost, colLoad, rest, n, tr, col, leg1, leg2, fuel, need, shipTime, target, wait:waitFor(dp, need)};
+  return {dp, kit, kitCost, colLoad, rest, n, grands, tr, col, leg1, leg2, fuel, need, shipTime, target, wait:waitFor(dp, need)};
 }
 /** Verdict on a freshly colonized planet's size. */
 /* Tant qu'on ignore le vaisseau, le trajet et les semaines de mines qu'il faut
