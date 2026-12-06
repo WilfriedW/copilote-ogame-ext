@@ -129,6 +129,52 @@ function lfState(tip){
     : /pr[ée]requis/i.test(raison) ? 'locked' : 'ok';
 }
 /**
+ * La phrase du jeu quand il refuse une case faute de population, telle quelle :
+ * c'est le seul endroit où il dit quelle population manque, et le panneau la
+ * cite plutôt que de la paraphraser (ISS-377).
+ * @param {string} tip attribut data-tooltip-title de la tuile
+ * @returns {string|null} la raison, sans balises, bornée ; null hors refus de population
+ */
+function lfRaisonPop(tip){
+  const raison = String(tip || '').split(/<br\s*\/?>|\n/i).slice(1).join(' ')
+    .replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  return /population/i.test(raison) ? raison.slice(0, 160) : null;
+}
+/**
+ * La population et la nourriture d'une planète, lues dans les infobulles de la
+ * barre de ressources du jeu (#population_box, #food_box). Elles disent ce que
+ * l'infobulle d'une case refusée tait : si la population bute sur le logement
+ * ou sur la nourriture. Relevé sur le jeu (s284-fr) : « Disponible »,
+ * « Formes de vie N2 », « N3 », « Logement », « Rassasiés », « Affamés »,
+ * « Taux de croissance » ; et pour la nourriture « Disponible », « Capacité de
+ * stockage », « Surproduction », « Consommation ». Les nombres s'écrivent à la
+ * française : point des milliers, virgule décimale.
+ * ponytail: les libellés ne sont reconnus qu'en français, comme lfState.
+ * @param {string} popTip infobulle de la population
+ * @param {string} foodTip infobulle de la nourriture
+ * @returns {object|null} {pop, n2, n3, logement, rassasies, affames, croissance, nour, nourCap, surprod, conso}
+ */
+function vieDuJeu(popTip, foodTip){
+  const nombre = s => {
+    const t = String(s || '').replace(/<[^>]*>/g, '').replace(/[±\s]/g, '').replace(/\./g, '').replace(',', '.');
+    const m = /^-?\d+(?:\.\d+)?/.exec(t);
+    return m ? +m[0] : null;
+  };
+  const lignes = tip => {
+    const o = {};
+    String(tip || '').replace(/<th>([\s\S]*?)<\/th>\s*<td>([\s\S]*?)<\/td>/gi, (_, k, v) => { o[ogNorm(k.replace(/<[^>]*>/g, ''))] = nombre(v); return ''; });
+    return o;
+  };
+  const p = lignes(popTip), f = lignes(foodTip);
+  const champs = { pop: p.disponible, n2: p['formes de vie n2'], n3: p['formes de vie n3'], logement: p.logement,
+    rassasies: p.rassasies, affames: p.affames, croissance: p['taux de croissance'],
+    nour: f.disponible, nourCap: f['capacite de stockage'], surprod: f.surproduction, conso: f.consommation };
+  if (!Number.isFinite(champs.pop) || !Number.isFinite(champs.logement)) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(champs)) if (Number.isFinite(v)) out[k] = v;
+  return out;
+}
+/**
  * La ressource dont une case de forme de vie augmente la production, lue dans
  * la phrase d'effet du panneau de détail du jeu. Rien d'autre ne le dit : la
  * liste n'affiche qu'une vignette, un nom et un niveau, et le classement se

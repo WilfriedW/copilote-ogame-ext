@@ -16,6 +16,7 @@
 import { LF_RACES, LIFEFORMS, speciesOfPlanet, lfNomConnu, lfIds, lfNom, raceDe } from './cases.js';
 import { S } from '../core/etat.js';
 import { satEnergy, POS } from '../core/formules.js';
+import { fmt } from '../core/format.js';
 import { fileDe, enCours } from '../economie/chantiers.js';
 import { LF_READ_TTL, prodOf, mse } from '../economie/production.js';
 import { parseC } from '../flotte/vaisseaux.js';
@@ -288,7 +289,7 @@ export function lfCandidates(p, queue){
     const tetes = pz.ids.map(id => liste.find(c => c.id === id)).filter(Boolean);
     if(!tetes.length) continue;
     const pourquoi = regleTexte(pz.regle, 'raison', '', {bloquees:casesPop(p).map(id => lfNom(p, id)).join(', '),
-      base:tetes.map(c => `${c.nom} ${c.next - 1}`).join(' et ')});
+      base:tetes.map(c => `${c.nom} ${c.next - 1}`).join(' et '), ...(pz.regle === 'FDV_POP_LIMIT' ? popTextes(p, baseDe(p)) : {})});
     for(const c of tetes) c.why = pourquoi + reste;
     liste.splice(0, liste.length, ...tetes, ...liste.filter(c => !tetes.includes(c)));
     break;
@@ -364,14 +365,55 @@ EVAL.lfQueueEmpty = (p, prm, r) => {
      case payable, un convoi de l'empire la remplit, sinon la ligne le dit. */
   return [{valeur:l.reduce((m, t) => Math.max(m, +t.end || 0), 0), repond:{kinds:['lf'], lfq:r.file, remplit:r.file}, vars:{}}];
 };
-/* Les cases que la population bloque : le jeu ne dit pas si c'est la
-   nourriture ou le logement, la nourriture passe donc d'abord (lfPousses). */
+/* Les cases que la population bloque. L'infobulle de la case ne dit pas si
+   c'est la nourriture ou le logement ; la barre de ressources du jeu, si
+   (ISS-377, `p.vie`) : `popFrein` en tire ce qui retient la population. */
 const casesPop = p => Object.entries((p && p.lf) || {}).filter(([, v]) => v && v.state === 'pop').map(([id]) => +id);
+/**
+ * Ce qui retient la population d'une planète, d'après la barre de ressources
+ * du jeu. Des affamés, ou plus de nourriture d'avance sans surproduction : la
+ * nourriture. Une population au ras de son logement : le logement. Ni l'un ni
+ * l'autre : elle monte d'elle-même, et ni la ferme ni l'habitat n'y changent
+ * rien. Avant, le copilote poussait les deux à l'aveugle, et un joueur logé
+ * à 60 % voyait encore « Enclave stoïque » à chaque carte.
+ * @param {object} p planète
+ * @returns {{nourriture:boolean, logement:boolean, vie:object}|null} null sans relevé
+ */
+export function popFrein(p){
+  const v = p && p.vie;
+  if(!v || !(v.pop >= 0) || !(v.logement > 0)) return null;
+  const prm = (regle('FDV_POP_LIMIT') || {}).parametres || {};
+  const plein = Number.isFinite(prm.logementPlein) ? prm.logementPlein : 0.98;
+  return {vie:v, logement:v.pop >= v.logement * plein,
+    nourriture:v.affames > 0 || (Number.isFinite(v.nour) && v.nour <= 0 && !(v.surprod > 0))};
+}
+/* Les cases de base que la règle pousse, dans l'ordre : la nourriture d'abord,
+   une population qu'on loge sans la nourrir ne tenant pas. */
+function popPousse(p, b){
+  const f = popFrein(p);
+  if(!f) return [b.nourriture, b.habitat];
+  return [f.nourriture && b.nourriture, f.logement && b.habitat].filter(Boolean);
+}
+/* Le constat en clair, chiffres du jeu à l'appui. */
+function popTextes(p, b){
+  const f = popFrein(p), nom = id => lfNom(p, id);
+  const cite = casesPop(p).map(id => p.lf[id].raison).find(Boolean);
+  const jeu = cite ? ` (« ${cite} »)` : '';
+  if(!f) return {jeu, frein:'Le jeu ne dit pas si c\'est la nourriture ou le logement : la nourriture d\'abord, puis le logement.',
+    action:`${nom(b.nourriture)}, puis ${nom(b.habitat)}`};
+  const v = f.vie, chiffres = `${fmt(v.pop)} habitants pour ${fmt(v.logement)} de logement`;
+  const causes = [f.nourriture && (v.affames > 0 ? `${fmt(v.affames)} affamés` : 'plus de nourriture d\'avance'), f.logement && 'logement plein'].filter(Boolean);
+  const action = popPousse(p, b).map(nom).join(', puis ');
+  return {jeu, frein:causes.length ? `${chiffres}, ${causes.join(' et ')} : c'est ce qui retient la population.`
+      : `${chiffres}, nourriture en surplus : la population monte d'elle-même, ni nourriture ni logement n'y changent rien.`,
+    action:action || 'Attendre que la population monte'};
+}
 EVAL.lifeformPop = p => {
   const b = baseDe(p), pop = casesPop(p);
   if(!b || !pop.length || lfManques(p).length) return [];
-  return [{valeur:pop.join(','), repond:{kinds:['lf'], ids:[b.nourriture, b.habitat]},
-    vars:{bloquees:pop.map(id => lfNom(p, id)).join(', '), nourriture:lfNom(p, b.nourriture), habitat:lfNom(p, b.habitat)}}];
+  const ids = popPousse(p, b), tx = popTextes(p, b);
+  return [{valeur:pop.join(','), ...(ids.length ? {repond:{kinds:['lf'], ids}} : {}),
+    vars:{bloquees:pop.map(id => lfNom(p, id)).join(', '), nourriture:lfNom(p, b.nourriture), habitat:lfNom(p, b.habitat), ...tx}}];
 };
 /* La base sous son palier alors qu'une case avancée (rang 6 et plus) attend. */
 function baseEnRetard(p){
@@ -414,7 +456,9 @@ EVAL.lfDiscovery = p => {
 function lfPousses(p, queue){
   if(queue !== 'lfbuilding') return [];
   const b = baseDe(p); if(!b) return [];
-  if(regleActive('FDV_POP_LIMIT') && casesPop(p).length) return [{ids:[b.nourriture, b.habitat], regle:'FDV_POP_LIMIT'}];
+  /* ISS-377 : une population qui monte d'elle-même ne pousse rien, et ne
+     laisse pas non plus la base sous son palier passer devant. */
+  if(regleActive('FDV_POP_LIMIT') && casesPop(p).length){ const ids = popPousse(p, b); return ids.length ? [{ids, regle:'FDV_POP_LIMIT'}] : []; }
   const sous = regleActive('FDV_BASE_FIRST') && baseEnRetard(p);
   return sous ? [{ids:sous, regle:'FDV_BASE_FIRST'}] : [];
 }
