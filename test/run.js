@@ -6886,6 +6886,7 @@ require('./maintenant-hauteur.test')({ t, assert, loadApp, fixtureState, SOIR, l
 require('./cartes-compactes.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./livraisons-en-route.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./livraisons-page.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });
+require('./combats-page.test')({ t, assert, runPage });
 require('./en-tete.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./navigation.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./lunes.test')({ t, assert, loadApp, fixtureState, runPage, lu, SOIR });

@@ -3215,6 +3215,120 @@ width:auto !important;max-width:none !important;background-image:none !important
     if (racine.children[0]) racine.insertBefore(e, racine.children[0]); else racine.appendChild(e);
   }
 
+  /* ENH-378 : demande de Wilfried (2026-12-06), « je ne comprends pas les
+     rapports ». Le jeu peint chaque camp en vert ou en rouge selon ses pertes,
+     mais ne dit ni qui a gagné, ni de quel côté est le joueur. Chaque rapport,
+     dans la liste comme dans « Plus de détails », porte pourtant un bloc caché
+     dont les attributs sont du JSON (relevé sur s284-fr le 2026-12-06) :
+     `data-raw-fleets` (camp, joueur et son id, vaisseaux engagés) et
+     `data-raw-result` (`winner`, butin, débris, valeur des pertes par camp).
+     On lit ce verdict au lieu de le deviner des couleurs, et on le pose en
+     clair sous le titre. Le joueur se reconnaît par l'id que le jeu met dans
+     ses balises, à défaut par son pseudo : rien n'est écrit en dur. Le JSON
+     vient du serveur du jeu mais nomme d'autres joueurs : il ne sort de la
+     page que par `textContent`. */
+  const SEL_COMBAT = '.rawMessageData[data-raw-messagetype="25"]';
+  // l'en-tête d'un message, dans la liste et dans « Plus de détails »
+  const TETES_MSG = ['msgHead', 'detail_msg_head'];
+  // la sonde d'espionnage : un « combat » où l'un des camps n'avait qu'elle est un espionnage
+  const ID_SONDE = 210;
+  // les coordonnées d'une expédition : la position 16, hors du système
+  const POS_EXPEDITION = /:16$/;
+  const RES_COMBAT = { metal: 'métal', crystal: 'cristal', deuterium: 'deutérium', food: 'nourriture' };
+  let combatsErr = '', combatsN = 0;
+  /** Un attribut JSON du bloc caché, ou null s'il manque ou ne se lit pas. */
+  const jsonDe = (el, a) => { try { return JSON.parse(el.getAttribute(a) || 'null'); } catch (e) { return null; } };
+  /** Un montant comme le jeu les écrit : au million près au-delà, en entier en deçà. */
+  const montant = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',').replace(/,0$/, '') + ' M'
+    : String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const perteDit = n => n > 0 ? montant(n) : 'aucune perte';
+  /**
+   * Le verdict d'un rapport, vu du joueur.
+   * @param {object[]} fleets les flottes du rapport (`data-raw-fleets`)
+   * @param {object} res le résultat (`data-raw-result`)
+   * @param {string} coords les coordonnées du combat
+   * @param {{id: string, nom: string}} moi le joueur connecté
+   * @returns {{issue: string, titre: string, lignes: string[]}}
+   */
+  function verdictCombat(fleets, res, coords, moi) {
+    const camp = side => fleets.filter(f => f && f.side === side);
+    const noms = side => [...new Set(camp(side).map(f => (f.player && f.player.name) || '').filter(Boolean))].join(', ') || '?';
+    const perte = side => +((Array.isArray(res.totalValueOfUnitsLost) ? res.totalValueOfUnitsLost : [])
+      .find(x => x && x.side === side) || {}).value || 0;
+    // le nombre de sondes d'un camp qui n'avait qu'elles, sinon 0
+    const sondes = side => {
+      const v = camp(side).flatMap(f => Array.isArray(f.combatTechnologies) ? f.combatTechnologies : [])
+        .filter(x => x && +x.amount > 0 && +x.technologyId < 400);
+      return v.length && v.every(x => +x.technologyId === ID_SONDE) ? v.reduce((t, x) => t + +x.amount, 0) : 0;
+    };
+    const estMoi = f => f && f.player && (moi.id ? String(f.player.id) === moi.id : !!moi.nom && f.player.name === moi.nom);
+    const mien = (fleets.find(estMoi) || {}).side || null;
+    const lieuDef = camp('defender').map(f => f.spaceObject && f.spaceObject.name).find(Boolean);
+    const lieu = (lieuDef ? lieuDef + ' ' : '') + (coords ? '[' + coords + ']' : '');
+    const gagnant = res.winner === 'attacker' || res.winner === 'defender' ? res.winner : null;
+    const pris = ((res.loot && Array.isArray(res.loot.resources)) ? res.loot.resources : [])
+      .filter(x => x && +x.amount > 0).map(x => (RES_COMBAT[x.resource] || x.resource) + ' ' + montant(+x.amount)).join(', ');
+    const pc = res.loot && res.loot.percentage != null ? ' (' + res.loot.percentage + ' %)' : '';
+    const debris = ((res.debris && Array.isArray(res.debris.resources)) ? res.debris.resources : [])
+      .reduce((t, x) => t + (+(x && x.total) || 0), 0);
+    const lune = +((res.moonCreation || {}).chance) || 0;
+    const fin = [debris > 0 ? 'Débris : ' + montant(debris) : '', lune > 0 ? 'Chance de lune : ' + lune + ' %' : ''].filter(Boolean);
+    if (!mien) {
+      const titre = gagnant ? 'Victoire des ' + (gagnant === 'attacker' ? 'attaquants' : 'défenseurs') + ' (' + noms(gagnant) + ')' : 'Match nul';
+      return { issue: 'neutre', titre, lignes: [noms('attacker') + ' attaquait ' + lieu,
+        noms('defender') + ' : ' + perteDit(perte('defender')) + ' · ' + noms('attacker') + ' : ' + perteDit(perte('attacker')),
+        gagnant === 'attacker' && pris ? 'Butin' + pc + ' : ' + pris : '', ...fin].filter(Boolean) };
+    }
+    const lui = mien === 'attacker' ? 'defender' : 'attacker';
+    const eux = noms(lui), pm = perte(mien), pl = perte(lui);
+    let issue, titre;
+    if (gagnant === mien) {
+      issue = 'victoire'; titre = 'Victoire' + (mien === 'defender' && sondes(lui) ? ' · espionnage repoussé' : '');
+    } else if (gagnant === lui) {
+      const n = mien === 'attacker' ? sondes(mien) : 0;
+      issue = 'defaite'; titre = 'Défaite' + (n ? ' · ' + (n > 1 ? 'tes ' + n + ' sondes ont été abattues' : 'ta sonde a été abattue') : '');
+    } else {
+      issue = 'nul'; titre = 'Match nul' + (pl > pm ? ' · à ton avantage' : pl < pm ? ' · à ton désavantage' : '');
+    }
+    const ns = issue === 'victoire' && mien === 'defender' ? sondes(lui) : 0;
+    return { issue, titre, lignes: [
+      /* En position 16, le lieu nommé est la planète de départ de la flotte :
+         « tu défendais » telle planète tromperait, le combat a eu lieu là-bas. */
+      POS_EXPEDITION.test(coords) ? "Combat d'expédition [" + coords + '] contre ' + eux
+        : mien === 'defender' ? 'Tu défendais ' + lieu + ' contre ' + eux : 'Tu attaquais ' + lieu + ' de ' + eux,
+      ns ? ns + (ns > 1 ? ' sondes' : ' sonde') + " d'" + eux + (ns > 1 ? ' abattues' : ' abattue') : '',
+      'Tes pertes : ' + (pm > 0 ? montant(pm) : 'aucune') + ' · ' + eux + ' : ' + perteDit(pl),
+      gagnant === 'attacker' && pris ? (mien === 'attacker' ? 'Butin rapporté' : 'Pillé chez toi') + pc + ' : ' + pris : '',
+      ...fin].filter(Boolean) };
+  }
+  function peintCombats() {
+    const moi = { id: String(meta('player-id') || ''), nom: meta('player-name') || '' };
+    let n = 0;
+    for (const raw of document.querySelectorAll(SEL_COMBAT)) {
+      const hote = raw.parentNode;
+      if (!hote) continue;
+      let b = [...hote.children].find(c => c.classList.contains('copilote-combat'));
+      const fleets = jsonDe(raw, 'data-raw-fleets'), res = jsonDe(raw, 'data-raw-result');
+      if (!Array.isArray(fleets) || !fleets.length || !res || typeof res !== 'object') { if (b) b.remove(); continue; }
+      const v = verdictCombat(fleets, res, raw.getAttribute('data-raw-coords') || '', moi);
+      const cle = v.issue + '|' + v.titre + '|' + v.lignes.join('\n');
+      n++;
+      // Ne refaire le bandeau que si ce qu'il dit change : la page ne bouge pas pour rien.
+      if (b && b.dataset.cle === cle) continue;
+      if (b) b.remove();
+      b = document.createElement('div');
+      b.className = 'copilote-combat cp-combat-' + v.issue;
+      b.dataset.cle = cle;
+      b.appendChild(document.createElement('strong')).textContent = v.titre;
+      for (const l of v.lignes) b.appendChild(document.createElement('span')).textContent = l;
+      /* Sous l'en-tête du message, pas contre le bloc caché : dans la liste
+         il précède l'en-tête, dans « Plus de détails » il le suit. */
+      const kids = [...hote.children], i = kids.findIndex(c => TETES_MSG.some(t => c.classList.contains(t)));
+      hote.insertBefore(b, i >= 0 ? kids[i + 1] || null : raw);
+    }
+    combatsN = n;
+  }
+
   const STYLE = `.copilote-heure{text-decoration:underline dotted;text-underline-offset:3px}
 #planetList.copilote-ordre{display:flex;flex-direction:column}
 #planetList .smallplanet.cp-ici{background:rgba(153,204,0,.16);box-shadow:inset 4px 0 0 #9c0,0 0 0 1px #9c0;border-radius:6px}
@@ -3334,6 +3448,12 @@ flex-basis:100%;grid-column:1/-1;
 margin:8px 0 12px;padding:7px 10px;border:1px solid color-mix(in srgb,var(--cp-accent) 45%,transparent);
 border-left:3px solid var(--cp-accent);background:var(--cp-surface);box-shadow:0 2px 10px var(--cp-ombre-portee);
 font:400 12px/1.6 Arial,sans-serif;color:var(--cp-texte);text-shadow:none}
+.copilote-combat{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin:6px 8px;padding:5px 10px;
+border:1px solid color-mix(in srgb,var(--cp-c) 45%,transparent);border-left:4px solid var(--cp-c);border-radius:4px;
+background:color-mix(in srgb,var(--cp-c) 12%,var(--cp-surface));color:var(--cp-texte);font:400 12px/1.5 Arial,sans-serif;text-shadow:none}
+.copilote-combat > strong{flex:0 0 100%;color:var(--cp-c);font-size:14px}
+.copilote-combat.cp-combat-victoire{--cp-c:var(--cp-bon)}.copilote-combat.cp-combat-defaite{--cp-c:var(--cp-mauvais)}
+.copilote-combat.cp-combat-nul{--cp-c:var(--cp-attention)}.copilote-combat.cp-combat-neutre{--cp-c:var(--cp-accent)}
 .copilote-livraisons{margin:8px 0;padding:6px 10px;border:1px solid color-mix(in srgb,var(--cp-accent) 45%,transparent);
 border-left:3px solid var(--cp-accent);background:var(--cp-surface);font:400 12px/1.6 Arial,sans-serif;color:var(--cp-texte);text-shadow:none}
 .copilote-livraisons > div::before{content:"🚚 "}
@@ -3450,6 +3570,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
     try { peintVols(); volsErr = ''; } catch (e) { volsErr = String((e && e.message) || e).slice(0, 40); }
     try { peintFerraille(); ferrailleErr = ''; } catch (e) { ferrailleErr = String((e && e.message) || e).slice(0, 40); }
     try { peintLivraisons(); livsErr = ''; } catch (e) { livsErr = String((e && e.message) || e).slice(0, 40); }
+    try { peintCombats(); combatsErr = ''; } catch (e) { combatsErr = String((e && e.message) || e).slice(0, 40); }
     /* Le témoin se lit après : une anomalie de la page ne doit pas emporter le
        seul moyen de savoir ce qui s'est passé. */
     try { peintBande(); bandeErr = ''; } catch (e) { bandeErr = String((e && e.message) || e).slice(0, 60); }
@@ -3472,6 +3593,8 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       'vols=' + (volsErr || (volsEl ? 'posé' : '-')),
       'ferraille=' + (ferrailleErr || (ferrailleEl ? 'posé' : '-')),
       'livraisons=' + (livsErr || (livsEl ? 'posé' : '-')),
+      // ENH-378 : combien de rapports de combat portent leur verdict
+      'combats=' + (combatsErr || combatsN),
       // ENH-228 : le champ Nombre d'une case ouverte par Ressources en trop
       'nombre=' + nombreEtat,
       // ENH-207 : la priorité demandée par une page Flotte ouverte par Livrer
