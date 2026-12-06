@@ -100,6 +100,9 @@ function el(tag, attrs = {}) {
  * @param {string} opts.fileChantier contenu de l'encadré « Chantier spatial » (`#productionboxshipyardcomponent`) ; absent, la page ne le porte pas
  * @param {object} opts.ferrailleur la page Ferrailleur : `{ ships: {id: n}, defs: {id: n}, defense, offre: '35%', caps: [m, c, d] }` ; caps absent, la barre n'a pas d'infobulle
  * @param {object[]} opts.planetes tuiles de la liste des planètes : `{ id, nom, coords, tip, lune: { href, tip } }`
+ * @param {object[]} opts.combats rapports de combat de la messagerie (ENH-378) : `{ fleets, result, coords, ou }`,
+ *   les objets que le jeu sérialise dans `data-raw-fleets` et `data-raw-result` ; `ou` vaut 'liste' ou 'detail'
+ * @param {object} opts.joueur le joueur connecté, tel que le disent les balises du jeu : `{ id, nom }`
  * @returns {object} { html, eta, dataset }
  */
 function runPage({ skin, planetId = '33657643', planetType = null, costs = [], stock = [0, 0, 0], details = true,
@@ -107,7 +110,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   casesIntruses = false, planetList = true, menuMuet = false, champsFlotte = false,
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
   prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [], briefing = null, fileChantier = null,
-  ferrailleur = null }) {
+  ferrailleur = null, combats = [], joueur = null }) {
   const html = el('html');
   const head = el('head');
   const body = el('body');
@@ -420,8 +423,31 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   const laBande = () => page.children.find(estNotre) || principal.children.find(estNotre) || null;
   const toutes = () => page.children.filter(estBande).length + principal.children.filter(estBande).length;
 
+  /* ENH-378 : un rapport de combat porte, sous son titre, un bloc caché
+     `.rawMessageData` dont les attributs sont du JSON (relevé sur s284-fr le
+     2026-12-06). Le bloc est l'enfant direct du message, dans la liste
+     (`.msg`) comme dans « Plus de détails » (`.detail_msg`), à côté de
+     l'en-tête du message. */
+  const combatsEls = combats.map(c => {
+    const hote = el('div', { className: c.ou === 'detail' ? 'detail_msg' : 'msg' });
+    const tete = el('div', { className: c.ou === 'detail' ? 'detail_msg_head' : 'msgHead' });
+    const raw = el('div', { className: 'rawMessageData' });
+    const attrs = { 'data-raw-messagetype': '25', 'data-raw-coords': c.coords || '',
+      'data-raw-fleets': c.fleets === undefined ? null : typeof c.fleets === 'string' ? c.fleets : JSON.stringify(c.fleets),
+      'data-raw-result': c.result === undefined ? null : typeof c.result === 'string' ? c.result : JSON.stringify(c.result) };
+    raw.getAttribute = n => (n in attrs ? attrs[n] : null);
+    // l'ordre relevé : dans la liste le bloc caché précède l'en-tête, dans le détail il le suit
+    if (c.ou === 'detail') { hote.appendChild(tete); hote.appendChild(raw); } else { hote.appendChild(raw); hote.appendChild(tete); }
+    hote.appendChild(el('div', { className: c.ou === 'detail' ? 'messageDetails' : 'msgContent' }));
+    return raw;
+  });
+  const metaJoueur = joueur ? { id: el('meta', { content: String(joueur.id) }), nom: el('meta', { content: joueur.nom }) } : {};
+
   const routes = {
     '#middle .maincontent': () => principal,
+    '.rawMessageData[data-raw-messagetype="25"]': () => combatsEls,
+    'meta[name="ogame-player-id"]': () => metaJoueur.id || null,
+    'meta[name="ogame-player-name"]': () => metaJoueur.nom || null,
     'meta[name="ogame-planet-id"]': () => metaEl,
     'meta[name="ogame-planet-type"]': () => metaType,
     '.costs': () => costsBox,
@@ -715,6 +741,14 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
       const l = principal.children.filter(c => c.className === 'copilote-livraisons');
       return l.length ? { lignes: l[0].children.map(c => c.textContent), n: l.length } : null;
     },
+    /** Les bandeaux des rapports de combat (ENH-378), un par rapport : null si rien n'est posé ;
+        `avant` dit si le bandeau suit immédiatement l'en-tête du message. */
+    combats: () => combatsEls.map(raw => {
+      const h = raw.parentNode, b = h.children.filter(c => String(c.className).split(' ').includes('copilote-combat'));
+      if (!b.length) return null;
+      return { cls: b[0].className, titre: b[0].children[0].textContent, lignes: b[0].children.slice(1).map(c => c.textContent),
+        n: b.length, avant: h.children.indexOf(b[0]) === h.children.findIndex(c => /^(msgHead|detail_msg_head)$/.test(c.className)) + 1 };
+    }),
     /** Le camion de la liste des planètes (ENH-371) : { gid: infobulle }. */
     camions: () => Object.fromEntries(tuilesPlanetes.map(sp => [sp.id.replace('planet-', ''), sp.children.find(c => c.className === 'cp-liv')])
       .filter(([, c]) => c).map(([g, c]) => [g, c.title])),
