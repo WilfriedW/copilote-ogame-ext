@@ -9462,7 +9462,8 @@ function pret(modif) {
 }
 
 t('rien ne bloque : une ligne, pas une liste de cases cochées', () => {
-  const h = pret();
+  // ENH-375 : le kit Standard (1,4 M) dépasse les hangars de ce décor ; Léger+ reprend l'ancien Standard.
+  const h = pret(s => { s.colo.kit = 'lightplus'; });
   assert.ok(/Tout est prêt/.test(h), 'une seule ligne : ' + h);
   assert.ok(!/Réacteur à impulsion|Chantier spatial 4/.test(h), 'aucun prérequis déjà tenu n\'est répété');
 });
