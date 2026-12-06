@@ -684,18 +684,28 @@ module.exports = ({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_O
     if (vie) s.planets[0].vie = vie; };
   const popConstat = g => g.constats().find(x => x.regle === 'FDV_POP_LIMIT');
 
-  t('ISS-377 : logé à 60 %, sans nourriture d\'avance : la nourriture seule', () => {
-    // Le cas de Wilfried sur M 79 8 : 17,9 M d'habitants pour 29,6 M de logement.
+  t('ISS-381 : logé à 60 %, tout le monde nourri : attendre, sans rien pousser', () => {
+    // Le cas de Wilfried sur M 79 8 : 17,9 M d'habitants pour 29,6 M de logement,
+    // nourriture à 0 sans surproduction, personne d'affamé. En jeu, la
+    // population montait d'elle-même (ISS-377 poussait la nourriture à tort).
     const g = app(POP_BLOQUEE(VIE_M798));
     const ids = g.lfCandidates(g.S.planets[0], 'lfbuilding').map(c => c.id);
-    assert.equal(ids[0], 11102, 'la nourriture en tête');
-    assert.ok(!ids.includes(11101), 'pas d\'habitat : le logement a de la place : ' + ids);
+    assert.ok(!ids.includes(11101) && !ids.includes(11102), 'ni ferme ni habitat : ' + ids);
     const c = popConstat(g);
     assert.ok(c, 'le refus du jeu reste dit');
     const txt = JSON.stringify(c);
     assert.match(txt, /17,94 M habitants pour 29,63 M de logement/);
     assert.match(txt, /La population est trop faible/, 'la phrase du jeu est citée');
-    assert.ok(!/Secteur résidentiel/.test(txt.replace(/"habitat":"[^"]*"/, '')), 'le logement n\'est pas conseillé : ' + txt);
+    assert.match(txt, /il suffit d'attendre/);
+    assert.match(txt, /croissance 372,498/);
+  });
+
+  t('ISS-381 : des affamés : la nourriture seule', () => {
+    const g = app(POP_BLOQUEE({ ...VIE_M798, affames: 50000 }));
+    const ids = g.lfCandidates(g.S.planets[0], 'lfbuilding').map(c => c.id);
+    assert.equal(ids[0], 11102, 'la nourriture en tête');
+    assert.ok(!ids.includes(11101), 'pas d\'habitat : le logement a de la place : ' + ids);
+    assert.match(JSON.stringify(popConstat(g)), /50\s000 affamés/);
   });
 
   t('ISS-377 : logement plein, nourriture en surplus : l\'habitat seul', () => {

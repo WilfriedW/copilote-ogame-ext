@@ -385,7 +385,11 @@ export function popFrein(p){
   const prm = (regle('FDV_POP_LIMIT') || {}).parametres || {};
   const plein = Number.isFinite(prm.logementPlein) ? prm.logementPlein : 0.98;
   return {vie:v, logement:v.pop >= v.logement * plein,
-    nourriture:v.affames > 0 || (Number.isFinite(v.nour) && v.nour <= 0 && !(v.surprod > 0))};
+    /* ISS-381 : seuls des affamés disent que la nourriture manque. Une
+       réserve à 0 sans surproduction est l'état normal d'une population qui
+       croît : la croissance mange le surplus (constaté en jeu par Wilfried,
+       tout le monde rassasié et +744 de croissance avec 0 en stock). */
+    nourriture:v.affames > 0};
 }
 /* Les cases de base que la règle pousse, dans l'ordre : la nourriture d'abord,
    une population qu'on loge sans la nourrir ne tenant pas. */
@@ -402,10 +406,11 @@ function popTextes(p, b){
   if(!f) return {jeu, frein:'Le jeu ne dit pas si c\'est la nourriture ou le logement : la nourriture d\'abord, puis le logement.',
     action:`${nom(b.nourriture)}, puis ${nom(b.habitat)}`};
   const v = f.vie, chiffres = `${fmt(v.pop)} habitants pour ${fmt(v.logement)} de logement`;
-  const causes = [f.nourriture && (v.affames > 0 ? `${fmt(v.affames)} affamés` : 'plus de nourriture d\'avance'), f.logement && 'logement plein'].filter(Boolean);
+  const causes = [f.nourriture && `${fmt(v.affames)} affamés`, f.logement && 'logement plein'].filter(Boolean);
+  const croit = v.croissance > 0 ? ` (croissance ${String(v.croissance).replace('.', ',')} selon le jeu)` : '';
   const action = popPousse(p, b).map(nom).join(', puis ');
   return {jeu, frein:causes.length ? `${chiffres}, ${causes.join(' et ')} : c'est ce qui retient la population.`
-      : `${chiffres}, nourriture en surplus : la population monte d'elle-même, ni nourriture ni logement n'y changent rien.`,
+      : `${chiffres}, tout le monde nourri : la population monte d'elle-même${croit}. Monter la nourriture ou le logement n'y change rien : il suffit d'attendre.`,
     action:action || 'Attendre que la population monte'};
 }
 EVAL.lifeformPop = p => {
