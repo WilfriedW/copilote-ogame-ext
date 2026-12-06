@@ -48,6 +48,7 @@ export function fondReleve(g){
     if(gp.name) p.name = gp.name;
     if(gp.coords) p.coords = gp.coords;
     if(gp.lf){ const lf = Object.assign({}, p.lf); for(const [k,v] of Object.entries(gp.lf)) lf[k] = lfMerge(lf[k], v); p.lf = lf; }
+    if(gp.vie && Number.isFinite(gp.vie.pop)) p.vie = Object.assign({}, gp.vie);
     if(gp.lfSeen) p.lfSeen = Object.assign({}, p.lfSeen, gp.lfSeen);
     if(gp.tmax != null) p.tmax = gp.tmax;
     if(casesSaines(gp.cases)) p.cases = { pris: gp.cases.pris, max: gp.cases.max };

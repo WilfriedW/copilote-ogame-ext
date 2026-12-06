@@ -649,4 +649,71 @@ module.exports = ({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_O
       s => { s.planets[0].race = 'rocktal'; s.planets[1].race = 'humans'; });
     assert.deepEqual(g.constats().filter(x => x.regle === 'H').map(x => x.pid), ['colo']);
   });
+
+  /* ---------- ISS-377 : ce qui retient la population, lu dans la barre ---------- */
+  /* Relevé sur le jeu (s284-fr, M 79 8, 2026-12-06) : l'infobulle telle que
+     getAttribute la rend, entités décodées. */
+  const TIP_POP = 'Population|<table class="resourceTooltip"><tr><th>Disponible</th><td><span class="">17.937.283</span></td></tr><tr><th>Formes de vie N2</th><td><span class="">358.745</span></td></tr><tr><th>Formes de vie N3</th><td><span class="">0</span></td></tr><tr><th>Logement\n</th><td><span class="">29.626.998</span></td></tr><tr><th>Rassasiés</th><td><span class="undermark">17.937.283</span></td></tr><tr><th>Affamés</th><td><span class="overmark">0</span></td></tr><tr><th>Taux de croissance</th><td><span class="">±372,498</span></td></tr><tr><th>Emplacement de bunker\n</th><td><span class="middlemark">100</span></td></tr></table>';
+  const TIP_FOOD = 'Nourriture|<table class="resourceTooltip"><tr><th>Disponible</th><td><span class="">0</span></td></tr><tr><th>Capacité de stockage</th><td><span class="">103.502</span></td></tr><tr><th>Surproduction</th><td><span class="undermark">0</span></td></tr><tr><th>Consommation</th><td><span class="overmark">0,455</span></td></tr><tr><th>Consommé dans</th><td><span class="overmark timeTillFoodRunsOut">~</span></td></tr></table>';
+  const VIE_M798 = { pop: 17937283, n2: 358745, n3: 0, logement: 29626998, rassasies: 17937283, affames: 0, croissance: 372.498, nour: 0, nourCap: 103502, surprod: 0, conso: 0.455 };
+
+  t('ISS-377 : la barre du jeu dit la population et la nourriture', () => {
+    const g = app();
+    assert.deepEqual(g.vieDuJeu(TIP_POP, TIP_FOOD), VIE_M798);
+    assert.equal(g.vieDuJeu('', TIP_FOOD), null, 'sans population lisible, rien');
+    assert.equal(g.lfRaisonPop('Orictorium<br>La population est trop faible.'), 'La population est trop faible.');
+    assert.equal(g.lfRaisonPop('Orictorium<br>Pas assez de ressources.'), null);
+  });
+
+  t('ISS-377 : la page relève la barre et la phrase du jeu', () => {
+    const p = runPage({ search: '?page=ingame&component=lfbuildings', planetId: '33701',
+      tiles: [12104, 12105], niveaux: { 12104: 2, 12105: 0 },
+      infobulles: { 12104: 'Forge runique<br>Pas assez de ressources.', 12105: 'Orictorium<br>La population est trop faible.' },
+      barreVie: { pop: TIP_POP, food: TIP_FOOD } });
+    const d = p.envois()[0].data;
+    assert.deepEqual(d.vie, VIE_M798);
+    assert.equal(d.lf[12105].state, 'pop');
+    assert.equal(d.lf[12105].raison, 'La population est trop faible.');
+    assert.equal(d.lf[12104].raison, undefined, 'un autre refus ne se cite pas');
+  });
+
+  /** Humains, l'Académie refusée faute de population, la base chiffrée. */
+  const POP_BLOQUEE = vie => s => { HUMAINS(s);
+    s.planets[0].lf[11104] = { lvl: 2, state: 'pop', nom: 'Académie des sciences', raison: 'La population est trop faible.' };
+    Object.assign(s.planets[0].lf[11101], { cost: [1, 1, 0], next: 21, secs: 60 });
+    if (vie) s.planets[0].vie = vie; };
+  const popConstat = g => g.constats().find(x => x.regle === 'FDV_POP_LIMIT');
+
+  t('ISS-377 : logé à 60 %, sans nourriture d\'avance : la nourriture seule', () => {
+    // Le cas de Wilfried sur M 79 8 : 17,9 M d'habitants pour 29,6 M de logement.
+    const g = app(POP_BLOQUEE(VIE_M798));
+    const ids = g.lfCandidates(g.S.planets[0], 'lfbuilding').map(c => c.id);
+    assert.equal(ids[0], 11102, 'la nourriture en tête');
+    assert.ok(!ids.includes(11101), 'pas d\'habitat : le logement a de la place : ' + ids);
+    const c = popConstat(g);
+    assert.ok(c, 'le refus du jeu reste dit');
+    const txt = JSON.stringify(c);
+    assert.match(txt, /17,94 M habitants pour 29,63 M de logement/);
+    assert.match(txt, /La population est trop faible/, 'la phrase du jeu est citée');
+    assert.ok(!/Secteur résidentiel/.test(txt.replace(/"habitat":"[^"]*"/, '')), 'le logement n\'est pas conseillé : ' + txt);
+  });
+
+  t('ISS-377 : logement plein, nourriture en surplus : l\'habitat seul', () => {
+    const g = app(POP_BLOQUEE({ ...VIE_M798, logement: 18000000, nour: 5000, surprod: 12 }));
+    const ids = g.lfCandidates(g.S.planets[0], 'lfbuilding').map(c => c.id);
+    assert.equal(ids[0], 11101);
+    assert.ok(!ids.includes(11102) || ids.indexOf(11102) > 0, ids);
+  });
+
+  t('ISS-377 : une population qui monte d\'elle-même ne pousse ni ferme ni habitat', () => {
+    const g = app(POP_BLOQUEE({ ...VIE_M798, nour: 5000, surprod: 12 }));
+    const ids = g.lfCandidates(g.S.planets[0], 'lfbuilding').map(c => c.id);
+    assert.ok(!ids.includes(11101) && !ids.includes(11102), 'rien à pousser : ' + ids);
+    assert.match(JSON.stringify(popConstat(g)), /monte d'elle-même/);
+  });
+
+  t('ISS-377 : sans relevé de la barre, la nourriture puis l\'habitat comme avant', () => {
+    const g = app(POP_BLOQUEE(null));
+    assert.deepEqual(g.lfCandidates(g.S.planets[0], 'lfbuilding').slice(0, 2).map(c => c.id), [11102, 11101]);
+  });
 };
