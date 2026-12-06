@@ -9462,7 +9462,8 @@ function pret(modif) {
 }
 
 t('rien ne bloque : une ligne, pas une liste de cases cochées', () => {
-  const h = pret();
+  // ENH-375 : le kit Standard (1,4 M) dépasse les hangars de ce décor ; Léger+ reprend l'ancien Standard.
+  const h = pret(s => { s.colo.kit = 'lightplus'; });
   assert.ok(/Tout est prêt/.test(h), 'une seule ligne : ' + h);
   assert.ok(!/Réacteur à impulsion|Chantier spatial 4/.test(h), 'aucun prérequis déjà tenu n\'est répété');
 });
@@ -12042,6 +12043,7 @@ require('./satellites-temporaires.test')({ t, assert });
 require('./foreuses-energie.test')({ t, assert });
 require('./fdv-nanites.test')({ t, assert, app, SOIR, CASE_OK, vieSur, premierLf, avant143 });
 require('./formes-de-vie-releve.test')({ t, assert, app, appRegles, SOIR });
+require('./colonie-kit.test')({ t, assert, app, lu });
 
 /* ---------- cartes en onglets : la bascule sur alerte critique ---------- */
 const presentes = l => l.map(([cardId, critiques]) => ({c: {cardId}, r: critiques ? {critiques} : null}));
