@@ -107,7 +107,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   casesIntruses = false, planetList = true, menuMuet = false, champsFlotte = false,
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
   prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [], briefing = null, fileChantier = null,
-  ferrailleur = null }) {
+  ferrailleur = null, infobulles = {}, barreVie = null }) {
   const html = el('html');
   const head = el('head');
   const body = el('body');
@@ -237,6 +237,8 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     const ul = el('ul');
     for (const id of g) {
       const li = el('li', { className: 'technology', dataset: { technology: String(id) } });
+      // l'infobulle de la tuile : le nom, puis la raison d'un refus (ISS-377)
+      if (infobulles[id]) li.dataset.tooltipTitle = infobulles[id];
       if (champsFlotte) champs.push(li.appendChild(el('input')));
       /* Une case en chantier : le jeu la marque et y met la fin et le niveau
          visé. C'est tout ce que la carte lit pour afficher son minuteur. */
@@ -409,6 +411,14 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
       b.getAttribute = n => (n === 'data-tooltip-title' ? tip : null);
       byId[r + '_box'] = b;
     });
+  }
+
+  /* La population et la nourriture de la barre de ressources (ISS-377) : la
+     structure relevée sur le jeu, infobulle comprise. */
+  if (barreVie) for (const [id, tip] of [['population_box', barreVie.pop], ['food_box', barreVie.food]]) {
+    const b = el('div', { id });
+    b.getAttribute = n => (n === 'data-tooltip-title' ? tip : null);
+    byId[id] = b;
   }
 
   // Sélecteurs exacts employés par content.js, et ce que la vraie page y répond.

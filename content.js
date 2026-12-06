@@ -158,7 +158,10 @@
         lvl: +(li.querySelector('.level[data-value]')?.dataset.value) || 0,
         // valeur de frontière : plafonnée comme le nom que reçoit prioDrain
         nom: clean(String(li.getAttribute('aria-label') || '').split('(')[0]).slice(0, 80) || undefined,
-        state: lfState(li.dataset.tooltipTitle)
+        state: lfState(li.dataset.tooltipTitle),
+        /* ISS-377 : la phrase du jeu, que le panneau cite telle quelle ; vide,
+           elle efface celle d'un relevé d'avant à la fusion. */
+        raison: lfRaisonPop(li.dataset.tooltipTitle) || undefined
       };
     });
     // Être passé sur une page vide est une information : la file demande un
@@ -395,6 +398,10 @@
          de la seule chose qu'on en accepte, la forme du paramètre. */
       prodUrl: prodLink(),
       lf,
+      /* ISS-377 : population et nourriture, dans la barre de ressources de
+         toute page de planète ; elles disent ce qui retient la population. */
+      vie: (() => { const tip = id => document.getElementById(id)?.getAttribute('data-tooltip-title') || '';
+        return vieDuJeu(tip('population_box'), tip('food_box')); })(),
       lfSeen: lfPage ? { [lfPage]: Date.now() } : null,
       /* Le menu du jeu dit, sur n'importe quelle page, si cet univers a des
          formes de vie. C'est un fait du compte, pas du poste : sans lui, un
