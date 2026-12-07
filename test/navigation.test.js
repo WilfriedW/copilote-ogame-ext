@@ -155,14 +155,15 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     const g = charge(s => { s.ui.tool = 'fleet'; });
     const h = lu(g.VIEWS.tools());
     assert.match(h, /<details class="card" open><summary data-fold="fl:cible">Flotte cible/);
-    assert.match(h, /<details class="card"><summary data-fold="fl:expo">Taille d'expédition/);
+    // ENH-384 : la taille d'expédition a rejoint Aujourd'hui › Expéditions, toujours fermée
+    assert.match(lu(g.VIEWS.today()), /<details class="card"><summary data-fold="fl:expo">Taille d'expédition/);
   });
 
   t('ENH-75 : un volet se souvient de son état', () => {
     const g = charge(s => { s.ui.fold = { 'fl:cible': false, 'fl:expo': true }; s.ui.tool = 'fleet'; });
     const h = lu(g.VIEWS.tools());
     assert.match(h, /<details class="card"><summary data-fold="fl:cible">/);
-    assert.match(h, /<details class="card" open><summary data-fold="fl:expo">/);
+    assert.match(g.VIEWS.today(), /<details class="card" open><summary data-fold="fl:expo">/);
   });
 
   t('ENH-75 : un volet replié garde son résumé, en rouge s\'il porte un critique', () => {

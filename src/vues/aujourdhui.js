@@ -56,6 +56,7 @@ import {
 import { gameSkin } from './page-du-jeu.js';
 import { on } from '../../app.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
+import { expoReglagesHtml, expoPlafondRefresh } from './expeditions-reglages.js';
 
 /* Ce qu'une ligne de forme de vie dit d'elle-même. Cinq états, et aucun ne se
    confond avec un autre : le relevé n'a jamais vu la case (le joueur a posé
@@ -504,15 +505,14 @@ function expoHtml(){
   /* Une ligne par planète, comme les autres onglets d'Aujourd'hui (ENH-279) :
      celle qui a une expédition à lancer s'ouvre et la compte. */
   const psExpo = planetesEnOrdre().filter(p => typeof meteoVoit !== 'function' || meteoVoit({pid:p.id}));
-  /* La durée, le fret et la réserve se règlent ailleurs : le dire évite de
-     chercher, et rappelle que ces chiffres sont des réglages, pas des lois du
-     jeu. Le tout derrière un ⓘ, sur la ligne des boutons. */
+  /* La durée, le fret et la réserve se règlent juste dessous (ENH-384) : le
+     ⓘ rappelle que ces chiffres sont des réglages, pas des lois du jeu. */
   const [ai, ab] = whyParts(aide.concat([`L'envoi reste à toi : Préparer ouvre le formulaire du jeu avec la planète, les vaisseaux, la destination et la mission, et la durée d'exploration est à choisir dans le jeu : la durée visée y est posée, vérifie-la avant d'envoyer.`,
     `Plafond de points calé sur le n°1 de l'univers (${EXPO_LABELS[top1Tier()]}) : ${fmt(expoPts())}. Facteur de fret ${fmt(num(S.settings.expoFret, EXPO_FRET))} ressources par point, réserve de ${fmt(expoRes(null))} grands transporteurs par planète, durée par défaut ${Math.max(1, Math.round(num(S.settings.expoHold,1)))} h.`]),
     'expo.aide', {complet:true});
   /* Wilfried (2026-12-02) : une planète sans rien à lancer reste fermée,
      même la planète ouverte dans le jeu : il n'y a rien dessous. */
-  if(S.tech.astro) parts.push(plierTout('expo', psExpo.length, `<span class="note devant">Réglages : Outils › Flotte${ai}</span>`) + ab + psExpo.map(p => {
+  if(S.tech.astro) parts.push(plierTout('expo', psExpo.length, `<span class="note devant">Réglages plus bas${ai}</span>`) + ab + psExpo.map(p => {
     const x = props.find(y => y.p === p);
     const resume = x ? `${fmt(x.f.pts)} pts · retour ${formatTime(x.retour)}` : 'rien à lancer';
     return lignePlanete({p, cle:'expo', resume, n:x ? 1 : 0, ferme:!x, corps:x ? `<ul class="advice cartes">${ligne(x)}</ul>` : ''});
@@ -585,7 +585,10 @@ today(){
     securite: `<div id="tdSecu"></div>`,
     expeditions: `<details class="card"${fold('expeditions', false)}><summary data-fold="expeditions">Expéditions <span class="note" id="expoSum"></span></summary>
       <div id="expoBloc"></div>
-    </details>`,
+    </details>`
+      /* ENH-384 : la configuration suit, sous la liste, en volets frères :
+         en mode onglets seul le premier volet a un titre inerte (ISS-266). */
+      + expoReglagesHtml(),
   });
 },
 };
@@ -715,6 +718,7 @@ today(){
   const eb = document.getElementById('expoBloc');
   if(eb){ const r = expoHtml(); eb.innerHTML = r.html; document.getElementById('expoSum').innerHTML = r.sum;
     RESUMES.expeditions = resumeDe(Array.from({length:r.n || 0}, ()=>({sev:'info'})), 'expeditions'); }
+  expoPlafondRefresh();
   /* La sécurité se calcule même en mode nuit : une attaque ne dort pas. Les
      conseils finançables maintenant, ceux de la première connexion, nourrissent
      les dépenses d'urgence ; vidés en mode nuit, le plan retombe sur le stock. */
