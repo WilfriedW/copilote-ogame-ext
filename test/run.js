@@ -2733,102 +2733,25 @@ const avecSlots = (used, max) => app(s => {
   s.syncAt = SOIR;
   s.slots = { fleet: [used, max], at: SOIR };
 }, SOIR, INACTIFS);
-const espionnage = g => g.dailyMissions().find(m => m.id === 'raid');
 
-t('emplacements de flotte pleins : aucun espionnage proposé', () => {
-  const g = avecSlots(8, 8);
-  // Chaque sonde prend un emplacement : la mission échouerait avec
-  // « Nombre maximal de flottes atteint ».
-  assert.ok(!espionnage(g), 'rien à espionner sans emplacement libre');
-  assert.ok(!g.dailyMissions().find(m => m.id === 'inactive'),
-    'et surtout pas « repérer des inactifs » : ils sont déjà repérés');
-});
-
-t('un seul emplacement libre : une seule cible proposée', () => {
-  const m = espionnage(avecSlots(7, 8));
-  assert.ok(m, 'un espionnage reste possible');
-  assert.equal((m.what.match(/\d+:\d+:\d+/g) || []).length, 1,
-    'une seule cible tient dans l\'emplacement libre : ' + m.what);
-});
-
-t('assez d\'emplacements : les trois cibles sont proposées', () => {
-  const m = espionnage(avecSlots(2, 8));
-  assert.ok(m, 'un espionnage est proposé');
-  assert.equal((m.what.match(/\d+:\d+:\d+/g) || []).length, 3, m.what);
-});
-
-t('chaque cible d\'espionnage porte le lien de sa galaxie', () => {
-  // Le clic sur la carte n'ouvrait que le premier système : les autres
-  // coordonnées n'étaient que du texte à retaper dans le jeu.
-  const g = app(s => { relie(s); s.me = 'moi'; s.syncAt = SOIR; s.slots = { fleet: [2, 8], at: SOIR }; }, SOIR, INACTIFS);
-  const m = espionnage(g);
-  const liens = [...m.whatHtml.matchAll(/data-go="([^"]+)"/g)].map(x => x[1].replace(/&amp;/g, '&'));
-  assert.equal(liens.length, 3, 'une cible sans lien : ' + m.whatHtml);
-  for (const c of m.what.match(/\d+:\d+:\d+/g)) {
-    const [ga, sy] = c.split(':');
-    assert.ok(liens.some(u => u.includes('component=galaxy') && u.includes(`galaxy=${ga}&system=${sy}`)),
-      `${c} ne mène pas à sa galaxie : ` + JSON.stringify(liens));
+/* ENH-393 : le joueur ne pille plus et choisit ses technologies de forme de
+   vie à l'arrivée d'une nouvelle race ; ces cartes revenaient chaque jour
+   pour finir mises de côté. Outils › Pillage reste là pour qui s'y remet. */
+t('plus de carte d\'espionnage ni d\'artefacts', () => {
+  const ids = g => g.dailyMissions().map(m => m.id);
+  for (const g of [avecSlots(2, 8), app(s => { s.artefacts = 2635; }), app(s => { s.syncAt = SOIR; }, SOIR)]) {
+    for (const id of ['raid', 'inactive', 'artefacts'])
+      assert.ok(!ids(g).includes(id), `la carte ${id} sort encore : ` + ids(g).join(', '));
   }
-  assert.ok(m.whatHtml.includes(m.what.split(' : ')[0]), 'le texte de la carte est conservé : ' + m.whatHtml);
+  // le pillage préparé à la main dans Outils garde sa carte
+  const pret = app(s => { s.raid = { coords: '1:140:8', safe: true, m: 50000, c: 0, d: 0, at: SOIR }; }, SOIR, INACTIFS);
+  assert.ok(pret.dailyMissions().some(m => m.id === 'raid-go'), 'Pillage prêt a disparu');
 });
 
-t('serveur inconnu : la coordonnée reste du texte échappé', () => {
-  const m = espionnage(avecSlots(2, 8));
-  assert.ok(!/data-go/.test(m.whatHtml), 'un lien est fabriqué sans serveur : ' + m.whatHtml);
-  assert.ok(!/</.test(m.whatHtml), 'du balisage sort quand même : ' + m.whatHtml);
-});
-
-t('une sonde en vol retire sa cible, sans cliquer sur Fait', () => {
-  const g = avecSlots(2, 8);
-  assert.ok(/1:140:6/.test(espionnage(g).what), 'elle est proposée au départ');
-  g.applyGame({ planets: {}, timers: [], moves: [{ mission: 6, ret: false, arrival: SOIR / 1000 + 600, origin: '1:140:1', dest: '1:140:6' }] });
-  assert.ok(!/1:140:6/.test(espionnage(g).what), 'sonde partie : la cible sort de la liste');
-});
-
-t('une cible espionnée hier ne revient pas aujourd\'hui', () => {
-  const g = app(s => {
-    s.me = 'moi';
-    s.syncAt = SOIR;
-    s.slots = { fleet: [2, 8], at: SOIR };
-    // « Fait » sur l'espionnage marque les cibles : elles sortent pour 24 h.
-    s.raids = { '1:140:6': { at: SOIR - 3600e3, probe: true } };
-  }, SOIR, INACTIFS);
-  const m = espionnage(g);
-  assert.ok(m, 'les autres inactifs restent à espionner');
-  assert.ok(!/1:140:6/.test(m.what), 'déjà espionnée il y a une heure : ' + m.what);
-  // et elle redevient proposable une fois le rapport périmé
-  const apres = app(s => {
-    s.me = 'moi';
-    s.syncAt = SOIR;
-    s.slots = { fleet: [2, 8], at: SOIR };
-    s.raids = { '1:140:6': { at: SOIR - 25 * 3600e3, probe: true } };
-  }, SOIR, INACTIFS);
-  assert.ok(/1:140:6/.test(espionnage(apres).what), 'après 24 h, on la réespionne');
-});
-
-t('sans sonde au sol, la consigne dit d\'en construire', () => {
-  const chantier = ships => app(s => {
-    s.me = 'moi';
-    s.syncAt = SOIR;
-    s.slots = { fleet: [2, 8], at: SOIR };
-    s.planets[0].shipsAt = SOIR;
-    s.planets[0].ships = ships;
-  }, SOIR, INACTIFS);
-  // L'œil de la Galaxie envoie les sondes déjà au sol : sans sonde, le jeu
-  // répond « Vous n'avez pas sélectionné de vaisseaux » et la consigne ment.
-  assert.ok(/chantier spatial/.test(espionnage(chantier({ sc: 4 })).how[0]),
-    espionnage(chantier({ sc: 4 })).how[0]);
-  assert.ok(/Galaxie/.test(espionnage(chantier({ pr: 3 })).how[0]),
-    'avec des sondes, on retourne à la Galaxie');
-  // chantier jamais ouvert : on ne sait rien, on ne prétend rien
-  assert.ok(/Galaxie/.test(espionnage(avecSlots(2, 8)).how[0]),
-    'sans relevé du chantier, la consigne ne change pas');
-});
-
-t('la liste espionnée part avec la carte', () => {
-  const m = espionnage(avecSlots(2, 8));
-  assert.deepEqual(m.mark, ['1:140:6', '1:138:6', '1:145:10'].filter(c => m.what.includes(c)),
-    'les coordonnées marquées sont celles affichées : ' + JSON.stringify(m.mark));
+t('le refus d\'une carte retirée ne reste pas dans les cartes mises de côté', () => {
+  const g = app(s => { s.daily.no = { 'm:raid': SOIR, 'm:artefacts': SOIR, 'm:inactive': SOIR, 'm:discovery': SOIR }; });
+  g.sainEtat();
+  assert.deepEqual(Object.keys(g.S.daily.no), ['m:discovery'], 'seul le refus d\'une carte encore dessinée reste');
 });
 
 /* ---------- des transporteurs à demeure sur les colonies ---------- */
@@ -5554,17 +5477,6 @@ const API_INACTIFS = {
   players: { p1: ['Alpha', 'i'], p2: ['Beta', 'i'], p3: ['Gamma', 'i'] },
   scores: { p1: [1000], p2: [900], p3: [800] }
 };
-const carteRaid = g => g.dailyMissions().find(m => m.id === 'raid');
-
-t('le lien de la carte de pillage ouvre la galaxie au bon système', () => {
-  const g = app(s => { s.host = 's1-fr.ogame.gameforge.com'; }, SOIR, API_INACTIFS);
-  const c = carteRaid(g);
-  assert.ok(c, 'la carte de pillage sort');
-  const url = g.missionGo(c);
-  assert.ok(/[?&]galaxy=1(&|$)/.test(url), 'la galaxie est dans le lien : ' + url);
-  assert.ok(/[?&]system=140(&|$)/.test(url), 'le système aussi : ' + url);
-});
-
 t('une carte de galaxie sans coordonnées garde son lien de page', () => {
   const g = app(s => { s.host = 's1-fr.ogame.gameforge.com'; }, SOIR);
   const url = g.missionGo({ id: 'inactive', tags: [] });
@@ -5594,19 +5506,6 @@ t('un emplacement de colonie pris mène au système concerné', () => {
 
 /* ---------- ce qui lève la limite ---------- */
 
-t('quand les emplacements de flotte brident le pillage, la carte dit quoi monter', () => {
-  const g = app(s => {
-    s.host = 's1-fr.ogame.gameforge.com';
-    s.slots = { fleet: [8, 9], expo: [0, 2], at: SOIR };
-    s.syncAt = SOIR;
-    s.tech.computer = 2;
-  }, SOIR, API_INACTIFS);
-  const c = carteRaid(g);
-  assert.ok(c, 'la carte sort');
-  const txt = c.why + ' ' + (c.how || []).join(' ');
-  assert.ok(/Ordinateur 3/.test(txt), 'elle nomme le niveau qui débloque : ' + txt);
-});
-
 t('la découverte dit ce qui ajoute un emplacement quand il n\'en reste qu\'un', () => {
   const g = app(s => {
     s.slots = { fleet: [6, 7], expo: [0, 2], at: SOIR }; s.syncAt = SOIR; s.tech.computer = 2;
@@ -5620,13 +5519,6 @@ t('avec de la place, la découverte ne parle pas d\'Ordinateur', () => {
   const g = app(s => { s.slots = { fleet: [1, 7], expo: [0, 2], at: SOIR }; s.syncAt = SOIR; }, SOIR);
   const c = g.dailyMissions().find(m => m.id === 'discovery');
   assert.ok(c && !/Ordinateur/.test(c.how.join(' ')), 'rien à lever');
-});
-
-t('sans bridage, la carte ne parle pas d\'Ordinateur', () => {
-  const g = app(s => { s.host = 's1-fr.ogame.gameforge.com'; }, SOIR, API_INACTIFS);
-  const c = carteRaid(g);
-  const txt = c.why + ' ' + (c.how || []).join(' ');
-  assert.ok(!/Ordinateur/.test(txt), 'rien à lever : ' + txt);
 });
 
 /* ---------- satellites contre centrale ---------- */
@@ -6647,47 +6539,10 @@ t('une flotte lancée depuis la lecture occupe son emplacement', () => {
     s.slots = { fleet: [7, 8], at: SOIR - 3600e3 };
     s.timers = [{ id: 'f1', manual: true, kind: 'x', k: 'fleet', at: SOIR - 1800e3, end: SOIR + 3600e3, done: false }];
   }, SOIR, INACTIFS);
-  assert.ok(!espionnage(g), 'le huitième emplacement est pris');
-  assert.ok(espionnage(avecSlots(7, 8)), 'sans cette flotte, une cible reste proposée');
-});
-
-/** Une case de recherche de forme de vie (centaine paire). */
-const CASE_LFR = 11201;
-
-t('recherche de forme de vie en cours : pas de carte des artefacts', () => {
-  // Choisir la technologie d'un slot, c'est lancer la recherche qui va avec.
-  const enCours = app(s => {
-    s.artefacts = 461;
-    s.planets[0].lf = { [CASE_LFR]: { lvl: 3, state: 'ok' } };
-    s.timers = [{ id: 'l1', game: true, kind: 'x', k: 'other', queue: 'lfresearch', pid: 'mere', end: SOIR + 3600e3, done: false }];
-  });
-  assert.ok(!enCours.dailyMissions().some(m => m.id === 'artefacts'),
-    'la file de recherche de forme de vie est occupée');
-  const libre = app(s => { s.artefacts = 461; s.planets[0].lf = { [CASE_LFR]: { lvl: 3, state: 'ok' } }; });
-  assert.ok(libre.dailyMissions().some(m => m.id === 'artefacts'),
-    'file libre : la carte sort');
-});
-
-t('aucune case de recherche lue : la carte des artefacts sort quand même', () => {
-  const g = app(s => { s.artefacts = 461; });
-  assert.ok(g.dailyMissions().some(m => m.id === 'artefacts'),
-    'rien de lu, rien à déduire : on ne cache pas');
-});
-
-t('« Fait » tient une semaine sur la carte des artefacts', () => {
-  /* Le copilote ne sait pas lire quels slots de palier sont déjà choisis : la
-     carte ne peut que proposer, et la reproposer chaque matin est du bruit.
-     Marquée faite hier, elle revenait pourtant — la journée civile bornait
-     toutes les cartes de 24 h et plus. */
-  const hier = SOIR - 23 * 3600e3; // la veille au soir : même durée, autre jour civil
-  const g = app(s => { s.artefacts = 461; s.daily.done = { artefacts: hier }; });
-  const m = g.dailyMissions().find(x => x.id === 'artefacts');
-  assert.equal(m.every, 24 * 7);
-  assert.ok(g.missionDone(m), 'faite hier : elle ne revient pas ce matin');
-  // la carte quotidienne, elle, garde sa journée civile
-  const q = { id: 'autre', every: 24 };
-  g.S.daily.done.autre = hier;
-  assert.ok(!g.missionDone(q), 'une carte du jour repart au jour suivant');
+  // ENH-393 : la carte d'espionnage servait de témoin ; celle des emplacements pleins la remplace.
+  const plein = x => x.dailyMissions().find(m => m.id === 'fleetslots');
+  assert.ok(plein(g), 'le huitième emplacement est pris');
+  assert.ok(!plein(avecSlots(7, 8)), 'sans cette flotte, il reste un emplacement');
 });
 
 /* ---------- un lot sorti du chantier fait taire le chantier ---------- */

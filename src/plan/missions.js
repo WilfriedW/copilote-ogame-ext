@@ -29,10 +29,10 @@ import {
   lfAOuvrirCase, lfCandidates, foundLifeforms, lfPourPos, lfRaisonPos,
   lfConseilPlanete
 } from '../formes-de-vie/formes-de-vie.js';
-import { coordLink, commandeUrl } from '../jeu/liens.js';
+import { commandeUrl } from '../jeu/liens.js';
 import { debordeTexte, horizonPlein } from '../economie/debordements.js';
 import { constatsDe, regleParam } from '../regles/moteur.js';
-import { raidTargets, raidPlan } from '../pillage/pillage.js';
+import { raidPlan } from '../pillage/pillage.js';
 import { astroForPlanet, nextResearch, satsOk, cardKey, simulateDay } from './journee.js';
 import { remplacementSats, satsReglages, satsTiennent } from './satellites.js';
 import { goulot, goulotDeut, besoinPriorites } from './goulot.js';
@@ -323,16 +323,6 @@ export function dailyMissions(plan){
         // Un seul emplacement libre : la prochaine découverte bloque les expéditions.
         .concat(fs && fs[1]-fs[0] <= 1 ? [leverFlotte()] : [])});
   }
-  /* Choisir la technologie d'un slot, c'est lancer la recherche de forme de
-     vie qui va avec : toutes les files occupées, le jeu n'en prend pas une de
-     plus. Le copilote le sait, il vient d'en lancer une. Aucune case de
-     recherche lue nulle part : on ne sait rien, la carte sort comme avant. */
-  const lfrP = S.planets.filter(p=>Object.keys(p.lf||{}).some(id=>lfQueue(id)==='lfresearch'));
-  const lfrLibre = !lfrP.length || lfrP.some(p=>!(S.timers||[]).some(t=>t.queue==='lfresearch' && t.pid===p.id && !t.done && t.end>now));
-  /* Une semaine, et non un jour : le copilote ne sait pas lire quels slots de
-     palier sont déjà choisis, donc il ne peut que proposer — et proposer tous
-     les jours ce qui est fait une fois pour toutes, c'est du bruit. */
-  if(lfrLibre && S.artefacts!=null && S.artefacts>=200) out.push({id:'artefacts', q:'Formes de vie', every:24*7, sev:'good', what:`${fmt(S.artefacts)} artefacts : choisis une technologie de forme de vie`, why:'Au palier 1, 200 artefacts permettent de choisir précisément la technologie d\'un slot au lieu du tirage aléatoire.', how:['Forme de vie › Recherche : sur un slot libre, choisis la technologie voulue.', 'Attention : changer un slot déjà pris oblige à réinitialiser tout le palier.']});
   if(IS_EXT && S.syncAt && now - S.syncAt < 3600e3){
     // Trois situations, trois messages : page jamais ouverte, page lue mais
     // aucun prix affiché, ou tout est su — et alors c'est le plan qui parle.
@@ -404,29 +394,7 @@ export function dailyMissions(plan){
   }
   const occ = API && API.planets ? occupied() : null;
   if(occ && parseC(S.colo.target) && occ.has(S.colo.target) && occ.get(S.colo.target)!==S.me && !colSentNow()){ const alt = colonyCandidates()[0]; out.unshift({id:'colo-taken', q:'Colonie', every:6, sev:'bad', coords:S.colo.target, what:`${S.colo.target} est déjà occupée`, why:alt?`Meilleure position libre proche : ${alt.coords} (${alt.bonus||'pas de bonus'}, ~${alt.fields} cases).`:'Choisis une autre position dans Outils › Pillage.', how:['Outils › Pillage › Où coloniser : clique sur Choisir pour changer la destination.']}); }
-  // Chaque sonde occupe un emplacement de flotte jusqu'à son retour : en
-  // proposer plus que d'emplacements libres, c'est envoyer le joueur sur un
-  // « Nombre maximal de flottes atteint ». Emplacements inconnus : on en
-  // suppose assez, comme avant.
-  /* Une cible déjà espionnée ne revient pas le lendemain : sans ça le plan
-     répète les trois meilleures coordonnées tant qu'on ne les pille pas. */
-  const dejaVu = r => { const l = S.raids[r.coords]; return !!l && now-l.at < (l.probe?24:6)*3600e3; };
-  const rtAll = raidTargets().filter(r=>!r.outlaw && !dejaVu(r));
-  const libres = fs ? Math.max(0, fs[1]-fs[0]) : 3, rt = rtAll.slice(0, Math.min(3, libres));
   if(S.raid && S.raid.safe && !raidPlan().stale && (S.raid.m||S.raid.c||S.raid.d)) out.unshift({id:'raid-go', q:'Pillage', every:1, sev:'good', coords:S.raid.coords, what:`Pillage de ${S.raid.coords} prêt`, why:'Les ressources sont saisies et la cible est sans défense : lance-le depuis Outils › Pillage.', how:['Outils › Pillage : vérifie la flotte proposée, puis envoie-la en mission Attaquer.', 'Clique sur Lancé pour suivre le retour.']});
-  /* Plus de cibles que d'emplacements : ce n'est pas la chasse qui manque,
-     c'est la place. Le dire sans nommer ce qui la donne laisse le joueur
-     devant un constat. */
-  /* L'œil de la Galaxie n'ouvre pas de formulaire : il envoie les sondes
-     déjà au sol. Sans sonde, le jeu répond « Vous n'avez pas sélectionné de
-     vaisseaux » et le joueur cherche l'erreur chez lui. On ne le sait qu'une
-     fois le chantier lu : sinon p.ships est vide sans rien prouver. */
-  const vuesChantier = S.planets.filter(p=>p.shipsAt);
-  const sansSonde = vuesChantier.length > 0 && !vuesChantier.some(p=>((p.ships||{}).pr||0) > 0);
-  const bride = rtAll.length > rt.length;
-  if(rt.length) out.push({id:'raid', q:'Pillage', every:12, sev:'good', coords:rt[0].coords, mark:rt.map(r=>r.coords), what:`Espionner ${rt.length>1?'ces inactifs':'cet inactif'} : ${rt.map(r=>r.coords).join(', ')}`, whatHtml:`Espionner ${rt.length>1?'ces inactifs':'cet inactif'} : ${rt.map(r=>coordLink(r.coords)).join(', ')}`, why:`Inactifs proches et moins forts que toi : pas d'avertissement hors-la-loi.${bride?` ${rtAll.length} repérés, mais ${libres} emplacement${libres>1?'s':''} de flotte libre${libres>1?'s':''}.`:''} Détail dans Outils › Pillage.`, how:[sansSonde ? 'Aucune sonde au sol : construis-en au chantier spatial avant d\'espionner. L\'œil de la Galaxie envoie les sondes déjà là, sinon le jeu répond « Vous n\'avez pas sélectionné de vaisseaux ».' : 'Galaxie : clique sur l\'œil de la ligne pour envoyer une sonde.', 'Un chiffre ou une étoile dans sa ligne : les minutes depuis la dernière activité sur la planète. Sur un inactif, c\'est le plus souvent la sonde d\'un autre pilleur — le stock sera maigre.', 'Chaque sonde occupe un emplacement de flotte jusqu\'à son retour.', 'Rapport sans flotte ni défense et avec des ressources : mission Attaquer, assez de soute pour la moitié de son stock.'].concat(bride ? [leverFlotte()] : [])});
-  else if(!rtAll.length) out.push({id:'inactive', q:'Pillage', every:24, sev:'info', what:'Repérer des inactifs à piller', why:'Les joueurs marqués (i) ou (I) ne se défendent plus. À piller dès qu\'ils sont dans ta tranche de points.',
-    how:['Galaxie : parcours ton système et les voisins, note les noms gris (i)/(I).', 'Espionne-les. Si le jeu affiche « joueur plus puissant », réponds <b>Non</b> : tu perdrais ta protection pendant 7 jours.', 'Sans flotte ni défense et avec des ressources : mission Attaquer avec assez de soute.']});
   const ns = +S.day.nightStart, nd = poseHeure(new Date(now), ns); if(nd.getTime() <= now) nd.setDate(nd.getDate()+1);
   const nightAt = nd.getTime() - 3600e3;
   /* Un rapatriement laisse les transporteurs stationnés là où ils ont chargé —
@@ -633,6 +601,14 @@ export function missionKey(m){
   const [base, suite] = String(m.id || '').split(/:(.*)/s);
   const p = S.planets[m.p], pid = p ? p.id : (suite && planetById(suite) ? suite : '');
   return [cleBout(String(m.q || 'a-faire').split('·')[0]), REGLE_MISSION[base] || cleBout(base), cleBout(pid), cleBout(m.dest || m.coords || '')].join(':');
+}
+/* ENH-393 : cartes que le plan ne dessine plus. Leur refus resterait sinon
+   pour toujours dans « Cartes mises de côté », sans rien à remettre. */
+export const MISSIONS_RETIREES = ['raid', 'inactive', 'artefacts'];
+/** Oublie les refus des cartes retirées. */
+export function noRetireesSain(){
+  if(!S.daily || !S.daily.no || typeof S.daily.no !== 'object') return;
+  for(const id of MISSIONS_RETIREES) delete S.daily.no['m:' + id];
 }
 /** Combien de cartes sont mises de côté en ce moment. */
 function noCount(){ return Object.keys(S.daily.no).length; }
