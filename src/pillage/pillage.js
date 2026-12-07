@@ -19,7 +19,8 @@ import {
   SHIPS, parseC, souteUtile, shipStats, flight, SHIP_PLURAL, SHIP_ONE,
   shipList
 } from '../flotte/vaisseaux.js';
-import { sysDiff, wrapSys, myScore, isInactive } from '../univers/univers.js';
+import { sysDiff, myScore, isInactive } from '../univers/univers.js';
+import { decouverteSystemes } from '../formes-de-vie/decouverte.js';
 /** Inactive planets near home, attackable first, then the ones that would trigger the outlaw warning. */
 export function raidTargets(){
   if(!API || !API.planets || !API.players) return [];
@@ -39,16 +40,10 @@ export function raidTargets(){
   }
   return out.sort((a,b)=>(a.outlaw-b.outlaw) || (b.value-a.value));
 }
-/** Nearby systems ranked by how many positions were not explored in the last week. */
+/** Les systèmes voisins où des positions restent à explorer (ENH-394 : la
+    Galaxie relue fait foi, les missions vues en vol sinon), les six premiers. */
 export function exploreSystems(){
-  const home = parseC(coloFrom().coords); if(!home) return [];
-  const ex = S.explored || {}, now = Date.now(), out = [];
-  for(let d=0; d<=6; d++) for(const sgn of d ? [-1,1] : [1]){
-    const sys = wrapSys(home[1]+sgn*d); let left = 0;
-    for(let q=1;q<=15;q++){ const t = ex[`${home[0]}:${sys}:${q}`]; if(!t || now-t > 7*864e5) left++; }
-    out.push({sys:`${home[0]}:${sys}`, left, dist:d});
-  }
-  return out.filter(x=>x.left>0).slice(0,6);
+  return decouverteSystemes(Date.now()).slice(0,6);
 }
 
 /* ---------- le vocabulaire d'un rapport d'espionnage ---------- */

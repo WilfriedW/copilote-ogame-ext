@@ -103,6 +103,8 @@ function el(tag, attrs = {}) {
  * @param {object[]} opts.combats rapports de combat de la messagerie (ENH-378) : `{ fleets, result, coords, ou }`,
  *   les objets que le jeu sérialise dans `data-raw-fleets` et `data-raw-result` ; `ou` vaut 'liste' ou 'detail'
  * @param {object} opts.joueur le joueur connecté, tel que le disent les balises du jeu : `{ id, nom }`
+ * @param {object} opts.galaxie la Galaxie affichée (ENH-394) : `{ g, s, pos: { 1: 'libre', 5: '17h 37m 43s' } }`,
+ *   une position absente n'a ni lien ni icône
  * @returns {object} { html, eta, dataset }
  */
 function runPage({ skin, planetId = '33657643', planetType = null, costs = [], stock = [0, 0, 0], details = true,
@@ -110,7 +112,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   casesIntruses = false, planetList = true, menuMuet = false, champsFlotte = false,
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
   prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [], briefing = null, fileChantier = null,
-  ferrailleur = null, combats = [], joueur = null, infobulles = {}, barreVie = null }) {
+  ferrailleur = null, combats = [], joueur = null, infobulles = {}, barreVie = null, galaxie = null }) {
   const html = el('html');
   const head = el('head');
   const body = el('body');
@@ -453,7 +455,21 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   });
   const metaJoueur = joueur ? { id: el('meta', { content: String(joueur.id) }), nom: el('meta', { content: joueur.nom }) } : {};
 
+  /* La Galaxie, relevée sur s284-fr le 2026-12-07 : ses deux champs, puis une
+     rangée par position (`#galaxyRowN`) qui porte un lien d'exploration, ou une
+     icône grise dont l'infobulle dit l'attente. */
+  const rangees = {};
+  if (galaxie) for (let q = 1; q <= 15; q++) {
+    const v = (galaxie.pos || {})[q], r = el('div', { id: 'galaxyRow' + q, className: 'galaxyRow ctContentRow' });
+    const lien = v === 'libre' ? el('a', { className: 'planetDiscover position' + q }) : null;
+    const icone = v && v !== 'libre' ? el('div', { className: 'planetDiscoverIcons planetDiscoverUnavailable' }) : null;
+    if (icone) icone.getAttribute = n => (n === 'data-tooltip-title' ? 'La recherche de formes de vie est à nouveau possible dans ' + v : null);
+    r.querySelector = q2 => (q2 === 'a.planetDiscover' ? lien : q2 === '.planetDiscoverUnavailable' ? icone : null);
+    rangees['#galaxyRow' + q] = r;
+  }
   const routes = {
+    '#galaxy_input': () => (galaxie ? { value: String(galaxie.g) } : null),
+    '#system_input': () => (galaxie ? { value: String(galaxie.s) } : null),
     '#middle .maincontent': () => principal,
     '.rawMessageData[data-raw-messagetype="25"]': () => combatsEls,
     'meta[name="ogame-player-id"]': () => metaJoueur.id || null,
@@ -511,6 +527,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
         const v = tuiles.filter(t => t.dataset.technology === une[1]);
         return all ? v : v[0] || null;
       }
+      if (/^#galaxyRow\d+$/.test(sel)) return all ? [rangees[sel]].filter(Boolean) : rangees[sel] || null;
       // les autres balises meta du jeu : absentes de ce faux DOM
       if (/^meta\[name="ogame-/.test(sel)) return all ? [] : null;
       throw new Error('sélecteur non prévu par le faux DOM : ' + sel);

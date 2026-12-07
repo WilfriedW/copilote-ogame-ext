@@ -1,0 +1,125 @@
+/* ENH-394 : la carte Découverte mène au système le plus proche encore à
+   explorer. Relevé sur s284-fr le 2026-12-07 (système 1:92) : positions 1 à 4
+   explorables, 5 à 10 dans « 17h 37m 43s », 11 à 15 dans « 1j 18h 36m 40s ».
+   Lancé par test/run.js. */
+const { loadApp, fixtureState } = require('./harness');
+const { runPage } = require('./page');
+
+module.exports = ({ t, assert }) => {
+  const SOIR = new Date(2026, 10, 8, 22, 30, 0).getTime();
+  const W = ['S', 'dailyMissions', 'missionGo', 'decouverteDuJeu', 'decouverteSystemes', 'decouvertesRecoit', 'fondReleve', 'exploreSystems'];
+  /** L'application, fixture à 1:142:8 et 1:142:6, emplacements libres. */
+  const charge = mod => {
+    const s = fixtureState();
+    s.planets.forEach(p => { p.stock.at = SOIR; });
+    s.host = 's1-fr.ogame.gameforge.com';
+    s.slots = { expo: [0, 2], fleet: [2, 7], at: SOIR }; s.syncAt = SOIR;
+    if (mod) mod(s);
+    return loadApp(s, SOIR, W);
+  };
+  const carte = g => g.dailyMissions().find(m => m.id === 'discovery');
+  /** Un système relu sans aucune position libre, dont la plus proche revient dans `h` heures. */
+  const plein = (h = 40) => ({ at: SOIR - 60e3, libres: [], retours: Object.fromEntries(Array.from({ length: 15 }, (_, i) => [i + 1, SOIR + h * 3600e3])) });
+
+  t('ENH-394 : l\'infobulle du jeu donne la fin d\'attente de chaque position', () => {
+    const g = charge();
+    const d = g.decouverteDuJeu([
+      { pos: 1, libre: true }, { pos: 4, libre: true },
+      { pos: 5, libre: false, attente: 'La recherche de formes de vie est à nouveau possible dans 17h 37m 43s' },
+      { pos: 11, libre: false, attente: 'La recherche de formes de vie est à nouveau possible dans 1j 18h 36m 40s' },
+      { pos: 16, libre: true }, { pos: 9, libre: false, attente: null }
+    ], 1000);
+    assert.deepEqual(d.libres, [1, 4], 'les positions explorables ; la 16 ne s\'explore pas');
+    assert.equal(d.retours[5], 1000 + (17 * 3600 + 37 * 60 + 43) * 1000);
+    assert.equal(d.retours[11], 1000 + (86400 + 18 * 3600 + 36 * 60 + 40) * 1000);
+    assert.ok(!(9 in d.retours), 'sans lien ni attente : rien');
+  });
+
+  t('ENH-394 : la Galaxie ouverte relève l\'exploration du système affiché', () => {
+    const pos = { 1: 'libre', 2: 'libre', 3: 'libre', 4: 'libre', 5: '17h 37m 43s', 11: '1j 18h 36m 40s' };
+    const r = runPage({ search: '?page=ingame&component=galaxy', galaxie: { g: 1, s: 92, pos } });
+    const snap = r.envois().find(m => m.type === 'snapshot').data;
+    assert.ok(snap.decouverte, 'relevé : ' + JSON.stringify(snap.decouverte));
+    assert.equal(snap.decouverte.sys, '1:92');
+    assert.deepEqual(snap.decouverte.libres, [1, 2, 3, 4]);
+    assert.deepEqual(Object.keys(snap.decouverte.retours).map(Number), [5, 11]);
+    const autre = runPage({ search: '?page=ingame&component=research' }).envois().find(m => m.type === 'snapshot').data;
+    assert.equal(autre.decouverte, null, 'hors Galaxie, rien');
+  });
+
+  t('ENH-394 : sans rien de lu, la carte mène au système de la planète', () => {
+    const g = charge();
+    const c = carte(g);
+    assert.ok(c, 'la carte sort');
+    assert.equal(c.what, 'Découverte : système 1:142');
+    assert.ok(/galaxy=1&system=142/.test(g.missionGo(c)), 'le lien ouvre la Galaxie dessus : ' + g.missionGo(c));
+    assert.ok(/Découverte/.test(c.how[0]) && /Jamais ouvert/.test(c.why), c.why);
+  });
+
+  t('ENH-394 : un système relu sans position libre est sauté, le voisin le plus proche vient', () => {
+    const g = charge(s => { s.decouvertes = { '1:142': plein(), '1:141': plein() }; });
+    assert.equal(carte(g).what, 'Découverte : système 1:143', 'à distance égale, le moins exploré');
+  });
+
+  t('ENH-394 : à distance égale, le système relu qui a le plus de positions libres', () => {
+    const g = charge(s => {
+      s.decouvertes = { '1:142': plein(),
+        '1:141': { at: SOIR - 60e3, libres: [1, 2], retours: {} },
+        '1:143': { at: SOIR - 60e3, libres: [1, 2, 3, 4], retours: {} } };
+    });
+    const c = carte(g);
+    assert.equal(c.what, 'Découverte : système 1:143');
+    assert.ok(/4 positions à explorer, lues dans la Galaxie/.test(c.why), c.why);
+  });
+
+  t('ENH-394 : une attente écoulée rend la position', () => {
+    const g = charge(s => { s.decouvertes = { '1:142': plein(-1) }; });
+    assert.equal(carte(g).what, 'Découverte : système 1:142');
+  });
+
+  t('ENH-394 : une découverte vue partir après la lecture prend sa position', () => {
+    const g = charge(s => {
+      s.decouvertes = { '1:142': { at: SOIR - 3600e3, libres: [3], retours: {} } };
+      s.explored = { '1:142:3': SOIR - 60e3 };
+    });
+    assert.notEqual(carte(g).what, 'Découverte : système 1:142');
+  });
+
+  t('ENH-394 : tout le voisinage exploré, pas de carte', () => {
+    const g = charge(s => {
+      s.decouvertes = {};
+      for (let k = 136; k <= 148; k++) s.decouvertes['1:' + k] = plein();
+    });
+    assert.ok(!carte(g), 'rien à explorer');
+    assert.deepEqual(g.exploreSystems(), [], 'Outils › Pillage non plus');
+  });
+
+  t('ENH-394 : la carte dit combien d\'emplacements garder pour les expéditions', () => {
+    const g = charge();
+    assert.ok(/Garde 2 emplacements pour tes expéditions/.test(carte(g).how.join(' ')), carte(g).how.join(' | '));
+    const h = charge(s => { s.slots = { expo: [2, 2], fleet: [3, 7], at: SOIR }; });
+    assert.ok(!/Garde/.test(carte(h).how.join(' ')), 'toutes parties : rien à garder');
+  });
+
+  t('ENH-394 : le relevé de la Galaxie entre dans l\'état, le plus récent l\'emporte', () => {
+    const g = charge();
+    g.decouvertesRecoit({ '1:150': { at: 2, libres: [1], retours: {} } });
+    g.decouvertesRecoit({ '1:150': { at: 1, libres: [1, 2], retours: {} }, 'x': { at: 3, libres: [] } });
+    assert.deepEqual(g.S.decouvertes['1:150'].libres, [1], 'une lecture plus ancienne ne remplace pas');
+    assert.ok(!('x' in g.S.decouvertes), 'clé invalide ignorée');
+  });
+
+  t('ENH-394 : le worker range le relevé par système et n\'en garde que 300', () => {
+    /* `fondDecouverte`, découpée dans la source du worker : elle ne touche à aucune API de Chrome. */
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'background.js'), 'utf8');
+    const fond = new Function('return ' + /function fondDecouverte[\s\S]*?\n}/.exec(src)[0])();
+    const game = {};
+    fond(game, { sys: '1:92', libres: [1, 2], retours: { 5: 9 } }, 10);
+    fond(game, { sys: 'x', libres: [] }, 11);
+    fond(game, null, 12);
+    assert.deepEqual(game.decouvertes, { '1:92': { at: 10, libres: [1, 2], retours: { 5: 9 } } });
+    for (let k = 1; k <= 300; k++) fond(game, { sys: '2:' + k, libres: [] }, 100 + k);
+    assert.equal(Object.keys(game.decouvertes).length, 300);
+    assert.ok(!game.decouvertes['1:92'], 'le plus ancien part');
+  });
+};

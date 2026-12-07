@@ -177,6 +177,21 @@ function fondLune(game, s) {
  * Merges a page snapshot into the stored game state and schedules alarms.
  * @param {object} s snapshot from content.js
  */
+/**
+ * ENH-394 : l'exploration du système affiché dans la Galaxie, rangée par
+ * système. Seule la dernière lecture de chacun compte ; les plus anciens
+ * partent au-delà de 300 systèmes, assez pour le voisinage de tout l'empire.
+ * @param {object} game l'état du jeu tenu par le worker
+ * @param {{sys:string, libres:number[], retours:object}|null} d le relevé de la page
+ * @param {number} at heure du relevé (ms)
+ */
+function fondDecouverte(game, d, at) {
+  if (!d || !/^\d+:\d+$/.test(d.sys) || !Array.isArray(d.libres)) return;
+  game.decouvertes = { ...(game.decouvertes || {}), [d.sys]: { at, libres: d.libres, retours: d.retours || {} } };
+  const k = Object.keys(game.decouvertes);
+  if (k.length > 300) k.sort((x, y) => game.decouvertes[x].at - game.decouvertes[y].at).slice(0, k.length - 300).forEach(x => delete game.decouvertes[x]);
+}
+
 async function merge(s) {
   /* Les champs que la suite déréférence sans garde, comblés une fois ici plutôt
      que sept fois plus bas. `merge` est appelée sans `await` ni `catch` : un
@@ -248,6 +263,7 @@ async function merge(s) {
   if (s.eventList || s.movePage) game.listeVue = s.at || now;
   if (s.slots) game.slots = { ...s.slots, at: s.at };
   if (s.artefacts != null) game.artefacts = s.artefacts;
+  fondDecouverte(game, s.decouverte, s.at || now);
   // Les rapports d'expédition lus dans la messagerie : la dernière page ouverte suffit, le panneau les garde.
   if (Array.isArray(s.expoMsgs)) game.expoMsgs = s.expoMsgs.slice(0, 50);
   if (s.prodPanel && s.planetId) game.prod = { ...(game.prod || {}), [s.planetId]: { text: s.prodPanel, at: s.at } };

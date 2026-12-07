@@ -12,6 +12,7 @@ import { expoJournal, expoMessages } from '../flotte/expeditions.js';
 import { envoisSuivis } from '../flotte/envois.js';
 import { suisLaFile } from '../flotte/file-chantier.js';
 import { lfMetEnCommun, lfMerge, lfNomsRetiens } from '../formes-de-vie/formes-de-vie.js';
+import { decouvertesRecoit } from '../formes-de-vie/decouverte.js';
 import { casesSaines } from '../plan/journee.js';
 import { prioRecoit } from '../plan/priorites.js';
 import { LUNE_B, luneFond, luneNomDe, planeteDeLune } from '../lunes/lunes.js';
@@ -25,6 +26,8 @@ export function fondReleve(g){
   if(m.playerId) S.me = m.playerId;
   if(m.host) S.host = m.host;
   S.explored = g.explored || S.explored || {};
+  // ENH-394 : l'exploration des systèmes, lue dans la Galaxie
+  decouvertesRecoit(g.decouvertes);
   // le décalage du serveur, relu à chaque page : formatTime en tire l'heure serveur
   if(g.srvTz && Number.isFinite(g.srvTz.off)) S.srvTz = {off: g.srvTz.off, at: g.srvTz.at || 0, ok: g.srvTz.ok !== false};
   if(m.eco) S.settings.eco = m.eco;
