@@ -217,9 +217,21 @@ export function aQuai(p, now){ return Object.fromEntries(Object.entries(flotteAu
 export function fleetSlots(){
   if(!(S.slots && S.slots.fleet && S.syncAt && Date.now()-(S.slots.at||S.syncAt) < 3*3600e3)) return null;
   const [pris, max] = S.slots.fleet, lu = S.slots.at || S.syncAt, now = Date.now();
-  const depuis = (S.timers||[]).filter(t=>t.kind==='x' && (t.k==='fleet' || t.k==='expo')
-    && t.manual && !t.done && t.end>now && t.at>lu).length;
-  return [Math.min(max, pris+depuis), max];
+  const lancees = depuis => (S.timers||[]).filter(t=>t.kind==='x' && (t.k==='fleet' || t.k==='expo')
+    && t.manual && !t.done && t.end>now && t.at>depuis).length;
+  let n = pris + lancees(lu);
+  /* Le compteur ne se relit que sur la page Flotte, alors qu'une flotte qui
+     rentre libère sa place sans qu'il le dise : lu plein, il restait plein des
+     heures, et plus aucune expédition n'était proposée. La liste des vols,
+     relue sur bien plus de pages, borne ce chiffre quand elle est plus
+     récente : chaque flotte à moi y a au moins une rangée (l'aller et le retour
+     en font deux), donc compter les rangées ne sous-estime jamais. */
+  const vue = +S.listeVue || 0;
+  if(vue > lu && now - vue < 3*3600e3){
+    const rangs = (S.moves||[]).filter(m => m && m.camp === 'own' && !m.hostile && m.arrival*1000 > now).length;
+    n = Math.min(n, rangs + lancees(vue));
+  }
+  return [Math.min(max, n), max];
 }
 
 /* Une carte de flotte dit d'envoyer des vaisseaux quelque part. Quand le
