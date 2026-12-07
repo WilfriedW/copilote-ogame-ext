@@ -120,7 +120,9 @@ function prioHtml(plan){
   }).concat(lf.map(x => {
     const p = planetById(x.pid), v = (p.lf || {})[x.k] || {};
     const nom = v.nom || v.name || LF_NAMES[x.k] || `Forme de vie ${x.k}`;
-    return li(planetTag(planetRef(p)), `${esc(nom)} ${x.lvl}${prioSuite('lf', x.pid, x.k, x.lvl)}${prioRangHtml('lf', x.pid, x.k)}`, prioLfEtat(p, x, nuit), prioRef('lf', x.pid, x.k), attendSonTour('lf', x.pid, x.k), prioUrl('lf', x.pid, x.k, x.lvl));
+    // le convoi de palier qui la sert, ou pourquoi aucun ne part
+    const convoi = nuit ? '' : (dits.get(`lf:${x.pid}:${x.k}`) || {}).convoi || '';
+    return li(planetTag(planetRef(p)), `${esc(nom)} ${x.lvl}${prioSuite('lf', x.pid, x.k, x.lvl)}${prioRangHtml('lf', x.pid, x.k)}`, [prioLfEtat(p, x, nuit), convoi].filter(Boolean).join(' '), prioRef('lf', x.pid, x.k), attendSonTour('lf', x.pid, x.k), prioUrl('lf', x.pid, x.k, x.lvl));
   }), lu.map(x => {
     const p = planetById(x.pid);
     return li(planetTag(planetRef(p)), `${esc(LUNE_B[x.k].court)} ${x.lvl} <span class="note">sur ${esc(luneNomDe(p))}</span>${prioSuite('lune', x.pid, x.k, x.lvl)}${prioRangHtml('lune', x.pid, x.k)}`, '', prioRef('lune', x.pid, x.k), attendSonTour('lune', x.pid, x.k), prioUrl('lune', x.pid, x.k, x.lvl));
