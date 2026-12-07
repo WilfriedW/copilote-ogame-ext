@@ -1112,4 +1112,31 @@ module.exports = ({ t, assert, app, lu, JOUR, SOIR, flotteDExpedition }) => {
     assert.ok(!/^[^>]* open>/.test(colo), 'la colonie, rien à lancer : fermée');
     assert.match(mere, /^[^>]* open>/, 'la mère, une expédition à lancer : ouverte');
   });
+
+  /* ---------- ISS-388 : emplacements de flotte périmés ---------- */
+
+  t('ISS-388 : des flottes rentrées depuis la lecture des emplacements libèrent leur place', () => {
+    // Lu à 14/14 sur la page Flotte ; vingt minutes plus tard, la liste des
+    // événements ne montre plus que 4 vols : 10 flottes sont rentrées, et
+    // l'expédition doit repartir (save de Wilfried du 2026-12-07).
+    const ret = (k, min) => ({ mission: 3, ret: true, camp: 'own', origin: '1:1:1', dest: '1:1:2',
+      arrival: Math.floor((JOUR + min * 60e3) / 1000), id: 'v' + k });
+    const g = app(s => { flotteDExpedition(s); s.tech.astro = 9; s.syncAt = JOUR;
+      s.slots = { fleet: [14, 14], expo: [1, 3], at: JOUR - 25 * 60e3 };
+      s.listeVue = JOUR - 60e3;
+      s.moves = [ret(1, 20), ret(2, 21), ret(3, 22), Object.assign(ret(4, 130), { mission: 15 }),
+        { mission: 1, ret: false, camp: 'hostile', origin: '2:2:2', dest: '1:1:1', arrival: Math.floor((JOUR + 5 * 60e3) / 1000) }];
+    }, JOUR);
+    const e = g.expoEtat(JOUR);
+    assert.ok(!e.flotteBloquee, 'plus de « Emplacements de flotte pleins » : ' + JSON.stringify(e.fs));
+    assert.equal(e.fs[0], 4, 'quatre vols à moi, l\'attaque ennemie ne compte pas');
+    assert.ok(e.lancables >= 1, 'au moins une expédition à lancer');
+  });
+
+  t('ISS-388 : sans liste des vols plus récente, le chiffre lu fait foi', () => {
+    const g = app(s => { flotteDExpedition(s); s.tech.astro = 9; s.syncAt = JOUR;
+      s.slots = { fleet: [14, 14], expo: [1, 3], at: JOUR - 25 * 60e3 };
+      s.listeVue = JOUR - 30 * 60e3; s.moves = []; }, JOUR);
+    assert.ok(g.expoEtat(JOUR).flotteBloquee, 'liste plus ancienne que le compteur : bloqué');
+  });
 };

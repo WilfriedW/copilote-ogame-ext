@@ -140,6 +140,9 @@ export function fondReleve(g){
   } catch(e){ console.error('Copilote : journal des expéditions', e); }
   if(g.artefacts != null) S.artefacts = g.artefacts;
   if(g.slots) S.slots = g.slots;
+  /* L'heure de la dernière liste complète des vols : elle dit quand `moves` peut
+     servir à corriger un compteur d'emplacements plus ancien. */
+  if(g.listeVue) S.listeVue = +g.listeVue;
   if(g.prod && typeof g.prod === 'object'){
     S.prod = S.prod || {};
     for(const [gid, e] of Object.entries(g.prod)){
