@@ -18,12 +18,13 @@ import { DEF, defMixList } from '../defense/defense.js';
 import { production, mse, stockNow, combustionFusion } from '../economie/production.js';
 import { labPlanet, reqOk } from '../economie/centre.js';
 import { flotteCible, reequilibreCartes, flotteAjout, retourTrouvesCartes } from '../flotte/cible.js';
-import { expoFleet, expoCap, astroForExpo, expoWanted } from '../flotte/expeditions.js';
+import { expoFleet, expoCap, astroForExpo, expoWanted, expoInFlight } from '../flotte/expeditions.js';
 import {
   SHIPS, parseC, shipStats, flight, shipList, planeteEn, fleetSlots,
   flotteEnVol, flotteAuSol
 } from '../flotte/vaisseaux.js';
 import { lfNom, LIFEFORMS, speciesOfPlanet } from '../formes-de-vie/cases.js';
+import { decouverteSystemes } from '../formes-de-vie/decouverte.js';
 import { lfMode } from './place-formes-de-vie.js';
 import {
   lfAOuvrirCase, lfCandidates, foundLifeforms, lfPourPos, lfRaisonPos,
@@ -317,11 +318,28 @@ export function dailyMissions(plan){
        c'est faire cliquer pour rien celui qui a déjà tout. Restent les
        artefacts, qui font tourner les technologies de forme de vie. */
     const trouvees = foundLifeforms(), toutes = trouvees.length === Object.keys(LIFEFORMS).length;
-    out.push({id:'discovery', q:'Exploration', every:24, sev:'info', what:'Missions de découverte (formes de vie)', why:`${toutes ? 'Tu as les quatre races : elles ne rapportent plus que des artefacts.' : 'Elles rapportent des artefacts et de nouvelles races.'} Chacune occupe un emplacement de flotte jusqu'à son retour.${fs?` Il t'en reste ${fs[1]-fs[0]} sur ${fs[1]}.`:''}${toutes?'':` Trouvées : ${trouvees.map(k=>LIFEFORMS[k].n).join(', ')}.`}${S.artefacts!=null?` Artefacts : ${fmt(S.artefacts)}.`:''}`,
-      how:['Galaxie : bouton <b>Découverte</b> en haut, ou icône ADN violette sur une ligne.', 'Fais-en sur plusieurs systèmes : le nombre par jour est limité.', 'Garde un emplacement libre pour tes expéditions : elles rapportent plus.']
-        .concat(toutes ? [] : ['Une race trouvée qui n\'est pas encore lue sur tes planètes ? Coche-la dans Réglages › Formes de vie pour que Copilote en tienne compte.'])
-        // Un seul emplacement libre : la prochaine découverte bloque les expéditions.
-        .concat(fs && fs[1]-fs[0] <= 1 ? [leverFlotte()] : [])});
+    /* ENH-394 : la carte nomme le système où aller, le plus proche d'une
+       planète qui a encore des positions à explorer, et son bouton ouvre la
+       Galaxie dessus. Le clic sur Découverte reste au joueur. Plus rien à
+       explorer autour des planètes : rien à proposer. */
+    const cible = decouverteSystemes(now)[0];
+    if(cible){
+      const libres = fs ? fs[1]-fs[0] : null, enVol = expoInFlight();
+      /* Les expéditions rapportent plus : le bouton Découverte prend autant
+         d'emplacements que de positions libres, il faut savoir combien en garder. */
+      const garde = enVol && libres != null ? Math.min(libres, Math.max(0, expoCap() - enVol.n)) : 0;
+      const ou = cible.dist === 0 ? `le système de ${planetRef(cible.de)}` : `à ${cible.dist} système${cible.dist>1?'s':''} de ${planetRef(cible.de)}`;
+      const pos = `${cible.left} position${cible.left>1?'s':''}`;
+      out.push({id:'discovery', q:'Exploration', every:24, sev:'info', coords:`${cible.sys}:1`,
+        what:`Découverte : système ${cible.sys}`,
+        why:`${cible.lu ? `${pos} à explorer, lue${cible.left>1?'s':''} dans la Galaxie` : `Jamais ouvert dans la Galaxie : jusqu'à ${pos} à explorer`}, ${ou}. ${toutes ? 'Tu as les quatre races : les découvertes ne rapportent plus que des artefacts.' : 'Les découvertes rapportent des artefacts et de nouvelles races.'} Chacune occupe un emplacement de flotte jusqu'à son retour.${fs?` Il t'en reste ${libres} sur ${fs[1]}.`:''}${toutes?'':` Trouvées : ${trouvees.map(k=>LIFEFORMS[k].n).join(', ')}.`}${S.artefacts!=null?` Artefacts : ${fmt(S.artefacts)}.`:''}`,
+        how:[`Ouvrir mène la Galaxie sur ${cible.sys} : clique sur <b>Découverte</b> en haut, il envoie une exploration sur chaque position libre.`,
+          'Galaxie relue, la carte passe au système suivant.']
+          .concat(garde ? [`Garde ${garde} emplacement${garde>1?'s':''} pour tes expéditions : elles rapportent plus.`] : [])
+          .concat(toutes ? [] : ['Une race trouvée qui n\'est pas encore lue sur tes planètes ? Coche-la dans Réglages › Formes de vie pour que Copilote en tienne compte.'])
+          // Un seul emplacement libre : la prochaine découverte bloque les expéditions.
+          .concat(fs && fs[1]-fs[0] <= 1 ? [leverFlotte()] : [])});
+    }
   }
   if(IS_EXT && S.syncAt && now - S.syncAt < 3600e3){
     // Trois situations, trois messages : page jamais ouverte, page lue mais

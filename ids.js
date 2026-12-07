@@ -368,3 +368,29 @@ function ogFleetDetail(html){
   }
   return { ships, cargo: vuCargo ? cargo : null, connu };
 }
+
+/**
+ * L'état d'exploration d'un système, tel que la Galaxie l'affiche (ENH-394).
+ * Relevé sur s284-fr le 2026-12-07 : une position explorable porte un lien
+ * « Envoyer un vaisseau d'exploration » ; une position déjà explorée porte une
+ * icône grise dont l'infobulle dit « … à nouveau possible dans 1j 18h 36m 40s ».
+ * Une position sans l'un ni l'autre ne s'explore pas. Partagé entre la page,
+ * qui lit, et les tests, qui n'ont pas de vraie Galaxie.
+ * @param {{pos:number, libre:boolean, attente:string|null}[]} lignes une par position
+ * @param {number} now instant de la lecture, en ms
+ * @returns {{libres:number[], retours:Object<string,number>}|null} retours : position → fin d'attente (ms)
+ */
+function decouverteDuJeu(lignes, now) {
+  if (!Array.isArray(lignes) || !lignes.length) return null;
+  const libres = [], retours = {};
+  for (const l of lignes) {
+    const pos = Math.floor(+(l && l.pos));
+    if (!(pos >= 1 && pos <= 15)) continue;
+    if (l.libre) { libres.push(pos); continue; }
+    const t = String(l.attente || ''), m = t.match(/\d+\s*[jdhms]/gi);
+    if (!m) continue;
+    const s = m.reduce((a, x) => a + parseInt(x, 10) * ({ j: 86400, d: 86400, h: 3600, m: 60, s: 1 })[x.slice(-1).toLowerCase()], 0);
+    retours[pos] = now + s * 1000;
+  }
+  return { libres, retours };
+}

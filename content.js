@@ -61,6 +61,11 @@
   const SEL_PLANETES = '#planetList .smallplanet';
   /* L'encadré du chantier spatial, présent sur la Vue d'ensemble, le Chantier et la Défense. */
   const SEL_FILE_CHANTIER = '#productionboxshipyardcomponent';
+  /* La Galaxie (ENH-394), relevée sur s284-fr le 2026-12-07 : le système
+     affiché dans ses deux champs, une rangée par position, un lien sur une
+     position explorable, une icône grise à infobulle sur une position qui attend. */
+  const GALAXIE = { galaxie: '#galaxy_input', systeme: '#system_input', rangee: '#galaxyRow',
+    libre: 'a.planetDiscover', attente: '.planetDiscoverUnavailable' };
   /* La page Ferrailleur (Marchand, `action=scrap`), relevée le 2026-12-03 :
      son cadre, une liste de cases par onglet, l'onglet ouvert, l'offre. */
   const FERRAILLE = { hote: 'div_scrap', vaisseaux: 'js_anythingSliderShips', defense: 'js_anythingSliderDefense',
@@ -415,6 +420,7 @@
          connu et le dit. */
       srvOff: (() => { try { return decalageServeur(); } catch (e) { return null; } })(),
       slots,
+      decouverte: component === 'galaxy' ? lireDecouverte() : null,
       /* La file du chantier, avec ses quantités (ISS-246) : le minuteur seul
          dit ce qui se construit, jamais combien. */
       fileChantier: lireFileChantier(),
@@ -445,6 +451,35 @@
       uniteFin: Math.round((Date.now() + unite * 1000) / 1e4) * 1e4,
       fileFin: f.file != null ? naissance + f.file * 1000 : null
     };
+  }
+
+  /* La dernière lecture de la Galaxie, et les textes dont elle vient : une
+     infobulle dit « dans 17h 37m », pas l'heure de fin. Recalculer à chaque
+     passage décalerait la fin d'autant, et le relevé repartirait sans rien
+     de neuf. Mêmes textes, même lecture. */
+  let galaxieLue = { cle: '', val: null };
+  /**
+   * L'exploration du système affiché dans la Galaxie (ENH-394). Lecture seule.
+   * @returns {{sys:string, libres:number[], retours:Object<string,number>}|null}
+   *   null hors Galaxie, ou tant que le système n'est pas dessiné
+   */
+  function lireDecouverte() {
+    const g = +(document.querySelector(GALAXIE.galaxie) || {}).value, sy = +(document.querySelector(GALAXIE.systeme) || {}).value;
+    if (!(g > 0 && sy > 0)) return null;
+    const lignes = [];
+    for (let pos = 1; pos <= 15; pos++) {
+      const r = document.querySelector(GALAXIE.rangee + pos);
+      if (!r) continue;
+      const a = r.querySelector(GALAXIE.attente);
+      lignes.push({ pos, libre: !!r.querySelector(GALAXIE.libre), attente: a ? clean(a.getAttribute('data-tooltip-title') || a.getAttribute('title') || '') : null });
+    }
+    if (!lignes.length) return null;
+    const cle = g + ':' + sy + JSON.stringify(lignes);
+    if (galaxieLue.cle !== cle) {
+      const d = decouverteDuJeu(lignes, Date.now());
+      galaxieLue = { cle, val: d ? { sys: g + ':' + sy, ...d } : null };
+    }
+    return galaxieLue.val;
   }
 
   /**
