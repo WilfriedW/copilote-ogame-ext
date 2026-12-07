@@ -379,6 +379,9 @@ export function brancheEcoutes(){
     if(cm){ const v = parseFloat(cm.value); if(cm.value === '') delete S.settings.convoiMin; else if(v >= 0 && v <= 1e12) S.settings.convoiMin = Math.round(v); save(); render(); return; }
     const cb = e.target.closest && e.target.closest('[data-convoi-carbu]');
     if(cb){ const v = parseFloat(cb.value); if(cb.value === '') delete S.settings.convoiCarburant; else if(v >= 0 && v <= 100) S.settings.convoiCarburant = v / 100; save(); render(); return; }
+    /* ENH-383 : le minimum d'une mise à l'abri du soir, en heures de production. */
+    const ah = e.target.closest && e.target.closest('[data-abri-heures]');
+    if(ah){ const v = parseFloat(ah.value); if(ah.value === '') delete S.settings.abriHeures; else if(v >= 0 && v <= 168) S.settings.abriHeures = v; save(); render(); return; }
     const rp = e.target.closest && e.target.closest('[data-rg-p]');
     if(rp){ const [id, k] = rp.dataset.rgP.split(':'), v = parseFloat(rp.value);
       if(Number.isFinite(v)) reglePose(id, {p:{[k]: v}}); save(); render(); return; }
