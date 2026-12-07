@@ -269,12 +269,15 @@ export function convoiSeuils(){
  * proposer 20 000 ressources sur un compte qui en produit bien plus à l'heure.
  * Les heures se règlent dans Réglages › Sécurité, sinon `abri` de rules.json ;
  * une valeur illisible ou hors bornes reprend 10 000 et 3 h.
- * @returns {{minimum:number, heures:number}}
+ * @returns {{minimum:number, heures:number, margeDepart:number, depenses:number}}
  */
 export function abriReglages(){
   const f = REGLES.abri && typeof REGLES.abri === 'object' ? REGLES.abri : {}, s = S.settings || {};
   const lit = (v, d, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= 0 && +v <= max ? +v : d;
-  return {minimum:lit(f.minimum, 10000, 1e12), heures:lit(s.abriHeures, lit(f.heuresProduction, 3, 168), 168)};
+  /* ENH-400 : `margeDepart`, en minutes, le dernier départ conseillé avant
+     un impact ; `depenses`, les constructions qu'une carte d'attaque montre. */
+  return {minimum:lit(f.minimum, 10000, 1e12), heures:lit(s.abriHeures, lit(f.heuresProduction, 3, 168), 168),
+    margeDepart:lit(f.margeDepartMin, 2, 60), depenses:Math.floor(lit(f.depensesAttaque, 3, 20))};
 }
 /**
  * ISS-372 — ce qu'une planète qui livre garde pour ses propres chantiers :

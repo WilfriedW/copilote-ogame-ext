@@ -271,10 +271,14 @@ export function prochaineHeure(hhmm, apres){
 }
 
 /* ---------- menaces ---------- */
-/** Les attaques hostiles qui visent l'une de mes planètes, la plus proche d'abord. */
+/**
+ * Les attaques hostiles qui visent l'une de mes planètes ou de mes lunes, la
+ * plus proche d'abord. `lune` : la flotte vise la lune de `p` (ENH-400) ; une
+ * lune que le relevé ne connaît pas encore se replie sur sa planète.
+ */
 export function attaquesEntrantes(now){
   return mouvements().filter(v => v.hostile && v.sens === 'aller' && MISSIONS_ATTAQUE.includes(v.mission) && v.arrivee > now)
-    .map(v => ({v, p: planeteEn(v.cible.coords), impact: v.arrivee})).filter(x => x.p);
+    .map(v => { const p = planeteEn(v.cible.coords); return {v, p, impact: v.arrivee, lune: !!(p && p.lune && v.cible.lune)}; }).filter(x => x.p);
 }
 /** Les espionnages hostiles en route vers moi. */
 export function espionnagesEntrants(now){
@@ -324,9 +328,14 @@ function crans(){ const pas = S.settings.cls === 'general' ? 5 : 10, out = []; f
  * @param {object} o {mode:'attaque'|'routine', now, impact, wake, visees}
  */
 export function transportSuggere(p, o){
-  const ships = aQuai(p); if(!Object.keys(ships).length) return null;
+  /* ENH-400 : depuis la lune, ses vaisseaux et son stock (une lune ne produit
+     rien : le stock lu tient jusqu'à l'impact). */
+  const lune = o.lune && p.lune ? p.lune : null;
+  const ships = lune ? Object.fromEntries(Object.entries(lune.ships || {}).filter(([, n]) => n > 0)) : aQuai(p);
+  if(!Object.keys(ships).length) return null;
+  const stockDe = () => lune ? stockLune(p) : projectResources(p, o.now);
   const soute0 = Object.entries(ships).reduce((a, [k, n]) => a + n*shipStats(k).cargoEff, 0);
-  const vise = partAbri(projectResources(p, o.now), soute0, 0);
+  const vise = partAbri(stockDe(), soute0, 0);
   const dest = coffreFortPour(p, o.visees || new Set(), vise, o.mode === 'attaque' ? o.impact : o.wake); if(!dest) return null;
   /* Toujours en Transport : c'est la préférence du joueur, et la bascule
      « Préférer Stationner » n'existe plus. Seules les cartes qui déplacent
@@ -334,9 +343,12 @@ export function transportSuggere(p, o){
   const mission = 3, trajets = 2;
   const now = o.now, vols = crans().map(pct => ({pct, fl: flight(p.coords, dest.q.coords, ships, pct)})).filter(x => x.fl);
   if(!vols.length) return null;
-  let choix = null, depart = now, note = '';
+  let choix = null, depart = now, note = '', departMax = null;
   if(o.mode === 'attaque'){
     const apres = o.impact + 10*60e3;
+    /* Le dernier départ sûr : la flotte doit avoir quitté la planète avant
+       l'impact, avec la marge de rules.json pour le clic et le chargement. */
+    departMax = o.impact - abriReglages().margeDepart*60e3;
     choix = vols.find(x => now + 2*x.fl.secs*1000 >= apres);
     if(!choix){ choix = vols[vols.length - 1]; depart = apres - 2*choix.fl.secs*1000;
       note = `Pars à ${formatTime(depart)} au plus tôt : plus tôt, la flotte rentrerait avant l'impact.`; }
@@ -348,7 +360,7 @@ export function transportSuggere(p, o){
   }
   const fuel = choix.fl.fuel * trajets;
   const soute = Object.entries(ships).reduce((a, [k, n]) => a + n*shipStats(k).cargoEff, 0);
-  const st = projectResources(p, now);
+  const st = stockDe();
   const charge = partAbri(st, souteUtile(soute, fuel), fuel);
   /* Les grands transporteurs qu'il faudrait pour tout lever, arrondis au-dessus :
      la flotte part entière, mais ce chiffre dit si la soute suffit. */
@@ -362,7 +374,7 @@ export function transportSuggere(p, o){
     const alt = autreCibleAvecPlace(p, charge, arrivee, [dest.q].concat(S.planets.filter(q => (o.visees || new Set()).has(q.id))));
     note = [note, debordeTexte(dest.q.name, deborde), alt ? `Autre cible avec la place : ${alt.name}.` : ''].filter(Boolean).join(' ');
   }
-  return {p, pi: S.planets.indexOf(p), ships, dest: dest.q, pourquoi: dest.pourquoi, deborde, mission, missionNom: mission === 4 ? 'Stationner' : 'Transport',
+  return {p, pi: S.planets.indexOf(p), lune: !!lune, gid: lune ? lune.gid : null, departMax, ships, dest: dest.q, pourquoi: dest.pourquoi, deborde, mission, missionNom: mission === 4 ? 'Stationner' : 'Transport',
     pct: choix.pct, depart, arrivee, retour: trajets === 2 ? arrivee + choix.fl.secs*1000 : null, fuel, charge, soute, gt, note,
     resteSol: st.map((x, j) => Math.max(0, x - charge[j] - (j === 2 ? fuel : 0)))};
 }
@@ -375,8 +387,10 @@ export function transportSuggere(p, o){
 function depensesAttaque(p, acts){
   const st = projectResources(p, Date.now()), out = [], vus = new Set();
   const pi = S.planets.indexOf(p);
-  const cands = (acts || []).filter(a => a.p === pi && a.cost && !['fleet', 'expo'].includes(a.kind)).map(a => ({what: a.what, cost: a.cost, kind: a.kind}))
-    .concat([0, 1, 2].flatMap(j => depensesPayables(p, j, st)).map(d => ({what: d.what, cost: d.cost, kind: d.kind})));
+  /* `k`, `lvl` et `id` suivent : le bouton Ouvrir mène à la case (commandeUrl). */
+  const garde = a => ({what: a.what, cost: a.cost, kind: a.kind, k: a.k, lvl: a.lvl, id: a.id, ships: a.ships, n: a.n, p: pi});
+  const cands = (acts || []).filter(a => a.p === pi && a.cost && !['fleet', 'expo'].includes(a.kind)).map(garde)
+    .concat([0, 1, 2].flatMap(j => depensesPayables(p, j, st)).map(garde));
   cands.sort((a, b) => (b.cost[0] + b.cost[1] + b.cost[2]) - (a.cost[0] + a.cost[1] + a.cost[2]));
   const reste = st.slice();
   for(const c of cands){
@@ -387,9 +401,16 @@ function depensesAttaque(p, acts){
   return out;
 }
 
-/** Mes flottes qui se posent sur `p` entre `de` et `a` (ms). */
-function convoisVers(p, de, a){
-  return mouvements().filter(v => !v.hostile && v.pose === p.coords && v.arrivee >= de && v.arrivee <= a);
+/** Mes flottes qui se posent sur `p` entre `de` et `a` (ms) ; sur sa lune
+    seule, ou sa planète seule, quand `lune` est dit (ENH-400). */
+function convoisVers(p, de, a, lune){
+  return mouvements().filter(v => !v.hostile && v.pose === p.coords && v.arrivee >= de && v.arrivee <= a
+    && (lune == null || (v.sens === 'retour' ? v.origine.lune : v.cible.lune) === lune));
+}
+/** Le stock d'une lune, [m, c, d] : elle ne produit rien, le dernier relevé fait foi. */
+function stockLune(p){
+  const s = (p.lune && p.lune.stock) || {};
+  return [+s.m || 0, +s.c || 0, +s.d || 0];
 }
 
 /**
@@ -404,16 +425,20 @@ function convoisVers(p, de, a){
  * @param {Array} [acts] les conseils finançables maintenant du plan
  */
 export function planSecurite(kind, now, acts){
-  const att = attaquesEntrantes(now), visees = new Set(att.map(x => x.p.id));
+  /* Une lune attaquée laisse sa planète servir d'abri aux autres (ENH-400). */
+  const att = attaquesEntrantes(now), visees = new Set(att.filter(x => !x.lune).map(x => x.p.id));
   if(kind === 'attaque'){
-    const par = new Map();
-    for(const a of att){ const e = par.get(a.p.id); if(!e || a.impact < e.impact) par.set(a.p.id, a); }
+    /* Une carte par cible : la planète et sa lune sont deux cibles. */
+    const cle = a => a.p.id + (a.lune ? ':lune' : ''), par = new Map();
+    for(const a of att){ const e = par.get(cle(a)); if(!e || a.impact < e.impact) par.set(cle(a), a); }
     return [...par.values()].sort((a, b) => a.impact - b.impact).map(a => ({
-      p: a.p, impact: a.impact, groupee: a.v.mission === 2, nb: att.filter(x => x.p.id === a.p.id).length,
-      expose: projectResources(a.p, a.impact),
-      depenses: depensesAttaque(a.p, acts),
-      transport: transportSuggere(a.p, {mode: 'attaque', now, impact: a.impact, visees}),
-      aRisque: convoisVers(a.p, now, a.impact + 10*60e3)
+      p: a.p, lune: a.lune, impact: a.impact, groupee: a.v.mission === 2, nb: att.filter(x => cle(x) === cle(a)).length,
+      expose: a.lune ? stockLune(a.p) : projectResources(a.p, a.impact),
+      vaisseaux: a.lune ? Object.assign({}, a.p.lune.ships || {}) : aQuai(a.p),
+      /* Les constructions du plan sont celles de la planète : rien à dépenser sur la lune. */
+      depenses: a.lune ? [] : depensesAttaque(a.p, acts),
+      transport: transportSuggere(a.p, {mode: 'attaque', now, impact: a.impact, visees, lune: a.lune}),
+      aRisque: convoisVers(a.p, now, a.impact + 10*60e3, a.lune)
     }));
   }
   /* Le réveil qui vient, et le rappel qui le précède : à 3 h, la nuit a

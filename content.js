@@ -262,13 +262,20 @@
       const tip = q('.icon_movement .tooltip, .icon_movement_reserve .tooltip, .icon_movement [title], .icon_movement_reserve [title]');
       const det = ogFleetDetail(tab ? tab.outerHTML : tip ? (tip.getAttribute('data-tooltip-title') || tip.getAttribute('title') || '') : '');
       const origin = coords('.coordsOrigin, .originCoords, .origin'), dest = coords('.destCoords, .destinationCoords, .destination');
-      const key = `${mission}|${arrival}|${ret}|${origin}|${dest}|${camp}`;
+      /* ENH-400 : une lune a les coordonnées de sa planète ; seule l'icône de
+         la cellule les distingue. Une attaque sur la lune ne vise ni le stock
+         ni les vaisseaux de la planète. */
+      const estLune = sel => /\bmoon\b/.test(q(sel)?.className || '');
+      const destLune = estLune('.destFleet figure.planetIcon, .destinationPlanet figure.planetIcon');
+      const originLune = estLune('.originFleet figure.planetIcon, .originPlanet figure.planetIcon');
+      const key = `${mission}|${arrival}|${ret}|${origin}|${dest}|${destLune}|${camp}`;
       if (seen.has(key)) return;
       seen.add(key);
       const id = (String(el.id || el.dataset.fleetId || '').match(/\d+/) || [null])[0];
       moves.push({ id, mission, ret, arrival, camp, hostile: camp === 'hostile', origin, dest,
         originName: nom('.originFleet, .originPlanet'), destName: nom('.destFleet, .destinationPlanet'),
-        ships: det.ships, cargo: det.cargo, detailConnu: det.connu });
+        ships: det.ships, cargo: det.cargo, detailConnu: det.connu,
+        ...(destLune ? { destLune: true } : {}), ...(originLune ? { originLune: true } : {}) });
     });
     /* L'encart des événements, quand il est là, dit TOUT ce qui vole : ce qu'il
        ne montre plus est arrivé ou rappelé. Le témoin d'attaque du jeu se lit

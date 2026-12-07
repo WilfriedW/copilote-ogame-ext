@@ -105,6 +105,8 @@ function el(tag, attrs = {}) {
  * @param {object} opts.joueur le joueur connecté, tel que le disent les balises du jeu : `{ id, nom }`
  * @param {object} opts.galaxie la Galaxie affichée (ENH-394) : `{ g, s, pos: { 1: 'libre', 5: '17h 37m 43s' } }`,
  *   une position absente n'a ni lien ni icône
+ * @param {object[]} opts.evenements lignes de l'encart Événements (ENH-400) : `{ id, mission, arrival, camp, origin, dest, destType, originType }`,
+ *   `destType`/`originType` la classe de l'icône du jeu (`planet`, `moon`)
  * @returns {object} { html, eta, dataset }
  */
 function runPage({ skin, planetId = '33657643', planetType = null, costs = [], stock = [0, 0, 0], details = true,
@@ -112,7 +114,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   casesIntruses = false, planetList = true, menuMuet = false, champsFlotte = false,
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
   prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [], briefing = null, fileChantier = null,
-  ferrailleur = null, combats = [], joueur = null, infobulles = {}, barreVie = null, galaxie = null }) {
+  ferrailleur = null, combats = [], joueur = null, infobulles = {}, barreVie = null, galaxie = null, evenements = [] }) {
   const html = el('html');
   const head = el('head');
   const body = el('body');
@@ -493,7 +495,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     '[data-msg-id]': () => msgs,
     '[data-end]': () => [],
     '[data-technology]': () => [],
-    '[data-mission-type][data-arrival-time]': () => [],
+    '[data-mission-type][data-arrival-time]': () => lignesEvenements,
     'meta[name="ogame-timestamp"]': () => metaHeure,
     '.OGameClock': () => horloge,
     '[data-arrival-time]': () => arrivees.map(c => c.parent),
@@ -519,6 +521,26 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     sp.querySelector = q => ({ '.planetlink': lien, '.planet-name': nom, '.planet-koords': koords, 'a.moonlink': lune })[q] || null;
     sp.nom = nom;
     return sp;
+  });
+  /* Une ligne de l'encart Événements, relevée sur la vraie page (s284-fr,
+     2026-11-30) : le compte à rebours porte le camp, chaque bout son nom
+     précédé d'une icône `figure.planetIcon planet|moon`. */
+  const lignesEvenements = evenements.map(e => {
+    const ligne = el('tr', { id: e.id, className: 'eventFleet',
+      dataset: { missionType: String(e.mission), arrivalTime: String(e.arrival), returnFlight: e.ret ? 'true' : 'false' } });
+    const cd = el('span', { className: (e.camp || 'friendly') + ' textBeefy', textContent: '1h' });
+    const fig = t => (t ? el('figure', { className: 'planetIcon ' + t + ' tooltip' }) : null);
+    const cases = {
+      '.countDown': el('td', { className: 'countDown' }), '.countDown span': cd,
+      '.coordsOrigin, .originCoords, .origin': el('td', { textContent: '[' + e.origin + ']' }),
+      '.destCoords, .destinationCoords, .destination': el('td', { textContent: '[' + e.dest + ']' }),
+      '.originFleet, .originPlanet': el('td', { textContent: 'Origine' }),
+      '.destFleet, .destinationPlanet': el('td', { textContent: 'Cible' }),
+      '.destFleet figure.planetIcon, .destinationPlanet figure.planetIcon': fig(e.destType),
+      '.originFleet figure.planetIcon, .originPlanet figure.planetIcon': fig(e.originType)
+    };
+    ligne.querySelector = sel => (sel in cases ? cases[sel] : null);
+    return ligne;
   });
   const pick = (sel, all) => {
     if (!(sel in routes)) {

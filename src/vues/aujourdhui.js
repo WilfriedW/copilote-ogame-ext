@@ -43,7 +43,7 @@ import {
 } from '../plan/profil.js';
 import { surplusListe } from '../plan/surplus.js';
 import { livraisonsEnRoute } from '../plan/livraisons.js';
-import { NIVEAU_SEV, regleParam, publieCritiques, ignKey } from '../regles/moteur.js';
+import { NIVEAU_SEV, regleParam, publieCritiques, ignKey, abriReglages } from '../regles/moteur.js';
 import { FS_MISSION, secu, espionnagesEntrants, planSecurite, fsRappelActif } from '../securite/securite.js';
 import {
   copyChips, whyParts, actHtml, rebours, noBtn, noListe, rubrique
@@ -296,7 +296,7 @@ function transportHtml(t){
   if(!t) return '';
   /* La charge voyage dans le lien : la page Flotte la pose dans ses champs
      (ENH-145). Sans elle, le joueur retapait les quantités à la main. */
-  const url = fleetUrl({dest: t.dest.coords, mission: t.mission, ships: t.ships, p: t.pi, res: t.charge});
+  const url = fleetUrl({dest: t.dest.coords, mission: t.mission, ships: t.ships, p: t.pi, gid: t.gid, res: t.charge});
   const chips = copyChips({res: t.charge});
   return `${routeHtml({src: t.p, dest: t.dest.coords, ships: t.ships, res: t.charge, mission: t.missionNom, dur: (t.arrivee - t.depart) / 1000, end: t.arrivee, retour: t.retour, pct: t.pct})}
     <p class="note"${t.aide ? ` title="${esc(t.aide)}"` : ''}>À ${t.pct} % · ${fmt(t.fuel)} deutérium · ${esc(t.pourquoi)}${t.note ? ' ' + esc(t.note) : ''}${t.gt ? ` Il faut ${fmtLigne(t.gt)} GT pour tout lever.` : ''}</p>
@@ -312,9 +312,10 @@ function transportHtml(t){
  * @param {string} verbe le mot en tête de la ligne
  * @param {string} cle l'état du ⓘ, retenu comme celui d'un volet
  * @param {string} [etat] une ligne d'état sous le remède, en HTML
+ * @param {string} [plus] du HTML de plus derrière le ⓘ (l'itinéraire d'une évacuation)
  */
-function envoiRemede(t, verbe, cle, etat){
-  const url = fleetUrl({dest: t.dest.coords, mission: t.mission, ships: t.ships, p: t.pi, res: t.charge});
+function envoiRemede(t, verbe, cle, etat, plus){
+  const url = fleetUrl({dest: t.dest.coords, mission: t.mission, ships: t.ships, p: t.pi, gid: t.gid, res: t.charge});
   /* Une seule ressource se lit en entier ; plusieurs, en puces M / C / D. */
   const nRes = (t.charge || []).filter(x => x > 0).length;
   const charge = nRes === 1 ? esc((t.charge || []).map((x, j) => x > 0 ? `${fmtLigne(x)} ${NOM_RES[j]}` : '').filter(Boolean).join('')) : gabPuces(t.charge);
@@ -330,7 +331,7 @@ function envoiRemede(t, verbe, cle, etat){
   const vols = t.p && t.p.coords && vaisseauxTexte(t.ships) ? volsSelonVitesse(t.p.coords, t.dest.coords, t.ships, {depart:t.depart || Date.now(), retour:!!t.retour}) : [];
   const parts = [t.pourquoi, t.note, t.gt ? `Il faut ${fmtLigne(t.gt)} GT pour tout lever.` : '', t.aide, nSortes > 3 ? `Vaisseaux : ${vx}.` : ''].filter(Boolean);
   let [wi, wb] = whyParts(parts.length ? parts : [`${t.missionNom || 'Transport'} vers ${t.dest.coords}.`], cle + '.envoi', {complet:true});
-  const replie = vitessesHtml(vols, t.pct) + copyChips({res: t.charge});
+  const replie = (plus || '') + vitessesHtml(vols, t.pct) + copyChips({res: t.charge});
   if(replie && wb) wb = wb.replace(/<\/div>$/, replie + '</div>');
   /* L'avertissement d'un coffre qui débordera reste en vue : il change la décision. */
   const alerte = t.deborde && t.deborde.length && t.note ? `<p class="note c-alerte">${esc(t.note.replace(/^Pars à [^.]*\.\s*/, ''))}</p>` : '';
@@ -364,6 +365,70 @@ function mouvementLigne(v){
 }
 
 /**
+ * ENH-400 — l'onglet Attaque : une carte par cible (planète ou lune), au
+ * gabarit B, et les gestes dans l'ordre où ils se font. Dépenser d'abord :
+ * ce qui est construit ne se pille pas, et c'est autant de moins à charger.
+ * Évacuer ensuite, flotte et reste du stock, avant l'heure limite. Rappeler
+ * enfin les convois qui se poseraient dans la bataille. Rien ne part seul :
+ * Préparer remplit la page Flotte, l'envoi reste le clic du joueur.
+ * @param {Array} att planSecurite('attaque')
+ * @param {number} now
+ */
+function attaqueHtml(att, now){
+  if(!att.length) return '';
+  const {depenses:nDep} = abriReglages();
+  const carte = a => {
+    const pi = S.planets.indexOf(a.p), t = a.transport, cle = 'attaque:' + a.p.id + (a.lune ? ':lune' : '');
+    const nVx = Object.values(a.vaisseaux || {}).reduce((x, y) => x + (y || 0), 0);
+    const total = a.expose.reduce((x, y) => x + (y || 0), 0);
+    const rem = []; let n = 0;
+    const deps = a.depenses.slice(0, nDep);
+    if(deps.length){ n++;
+      deps.forEach((d, i) => { const url = commandeUrl(d);
+        rem.push(gabRemede({verbe:i ? '' : `${n} · Dépenser`, objet:`<b>${esc(d.what)}</b>`, faits:gabPuces(d.cost),
+          bouton:url ? `<button class="btn sm" data-prep="${esc(url)}" title="Ouvre la page du jeu où le lancer">Ouvrir</button>` : ''})); }); }
+    if(t){ n++;
+      /* La fenêtre de départ : au plus tôt pour que la flotte rentre après
+         l'impact, au plus tard avant lui (marge de rules.json). */
+      const tot = t.depart > now + 60e3;
+      const fen = t.departMax == null ? '' : t.depart > t.departMax
+        ? `Trop tard pour un aller-retour qui rentre après l'impact : choisis une vitesse plus lente dans le jeu.`
+        : tot ? `Pars entre ${formatTime(t.depart)} et ${formatTime(t.departMax)} : plus tôt, la flotte rentrerait avant l'impact.`
+        : `Pars avant ${formatTime(t.departMax)}${t.retour ? ` : la flotte rentre à ${formatTime(t.retour)}, après l'impact.` : '.'}`;
+      /* L'itinéraire complet et la vitesse, derrière le ⓘ : la ligne dit déjà l'essentiel. */
+      const iti = routeHtml({src: t.p, dest: t.dest.coords, ships: t.ships, res: t.charge, mission: t.missionNom, dur: (t.arrivee - t.depart) / 1000, end: t.arrivee, retour: t.retour, pct: t.pct})
+        + `<p class="note">À ${t.pct} % · ${fmt(t.fuel)} deutérium${a.lune ? ' · départ de la lune' : ''}</p>`;
+      rem.push(envoiRemede(t, `${n} · Évacuer`, cle, fen ? `<p class="note c-alerte">${esc(fen)}</p>` : '', iti));
+    } else rem.push(`<p class="note">${nVx ? 'Aucune destination : il faut une autre planète.' : 'Aucun vaisseau à quai.'}</p>`);
+    if(a.aRisque.length){ n++;
+      a.aRisque.forEach((v, i) => {
+        const carg = v.cargaison && v.cargaison.some(x => x > 0) ? gabPuces(v.cargaison) : '';
+        const url = goUrl('movement', pi);
+        rem.push(gabRemede({verbe:i ? '' : `${n} · Rappeler`, objet:`<b>${esc(majus(OG_MISSIONS[v.mission] || 'mission'))}</b> ${volBout(v.origine)} → ${volBout(v.cible)}`,
+          faits:[shipCourt(v.vaisseaux) ? `<span>${esc(shipCourt(v.vaisseaux))}</span>` : '', carg, `<span>arrivée ${formatTime(v.arrivee)}</span>`].join(''),
+          bouton:url ? `<button class="btn sm" data-prep="${esc(url)}" title="Ouvre la page Mouvements de flotte du jeu">Mouvements</button>` : ''}));
+      });
+      rem.push(`<p class="note"><span class="pill warn">À rappeler ou à laisser</span> Ils se posent avant la fin de l'attaque. La décision te revient.</p>`);
+    }
+    /* Ce que l'attaquant trouvera si tout est fait : le stock à l'impact
+       moins la soute et le carburant de l'évacuation. Les dépenses, elles,
+       sont au choix : la ligne le dit plutôt que de les soustraire. */
+    const reste = t ? a.expose.map((x, j) => Math.max(0, x - t.charge[j] - (j === 2 ? t.fuel : 0))) : a.expose;
+    if(reste.some(x => x > 0)) rem.push(`<p class="note">Reste au sol${t ? ' après l\'évacuation' : ''}${deps.length ? ', moins ce que tu dépenses' : ''} : ${gabPuces(reste)}</p>`);
+    /* Le nom en texte : la passe de couleurs (colorie, ENH-339) le peint. */
+    const lieu = `${esc(a.p.name)}${a.lune ? ' (lune)' : ''}`;
+    return `<li${gabNiv('bad')}>${gabCarte({sev:'bad', sur:`Attaque sur ${lieu} <span class="mono" data-impact="${a.impact}">${rebours(a.impact)}</span>`,
+      titre:`${fmtK(total)} exposés${a.lune ? ' sur la lune' : ''}, ${nVx ? `${fmtLigne(nVx)} vaisseaux à quai` : 'aucun vaisseau à quai'}`,
+      faits:[`Impact ${formatTime(a.impact)}`, a.groupee ? 'attaque groupée' : '', a.nb > 1 ? `${a.nb} flottes` : ''].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join(''),
+      remedes:rem})}</li>`;
+  };
+  const premier = att[0].impact;
+  return `<p class="attaque-tete"><b>${att.length} attaque${att.length > 1 ? 's' : ''} · premier impact ${formatTime(premier)}</b> <span class="mono" data-impact="${premier}">${rebours(premier)}</span><br>
+    <span class="note">Dans l'ordre : dépenser, évacuer, rappeler. Préparer ouvre la page Flotte remplie ; l'envoi reste ton clic.</span></p>
+    <ul class="advice cartes">${att.map(carte).join('')}</ul>`;
+}
+
+/**
  * Le bloc Sécurité d'Aujourd'hui : l'alerte d'attaque en tête, l'espionnage,
  * le plan de la nuit, et les flottes en vol.
  * @returns {{alerte:string, bloc:string, sum:string}}
@@ -371,13 +436,7 @@ function mouvementLigne(v){
 function securiteHtml(acts){
   const now = Date.now();
   const att = planSecurite('attaque', now, acts), esp = espionnagesEntrants(now);
-  const alerte = att.map(a => `<div class="card secu-crit"><h2><span class="pill bad">Critique</span> Attaque sur ${esc(a.p.name)} <span class="mono" data-impact="${a.impact}">${rebours(a.impact)}</span></h2>
-    <p class="note">Impact ${formatTime(a.impact)}${a.groupee ? ' · attaque groupée' : ''}${a.nb > 1 ? ` · ${a.nb} flottes` : ''}.</p>
-    <h3>Ressources exposées</h3><p class="mono">${mcd(a.expose)}</p>
-    <h3>Constructions à lancer pour dépenser</h3>${a.depenses.length ? `<ul class="advice">${a.depenses.map(d => `<li><span class="pill good">Finançable maintenant</span><span class="what">${esc(d.what)}</span><span class="why">${costHtml(d.cost)}</span></li>`).join('')}</ul>` : '<p class="note">Rien de finançable avec le stock présent.</p>'}
-    <h3>Vaisseaux à mettre à l'abri</h3>${a.transport ? transportHtml(a.transport) : `<p class="note">${Object.keys(aQuai(a.p)).length ? 'Aucune destination : il faut une autre planète.' : 'Aucun vaisseau à quai.'}</p>`}
-    ${a.aRisque.length ? `<h3>Convois entrants à risque</h3><ul class="advice">${a.aRisque.map(v => `<li><span class="pill warn">À rappeler ou à laisser</span>${mouvementLigne(v).replace(/^<li>|<\/li>$/g, '')}</li>`).join('')}</ul><p class="note">Ils arrivent entre maintenant et dix minutes après l'impact. La décision te revient.</p>` : ''}
-  </div>`).join('') + esp.map(e => `<div class="card"><p><span class="pill warn">Important</span> Espionnage en cours sur ${esc(e.p.name)}, attaque possible <span class="note">(arrivée ${formatTime(e.v.arrivee)})</span>.</p></div>`).join('');
+  const alerte = attaqueHtml(att, now) + esp.map(e => `<div class="card"><p><span class="pill warn">Important</span> Espionnage en cours sur ${esc(e.p.name)}, attaque possible <span class="note">(arrivée ${formatTime(e.v.arrivee)})</span>.</p></div>`).join('');
 
   const r = planSecurite('routine', now, acts);
   const on = fsRappelActif();
