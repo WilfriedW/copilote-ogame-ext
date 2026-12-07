@@ -24,7 +24,7 @@ import {
   unlockAudio, alertQueue, ackFinished, stopFlash, mirrorAlerts
 } from './src/minuteurs/minuteurs.js';
 import { casesLibres } from './src/plan/journee.js';
-import { energyOptions, energyLine } from './src/plan/missions.js';
+import { energyOptions, energyLine, noRetireesSain } from './src/plan/missions.js';
 import { prioClean, prioRecoit, FOCUS } from './src/plan/priorites.js';
 import { livPourRecoit } from './src/plan/livraisons.js';
 import {
@@ -51,7 +51,7 @@ import { litVersions } from './src/vues/version.js';
 import './src/plan/constats.js';
 import { fondReleve } from './src/jeu/releve.js';
 
-const APP_VERSION = '2.114.0';
+const APP_VERSION = '2.115.0';
 
 
 
@@ -257,6 +257,7 @@ function sainEtat(){
 
   expoSain();
   cartesSain();
+  noRetireesSain();
 
   if(!S.day || typeof S.day !== 'object') S.day = def.day;
   S.day.interval   = nb(S.day.interval,   def.day.interval,   1, 24*60);
