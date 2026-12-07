@@ -26,7 +26,6 @@ import { REGLES_PAR_ID, NIVEAU_SEV, DOMAINES, regle, ignorerHeures, convoiSeuils
 import { REGLES_ERR } from '../regles/fichier.js';
 import { secu } from '../securite/securite.js';
 import { actsVus, profilCard } from './aujourdhui.js';
-import { noListe } from './carte-action.js';
 import { SEV_LABEL } from './carte.js';
 import { bascule, infoBulle } from './commun.js';
 import { defModeleCarte, defPicker } from './defense.js';
@@ -256,7 +255,6 @@ settings(){
       <div class="row"><button class="btn" id="ioSave">Enregistrer dans un fichier</button><button class="btn" id="ioLoad">Charger un fichier…</button><input type="file" id="ioFile" accept="application/json,.json" hidden><button class="btn ghost" id="ioReset">Réinitialiser…</button><span class="note" id="ioMsg"></span></div>
       <textarea id="ioText" aria-label="Données JSON" placeholder="Ou colle ici une sauvegarde pour l'importer"></textarea>
       <div class="row"><button class="btn" id="ioImport">Importer le texte collé</button></div>
-      ${noListe()}
     </div>
     ${versionCard()}`,
   });

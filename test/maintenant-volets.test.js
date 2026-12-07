@@ -80,4 +80,18 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.ok(!/data-fold="mix"/.test(tout), 'le volet a disparu');
     assert.match(tout, /<span class="infob"[^>]*aria-label="Pourquoi ce classement">ⓘ<span class="bulle"[^>]*><span class="note" id="empireMix">/, 'le mélange est dans la bulle du ⓘ');
   });
+
+  /* ENH-387 : demande de Wilfried, les cartes mises de côté ne se remettent
+     que depuis Maintenant ; Réglages › Données les montrait en double. */
+  t('Cartes mises de côté : dans Maintenant, plus dans Réglages', () => {
+    const g = charge();
+    const m = g.dailyMissions().find(x => /^night/.test(x.id) && g.S.planets[x.p]);
+    assert.ok(m, 'préalable : le soir, une mise à l\'abri est proposée');
+    g.S.daily.no['m:' + m.id] = SOIR;
+    const h = aujourdhui(g);
+    assert.ok(h.includes('data-noone="m:' + m.id + '"'), 'Maintenant la remet : ' + h.slice(-600));
+    const r = lu(g.VIEWS.settings());
+    assert.ok(r.includes('ioSave'), 'préalable : Réglages › Données est dessiné');
+    assert.ok(!/data-noone|data-noclear|Cartes mises de côté/.test(r), 'Réglages ne la montre plus');
+  });
 };
