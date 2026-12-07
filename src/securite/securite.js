@@ -17,7 +17,7 @@ import { IS_EXT } from '../core/serveur.js';
 import { formatTime } from '../core/temps.js';
 import { fileDe, enCours, fileBat } from '../economie/chantiers.js';
 import { debordeTexte } from '../economie/debordements.js';
-import { stockNow } from '../economie/production.js';
+import { stockNow, production } from '../economie/production.js';
 import { labPlanet } from '../economie/centre.js';
 import {
   parseC, distance, souteUtile, shipStats, flight, planeteEn, mouvements,
@@ -26,12 +26,11 @@ import {
 import { depensesPayables, projectResources } from '../plan/journee.js';
 import { hhmmDe, wakeTime } from '../plan/nuit.js';
 import { debordeA, autreCibleAvecPlace } from '../plan/surplus.js';
+import { abriReglages } from '../regles/moteur.js';
 
 /* ---------- mise à l'abri ---------- */
 /* Vitesses proposées par le jeu, de la plus rapide à la plus lente. */
 const FS_SPEEDS = [100,90,80,70,60,50,40,30,20,10];
-/* En dessous, un vol coûte plus qu'il ne protège. */
-const FS_MIN = 10000;
 
 /**
  * Ce qu'il faut envoyer en l'air avant de dormir.
@@ -45,6 +44,16 @@ const FS_MIN = 10000;
 function cargoCap(p){ const sol = flotteAuSol(p); return ['lc','sc'].reduce((a,k)=>a + (sol[k]||0)*shipStats(k).cargoEff, 0); }
 /** Ce qui dort sur une planète, les trois ressources additionnées. */
 function fsLoad(p){ const st = stockNow(p); return st[0]+st[1]+st[2]; }
+/**
+ * Ce qu'une mise à l'abri du soir de `p` doit emporter pour valoir son vol
+ * (ENH-383) : le plus grand du plancher et de quelques heures de production.
+ * @param {object} p la planète
+ * @returns {number} en ressources, métal + cristal + deutérium
+ */
+export function seuilAbri(p){
+  const {minimum, heures} = abriReglages(), pr = production(p);
+  return Math.max(minimum, heures * ((pr.m || 0) + (pr.c || 0) + (pr.d || 0)));
+}
 /**
  * Les transporteurs à prendre sur cette planète pour lever `amount` de soute.
  * Les grands d'abord : moins de vaisseaux, un seul temps de vol.
@@ -111,10 +120,13 @@ export function partAbri(st, cap, fuel){
  * en tête, demanderait d'abord que le modèle connaisse les lunes.
  */
 function fsFor(p, now, wake){
-  const need = fsLoad(p);
-  if(need < FS_MIN) return null;
+  /* En dessous du minimum (ENH-383), un vol coûte plus qu'il ne protège. On
+     le juge sur ce que la soute emporte vraiment : une planète riche avec un
+     seul petit transporteur ne mettrait à l'abri que sa soute. */
+  const need = fsLoad(p), seuil = seuilAbri(p);
+  if(need < seuil) return null;
   const {ships, cargo} = pickCargo(p, need);
-  if(!Object.keys(ships).length) return null;
+  if(!Object.keys(ships).length || cargo < seuil) return null;
   const c = parseC(p.coords); if(!c) return null;
 
   /* Les candidats : un Transport vers un coffre-fort (à défaut, une autre de
@@ -177,6 +189,7 @@ function fsFor(p, now, wake){
   // « Avoid using the same speed each time you fleetsave » : le cran change avec
   // le jour, pas à chaque rafraîchissement, sinon le plan se contredirait.
   const ch = choix[new Date(now).getDate() % Math.min(3, choix.length)];
+  if(Math.min(need, souteUtile(cargo, ch.fl.fuel*2)) < seuil) return null;
   return {from:p, ships:ch.ships, dest:ch.dest, mission:ch.mode, oneWay:ch.oneWay, pct:ch.pct,
           arrive: now + ch.fl.secs*1000, back: ch.back, fuel:ch.fl.fuel*2,
           load:need, cargo:souteUtile(cargo, ch.fl.fuel*2), deborde:ch.deborde || []};
@@ -215,7 +228,7 @@ export function cargoGaps(){
   const out = [];
   for(const {p, cargo} of dispo){
     const load = fsLoad(p);
-    if(load < FS_MIN || cargo >= load) continue;
+    if(load < seuilAbri(p) || cargo >= load) continue;
     const manque = load - cargo;
     const libres = dispo.filter(x=>x.p!==p && x.dispo>0).sort((a,b)=>b.dispo-a.dispo);
     /* Le surplus d'un donneur ne se prête qu'une fois. Compté en entier pour
@@ -420,9 +433,12 @@ export function planSecurite(kind, now, acts){
       const r = (S.timers || []).filter(t => enCours(t) && (t.kind === 't' || t.queue === 'research')).sort((a, b) => b.end - a.end)[0];
       if(!r || r.end < wake){ const lance = (acts || []).find(a => a.kind === 't') || depensesPayables(p, 0, projectResources(p, now)).concat(depensesPayables(p, 1, projectResources(p, now))).find(d => d.kind === 't'); files.push({file: 'Recherche', libre: r ? r.end : now, lance: lance ? lance.what : null}); }
     }
+    /* Le soir, une cargaison sous le minimum (ENH-383) ne vaut pas le vol.
+       Face à une attaque, plus haut, tout compte : pas de minimum. */
+    const tr = coffres.has(p.id) ? null : transportSuggere(p, {mode: 'routine', now, wake, visees});
+    const transport = tr && tr.charge.reduce((a, b) => a + b, 0) >= seuilAbri(p) ? tr : null;
     return {p, coffre: coffres.has(p.id), expose: projectResources(p, now), aQuai: aQuai(p), files,
-      nuit: convoisVers(p, rappel, wake), wake, rappel,
-      transport: coffres.has(p.id) ? null : transportSuggere(p, {mode: 'routine', now, wake, visees})};
+      nuit: convoisVers(p, rappel, wake), wake, rappel, transport};
   });
 }
 

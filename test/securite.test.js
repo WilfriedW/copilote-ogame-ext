@@ -395,4 +395,59 @@ module.exports = ({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeW
     w.fusionneMouvements(vieux, { moves: [] }, now);
     assert.equal(vieux.arrived.length, 1, 'une flotte arrivée passe dans `arrived`, sa cargaison se crédite encore');
   });
+
+  /* ---------- ENH-383 : le minimum d'une mise à l'abri du soir ---------- */
+  const ABRI = SECU.concat(['fleetsavePlan', 'seuilAbri', 'abriReglages', 'production']);
+  /** Un compte qui produit (éco x8), Tourtierion chargée de `stock` : le cas de Wilfried. */
+  function appAbri(stock, modif) {
+    const s = fixtureState();
+    s.planets.forEach(p => { p.stock.at = SOIR; });
+    empireSecu(s);
+    s.settings.eco = 8;
+    Object.assign(s.planets[0].stock, stock);
+    if (modif) modif(s);
+    return loadApp(s, SOIR, ABRI);
+  }
+  const DERISOIRE = { m: 11214, c: 8000, d: 900 + 5000 };
+  const RICHE = { m: 900000, c: 500000, d: 200000 };
+  const tour = g => g.S.planets.find(p => p.name === 'Tourtierion');
+
+  t('ENH-383 : le seuil vaut quelques heures de la production de la planète, jamais moins que le plancher', () => {
+    const g = appAbri(RICHE), p = tour(g), pr = g.production(p), r = g.abriReglages();
+    assert.equal(r.heures, 3, 'défaut de rules.json');
+    assert.equal(r.minimum, 10000);
+    const h = pr.m + pr.c + pr.d;
+    assert.ok(h * 3 > 25000, `préalable : la planète produit ${Math.round(h)}/h`);
+    assert.equal(Math.round(g.seuilAbri(p)), Math.round(3 * h));
+    const vide = appAbri(RICHE, s => { s.settings.abriHeures = 0; });
+    assert.equal(vide.seuilAbri(tour(vide)), 10000, 'sans heures, le plancher');
+  });
+
+  t('ENH-383 : 20 000 ressources ne se mettent pas à l\'abri le soir, ni en carte ni dans le plan de la nuit', () => {
+    const g = appAbri(DERISOIRE), p = tour(g);
+    const fs = g.fleetsavePlan(SOIR), lots = fs ? [fs].concat(fs.rest) : [];
+    assert.ok(!lots.some(l => l.from === p), 'pas de carte de nuit pour Tourtierion');
+    const x = g.planSecurite('routine', SOIR, []).find(e => e.p.name === 'Tourtierion');
+    assert.equal(x.transport, null, 'pas de « Mettre à l\'abri »');
+  });
+
+  t('ENH-383 : un vrai stock se met toujours à l\'abri le soir', () => {
+    const g = appAbri(RICHE), p = tour(g);
+    const fs = g.fleetsavePlan(SOIR), lots = fs ? [fs].concat(fs.rest) : [];
+    assert.ok(lots.some(l => l.from === p), 'carte de nuit pour Tourtierion');
+    assert.ok(g.planSecurite('routine', SOIR, []).find(e => e.p.name === 'Tourtierion').transport, 'Mettre à l\'abri proposé');
+  });
+
+  t('ENH-383 : les heures se règlent dans Réglages › Sécurité, vide = rules.json', () => {
+    const g = appAbri(DERISOIRE, s => { s.settings.abriHeures = 0; });
+    assert.ok(g.planSecurite('routine', SOIR, []).find(e => e.p.name === 'Tourtierion').transport, 'à 0 h, le plancher seul décide');
+    const h = lu(g.secuCard());
+    assert.ok(/data-abri-heures[^>]*value="0"/.test(h), 'le champ montre le réglage : ' + h.slice(0, 200));
+  });
+
+  t('ENH-383 : face à une attaque, pas de minimum', () => {
+    const g = appAbri(DERISOIRE, s => { s.moves = [attaque(SOIR, 2 * H, '1:142:8')]; });
+    const a = g.planSecurite('attaque', SOIR, []).find(x => x.p.name === 'Tourtierion');
+    assert.ok(a && a.transport, 'le transport d\'attaque reste proposé');
+  });
 };
