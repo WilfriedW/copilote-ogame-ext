@@ -261,6 +261,22 @@ export function convoiSeuils(){
     place:lit(f.placeMax, .95, 1)};
 }
 /**
+ * ENH-383 — ce qu'une mise à l'abri du soir doit emporter pour être proposée :
+ * au moins `minimum` ressources (métal + cristal + deutérium), et au moins
+ * `heures` de la production de la planète. Une nuit à découvert ne coûte que
+ * ce qui dort au sol ; sous quelques heures de production, le vol immobilise
+ * la flotte et brûle du deutérium pour presque rien — Wilfried se voyait
+ * proposer 20 000 ressources sur un compte qui en produit bien plus à l'heure.
+ * Les heures se règlent dans Réglages › Sécurité, sinon `abri` de rules.json ;
+ * une valeur illisible ou hors bornes reprend 10 000 et 3 h.
+ * @returns {{minimum:number, heures:number}}
+ */
+export function abriReglages(){
+  const f = REGLES.abri && typeof REGLES.abri === 'object' ? REGLES.abri : {}, s = S.settings || {};
+  const lit = (v, d, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= 0 && +v <= max ? +v : d;
+  return {minimum:lit(f.minimum, 10000, 1e12), heures:lit(s.abriHeures, lit(f.heuresProduction, 3, 168), 168)};
+}
+/**
  * ISS-372 — ce qu'une planète qui livre garde pour ses propres chantiers :
  * les `chantiers` premiers que sa file de bâtiments enchaînera, tant qu'ils
  * démarrent dans les `heures` qui viennent. Au-delà, sa production les paiera,

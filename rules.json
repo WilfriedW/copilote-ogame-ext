@@ -6,6 +6,7 @@
   "satellites": {"margeEnergie": 0.05, "gainMinH": 2, "soirH": 3},
   "goulot": {"heuresMin": 6},
   "foreuses": {"reserveMinesN": 2, "energieSure": true},
+  "abri": {"minimum": 10000, "heuresProduction": 3},
   "rapatriement": {"convoiMin": 500000, "carburantMax": 0.05, "placeMax": 0.95},
   "gardeSource": {"chantiers": 3, "heures": 12},
   "secours": {"energieMax": 0.7},
