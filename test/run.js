@@ -2882,6 +2882,7 @@ function flotteDExpedition(s) {
 
 require('./expeditions.test')({ t, assert, app, lu, JOUR, SOIR, flotteDExpedition });
 require('./expeditions-cible.test')({ t, assert, app, lu, JOUR });
+require('./expeditions-reglages.test')({ t, assert, app, lu, JOUR, flotteDExpedition });
 
 /* ---------- laisser le jeu remplir son propre formulaire ---------- */
 
@@ -9038,7 +9039,7 @@ t('les réglages Oui/Non sont des bascules cochées selon le réglage', () => {
   assert.ok(!/>Oui</.test(h), 'plus aucune liste Oui/Non');
   assert.match(h, /id="sGeo" data-set="geo" checked/);
   assert.match(h, /id="sLean" data-set="lean" >/);
-  assert.match(app().VIEWS.fleet(), /id="expoPf" data-expo="pf" checked/);
+  assert.match(app().VIEWS.today(), /id="expoPf" data-expo="pf" checked/); // ENH-384 : la bascule a suivi les expéditions
 });
 
 /* L'habillage se pose sur <html>, pas dans une vue : aucune vue n'a à le
