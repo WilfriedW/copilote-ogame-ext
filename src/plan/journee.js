@@ -51,10 +51,10 @@ import {
   astroForExpo, expoWanted, expoDuree, expoScore, expoCible
 } from '../flotte/expeditions.js';
 import { shipStats, flight, shipList, shipCourt, mouvements, fleetSlots, parseC, flotteAuSol } from '../flotte/vaisseaux.js';
-import { lfCandidates, lfSuspendu } from '../formes-de-vie/formes-de-vie.js';
+import { lfCandidates, lfSuspendu, lfCost } from '../formes-de-vie/formes-de-vie.js';
 import { timerLabel } from '../minuteurs/minuteurs.js';
 import { poseHeure, isNight } from './nuit.js';
-import { prios, prioOf, prioDevant, FOCUS, FOCUS_FLOTTE } from './priorites.js';
+import { prios, priosLf, prioOf, prioDevant, FOCUS, FOCUS_FLOTTE } from './priorites.js';
 import { poidsCat, catActe } from './profil.js';
 import { stationnersEnRoute } from '../flotte/stationner.js';
 import { sortisDepuisSol, calendrier, dansFileLue } from '../flotte/file-chantier.js';
@@ -1126,7 +1126,10 @@ function journeeSimulee(){
        reste du convoi partait dans une mine et il fallait un second
        transport. La retenue s'arrête au stock présent : elle protège ce qui
        est arrivé, elle ne gèle pas ce qui n'est pas encore là. */
-    const reserveOf = (p, Tm, skip, only)=>{ const pr=production(p), r=[pr.m,pr.c,pr.d], out=[0,0,0]; for(const g of goals){ if(g.p!==p || g===skip || (only && g!==only)) continue; const h=Math.max(0,(g.deadline-Tm)/3600e3), livre = g.palier && sim.paliers.has(g.palier.id); g.cost.forEach((x,j)=>{ const pas = Math.max(0, x - r[j]*h); out[j] += livre ? Math.max(pas, Math.min(g.palier.cost[j], p.st[j])) : pas; }); } return out; };
+    const reserveOf = (p, Tm, skip, only)=>{ const pr=production(p), r=[pr.m,pr.c,pr.d], out=[0,0,0]; for(const g of goals){ if(g.p!==p || g===skip || (only && g!==only)) continue; const h=Math.max(0,(g.deadline-Tm)/3600e3), livre = g.palier && sim.paliers.has(g.palier.id); if(g.lf && !livre) continue; g.cost.forEach((x,j)=>{ const pas = Math.max(0, x - r[j]*h); out[j] += livre ? Math.max(pas, Math.min(g.palier.cost[j], p.st[j])) : pas; }); } return out; };
+    /* Une priorité de forme de vie ne retient rien tant qu'aucun convoi ne
+       l'a servie : les mines ne ralentissent pas pour une case en attente
+       (choix d'ENH-143). Ce qu'un convoi lui a livré, en revanche, lui reste. */
     /* Les objectifs qui retiennent quelque chose sur la planète, nommés : le
        joueur qui voit une carte attendre doit pouvoir lire pour quoi la
        planète épargne. `skip` est celui que la carte sert elle-même, qui ne
@@ -1293,7 +1296,12 @@ function journeeSimulee(){
          `prios()` rend au rendu. */
       const prioVus = new Map(), prioClefs = new Set(), prioPas = new Map(), prioEtat = [];
       prioRang = new Map();
-      for(const [rang, pr] of prios().entries()){
+      /* Le rang est la place dans la liste du joueur, toutes files confondues :
+         une priorité de forme de vie se range ainsi entre les bâtiments, là
+         où il l'a posée. L'index dans `prios()` suit le même ordre. */
+      const rangPose = (kind, pid, k)=>{ const i = (Array.isArray(S.prio) ? S.prio : []).findIndex(e=>e && e.kind===kind && (kind==='t' || e.pid===pid) && String(e.k)===String(k)); return i < 0 ? Infinity : i; };
+      for(const pr of prios()){
+        const rang = rangPose(pr.kind, pr.pid, pr.k);
         const id = `${pr.kind}:${pr.pid}:${pr.k}`;
         const cible = `${pr.kind === 'b' ? B_SHORT[pr.k] : T[pr.k].n} ${pr.lvl}`;
         // La première posée sur la planète agit, les suivantes attendent leur
@@ -1435,6 +1443,53 @@ function journeeSimulee(){
           prioEtat.push({id, etat:prioRien(pp, c)});
         }
       }
+      /* Une priorité de forme de vie épargne et se fait livrer comme un
+         bâtiment. Avant, elle ne faisait que choisir la case : la Raffinerie
+         de cristaux 6 de Wilfried attendait sa production seule, sans
+         convoi, pendant que la bannière du jeu montrait l'empire plein
+         (2026-12-07). Elle passe après une priorité de bâtiment ou de
+         recherche de la même planète, pour la même raison : deux épargnes
+         sur une planète la gèleraient deux fois plus longtemps. */
+      for(const pr of priosLf()){
+        const id = `lf:${pr.pid}:${pr.k}`, pp = P.find(x=>x.id===pr.pid);
+        if(!pp || !pp.coords) continue;
+        if(prioVus.has(pr.pid)){ prioEtat.push({id, etat:`Elle attend son tour, derrière ${prioVus.get(pr.pid)}.`}); continue; }
+        // pas chiffrée ou verrouillée : `lfCandidates` ne la sert pas non plus, la suivante passe
+        const q = lfQueue(pr.k), ch = lfCandidates(pp, q).find(c=>c.id===pr.k);
+        if(!ch) continue;
+        prioVus.set(pr.pid, `${ch.nom} ${pr.lvl}`);
+        /* Un niveau lancé par ce plan est payé : le palier repart du suivant.
+           Une file que le jeu dit occupée sans dire par quoi peut monter
+           cette case : rien ne part avant qu'elle se libère, sans quoi un
+           convoi porterait un niveau déjà payé. */
+        const monte = (pp.lfMonte||{})[pr.k] > Tm;
+        if(pp.lfq[q] > Tm && !monte && !(pp.lfMonte && Object.values(pp.lfMonte).some(t=>t===pp.lfq[q]))){
+          prioEtat.push({id, etat:`Elle attend que la file de forme de vie se libère, à ${formatTime(pp.lfq[q])}.`});
+          continue;
+        }
+        const v = (pp.lf||{})[pr.k] || {}, de = (+v.lvl||0) + (monte ? 1 : 0);
+        if(!(pr.lvl > de)) continue;
+        const pas = monte ? lfCost(v, de+1) : {cost:ch.cost};
+        if(!pas) continue;
+        const key = `prio:lf:${pr.pid}:${pr.k}:${de+1}`;
+        prioRang.set(key, rangPose('lf', pr.pid, pr.k));
+        const g = setGoal(key, `${ch.nom} ${de+1}`, pas.cost, pp, Tm);
+        if(!g){ prioEtat.push({id, etat:prioRien(pp, pas.cost)}); continue; }
+        prioClefs.add(key);
+        g.lf = pr.k;
+        const etat = {id, key, pi:pp.i, lk:pr.k};
+        prioEtat.push(etat);
+        const veut = livraisonMode(S.day), avantNuit = veut === 'palier' && isNight(Tm + iv*3600e3);
+        /* Le palier se chiffre niveau par niveau sur les prix lus ou estimés ;
+           un niveau qu'on ne sait pas chiffrer arrête le palier avant lui. */
+        let a = de, cost = [0,0,0];
+        const jusqu = avantNuit || veut === 'niveau' ? de+1 : pr.lvl;
+        for(let n = de+1; n <= jusqu; n++){ const c = lfCost(v, n); if(!c) break; cost = cost.map((x,j)=>x+c.cost[j]); a = n; }
+        g.palier = a > de ? {k:pr.k, nom:ch.nom, de, a, vise:pr.lvl, cost, id:`${pr.pid}:lf${pr.k}:${pr.lvl}`, avantNuit, etat, hangar:null} : null;
+        if(g.palier && (pp.liv||[]).length) sim.paliers.add(g.palier.id);
+        const w = wait(pp, pas.cost);
+        if(isFinite(w)) g.deadline = Tm + w*1000 + iv*3600e3;
+      }
       // Ce que le joueur a retiré, ou que la journée a atteint, ne doit plus
       // rien retenir : sans ce ménage la réserve survivrait à sa cible.
       for(const g of goals.slice()) if(g.key.startsWith('prio:') && !prioClefs.has(g.key)) dropGoal(g.key);
@@ -1533,7 +1588,7 @@ function journeeSimulee(){
         const aPalier = goals.filter(x=>isFinite(x.rang) && x.palier && x.p.coords).sort((a,b)=>a.rang-b.rang);
         for(const g of aPalier){
           if(envoie.has(g.p) || recoit.has(g.p)) continue;
-          const dst = g.p, pal = g.palier, cible = `${B[pal.k].n} ${pal.de} → ${pal.a}`;
+          const dst = g.p, pal = g.palier, nomPal = pal.nom || B_SHORT[pal.k], cible = `${pal.nom || B[pal.k].n} ${pal.de} → ${pal.a}`;
           const resD = reserveOf(dst, Tm, g), libreD = dst.st.map((x,j)=>x-resD[j]);
           const enRoute = [0,1,2].map(j=>(dst.liv||[]).reduce((t,l)=>t+((l.cargo||[])[j]||0), 0));
           /* Le vol se chiffre avec les vaisseaux qu'il faudra, pas avec toute la
@@ -1569,20 +1624,24 @@ function journeeSimulee(){
           const vaut = x => bridees.includes(dst) || convoiVaut(x.charge, (cands.find(c=>c.q===x.q)||{}).fuel || 0);
           const choix = choisirSources(besoin, avecSoute, valeur).filter(x=>somme(x.charge) >= surplusMin());
           const picks = choix.filter(vaut);
-          const attente = why => { waits.push({q:'Flotte · '+planetRef(dst), what:`Transport pour ${B_SHORT[pal.k]} ${pal.a}`, why, eta:Infinity, miss:besoin, kind:'transfer', p:dst.i}); pal.etat.convoi = why; };
+          const attente = why => { waits.push({q:'Flotte · '+planetRef(dst), what:`Transport pour ${nomPal} ${pal.a}`, why, eta:Infinity, miss:besoin, kind:'transfer', p:dst.i}); pal.etat.convoi = why; };
           if(!picks.length && choix.length){
             pal.etat.convoi = `Pas de convoi : ce qui manque reste sous ton minimum de convoi (${fmt(convoiSeuils().min)} éq. métal), ${planetRef(dst)} le paiera sur sa production.`;
             continue;
           }
           if(!picks.length){
             if(choisirSources(besoin, cands.map(c=>Object.assign({}, c, {soute:Infinity, dist:0})), valeur).some(x=>somme(x.charge) >= surplusMin()))
-              attente(`Transport pour ${B_SHORT[pal.k]} ${pal.a} prêt, mais aucun transporteur libre sur les planètes qui ont les ressources : ni kit d'expédition, ni réserve de GT ne partent.`);
+              attente(`Transport pour ${nomPal} ${pal.a} prêt, mais aucun transporteur libre sur les planètes qui ont les ressources : ni kit d'expédition, ni réserve de GT ne partent.`);
+            /* Sans cette phrase, la priorité se taisait et le joueur cherchait
+               pourquoi rien ne partait (Raffinerie de cristaux 6, 2026-12-07 :
+               tout le métal de l'empire gardé pour les chantiers de chacun). */
+            else pal.etat.convoi = `Pas de convoi : aucune planète n'a de quoi donner au-delà de ses propres chantiers.`;
             continue;
           }
           const secours = bridees.length ? 1 : 0;
           if(libres - garde - secours <= 0){
             const retour = fleetReturns.find(e=>e>Tm);
-            attente(`Transport pour ${B_SHORT[pal.k]} ${pal.a} prêt, mais aucun emplacement de flotte libre${retour ? ` avant ${formatTime(retour)}` : ''}.`);
+            attente(`Transport pour ${nomPal} ${pal.a} prêt, mais aucun emplacement de flotte libre${retour ? ` avant ${formatTime(retour)}` : ''}.`);
             continue;
           }
           const parts = [], noms = ['métal','cristal','deutérium'];
@@ -1927,11 +1986,15 @@ function journeeSimulee(){
           // le bon arbitrage pour la flotte, qui part et revient. Pour les
           // formes de vie, « après les bâtiments » doit valoir aussi pour une
           // centrale à six heures, sinon le réglage ne protège presque rien.
-          const res = devant ? reserveOf(p,Tm)
-            : reserveOf(p,Tm).map((x,j)=>x+softAll(p)[j]);
+          /* La case qu'une priorité finance ne bute pas sur sa propre épargne. */
+          const gLf = goals.find(g=>g.p===p && g.lf===ch.id);
+          const res = devant ? reserveOf(p,Tm,gLf)
+            : reserveOf(p,Tm,gLf).map((x,j)=>x+softAll(p)[j]);
           if(can(p, ch.cost, res)){
             pay(p, ch.cost); p.lfq[q] = Tm + ch.secs*1000;
             const id = ch.id, lvl = ch.next;
+            // ce que la file monte : le palier d'une priorité repart du niveau suivant
+            p.lfMonte = Object.assign({}, p.lfMonte, {[id]: p.lfq[q]});
             sim.ev.push({at:Tm + ch.secs*1000, fn:()=>{ if(p.lf[id]) p.lf[id] = Object.assign({}, p.lf[id], {lvl, cost:null}); }});
             acts.push({q:'Forme de vie · '+planetRef(p), what:`${ch.nom} ${ch.next}`, why:ch.why, src:ch.src, at:ch.at, cost:ch.cost, dur:ch.secs, end:Tm+ch.secs*1000, kind:'lf', id:ch.id, lvl:ch.next, p:p.i});
           } else {
@@ -2120,10 +2183,10 @@ function journeeSimulee(){
          faire. */
       for(const e of prioEtat){
         if(e.etat != null) continue;
-        const parti = acts.find(a => (e.bk && a.kind==='b' && a.k===e.bk && a.p===e.pi) || (e.tk && a.kind==='t' && a.k===e.tk));
+        const parti = acts.find(a => (e.bk && a.kind==='b' && a.k===e.bk && a.p===e.pi) || (e.tk && a.kind==='t' && a.k===e.tk) || (e.lk && a.kind==='lf' && a.id===e.lk && a.p===e.pi));
         const g = goals.find(x=>x.key===e.key);
         e.etat = (parti ? `Elle avance : ${parti.what} part maintenant.`
-          : g ? `Elle épargne pour ${g.label}.`
+          : g ? (g.lf ? `Elle attend ${g.label}.` : `Elle épargne pour ${g.label}.`)
           : `Rien ne part pour elle à cette session.`) + (e.convoi ? ` ${e.convoi}` : '');
       }
       /* Les rapatriements de l'empire vont à la première posée qui épargne :
@@ -2140,7 +2203,7 @@ function journeeSimulee(){
          une planète au chantier prévu. */
       if(!sessions.length) for(const q of P){ const g = gardeSource(q, Tm); dispo[q.id] = q.st.map((x,j)=>Math.max(0, Math.floor(x - g[j]))); }
       sessions.push({T:Tm, acts, waits,
-        prio:prioEtat.map(e=>({id:e.id, etat:e.etat, recoit:e === recoit})),
+        prio:prioEtat.map(e=>({id:e.id, etat:e.etat, recoit:e === recoit, convoi:e.convoi})),
         goals:goals.map(g=>({key:g.key, label:g.label, deadline:g.deadline, res:g.res, rang:g.rang, p:g.p.i, cost:g.cost.slice()}))});
     }
     const end = now + (+S.day.horizon||24)*3600e3;
