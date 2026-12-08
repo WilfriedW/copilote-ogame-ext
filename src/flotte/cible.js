@@ -32,7 +32,8 @@ import {
 import { goUrl } from '../jeu/liens.js';
 import { projectResources } from '../plan/journee.js';
 import { secu, prochaineHeure, attaquesEntrantes, transportSuggere } from '../securite/securite.js';
-import { tab, aide, fold } from '../vues/navigation.js';
+import { tab, fold } from '../vues/navigation.js';
+import { infoBulle } from '../vues/commun.js';
 import { routeHtml } from '../vues/itineraire.js';
 import { planetesEnOrdre } from '../vues/ordre-planetes.js';
 
@@ -401,8 +402,7 @@ export function flotteCibleHtml(now){
   const carbBas = S.planets.filter(p => !r.par[p.id].carburant.ok);
   if(carbBas.length) notes.push(`<p class="note"><span class="pill bad">Carburant</span> ${carbBas.map(p => esc(p.name)).join(', ')} : pas assez de deutérium pour envoyer la flotte cible au coffre-fort ce soir.</p>`);
   return `<details class="card"${fold('fl:cible', true)}><summary data-fold="fl:cible">Flotte cible</summary>
-    <p class="note">Ce que chaque planète devrait avoir pour lancer une expédition et lever son stock seule le soir.</p>
-    ${aide('flottecible', `<p class="note">${r.nKits} kit${r.nKits > 1 ? 's' : ''} complet${r.nKits > 1 ? 's' : ''} (un par emplacement d'expédition), soute calée sur le stock prévu à ${formatTime(r.fen.heure)}, ${r.surplus ? 'le reste en surplus (mode mineur)' : 'combat restant à parts égales'}. Survole une case pour le détail.</p>`)}
+    <p class="note">Ce que chaque planète devrait avoir pour lancer une expédition et lever son stock seule le soir. ${infoBulle(`${r.nKits} kit${r.nKits > 1 ? 's' : ''} complet${r.nKits > 1 ? 's' : ''} (un par emplacement d'expédition), soute calée sur le stock prévu à ${formatTime(r.fen.heure)}, ${r.surplus ? 'le reste en surplus (mode mineur)' : 'combat restant à parts égales'}. Survole une case pour le détail.`, 'Comment la flotte cible se calcule')}</p>
     <div class="tbl-wrap"><table class="fc-tab"><thead><tr><th>Planète</th><th>Kit noyau</th><th>Kit complet</th><th class="n">Soute (cible / actuelle)</th><th>Combat (écart)</th><th>Carburant</th></tr></thead><tbody>${lignes}</tbody></table></div>
     ${notes.join('')}
     <div class="grid"><label class="f">Seuil de rééquilibrage (%)<input type="number" min="1" max="100" data-set="reeqSeuil" value="${fcSeuil()}"></label></div>

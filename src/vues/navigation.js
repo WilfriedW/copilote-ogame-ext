@@ -3,7 +3,7 @@
    ouvert ou fermé et pour combien de temps (`UI`, `uiOuvert`, `fold`) ; les
    cartes empilées ou en onglets, avec les onglets de chaque page (`CARTES`,
    `VUES_ONGLETS`, `cardLayout`, `cartesSync`) ; les renvois cliquables
-   (`lierRenvois`) ; le nombre de cartes par liste (`LISTES`, `applyLimit`) ;
+   (`lierRenvois`) ; les listes de cartes (`listeCartes`) ;
    et le dessin qui ne fait pas sauter la vue (`garderVue`).
 
    Module des vues (issue #49), calé sur ENH-75. `tab` se change par
@@ -279,8 +279,8 @@ export function foldPlanete(k, p, def, force){
  * clics pour replier huit lignes, c'était le seul moyen.
  * @param {string} cle le préfixe des clés de repli de la liste
  * @param {number} n combien de lignes : sous deux, la barre ne sert à rien
- * @param {string} [menu] le menu « Afficher » de la liste, posé à gauche sur la
- *   même ligne pour ne pas en coûter une de plus (demande de Wilfried, 2026-12-02)
+ * @param {string} [menu] ce que la liste pose à gauche sur la même ligne (les
+ *   filtres de Conseils), pour ne pas en coûter une de plus
  */
 export function plierTout(cle, n, menu = ''){
   if(!(n > 1)) return menu ? `<div class="row plier-tout">${menu}</div>` : '';
@@ -581,100 +581,25 @@ export function setCardMode(m, distant){
   if(cible) carteDefile(cible);
 }
 
-/* ---------- combien de cartes par liste ---------- */
-/* Une liste qui s'allonge repousse tout le reste sous le pli : le joueur
-   choisit combien de cartes chacune montre d'office, une valeur pour toutes et,
-   s'il veut, une valeur propre à l'une d'elles. La limite ne touche que
-   l'affichage : les cartes masquées sont calculées comme les autres, leurs
-   alertes et leurs compteurs aussi — on ne coupe que le HTML.
-   Les urgences ne se comptent pas : une carte « Urgent » cachée derrière un
-   « Voir plus », c'est exactement ce que la limite ne doit jamais faire.
-   Les valeurs vivent dans S.settings, donc dans la synchro entre postes ;
-   l'état « Voir plus » dans le store d'affichage (UI), comme les volets
-   repliés, propre au poste. */
-const CARTES_CHOIX = [1, 3, 5, 10, 'all'];
-export const CARTES_DEF = 3;
-/* Les listes du panneau, dans l'ordre où Aujourd'hui les montre. L'id est la
-   clé de stockage : il ne change pas quand le libellé change. */
-const LISTES = [
-  ['maintenant', 'Maintenant'],
-  ['alertes', 'Alertes'],
-  ['expeditions', 'Expéditions'],
-  ['attente', 'En attente de ressources'],
-  ['encours', 'Déjà en cours'],
-];
-/** Une valeur de limite valide, ou null : elle vient d'un menu, mais aussi
-    d'une sauvegarde ou de l'autre poste. */
-export function cartesVal(v){
-  if(v === 'all') return 'all';
-  const n = typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? +v : NaN;
-  return CARTES_CHOIX.includes(n) ? n : null;
-}
-function cartesGlobal(){ return cartesVal((S.settings||{}).cartesMax) || CARTES_DEF; }
-function cartesPropre(id){ return cartesVal(((S.settings||{}).cartesListe||{})[id]); }
-/** La limite d'une liste : sa valeur propre l'emporte sur la valeur globale. */
-function cartesMax(id){ return cartesPropre(id) || cartesGlobal(); }
-function cartesLabel(v){ return v === 'all' ? 'Toutes' : String(v); }
-/* Les clés inconnues restent : une version plus récente, sur l'autre poste,
-   peut connaître une liste que celle-ci ignore, et la lui effacer au retour
-   de la synchro serait perdre son réglage. */
-export function cartesSain(){
-  if(!S.settings || typeof S.settings !== 'object') return;
-  S.settings.cartesMax = cartesVal(S.settings.cartesMax) || CARTES_DEF;
-  const l = S.settings.cartesListe;
-  S.settings.cartesListe = l && typeof l === 'object' && !Array.isArray(l)
-    ? Object.fromEntries(Object.entries(l).filter(([k, v]) => /^[\w-]{1,40}$/.test(k) && cartesVal(v)).map(([k, v]) => [k, cartesVal(v)]))
-    : {};
-}
+/* ---------- une liste de cartes ----------
+   ENH-399 : plus de limite « Afficher : N » ni de « Voir plus ». Les listes
+   sont rangées par planète, et une ligne de planète se replie déjà : couper
+   en plus chaque ligne ajoutait un réglage et un clic pour rien. */
 /**
- * Coupe une liste à sa limite. Chaque carte est `{crit, ...}`, dans l'ordre de
- * priorité existant. Les critiques passent d'abord, toutes, hors limite ; puis
- * les autres, dans leur ordre, jusqu'à la limite.
+ * Le HTML d'une liste de cartes `{html, crit}` : les urgentes d'abord, puis
+ * les autres dans leur ordre.
+ * @param {{html:string, crit?:boolean}[]} cartes
+ * @param {string} cls les classes de la liste
  */
-function applyLimit(cartes, limite){
-  const crit = cartes.filter(c => c.crit), autres = cartes.filter(c => !c.crit);
-  const n = limite === 'all' ? autres.length : Math.max(0, +limite || 0);
-  return {visibles: crit.concat(autres.slice(0, n)), masquees: autres.slice(n)};
+export function listeCartes(cartes, cls){
+  return `<ul class="${cls}">${cartes.filter(c => c.crit).concat(cartes.filter(c => !c.crit)).map(c => c.html).join('')}</ul>`;
 }
-export const voirPlusCle = id => id + '.voirPlus';
-export function voirPlusOuvert(id){ return uiOuvert(voirPlusCle(id), false); }
-/** Le menu « Afficher : N » d'en-tête de liste. */
-export function cartesMenu(id){
-  const v = cartesMax(id), propre = cartesPropre(id) != null;
-  return `<label class="cartes-menu note" title="${propre ? 'Valeur propre à cette liste (Réglages › Affichage)' : 'Valeur globale (Réglages › Affichage)'}">Afficher :
-    <select data-cartes="${esc(id)}" aria-label="Nombre de cartes affichées">${CARTES_CHOIX.map(c => `<option value="${c}"${c === v ? ' selected' : ''}>${cartesLabel(c)}</option>`).join('')}</select></label>`;
-}
-/**
- * Le HTML d'une liste limitée : les cartes visibles, le reste dans une seconde
- * liste repliée sur place, et le lien qui la déplie. `cartes` porte `{html,
- * crit}`. Toutes les cartes sont écrites : déplier ne recalcule rien.
- */
-export function listeCartes(id, cartes, cls){
-  const {visibles, masquees} = applyLimit(cartes, cartesMax(id));
-  const ouvert = voirPlusOuvert(id), n = masquees.length;
-  const ul = (l, extra, plus) => `<ul class="${cls}${plus || ''}"${extra || ''}>${l.map(c => c.html).join('')}</ul>`;
-  if(!n) return ul(visibles);
-  return ul(visibles)
-    + ul(masquees, ` data-masquees="${esc(id)}"${ouvert ? '' : ' hidden'}`, ' mt-2')
-    + `<button class="btn sm ghost voir-plus" data-voirplus="${esc(id)}" data-n="${n}" aria-expanded="${ouvert}">${ouvert ? 'Voir moins' : `Voir ${n} de plus`}</button>`;
-}
-/** Réglages › Affichage : la valeur globale, puis chaque liste. */
+/** Réglages › Affichage : la disposition des cartes d'Aujourd'hui. */
 export function affichageCard(){
-  const g = cartesGlobal();
-  const opts = (v, avecGlobal) => (avecGlobal ? [`<option value=""${v == null ? ' selected' : ''}>Valeur globale (${cartesLabel(g)})</option>`] : [])
-    .concat(CARTES_CHOIX.map(c => `<option value="${c}"${c === v ? ' selected' : ''}>${cartesLabel(c)}</option>`)).join('');
-  const propres = LISTES.filter(([id]) => cartesPropre(id) != null).length;
   return `<div class="card"><h2>Affichage</h2>
       <div class="bascules">
         ${bascule('sEmpile','data-empile="1"','Empiler les sections', cardMode !== 'tabs', 'Les cartes d\'Aujourd\'hui s\'affichent les unes sous les autres. Décoché, elles se rangent en onglets, une seule affichée à la fois.')}
       </div>
-      <div class="grid">
-        <label class="f"><span>Nombre de cartes par liste ${infoBulle('Les cartes urgentes s\'affichent toujours, en plus. Le reste se déplie avec « Voir plus ».')}</span><select id="sCartes" data-cartesg="1">${opts(g, false)}</select></label>
-      </div>
-      <table class="cartes-table"><thead><tr><th>Liste</th><th>Afficher</th></tr></thead><tbody>
-        ${LISTES.map(([id, n]) => `<tr><td>${esc(n)}</td><td><select id="sCartes-${id}" data-cartesl="${id}" aria-label="${esc(n)}">${opts(cartesPropre(id), true)}</select></td></tr>`).join('')}
-      </tbody></table>
-      <div class="row mt-2"><button class="btn sm ghost" data-cartesreset="1"${propres ? '' : ' disabled'}>Réinitialiser</button><span class="note">${propres ? `${propres} liste${propres > 1 ? 's ont leur' : ' a sa'} propre valeur.` : 'Toutes les listes suivent la valeur globale.'} Le menu « Afficher » en tête de chaque liste règle la même valeur.</span></div>
     </div>`;
 }
 /* ---------- la vue ne saute pas ----------
@@ -732,9 +657,5 @@ export const habillage = () => HABILLAGES[S.settings.skin] ? S.settings.skin : '
 /* ENH-75 : la Défense est un onglet principal, et « Cibles » devient Pillage
    pour ne plus se confondre avec Recherche / Cibles. */
 export const TOOLS = [['explore','Pillage'],['colony','Colonie'],['fleet','Flotte'],['moon','Lune'],['timers','Minuteurs'],['server','Serveur']];
-/* ENH-54 : une carte de réglages ne montre qu'une phrase d'aide ; le reste
-   attend derrière « En savoir plus », replié, ouvert ou fermé comme le joueur
-   l'a laissé (même store que les volets). Rien n'est retiré : une partie de
-   ces textes protège d'une erreur, elle reste à un clic. */
-export const aide = (id, html) =>
-  `<details class="aide"${fold('aide:' + id, false)}><summary data-fold="aide:${id}">En savoir plus</summary>${html}</details>`;
+/* ENH-399 : plus de « En savoir plus » nulle part ; une explication longue
+   vit derrière un ⓘ (`infoBulle`), comme dans les Réglages (ENH-298). */
