@@ -30,7 +30,7 @@ import { poidsCat } from './plan/profil.js';
 import { SEV_NIVEAU, chantierConseille } from './regles/moteur.js';
 import { REGLES } from './regles/fichier.js';
 import { simulateDay } from './plan/journee.js';
-import { sansAction } from './plan/a-faire.js';
+import { avecAction } from './plan/a-faire.js';
 import { tab } from './vues/navigation.js';
 import { render, planetAlerts, toast, allerVers } from '../app.js';
 import { planetesEnOrdre } from './vues/ordre-planetes.js';
@@ -291,7 +291,7 @@ function meteoDestination(elems, pid, dom, plan){
   /* ENH-419 : ce qui a un geste se lit dans Maintenant — carte du plan,
      alerte ou ressource au plafond ; le reste dans Conseils. */
   const c = e.regle && ((plan && plan.constats) || []).find(x => x.pid === pid && x.regle === e.regle);
-  return {vue:'today', carte: c && (c.servi || !sansAction(c)) ? 'maintenant' : 'alertes'};
+  return {vue:'today', carte: c && (c.servi || avecAction(c)) ? 'maintenant' : 'alertes'};
 }
 /** Le clic sur une pastille : y aller, ou dire qu'il n'y a rien à y faire. */
 function meteoVa(pid, dom){

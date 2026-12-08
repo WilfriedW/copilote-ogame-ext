@@ -121,12 +121,18 @@ export function surplusAFaire(x){ return !!(x && x.solutions && x.solutions.leng
 /* Les constats que le dernier calcul a trouvés sans geste possible : la météo
    les lit, comme elle lit les niveaux baissés (ISS-219). Retenus d'un calcul
    à l'autre, pour que la météo dise la même chose sur toutes les pages. */
-let _sansAction = null;
+let _sansAction = null, _avecAction = new Set();
 /**
  * Un constat brut a-t-il été vu sans geste possible au dernier calcul ?
  * @param {Object} c un constat de constats()
  */
 export function sansAction(c){ return !!(_sansAction && _sansAction.has(ignKey(c))); }
+/**
+ * Un constat brut a-t-il été vu avec un geste possible au dernier calcul ? Sa
+ * carte est alors dans Maintenant (ENH-419).
+ * @param {Object} c un constat de constats()
+ */
+export function avecAction(c){ return _avecAction.has(ignKey(c)); }
 /** Vrai une fois qu'un calcul a été retenu : avant, la météo ne sait pas. */
 export function aFaireConnu(){ return _sansAction !== null; }
 
@@ -143,9 +149,9 @@ export function aFaire(plan){
   const surplus = surplusListe(plan).map(x => sansDoublon(x, acts)).map(x => Object.assign(x, {aFaire:surplusAFaire(x)}));
   /* Un constat que le plan sert a sa carte dans Maintenant : il se fait. Les
      autres se font si leur ligne le dit. */
-  const sans = new Set();
-  for(const l of alertes) if(l.regle && !l.aFaire) sans.add(ignKey(l));
-  for(const x of surplus) if(!x.aFaire) sans.add(ignKey(x.c));
-  _sansAction = sans;
+  const sans = new Set(), avec = new Set();
+  for(const l of alertes) if(l.regle) (l.aFaire ? avec : sans).add(ignKey(l));
+  for(const x of surplus) (x.aFaire ? avec : sans).add(ignKey(x.c));
+  _sansAction = sans; _avecAction = avec;
   return {alertes, surplus};
 }

@@ -52,13 +52,14 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     const g = charge((s, at) => { s.moves = [convoi(at, 2 * H)]; });
     const h = maintenant(g), n = +((g.html().tdNowN || '').match(/\d+/) || [0])[0];
     assert.equal(cartes(h).length, 1, 'préalable : une carte de livraison');
-    // les cartes à lancer portent leur clé ; les volets repliés viennent après
-    const actions = (h.split('<details class="volet"')[0].match(/<li [^>]*data-ck=/g) || []).length;
+    /* les cartes à lancer portent leur clé ; ENH-419 : les alertes et les
+       plafonds qui se font maintenant comptent aussi (Non sur data-ign) */
+    const actions = (h.split('<details class="volet"')[0].match(/<li [^>]*data-ck=|<li[^>]*>(?:(?!<li).)*?data-ign=/g) || []).length;
     assert.ok(actions > 0, 'préalable : des cartes à lancer');
     assert.equal(n, actions, `le chiffre de Maintenant ne compte que les cartes à lancer (${n} / ${actions})`);
     // les chiffres des lignes ne comptent pas la livraison non plus
     const somme = [...h.split('<details class="volet"')[0].matchAll(/class="pl-afaire[^"]*"[^>]*>(\d+)</g)].reduce((t, x) => t + +x[1], 0);
-    const empire = h.includes("Pour tout l'empire") ? (h.split("Pour tout l'empire")[1].split('<details class="volet"')[0].match(/<li [^>]*data-ck=/g) || []).length : 0;
+    const empire = h.includes("Pour tout l'empire") ? (h.split("Pour tout l'empire")[1].split('<details class="volet"')[0].match(/<li [^>]*data-ck=|<li[^>]*>(?:(?!<li).)*?data-ign=/g) || []).length : 0;
     assert.equal(somme + empire, n, `les lignes comptent ${somme} + ${empire} pour l'empire`);
   });
 

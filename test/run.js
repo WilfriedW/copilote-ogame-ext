@@ -4271,12 +4271,15 @@ t('la carte Alertes affiche ce que le moteur produit', () => {
     s.planets[0].stock = { m: 9e9, c: 0, d: 0, at: SOIR };
   });
   g.REFRESH.today();
-  const html = g.html().tdAlerts || '', sp = g.html().tdSurplus || '';
+  /* ENH-419 : ce qui se fait se lit dans Maintenant, le reste dans Conseils
+     (tdAlerts) ; plus d'onglet Ressources en trop. */
+  const html = (g.html().tdAlerts || '') + (g.html().tdNow || '');
   assert.ok(/Critique/.test(html), 'la pastille de sévérité doit être rendue : ' + html.slice(0, 200));
   /* ENH-279 (choix de Wilfried) : sans rien à dépenser ni personne pour le
      prendre, le plafond descend en Conseil et ne se compte plus. */
-  assert.ok(/Métal au plafond/.test(sp) && /<span class="pill info">Conseil<\/span> Stock · Planète mère/.test(sp), 'et le hangar plein a sa carte : ' + sp.slice(0, 200));
-  assert.ok(!/au plafond/.test(html), 'sans se répéter dans les conseils');
+  const sp = g.html().tdAlerts || '';
+  assert.ok(/Métal au plafond/.test(sp) && /<span class="pill info">Conseil<\/span> Stock · Planète mère/.test(sp), 'et le hangar plein a sa carte, dans Conseils : ' + sp.slice(0, 200));
+  assert.equal((html.match(/Métal au plafond sur Planète mère/g) || []).length, 1, 'une seule fois');
 });
 
 
@@ -11499,7 +11502,7 @@ t('cartes : le mode empilé, choisi, n\'a ni barre ni masquage', () => {
   const h = g.VIEWS.today();
   assert.ok(!/en-onglets|carteTabs/.test(h), 'rien du mode onglets');
   assert.ok(!/<div class="carte"[^>]* hidden/.test(h), 'aucune carte masquée');
-  assert.deepEqual(ordreCartes(h), ['attaque', 'maintenant', 'surplus', 'alertes', 'securite', 'expeditions']); // ENH-75 : le profil est dans Réglages
+  assert.deepEqual(ordreCartes(h), ['attaque', 'maintenant', 'alertes', 'securite', 'expeditions']); // ENH-75 : le profil est dans Réglages ; ENH-419 : plus de Ressources en trop
   for (const id of ['tdNow', 'tdAlerts', 'expoBloc']) assert.ok(h.includes(`id="${id}"`), id + ' toujours là');
 });
 t('cartes : un mode inconnu retombe sur les onglets, le défaut', () => {
@@ -11510,7 +11513,7 @@ t('cartes : un mode inconnu retombe sur les onglets, le défaut', () => {
 t('cartes : en onglets, une barre .seg en tête, les cartes dans le même ordre', () => {
   const h = appCartes('tabs').VIEWS.today();
   assert.ok(/<section class="panel en-onglets" data-disposition="today"><div class="seg" role="tablist" id="carteTabs"/.test(h));
-  assert.deepEqual(ordreCartes(h), ['attaque', 'maintenant', 'surplus', 'alertes', 'securite', 'expeditions']); // ENH-75 : le profil est dans Réglages
+  assert.deepEqual(ordreCartes(h), ['attaque', 'maintenant', 'alertes', 'securite', 'expeditions']); // ENH-75 : le profil est dans Réglages ; ENH-419 : plus de Ressources en trop
 });
 t('cartes : une carte ne sait pas dans quel mode elle est montrée', () => {
   const pile = appCartes('stacked').VIEWS.today();
@@ -11551,7 +11554,6 @@ t('cartes : Outils n\'a plus de sous-barre, Colonie par défaut', () => {
 t('cartes : une carte dynamique vide n\'a pas d\'onglet, une fixe toujours', () => {
   const g = appCartes();
   g.RESUMES.alertes = g.resumeDe([], 'alertes');
-  g.RESUMES.surplus = g.resumeDe([], 'surplus');
   g.RESUMES.maintenant = g.resumeDe([], 'maintenant');
   let ids = g.cartesPresentes('today').map(x => x.c.cardId);
   assert.ok(!ids.includes('alertes'), 'pas d\'alerte, pas d\'onglet');
@@ -11566,8 +11568,10 @@ t('cartes : le rafraîchissement dit ce que contient chaque carte', () => {
   g.render();
   const r = g.RESUMES;
   assert.ok(r.maintenant && r.alertes && r.expeditions, 'les trois cartes calculées ont leur résumé');
-  assert.equal(r.alertes.maxLevel, 'crit', JSON.stringify(r.alertes));
-  assert.ok(r.alertes.critiques.length && r.alertes.critiques.every(k => k.startsWith('alertes:') && !/\d/.test(k)), 'clé sans chiffres');
+  /* ENH-419 : une alerte qui se fait est une carte de Maintenant : c'est lui
+     qui la porte, et qui prend la main sur un critique. */
+  assert.equal(r.maintenant.maxLevel, 'crit', JSON.stringify(r.maintenant));
+  assert.ok(r.maintenant.critiques.length && r.maintenant.critiques.every(k => k.startsWith('maintenant:') && !/\d/.test(k)), 'clé sans chiffres');
 });
 t('cartes : l\'interrupteur se retient dans le stockage partagé et redessine', () => {
   const s = fixtureState(); s.planets.forEach(p => { p.stock.at = SOIR; });
@@ -12225,7 +12229,8 @@ t('surplus : la carte de la planète qui perd le plus passe devant', () => {
 t('surplus : la carte dit la perte horaire et l\'excédent, et ne propose jamais de baisser la production', () => {
   const g = appSurplus(s => { s.planets[0].stock.c = 1e9; });
   g.REFRESH.today();
-  const h = lu(g.html().tdSurplus || '');
+  // ENH-419 : la carte vit dans Maintenant (avec remède) ou dans Conseils (sans)
+  const h = lu((g.html().tdNow || '') + (g.html().tdAlerts || ''));
   assert.match(h, /Cristal au plafond sur Planète mère : [\d\s k,M]+ cristal\/h perdus/);
   assert.match(h, /au-dessus de la capacité/);
   assert.ok(!/baiss|rédui|diminu|pourcentage de production/i.test(h), h);
@@ -12590,7 +12595,8 @@ t('ISS-192 : une entrée de Ressources en trop suit le gabarit commun des cartes
   const g = appEnvoi();
   const plan = ATTENTE_COLONIE(1e5); plan.constats = g.constats();
   const h = lu(plafondsHtml(g, plan).html);
-  assert.match(h, /<ul class="advice cartes surplus">/, 'la liste des cartes : ' + h.slice(0, 400));
+  // ENH-419 : plus de liste Ressources en trop, chaque carte se dessine seule
+  assert.match(h, /^<li data-niv=/, 'une carte : ' + h.slice(0, 400));
   const i = h.indexOf('Cristal au plafond'), li = h.slice(h.lastIndexOf('<li', i), h.indexOf('</li>', i));
   assert.match(li, /^<li data-niv="bad"><div class="c-tete"><span class="c-sur"><span class="pill bad">Critique<\/span> Stock · Planète mère<\/span><span class="c-bt"><button class="btn sm ghost" data-ign="[^"]+"[^>]*>Ignorer<\/button><\/span><\/div><div class="c-titre">Cristal au plafond sur Planète mère : [^<]+<\/div><div class="c-faits">[^<]*au-dessus de la capacité[^<]*<\/div>/, li.slice(0, 700));
   assert.ok(li.includes('<div class="c-rem">') && !/<ol|<ul/.test(li), 'les remèdes à plat, pas de liste dans la carte');

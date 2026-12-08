@@ -76,12 +76,13 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.match(li, /<div class="why"[^>]* hidden>/, 'la suite repliée');
   });
 
-  t('ENH-326 : Ressources en trop n\'a plus de phrase d\'en-tête, ses entrées suivent le gabarit B', () => {
+  /* ENH-419 : la liste a disparu, chaque carte se dessine seule (surplusCarte). */
+  t('ENH-326 : une ressource au plafond n\'a plus de phrase d\'en-tête, et suit le gabarit B', () => {
     const g = charge(s => { Object.assign(s.planets[0].b, { metal: 20, solar: 1, smetal: 0 }); s.planets[0].stock = { m: 9e9, c: 0, d: 0, at: SOIR }; });
     const h = lu(plafondsHtml(g, g.simulateDay()).html);
     assert.ok(h.includes('Métal au plafond'), 'préalable : une entrée');
     assert.ok(!/la production s'arrête/.test(h), 'la phrase d\'en-tête est partie');
-    assert.match(h, /<ul class="advice cartes surplus"><li data-niv="[a-z]+"><div class="c-tete">/);
+    assert.match(h, /^<li data-niv="[a-z]+"><div class="c-tete">/);
   });
 
   t('ENH-327 : une flotte en vol tient en une ligne, les planètes du joueur à leur couleur', () => {

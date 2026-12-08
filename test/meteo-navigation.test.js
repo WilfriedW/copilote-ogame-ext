@@ -33,7 +33,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.equal(g.meteoFiltre() && g.meteoFiltre().id, 'mere', 'filtrée sur la planète');
     assert.equal(g.el('meteoFiltre').hidden, false, 'la puce le dit');
     g.click('meteo', pastille('colo', 'eco'));
-    assert.equal(g.cardTabs.today, 'surplus', 'un stockage bientôt plein : Ressources en trop');
+    /* ENH-419 : plus d'onglet Ressources en trop. Le chantier que le plan lance
+       sur la colonie sert son plafond (la dépense est la réponse) : Maintenant. */
+    assert.equal(g.cardTabs.today, 'maintenant', 'un stockage bientôt plein que le plan sert : Maintenant');
     assert.equal(g.meteoFiltre().id, 'colo');
   });
 
@@ -44,7 +46,8 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     const e = (dom, niveau, regle) => ({ pid: 'p', dom, niveau, regle, txt: '' });
     assert.deepEqual(d([e('act', 'important', 'SERVIE'), e('act', 'critique', 'LIBRE')], 'act'), { vue: 'today', carte: 'alertes' }, 'le critique d\'abord');
     assert.deepEqual(d([e('act', 'critique', 'SERVIE')], 'act'), { vue: 'today', carte: 'maintenant' });
-    assert.deepEqual(d([e('eco', 'important', 'RES_STORAGE_FULL')], 'eco'), { vue: 'today', carte: 'surplus' });
+    // ENH-419 : plus d'onglet Ressources en trop ; un plafond sans geste connu se lit dans Conseils
+    assert.deepEqual(d([e('eco', 'important', 'RES_STORAGE_FULL')], 'eco'), { vue: 'today', carte: 'alertes' });
     assert.deepEqual(d([e('eco', 'important')], 'eco'), { vue: 'today', carte: 'alertes' }, 'une alerte hors règle');
     assert.deepEqual(d([e('sec', 'critique')], 'sec'), { vue: 'today', carte: 'attaque' });
     assert.deepEqual(d([e('def', 'important')], 'def'), { vue: 'defense' });
