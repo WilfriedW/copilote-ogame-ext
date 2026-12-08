@@ -207,6 +207,85 @@ export function flotteAuSol(p, now){
   for(const [k, n] of Object.entries(sortisDepuisSol(p, 'ships', now) || {})) o[k] = (o[k] || 0) + n;
   return o;
 }
+/* Ce qu'un retour rapporte n'est sûr que lu après l'événement qui l'a rempli :
+   avant, le jeu montre la soute du départ. Ces missions-là en ramènent. */
+const RETOUR_A_BUTIN = {1:'pillage', 2:'pillage', 8:'recyclage', 9:'pillage', 15:'expédition'};
+/* Une flotte hostile ne change le stock qu'en combattant : un espion ne prend rien. */
+const HOSTILE_COMBAT = [1, 2, 9];
+/**
+ * Ce qui s'est posé sur le stock de cette planète depuis sa dernière lecture
+ * (ENH-412) : chaque arrivée, avec sa cargaison quand elle est sûre, `null`
+ * quand elle ne l'est pas (combat, soute au contenu inconnu).
+ * @param {object} p planète de l'état
+ * @param {number} [now] ms
+ * @returns {Array<{at:number, quoi:string, cargo:number[]|null}>} triés par heure
+ */
+function arriveesDepuisStock(p, now){
+  now = now || Date.now();
+  const out = [], vus = new Set(), depuis = (p && p.stock && p.stock.at) || 0;
+  if(!p || !p.coords) return out;
+  const vols = (S.moves || []).concat(Array.isArray(S.arrived) ? S.arrived : []);
+  for(const m of vols){
+    if(!m) continue;
+    const at = +m.arrival * 1000, mission = +m.mission;
+    if(!Number.isFinite(at) || at > now || at <= depuis) continue;
+    const cle = [mission, m.arrival, !!m.ret, m.origin, m.dest, m.camp || ''].join('|');
+    if(vus.has(cle)) continue; vus.add(cle);
+    if(m.hostile || m.camp === 'hostile'){
+      if(!m.ret && m.dest === p.coords && !m.destLune && HOSTILE_COMBAT.includes(mission)) out.push({at, quoi:'attaque', cargo:null});
+      continue;
+    }
+    /* Un retour se pose à son départ, un transport ou un stationnement à sa
+       cible ; une lune a son propre stock. */
+    const ici = m.ret ? m.origin === p.coords && !m.originLune
+      : [3, 4].includes(mission) && m.dest === p.coords && !m.destLune;
+    if(!ici) continue;
+    const lue = Array.isArray(m.cargo) && m.detailConnu !== false;
+    const cargo = lue ? m.cargo.slice(0, 3).map(x => +x || 0) : null;
+    if(!m.ret || !RETOUR_A_BUTIN[mission]) out.push({at, quoi:'livraison', cargo});
+    else out.push({at, quoi:RETOUR_A_BUTIN[mission], cargo: lue && butinLu(m, vols) ? cargo : null});
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+/**
+ * Ce qui a touché le stock de cette planète depuis sa dernière lecture et que
+ * l'extrapolation ne sait pas suivre (ENH-412). Le stock se recalcule par la
+ * production, et une cargaison lue s'y pose (`cargaisonsPosees`) ; seuls un
+ * combat ou une soute dont le contenu est inconnu rendent le chiffre faux.
+ * C'est ce fait, et non l'âge du relevé, qui demande de relire la planète.
+ * @param {object} p planète de l'état
+ * @param {number} [now] ms
+ * @returns {Array<{at:number, quoi:string}>} triés par heure
+ */
+export function arriveesInconnues(p, now){
+  return arriveesDepuisStock(p, now).filter(a => !a.cargo).map(({at, quoi}) => ({at, quoi}));
+}
+/**
+ * Les cargaisons sûres posées sur cette planète depuis la lecture de son
+ * stock : le stock lu ne les porte pas encore, et sans elles une livraison
+ * arrivée disparaissait des comptes jusqu'à la relecture (ENH-412). Une copie
+ * de planète (la journée simulée) a déjà son stock projeté : rien pour elle.
+ * @param {object} p planète de l'état
+ * @param {number} [now] ms
+ * @returns {number[]} [m, c, d]
+ */
+export function cargaisonsPosees(p, now){
+  const t = [0, 0, 0];
+  if(!p || !S.planets.includes(p)) return t;
+  for(const a of arriveesDepuisStock(p, now)) if(a.cargo) a.cargo.forEach((x, j) => { t[j] += x; });
+  return t;
+}
+/* Le butin d'un retour est lu quand la ligne a été relue après l'arrivée de
+   l'aller (le combat, la collecte), ou quand le journal d'expédition l'a
+   tranché. Une soute non vide le prouve aussi : au départ, ces flottes
+   partent vides ou presque. */
+function butinLu(m, vols){
+  const at = +m.arrival * 1000;
+  if(+m.mission === 15 && (S.expoLog || []).some(e => e && e.retour && e.retour.at === at && e.retour.final && e.retour.cargo)) return true;
+  const aller = vols.find(x => x && !x.ret && +x.mission === +m.mission && x.origin === m.origin && x.dest === m.dest && +x.arrival < +m.arrival);
+  if(aller && +m.lu >= +aller.arrival * 1000) return true;
+  return m.cargo.some(x => +x > 0);
+}
 /** Les vaisseaux à quai qui peuvent voler (satellites et foreuses restent au sol). */
 export function aQuai(p, now){ return Object.fromEntries(Object.entries(flotteAuSol(p, now)).filter(([k, n]) => SHIPS[k] && n > 0)); }
 /**
