@@ -21,7 +21,7 @@ import {
 import { profilSain } from './src/plan/profil.js';
 import { renderMeteo, meteoBind } from './src/meteo.js';
 import {
-  unlockAudio, alertQueue, ackFinished, stopFlash, mirrorAlerts
+  unlockAudio, stopFlash, mirrorAlerts
 } from './src/minuteurs/minuteurs.js';
 import { casesLibres } from './src/plan/journee.js';
 import { energyOptions, energyLine, noRetireesSain } from './src/plan/missions.js';
@@ -140,7 +140,6 @@ function planetAlerts(p){
 
 /* ---------- timers ---------- */
 S.timers = S.timers || [];
-document.getElementById('bigAlertOk').addEventListener('click', ()=>{ alertQueue.length = 0; document.getElementById('bigAlert').hidden = true; stopFlash(); ackFinished(); });
 window.addEventListener('focus', stopFlash);
 document.addEventListener('pointerdown', ()=>{ unlockAudio(); stopFlash(); });
 
@@ -149,7 +148,7 @@ if(typeof MutationObserver !== 'undefined' && typeof Node !== 'undefined' && doc
      caché n'en dessine pas, et ses heures restaient sans infobulle. Nos
      propres <time> relancent l'observateur une fois, qui n'y trouve plus rien. */
   new MutationObserver(() => {
-    try{ tagTimes(document.querySelector('.wrap')); tagTimes(document.querySelector('.alertes')); }
+    try{ tagTimes(document.querySelector('.wrap')); }
     catch(e){ console.error('Copilote : infobulle des heures', e); }
   }).observe(document.body, {childList: true, subtree: true, characterData: true});
 }
@@ -360,7 +359,6 @@ if(typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync){
     syncApply(d);
   });
 }
-document.getElementById('bigAlertOk').addEventListener('click', ()=>chrome.storage.local.set({pendingAlerts: []}));
 chrome.storage.local.get('pendingAlerts', d=>mirrorAlerts(d.pendingAlerts));
 chrome.storage.onChanged.addListener((ch, area)=>{ if(area==='local' && ch.pendingAlerts) mirrorAlerts(ch.pendingAlerts.newValue); });
 

@@ -240,22 +240,11 @@ table.tech td:first-child,table.tech th:first-child{white-space:normal;max-width
 .timers li.done .cd{color:var(--good)}
 .timer-form{display:grid;grid-template-columns:2fr 1fr auto;gap:var(--sp-2);align-items:end}
 @media (max-width:520px){.timer-form{grid-template-columns:1fr 1fr}.timer-form .btn{grid-column:1/-1}}
-.big-alert{position:fixed;z-index:30;top:calc(env(safe-area-inset-top,0px) + 10px);left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));display:flex;justify-content:center;pointer-events:none}
-/* Deux bandeaux peuvent sortir ensemble — une file finie à 22 h et la question
-   du coucher. Posés tous deux en `fixed` au même point, ils se recouvraient :
-   la pile porte la position, les bandeaux ne portent plus que leur boîte. */
-.alertes{position:fixed;z-index:30;top:calc(env(safe-area-inset-top,0px) + 10px);left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:var(--sp-2);pointer-events:none}
-.alertes .big-alert{position:static;inset:auto}
-.big-alert .box{pointer-events:auto;background:var(--good);color:var(--accent-ink);border-radius:var(--r);padding:var(--sp-3);max-width:560px;width:100%;display:flex;align-items:center;gap:var(--sp-3);box-shadow:0 10px 30px rgba(0,0,0,.35)}
-.big-alert .box h2{color:inherit;font-size:var(--fs-xs);margin:0}
-.big-alert .box .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--sp-05)}
-.big-alert .box .msg{font-family:var(--f-display);font-weight:700;font-size:var(--fs-xl);line-height:1.25;overflow-wrap:anywhere}
-.big-alert .box .btn{background:var(--accent-ink);color:var(--good);border:none;flex:0 0 auto}
-/* Deux boutons dans un bandeau, identiques : le joueur clique au hasard. Le
-   « non » recule d'un cran, le « oui » garde le contraste plein. */
-.big-alert .box .btn.ghost{background:transparent;color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent-ink)}
-@media (prefers-reduced-motion: no-preference){.big-alert .box{animation:pulse 1.2s ease-in-out infinite alternate}}
-@keyframes pulse{from{filter:brightness(1)}to{filter:brightness(1.15)}}
+/* ENH-409 : les fins de file attendent en bas de Maintenant, dans un encart
+   sobre : la modale verte qui clignotait par-dessus le panneau faisait trop
+   de bruit pour un rappel que la notification et le badge portent déjà. */
+.card.finis{display:flex;flex-direction:row;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);border-left:3px solid var(--good)}
+.card.finis .txt{flex:1;min-width:0;overflow-wrap:anywhere}
 /* ISS-171 : même retour à la ligne ; l'arrondi des cartes, car une pilule sur deux lignes tourne à l'ovale. */
 .seg{display:flex;flex-wrap:wrap;gap:var(--sp-1);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:var(--sp-1)}
 .seg button{flex:1 0 auto;font:600 var(--fs-md) var(--f-body);padding:var(--sp-2) var(--sp-3);border-radius:999px;border:none;background:transparent;color:var(--muted);cursor:pointer}
@@ -391,8 +380,6 @@ details.vitesses tr.choisie td{color:var(--fg);font-weight:600}
 .gauge:has(.bg-e){--rc:var(--energy)}
 /* Le bandeau porte sa propre couleur de fond : son titre hérite, sinon la
    teinte de la peau le rend illisible dessus. */
-:root[data-skin] .big-alert .box h2{color:inherit}
-:root[data-skin] .big-alert .box h2::before{display:none}
 
 /* --- 1 · Relief ------------------------------------------------------
    La palette d'origine, mais plus plate du tout : un dégradé et une ombre
@@ -457,7 +444,6 @@ details.vitesses tr.choisie td{color:var(--fg);font-weight:600}
 :root[data-skin=hud] .gauge,:root[data-skin=hud] .acts li,:root[data-skin=hud] .timers li,:root[data-skin=hud] .list li{border-left:2px solid var(--rc,var(--accent))}
 :root[data-skin=hud] .acts li.wait{border-left-color:var(--warn)}
 :root[data-skin=hud] .gauge .v,:root[data-skin=hud] .timers .cd,:root[data-skin=hud] .big{font-family:var(--f-mono);font-weight:700;text-shadow:0 0 10px color-mix(in srgb,currentColor 45%,transparent)}
-:root[data-skin=hud] .big-alert .box{clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));box-shadow:0 0 26px color-mix(in srgb,var(--good) 45%,transparent)}
 
 /* --- 4 · Arcade ------------------------------------------------------
    Le plus fun : fond violet en dégradés, grands rayons, boutons épais qui
@@ -487,8 +473,6 @@ details.vitesses tr.choisie td{color:var(--fg);font-weight:600}
 :root[data-skin=arcade] .acts li.task{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 22%,transparent),color-mix(in srgb,#8b5cf6 16%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 30%,transparent)}
 :root[data-skin=arcade] .timers .cd{color:var(--energy);font-weight:800}
 :root[data-skin=arcade] .ptag{box-shadow:0 0 12px color-mix(in srgb,var(--pc) 35%,transparent)}
-:root[data-skin=arcade] .big-alert .box{background:linear-gradient(135deg,#ffd166,#ff8e3c);color:#2a1300}
-:root[data-skin=arcade] .big-alert .box .btn{background:#2a1300;color:#ffd166}
 :root[data-skin=arcade] label.f.bascule input:checked,:root[data-skin=arcade] input.interrupteur:checked{background:linear-gradient(135deg,#ff5fa2,#8b5cf6);border-color:transparent}
 :root[data-skin=arcade] label.f.bascule input:checked::after,:root[data-skin=arcade] input.interrupteur:checked::after{background:#fff}
 
