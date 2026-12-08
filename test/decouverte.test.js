@@ -7,7 +7,7 @@ const { runPage } = require('./page');
 
 module.exports = ({ t, assert }) => {
   const SOIR = new Date(2026, 10, 8, 22, 30, 0).getTime();
-  const W = ['S', 'dailyMissions', 'missionGo', 'decouverteDuJeu', 'decouverteSystemes', 'decouvertesRecoit', 'fondReleve', 'exploreSystems'];
+  const W = ['S', 'dailyMissions', 'missionDone', 'missionGo', 'decouverteDuJeu', 'decouverteSystemes', 'decouvertesRecoit', 'fondReleve', 'exploreSystems'];
   /** L'application, fixture à 1:142:8 et 1:142:6, emplacements libres. */
   const charge = mod => {
     const s = fixtureState();
@@ -121,5 +121,18 @@ module.exports = ({ t, assert }) => {
     for (let k = 1; k <= 300; k++) fond(game, { sys: '2:' + k, libres: [] }, 100 + k);
     assert.equal(Object.keys(game.decouvertes).length, 300);
     assert.ok(!game.decouvertes['1:92'], 'le plus ancien part');
+  });
+
+  t('ISS-405 : « Fait » sur la carte Découverte ne cache que son système', () => {
+    /* Le cas de Wilfried (2026-12-07) : un « Fait » du matin, posé sur l'id
+       nu, cachait la carte toute la journée, quel que soit le système visé. */
+    const g = charge(s => { s.daily.done = { discovery: SOIR - 3600e3 }; });
+    const c = carte(g);
+    assert.ok(c && !g.missionDone(c), 'une ancienne marque sans système ne cache rien');
+    g.S.daily.done[c.fait] = SOIR - 60e3;
+    assert.ok(g.missionDone(c), 'le système marqué fait est caché');
+    const h = charge(s => { s.daily.done = { ['discovery:1:142']: SOIR - 60e3 }; });
+    assert.ok(carte(h) && !h.missionDone(carte(h)), 'le système suivant reste proposé');
+    assert.notEqual(carte(h).what, 'Découverte : système 1:142');
   });
 };
