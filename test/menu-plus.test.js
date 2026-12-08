@@ -24,6 +24,14 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
     for (const [k, , l] of g.PLUS) assert.match(menu, new RegExp(`role="menuitem" data-tab="${k}">.*?${l}`), l);
   });
 
+  t('Plus ouvert ne prend pas le « – » des volets : le bouton garde sa taille', () => {
+    /* La règle générique details:not(.defpick)[open]>summary::after a la même
+       spécificité que l'effacement du marqueur de Plus et vient après : sans
+       le [open] ici, le « – » revenait à l'ouverture et grandissait le bouton. */
+    const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'panel.css'), 'utf8');
+    assert.match(css, /nav\.tabs>\.plus\[open\]>summary::after[^{]*\{content:none\}/);
+  });
+
   t('ENH-397 : une entrée ouvre sa page d\'Outils, et la page se reconnaît comme active', () => {
     const g = charge();
     g.allerVers('tools:fleet');
