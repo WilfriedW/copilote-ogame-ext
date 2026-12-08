@@ -2,7 +2,7 @@
    en souffre, le mode nuit qui s'allume seul, la météo en icône.
    Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
-  const W = ['S', 'header', 'render', 'VIEWS', 'simulateDay', 'releveARelire', 'FRAIS_MS', 'cartePlanetes', 'carteSur',
+  const W = ['S', 'header', 'render', 'VIEWS', 'simulateDay', 'releveARelire', 'FRAIS_MS', 'carteSur', 'arriveesInconnues', 'RELEVE_PLAFONDS', 'stockNow', 'cargaisonsPosees',
     'nuitAuto', 'nuitAutoCle', 'modeNuit', 'finDeNuit', 'renderMeteo', 'meteoHtml', 'meteoElements', 'meteoOuvre', 'meteoFerme',
     'meteoDehors', 'meteoTouche', 'meteoFiltre', 'REGLES_ERR', 'APP_VERSION', 'dailyMissions', 'releveDemande'];
   const MIN = 60e3;
@@ -51,37 +51,96 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   });
 
   /* ---------- Actualiser ---------- */
-  t('ENH-77 : une planète sans carte, relevée il y a 30 min, ne fait pas sortir Actualiser', () => {
-    const g = charge(s => { s.planets[1].stock.at = SOIR - 30 * MIN; });
-    assert.equal(g.FRAIS_MS, 60 * MIN, '60 min par défaut');
+  /* ENH-412 : le stock se recalcule par la production ; l'âge seul ne fait
+     plus sortir le bouton en deçà d'un plafond de sûreté (24 h). Remplace
+     les seuils d'ENH-77 (60 min avec carte, 3 h sans), choisis par Wilfried
+     le 2026-12-08. */
+  t('ENH-412 : une planète relevée il y a 2 h, rien d\'arrivé depuis, ne fait pas sortir Actualiser', () => {
+    const g = charge(s => { s.planets.forEach(p => { p.stock.at = SOIR - 120 * MIN; }); });
+    assert.equal(g.FRAIS_MS, 24 * 60 * MIN, 'plafond de 24 h par défaut');
     assert.equal(g.releveARelire().sort, false);
     g.header();
     assert.ok(g.el('majBtn').hidden);
   });
 
-  t('ENH-77 : une planète qui porte une carte, relevée il y a 61 min, le fait sortir', () => {
-    const g = charge(s => { s.planets.forEach(p => { p.stock.at = SOIR - 61 * MIN; }); });
-    const avec = g.cartePlanetes(g.simulateDay());
-    assert.ok(avec.size, 'la fixture a des cartes');
-    assert.equal(g.releveARelire().sort, true);
+  t('ENH-412 : au-delà du plafond, le bouton sort', () => {
+    const g = charge(s => { s.planets[1].stock.at = SOIR - 25 * 60 * MIN; });
+    const ar = g.releveARelire();
+    assert.equal(ar.sort, true);
+    assert.equal(g.releveDemande(), undefined, 'tout se relit');
+  });
+
+  t('ENH-412 : le plafond se règle, et un ancien réglage en minutes retombe sur le défaut', () => {
+    assert.deepEqual([...charge().RELEVE_PLAFONDS], [360, 720, 1440, 2880]);
+    const six = charge(s => { s.settings.releveFrais = 360; s.planets.forEach(p => { p.stock.at = SOIR - 7 * 60 * MIN; }); });
+    assert.equal(six.releveARelire().sort, true, '7 h, réglé à 6 h');
+    const ancien = charge(s => { s.settings.releveFrais = 20; s.planets.forEach(p => { p.stock.at = SOIR - 7 * 60 * MIN; }); });
+    assert.equal(ancien.releveARelire().sort, false, '20 min d\'avant ENH-412 : 24 h');
+  });
+
+  /* Les faits que l'extrapolation ne suit pas. */
+  const COORDS = ['1:1:1', '1:1:2'];
+  const vols = (moves, arrived) => charge(s => {
+    s.planets.forEach((p, i) => { p.coords = COORDS[i]; p.stock.at = SOIR - 120 * MIN; });
+    s.moves = moves || []; s.arrived = arrived || [];
+  });
+  const sec = ms => ms / 1000;
+
+  t('ENH-412 : un retour d\'expédition arrivé sans butin lu fait sortir le bouton, sur Ressources seulement', () => {
+    const g = vols([], [{ mission: 15, ret: true, origin: COORDS[1], dest: '1:2:16', arrival: sec(SOIR - 30 * MIN), ships: { 203: 10 }, cargo: [0, 0, 0], camp: 'own' }]);
+    const ar = g.releveARelire();
+    assert.equal(ar.sort, true);
+    assert.equal(ar.arrivees.length, 1);
+    assert.equal(ar.arrivees[0].quoi, 'expédition');
+    assert.deepEqual(g.releveDemande(), ['supplies']);
     g.header();
-    assert.ok(!g.el('majBtn').hidden);
+    assert.match(g.el('majBtn').title, /Stock à relire : .*retour d'expédition/);
   });
 
-  t('ENH-77 : sans carte, il faut trois fois la fraîcheur pour que le bouton sorte', () => {
-    const vide = { sessions: [{ acts: [], waits: [] }] };
-    const vieille = age => charge(s => { s.planets.forEach(p => { p.stock.at = SOIR - age; }); });
-    assert.equal(vieille(61 * MIN).releveARelire(vide).sort, false, '61 min sans carte');
-    assert.equal(vieille(181 * MIN).releveARelire(vide).sort, true, '181 min, même sans carte');
-    const surColo = { sessions: [{ acts: [{ p: 1 }], waits: [] }] };
-    const g = charge(s => { s.planets[0].stock.at = SOIR - 90 * MIN; });
-    assert.equal(g.releveARelire(surColo).sort, false, 'la planète vieille ne porte pas la carte');
-    assert.equal(g.releveARelire({ sessions: [{ acts: [], waits: [{ p: 0 }] }] }).sort, true, 'une attente compte comme une carte');
+  t('ENH-412 : un retour d\'expédition déjà tranché par le journal ne fait pas sortir le bouton', () => {
+    const at = SOIR - 30 * MIN;
+    const g = vols([], [{ mission: 15, ret: true, origin: COORDS[1], dest: '1:2:16', arrival: sec(at), ships: { 203: 10 }, cargo: [0, 0, 0], camp: 'own' }]);
+    g.S.expoLog = [{ at, retour: { at, final: true, cargo: [0, 0, 0] } }];
+    assert.equal(g.releveARelire().sort, false);
   });
 
-  t('ENH-77 : la fraîcheur se règle', () => {
-    const g = charge(s => { s.settings.releveFrais = 20; s.planets.forEach(p => { p.stock.at = SOIR - 30 * MIN; }); });
-    assert.equal(g.releveARelire().sort, true, '30 min, réglé à 20');
+  t('ENH-412 : un transport à cargaison lue ne fait pas sortir le bouton, sans cargaison lue si', () => {
+    const t = { mission: 3, ret: false, origin: COORDS[0], dest: COORDS[1], arrival: sec(SOIR - 30 * MIN), ships: { 203: 10 }, camp: 'own' };
+    assert.equal(vols([], [Object.assign({ cargo: [1000, 0, 0] }, t)]).releveARelire().sort, false, 'cargaison lue');
+    const inconnu = vols([], [t]).releveARelire();
+    assert.equal(inconnu.sort, true, 'cargaison inconnue');
+    assert.equal(inconnu.arrivees[0].quoi, 'livraison');
+  });
+
+  t('ENH-412 : une cargaison sûre arrivée depuis la lecture s\'ajoute au stock, une seule fois', () => {
+    const t = { mission: 3, ret: false, origin: COORDS[0], dest: COORDS[1], arrival: sec(SOIR - 30 * MIN), ships: { 203: 10 }, camp: 'own', cargo: [1000, 2000, 300] };
+    const sans = vols().stockNow(vols().S.planets[1]);
+    const g = vols([], [t, Object.assign({}, t)]);
+    const avec = g.stockNow(g.S.planets[1]);
+    assert.deepEqual(avec.map((x, j) => Math.round(x - sans[j])), [1000, 2000, 300]);
+    assert.deepEqual(g.cargaisonsPosees(g.S.planets[0]), [0, 0, 0], 'rien pour la planète qui a livré');
+    const copie = Object.assign({}, g.S.planets[1]);
+    assert.deepEqual(g.cargaisonsPosees(copie), [0, 0, 0], 'une copie simulée a déjà son stock projeté');
+    g.S.planets[1].stock.at = SOIR - 10 * MIN;
+    assert.deepEqual(g.cargaisonsPosees(g.S.planets[1]), [0, 0, 0], 'relue après l\'arrivée : déjà dans le stock lu');
+  });
+
+  t('ENH-412 : un butin inconnu ne s\'ajoute pas au stock', () => {
+    const g = vols([], [{ mission: 15, ret: true, origin: COORDS[1], dest: '1:2:16', arrival: sec(SOIR - 30 * MIN), ships: { 203: 10 }, cargo: [0, 0, 0], camp: 'own' }]);
+    assert.deepEqual(g.cargaisonsPosees(g.S.planets[1]), [0, 0, 0]);
+  });
+
+  t('ENH-412 : une attaque arrivée fait sortir le bouton, un espion non', () => {
+    const h = m => ({ mission: m, ret: false, origin: '2:2:2', dest: COORDS[0], arrival: sec(SOIR - 10 * MIN), hostile: true, camp: 'hostile' });
+    assert.equal(vols([h(1)]).releveARelire().arrivees[0].quoi, 'attaque');
+    assert.equal(vols([h(6)]).releveARelire().sort, false, 'un espion ne prend rien');
+  });
+
+  t('ENH-412 : ce qui est arrivé avant la lecture, sur une lune ou pas encore arrivé ne compte pas', () => {
+    const r = (dt, extra) => Object.assign({ mission: 15, ret: true, origin: COORDS[0], dest: '1:2:16', arrival: sec(SOIR + dt), ships: { 203: 1 }, cargo: [0, 0, 0], camp: 'own' }, extra);
+    assert.equal(vols([r(10 * MIN)]).releveARelire().sort, false, 'encore en vol');
+    assert.equal(vols([], [r(-180 * MIN)]).releveARelire().sort, false, 'arrivé avant la lecture');
+    assert.equal(vols([], [r(-30 * MIN, { originLune: true })]).releveARelire().sort, false, 'posé sur la lune');
   });
 
   t('ENH-77 : une planète jamais relevée fait sortir le bouton', () => {
@@ -118,7 +177,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
 
   t('chantier à recompter seul : le relevé se borne au chantier et à la défense', () => {
     assert.deepEqual(lotSorti(10 * MIN).releveDemande(), ['shipyard', 'defenses']);
-    const vieux = lotSorti(10 * MIN, s => { s.planets.forEach(p => { p.stock.at = SOIR - 200 * MIN; }); });
+    const vieux = lotSorti(10 * MIN, s => { s.planets.forEach(p => { p.stock.at = SOIR - 1500 * MIN; }); });
     assert.equal(vieux.releveDemande(), undefined, 'stock trop vieux : tout se relit');
   });
 

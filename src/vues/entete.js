@@ -18,8 +18,8 @@ import { esc, planetRef } from '../core/format.js';
 import { lfAOuvrirCase, lfCost } from '../formes-de-vie/formes-de-vie.js';
 import { goUrl } from '../jeu/liens.js';
 import { wakeTime, nuitAutoCle } from '../plan/nuit.js';
-import { simulateDay, chantierARelire } from '../plan/journee.js';
-import { carteSur } from '../meteo.js';
+import { chantierARelire } from '../plan/journee.js';
+import { arriveesInconnues } from '../flotte/vaisseaux.js';
 import { REGLES, REGLES_ERR } from '../regles/fichier.js';
 import { syncFailed, save } from '../synchro/synchro.js';
 import { tab, view, habillage, cibleActive, PLUS } from './navigation.js';
@@ -28,70 +28,63 @@ import { toast, render, on } from '../../app.js';
 
 /* ---------- fraîcheur du relevé ---------- */
 /* Le copilote ne requête jamais le jeu : il lit la page que le joueur a sous
-   les yeux. Les autres planètes datent donc de sa dernière visite, et un plan
-   bâti sur un stock d'il y a une heure propose des choses qui ne sont plus
-   payables — c'est ce qui faisait « disparaître » une carte au clic, quand la
-   page enfin relue disait la vérité.
-   Le seuil était de dix minutes : à huit planètes, il y en avait toujours une
-   plus vieille, et le bouton rouge ne se voyait plus (ENH-77). Il compte
-   désormais les planètes dont le plan se sert : une heure pour celles qui
-   portent une carte, trois pour les autres. La durée se règle (Réglages ›
-   Données) ; celle-ci est le défaut. */
-const FRAIS_MS = 60*60e3;
-/** La fraîcheur choisie, en ms. */
-function releveFraisMs(){ const m = +S.settings.releveFrais; return m > 0 ? m * 60e3 : FRAIS_MS; }
-/**
- * Les planètes qui portent une carte de la prochaine connexion (action ou
- * attente) : celles dont le plan lit le stock tout de suite.
- * @param {object} plan résultat de simulateDay
- * @returns {Set<object>} des planètes de S.planets
- */
-function cartePlanetes(plan){
-  const s0 = (plan && plan.sessions && plan.sessions[0]) || {}, cartes = [...(s0.acts || []), ...(s0.waits || [])];
-  return new Set(S.planets.filter(p => cartes.some(x => carteSur(x, p))));
-}
+   les yeux. Les autres planètes datent donc de sa dernière visite. Leur stock,
+   lui, ne vieillit pas : la production le fait avancer, borné aux hangars, et
+   une cargaison lue se pose à son heure. Le bouton sortait pourtant au bout
+   d'une heure (ENH-77), sur l'âge seul, et il fallait le cliquer sans cesse
+   alors que rien n'avait changé (ENH-412).
+   Il sort désormais sur un fait que le calcul ne sait pas suivre : un combat,
+   une soute au contenu inconnu (`arriveesInconnues`), un chantier à recompter,
+   une défense jamais lue. L'âge ne compte plus qu'au-delà d'un plafond de
+   sûreté — pour ce qui ne laisse aucune trace : le marchand, une annulation,
+   un réglage de production changé ailleurs. Le relevé automatique, lui, est
+   exclu : Gameforge interdit le rafraîchissement automatique et le polling. */
+const FRAIS_MS = 24*3600e3;
+/* Les choix du réglage, en minutes. Un ancien réglage (20 à 120 min, quand
+   l'âge seul comptait) retombe sur le défaut : le garder ferait ressortir le
+   bouton toutes les heures, ce que ce changement retire. */
+export const RELEVE_PLAFONDS = [360, 720, 1440, 2880];
+/** Le plafond choisi, en ms. */
+function releveFraisMs(){ const m = +S.settings.releveFrais; return RELEVE_PLAFONDS.includes(m) ? m * 60e3 : FRAIS_MS; }
 /**
  * Doit-on proposer de relire le jeu ?
- * Une planète jamais relevée compte comme infiniment vieille. Le plan ne se
- * calcule que si une planète est entre les deux seuils : c'est le seul cas où
- * il départage.
- * @param {object} [plan] le plan du jour, calculé ici s'il n'est pas donné (un test le pose)
+ * Une planète jamais relevée compte comme infiniment vieille.
  * Un chantier qui a sorti un lot non recompté, ou une défense jamais lue, le
- * font sortir aussi, quel que soit l'âge du stock : c'est le relevé qui les
- * lit. Des cartes « Ouvrir la page Chantier spatial / Défense » le
- * réclamaient, à côté d'un bouton qui le fait (ISS-268).
- * @returns {{sort:boolean, age:number, chantier:string[], defense:string[]}}
- *   `age` : celui de la planète qui fait sortir le bouton ; `chantier` : les
- *   planètes à recompter ; `defense` : celles dont la défense n'a jamais été lue
+ * font sortir aussi : c'est le relevé qui les lit. Des cartes « Ouvrir la page
+ * Chantier spatial / Défense » le réclamaient, à côté d'un bouton qui le fait
+ * (ISS-268).
+ * @returns {{sort:boolean, age:number, chantier:string[], defense:string[], arrivees:Array<{p:string, quoi:string, at:number}>, pages?:string[], seulChantier?:boolean}}
+ *   `age` : celui de la planète qui fait sortir le bouton par le plafond ;
+ *   `arrivees` : les faits inconnus, planète par planète ; `pages` : le relevé
+ *   court qui suffit, quand ce ne sont que des faits de stock ou de chantier
  */
-function releveARelire(plan){
+function releveARelire(){
   const frais = releveFraisMs(), now = Date.now();
-  const chantier = S.planets.filter(p => p.gid && chantierARelire(p)).map(planetRef);
+  const lues = S.planets.filter(p => p.gid);
+  const chantier = lues.filter(p => chantierARelire(p)).map(planetRef);
   /* Sans la page Défense, `def` reste nul : le plan ne propose ni défense ni
      satellites sur cette planète. */
-  const defense = S.planets.filter(p => p.gid && p.def == null && (p.b||{}).shipyard >= 1).map(planetRef);
-  const aLire = chantier.length + defense.length > 0;
-  const ages = S.planets.filter(p => p.gid).map(p => ({p, age: p.bNeuve || !(p.stock && p.stock.at) ? Infinity : now - p.stock.at}));
-  const tropVieux = ages.filter(x => x.age > 3 * frais);
-  if(tropVieux.length) return {sort:true, age:Math.max(...tropVieux.map(x => x.age)), chantier, defense};
-  const vieux = ages.filter(x => x.age > frais);
-  const seul = {sort:aLire, age:0, chantier, defense, seulChantier:aLire};
-  if(!vieux.length) return seul;
-  let avec;
-  try{ avec = cartePlanetes(plan || simulateDay()); }catch(e){ return {sort:true, age:Math.max(...vieux.map(x => x.age)), chantier, defense}; }
-  const ici = vieux.filter(x => avec.has(x.p));
-  return ici.length ? {sort:true, age:Math.max(...ici.map(x => x.age)), chantier, defense} : seul;
+  const defense = lues.filter(p => p.def == null && (p.b||{}).shipyard >= 1).map(planetRef);
+  const arrivees = [];
+  for(const p of lues) for(const a of arriveesInconnues(p, now)) arrivees.push({p: planetRef(p), quoi: a.quoi, at: a.at});
+  const ages = lues.map(p => p.bNeuve || !(p.stock && p.stock.at) ? Infinity : now - p.stock.at);
+  const tropVieux = ages.filter(a => a > frais);
+  if(tropVieux.length) return {sort:true, age:Math.max(...tropVieux), chantier, defense, arrivees};
+  /* Un fait de stock se relit sur la page Ressources ; un chantier sur les
+     siennes. Le relevé se borne alors à ces pages. */
+  const pages = [...(arrivees.length ? ['supplies'] : []), ...(chantier.length + defense.length ? RELEVE_CHANTIER : [])];
+  return {sort: pages.length > 0, age:0, chantier, defense, arrivees, pages,
+    seulChantier: !arrivees.length && pages.length > 0};
 }
-/* Les pages qui recomptent un chantier. Quand rien d'autre n'a vieilli, le
-   relevé s'y borne : six arrêts à trois planètes au lieu d'une vingtaine. */
+/* Les pages qui recomptent un chantier. */
 const RELEVE_CHANTIER = ['shipyard', 'defenses'];
 /**
- * Les pages que le bouton relira : toutes, ou seulement celles du chantier.
+ * Les pages que le bouton relira : toutes, ou seulement celles qui suffisent.
  * @returns {string[]|undefined} le filtre de `faitLeReleve`, ou rien pour tout relire
  */
 function releveDemande(){
   const ar = releveARelire();
-  return ar.seulChantier ? RELEVE_CHANTIER : undefined;
+  return ar.pages && ar.pages.length ? ar.pages : undefined;
 }
 /**
  * L'âge du relevé le plus vieux de l'empire, en ms.
@@ -356,6 +349,10 @@ export function boutonMaj(){
   if(releveEnCours){ releveEnCours = null; scanEcran = false; render(); return; }
   faitLeReleve(releveDemande());
 }
+/* Ce que l'infobulle dit de chaque fait inconnu, et de chaque page relue. */
+const ARRIVEE_NOM = {attaque:'attaque', livraison:'livraison sans cargaison lue', pillage:'retour de pillage, butin inconnu',
+  recyclage:'retour de recyclage, débris inconnus', 'expédition':'retour d\'expédition, butin inconnu'};
+const PAGE_NOM = {supplies:'Ressources', shipyard:'Chantier spatial', defenses:'Défense'};
 /* Le bouton du haut : caché tant que le relevé est frais, et le seul moyen
    d'arrêter un relevé en route — à huit planètes il y a cinquante arrêts, et
    le joueur qui change d'avis ne doit pas attendre la fin. */
@@ -385,9 +382,15 @@ function majBouton(){
       ? `Chantier à recompter (${ar.chantier.join(', ')}) : un lot est sorti, le jeu ne dit pas combien. ` : '';
     const defense = ar.defense && ar.defense.length
       ? `Défense jamais lue (${ar.defense.join(', ')}) : ni défense ni satellites proposés d'ici là. ` : '';
-    b.title = ar.seulChantier
-      ? `${chantier}${defense}Le relevé repasse par Chantier spatial et Défense.${synchro}`
-      : `${chantier}${defense}${vieux} : ${n} page${n>1?'s':''} à relire pour tout savoir.${synchro}`;
+    /* Le fait qui rend le stock faux, planète par planète : le joueur voit
+       ce qui s'est passé, pas seulement qu'il faudrait relire. */
+    const arr = ar.arrivees && ar.arrivees.length
+      ? `Stock à relire : ${ar.arrivees.map(a => `${a.p} (${ARRIVEE_NOM[a.quoi] || a.quoi} à ${formatTime(a.at)})`).join(', ')}. ` : '';
+    const court = ar.pages && ar.pages.length
+      ? `Le relevé repasse par ${ar.pages.map(c => PAGE_NOM[c] || c).join(', ')}.` : '';
+    b.title = court
+      ? `${arr}${chantier}${defense}${court}${synchro}`
+      : `${arr}${chantier}${defense}${vieux} : ${n} page${n>1?'s':''} à relire pour tout savoir.${synchro}`;
   }
 }
 export function header(){
