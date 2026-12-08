@@ -36,9 +36,6 @@ export function sample(){
          palier n'est pas atteint : null = celui du profil. Et la durée de
          chantier, en heures, au-delà de laquelle une carte Défense se coupe. */
       defPlancher:null, defDuree:4,
-      /* Combien de cartes chaque liste montre d'office : une valeur pour
-         toutes, et celles que le joueur a posées liste par liste. */
-      cartesMax:3, cartesListe:{},
       /* Le framework d'expédition. `expoFret` est le nombre de ressources
          ramenées par point de flotte, à calibrer sur les retours réels ;
          `expoRes` les grands transporteurs qu'une expédition ne touche pas,

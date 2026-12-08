@@ -51,7 +51,7 @@ import {
 import { conseilsHtml } from './conseils.js';
 import { aFaire, surplusAFaire, niveauSurplus } from '../plan/a-faire.js';
 import {
-  uiVu, fold, foldPlanete, plierTout, RESUMES, resumeDe, resumeAFaire, lignePlanete, cardLayout, cartesMenu, listeCartes, aide, carteHtml
+  uiVu, fold, foldPlanete, plierTout, RESUMES, resumeDe, resumeAFaire, lignePlanete, cardLayout, listeCartes, carteHtml
 } from './navigation.js';
 import { gameSkin } from './page-du-jeu.js';
 import { on } from '../../app.js';
@@ -201,8 +201,8 @@ function maintenantParPlanete(cartes){
   const resume = l => { const n = l.filter(c => !c.info).length, liv = l.filter(c => c.info);
     return [n ? `${n} à faire` : '', ...liv.map(c => `livraison ${formatTime(c.arrivee)}`)].filter(Boolean).join(' · '); };
   const lignes = planetesEnOrdre().filter(p => groupes.has(p)).map(p => [p, groupes.get(p)]).map(([p, l]) => lignePlanete({p, cle:'maintenant', resume:resume(l),
-    n:l.filter(c => !c.info).length, crit:l.some(c => c.crit), corps:listeCartes('maintenant', l, 'advice cartes')}));
-  return plierTout('maintenant', lignes.length, cartesMenu('maintenant')) + lignes.join('') + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes('maintenant', empire, 'advice cartes')}` : '');
+    n:l.filter(c => !c.info).length, crit:l.some(c => c.crit), corps:listeCartes(l, 'advice cartes')}));
+  return plierTout('maintenant', lignes.length) + lignes.join('') + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes(empire, 'advice cartes')}` : '');
 }
 /**
  * « En attente de ressources » et « Déjà en cours », rangés comme Maintenant
@@ -210,7 +210,7 @@ function maintenantParPlanete(cartes){
  * planète, dans l'ordre du jeu. Rien n'y est à faire : les lignes restent
  * fermées et ne portent pas de compteur, leur résumé dit combien. Ce qui n'a
  * pas de planète vient après, sous « Pour tout l'empire ».
- * @param {string} cle la liste (`attente`, `encours`) : son menu « Afficher », ses lignes, Tout ouvrir / Tout fermer
+ * @param {string} cle la liste (`attente`, `encours`) : ses lignes, Tout ouvrir / Tout fermer
  * @param {{html:string, crit:boolean, p:number}[]} cartes
  * @param {string} mot ce que dit le résumé après le nombre
  */
@@ -223,9 +223,9 @@ function rangeParPlanete(cle, cartes, mot){
     groupes.get(p).push(c);
   }
   const lignes = planetesEnOrdre().filter(p => groupes.has(p)).map(p => { const l = groupes.get(p);
-    return lignePlanete({p, cle, resume:`${l.length} ${mot}`, n:0, corps:listeCartes(cle, l, 'advice cartes')}); });
-  return plierTout(cle, lignes.length, cartesMenu(cle)) + lignes.join('')
-    + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes(cle, empire, 'advice cartes')}` : '');
+    return lignePlanete({p, cle, resume:`${l.length} ${mot}`, n:0, corps:listeCartes(l, 'advice cartes')}); });
+  return plierTout(cle, lignes.length) + lignes.join('')
+    + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes(empire, 'advice cartes')}` : '');
 }
 /**
  * La carte de rappel d'une livraison en route (ENH-311) : d'où, quoi, quand,

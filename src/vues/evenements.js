@@ -47,7 +47,7 @@ import {
 import {
   view, tab, poseOnglet, uiNote, uiReset, plierLesLignes, cardMode, cardTabs, cardForce,
   CARTES, cartesSync, carteDetails, carteChoisie, carteRetiens, setCardMode,
-  CARTES_DEF, cartesVal, voirPlusCle, voirPlusOuvert, garderVue, TOOLS
+  garderVue, TOOLS
 } from './navigation.js';
 import { pushLook } from './page-du-jeu.js';
 import { poseFiltreMaint } from './aujourdhui.js';
@@ -300,27 +300,6 @@ export function allerVers(cible){
 export function brancheEcoutes(){
   // Un clic sur la carte ouvre la page du jeu. Les boutons gardent leur rôle :
   // « Lancé » et « Fait » ne doivent jamais faire changer de page par surprise.
-  /* Les menus de limite sont délégués : ceux d'Aujourd'hui vivent dans des
-     blocs que le rafraîchissement réécrit, sans repasser par bind(). Le choix
-     s'applique tout de suite : le rafraîchissement relit la limite, rien à
-     recharger. Changer l'en-tête crée une valeur propre à la liste, comme le
-     tableau de Réglages — c'est la même clé, donc les deux restent d'accord. */
-  view.addEventListener('change', e=>{
-    const el = e.target;
-    if(!el || !el.dataset) return;
-    if(el.dataset.cartes != null || el.dataset.cartesl != null){
-      const id = el.dataset.cartes != null ? el.dataset.cartes : el.dataset.cartesl, v = cartesVal(el.value);
-      const l = S.settings.cartesListe = S.settings.cartesListe || {};
-      if(v == null) delete l[id]; else l[id] = v;
-      save(); tab === 'settings' ? render() : refresh();
-    } else if(el.dataset.cartesg != null){
-      S.settings.cartesMax = cartesVal(el.value) || CARTES_DEF;
-      save(); render();
-    }
-  });
-  /* « Voir plus » déplie sur place : les cartes masquées sont déjà écrites, on
-     ne fait que lever le `hidden`. L'état est noté comme celui d'un volet, donc
-     le prochain rafraîchissement, et le prochain démarrage, le retrouvent. */
   view.addEventListener('click', e=>{
     /* Un ⓘ se lit, il n'agit pas : posé dans le libellé d'une bascule ou le
        titre d'un volet, son clic cocherait la case ou replierait le volet. */
@@ -329,20 +308,6 @@ export function brancheEcoutes(){
     /* Un renvoi d'abord : posé dans une carte d'action, il ne doit pas ouvrir
        la page du jeu que la carte ouvre au clic. */
     const rv = e.target.closest('[data-aller]'); if(rv){ e.preventDefault(); e.stopPropagation(); allerVers(rv.dataset.aller); return; }
-    const vp = e.target.closest('[data-voirplus]');
-    if(vp){
-      const id = vp.dataset.voirplus, ouvert = !voirPlusOuvert(id);
-      uiNote(voirPlusCle(id), ouvert);
-      const box = vp.parentElement && [...vp.parentElement.querySelectorAll('[data-masquees]')].find(x => x.dataset.masquees === id);
-      if(box) box.hidden = !ouvert;
-      vp.textContent = ouvert ? 'Voir moins' : `Voir ${vp.dataset.n} de plus`;
-      vp.setAttribute('aria-expanded', String(ouvert));
-      return;
-    }
-    if(e.target.closest('[data-cartesreset]')){
-      S.settings.cartesListe = {};
-      save(); render(); toast('Toutes les listes suivent la valeur globale');
-    }
   });
   view.addEventListener('click', e=>{
     // Le texte du ⓘ (pourquoi, « Comment faire ») se lit sans partir : seul le corps de la carte navigue.

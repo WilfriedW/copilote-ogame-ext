@@ -306,7 +306,7 @@ summary.plsum .pl-afaire.crit{border-color:var(--bad);color:var(--bad)}
 .pl-onglet+.pl-onglet{margin-top:var(--sp-1)}
 .plier-tout{justify-content:flex-end;margin:var(--sp-1) 0}
 /* Le menu « Afficher » partage la barre de Tout ouvrir : à gauche, à la taille des boutons. */
-.plier-tout .cartes-menu,.plier-tout .filtres{margin:0 auto 0 0}
+.plier-tout .filtres{margin:0 auto 0 0}
 .plier-tout .filtres select{font-size:var(--fs-sm);padding:var(--sp-1) var(--sp-2)}
 /* Un nom de planète hors d'une ligne de planète, à sa couleur. */
 .pl-nom[style*="--pc"]>b{color:var(--pc)}
@@ -320,7 +320,6 @@ summary.plsum .pl-afaire.crit{border-color:var(--bad);color:var(--bad)}
 .cibles .lv{align-items:center;flex:0 0 auto}
 .cibles .lv input[readonly]{width:4.5ch;min-width:4.5ch;padding:0;border:0;background:none;text-align:right;font-family:var(--f-mono)}
 .cibles .lv input.prio{width:42px;padding:var(--sp-05) var(--sp-1)}
-.plier-tout .cartes-menu select{font-size:var(--fs-sm);padding:var(--sp-1) var(--sp-2);line-height:normal}
 /* Le niveau visé est le seul champ de la ligne où le joueur tape : il porte
    l'accent, le niveau relevé d'à côté reste muet. */
 .lv input.prio{border-color:var(--accent)}
@@ -554,17 +553,8 @@ details.vitesses tr.choisie td{color:var(--fg);font-weight:600}
 /* Le menu « Afficher : N » d'une liste, et son « Voir plus » */
 .liste-tete{gap:var(--sp-2)}
 .liste-tete h2{margin:0}
-.cartes-menu{display:flex;justify-content:flex-end;align-items:center;gap:var(--sp-2);margin:var(--sp-2) 0;white-space:nowrap}
-.cartes-menu select{width:auto;max-width:96px;flex:0 0 auto;padding:var(--sp-05) var(--sp-2);font-size:var(--fs-sm)}
-.voir-plus{margin-top:var(--sp-2);align-self:flex-start}
-.cartes-table{width:100%;border-collapse:collapse;margin-top:var(--sp-2);font-size:var(--fs-md)}
-.cartes-table th{text-align:left;font-weight:500;color:var(--muted);font-size:var(--fs-sm);padding:var(--sp-1) 0}
-.cartes-table td{padding:var(--sp-1) 0;border-top:1px solid var(--line)}
-.cartes-table td:last-child{text-align:right}
-.cartes-table select{width:auto;max-width:100%}
 /* À 380 px, « En attente de ressources » sur une ligne poussait les menus
    hors de la carte : le nom de liste se replie. */
-.cartes-table td:first-child{white-space:normal}
 
 /* Sécurité : l'attaque en tête, le tableau des transports suggérés. */
 .secu-crit{border:1px solid var(--bad, #e0102b);}

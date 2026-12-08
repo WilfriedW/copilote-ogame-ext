@@ -34,8 +34,8 @@ import { raidTargets, exploreSystems, raidPlan } from '../pillage/pillage.js';
 import { myScore } from '../univers/univers.js';
 import { actHtml } from './carte-action.js';
 import { renderTimers } from '../minuteurs/minuteurs.js';
-import { gauge } from './commun.js';
-import { fold, aide, outilOuvert } from './navigation.js';
+import { gauge, infoBulle } from './commun.js';
+import { fold, outilOuvert } from './navigation.js';
 import { VIEWS, REFRESH } from '../../app.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
 /* Le tableau des positions libres sert deux onglets : Cibles le montre parmi
@@ -451,8 +451,7 @@ colony(){
     <p class="note">Le kit ${esc(F.kit.n.toLowerCase())} couvre ${Object.entries(F.kit.lv).map(([k,l])=>`${B_SHORT[k]} ${l}`).join(', ') || 'aucun bâtiment'}.${
       F.kit.ordre ? ` Ordre conseillé à l'arrivée : ${F.kit.ordre.map(g=>g.filter(k=>k in F.kit.lv).map(k=>`${B_SHORT[k]} ${F.kit.lv[k]}`).join(', ')).filter(Boolean).join(', puis ')}.` : ''}${
       F.kit.exclus.map(x=>` ${B_SHORT[x.k]} ${x.L} exclues : ${esc(x.nom)} ${x.lvl} requis.`).join('')}${
-      F.grands && F.grands < F.n ? ` ${F.grands} grands transporteurs au lieu de ${F.n} petits feraient le même trajet.` : ''} Carburant estimé.</p>
-    ${aide('cotransport', '<p class="note">Les transporteurs partent après l\'arrivée du vaisseau : on ne peut pas transporter vers une position encore vide.</p>')}`;
+      F.grands && F.grands < F.n ? ` ${F.grands} grands transporteurs au lieu de ${F.n} petits feraient le même trajet.` : ''} Carburant estimé. ${infoBulle('Les transporteurs partent après l\'arrivée du vaisseau : on ne peut pas transporter vers une position encore vide.', 'Pourquoi après')}</p>`;
 
   const fpos = +S.colo.fpos || (parseC(coloTarget())||[])[2], v = coloVerdict(+S.colo.fields, fpos);
   document.getElementById('coEval').innerHTML = v ? `<ul class="advice"><li><span class="pill ${v.sev}">${v.t}</span><span class="what">Position ${fpos}</span><span class="why">${esc(v.why)}</span></li></ul>` : '';

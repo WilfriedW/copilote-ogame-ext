@@ -39,7 +39,7 @@ import { VIEWS_EMPIRE, REFRESH_EMPIRE } from './src/vues/empire.js';
 import { bind, brancheEcoutes, allerVers } from './src/vues/evenements.js';
 import {
   view, tab, UI, uiPurge, uiEcrit, fold, cardMode, VUES_ONGLETS, cartesSection,
-  cartesSync, carteEnHaut, cardLue, lierRenvois, setCardMode, cartesSain,
+  cartesSync, carteEnHaut, cardLue, lierRenvois, setCardMode,
   garderVue, barreHtml
 } from './src/vues/navigation.js';
 import { VIEWS_OUTILS, REFRESH_OUTILS } from './src/vues/outils.js';
@@ -99,9 +99,6 @@ if(typeof window !== 'undefined' && window.addEventListener) window.addEventList
     if(sec && !VUES_ONGLETS.has(sec.dataset.disposition)){ const id = carteEnHaut(sec); if(id) cardLue[sec.dataset.disposition] = id; }
   }, 800);
 }, {passive:true});
-/* Au démarrage, ici et non avec les autres gardes plus haut : les tables
-   ci-dessus sont des `const`, et les lire avant leur ligne lèverait. */
-cartesSain();
 
 /* Le squelette de la vue posé au dernier dessin. Un relevé du jeu arrive
    toutes les cinq secondes : quand le squelette qu'il donnerait est le même,
@@ -256,7 +253,6 @@ function sainEtat(){
   }
 
   expoSain();
-  cartesSain();
   noRetireesSain();
 
   if(!S.day || typeof S.day !== 'object') S.day = def.day;

@@ -23,16 +23,17 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.match(g.html().tdPrios || '', /<details class="card pliable"[^>]*><summary data-fold="prios">/, 'le volet est pliable et retient son état');
   });
 
-  t('Maintenant : « Afficher » sur la ligne de Tout ouvrir / Tout fermer', () => {
+  /* ENH-399 (accord de Wilfried) : le menu « Afficher » est retiré avec la
+     limite ; reste la barre Tout ouvrir / Tout fermer, sans ligne à part. */
+  t('Maintenant : plus de menu « Afficher », Tout ouvrir / Tout fermer reste', () => {
     const g = charge();
     const v = g.VIEWS.today();
-    assert.ok(!/data-cartes="maintenant"/.test(v), 'plus de ligne à part au-dessus de la liste');
+    assert.ok(!/data-cartes=/.test(v), 'plus de ligne à part au-dessus de la liste');
     g.REFRESH.today();
     const h = lu(g.html().tdNow || '');
     const barre = (h.match(/<div class="row plier-tout">[\s\S]*?<\/div>/) || [''])[0];
-    assert.match(barre, /data-cartes="maintenant"/, 'le menu est dans la barre : ' + h.slice(0, 300));
+    assert.ok(!/data-cartes=/.test(h), 'plus de menu « Afficher »');
     assert.match(barre, /data-plier="maintenant" data-sens="open">Tout ouvrir/);
-    assert.equal((h.match(/data-cartes="maintenant"/g) || []).length, 1, 'un seul menu');
   });
 
   t('plierTout : sous deux lignes, le menu reste seul sur sa ligne', () => {
