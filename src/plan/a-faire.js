@@ -62,6 +62,9 @@ export function conseilFaisable(l){
   if(!l) return false;
   /* Déjà lancé : le geste est fait, la ligne attend la fin (ENH-335). */
   if(l.enCours) return false;
+  /* « Attendre que la population monte » n'est pas un geste (ENH-419) : la
+     ligne le dit, elle n'a rien à compter. */
+  if(l.vars && l.vars.attendre) return false;
   if(l.vars && typeof l.vars.url === 'string' && l.vars.url) return true;
   if(!l.action) return false;
   return conseilPayable(l) !== false;
@@ -81,18 +84,55 @@ export function niveauSurplus(x){
   const retenu = NIVEAUX.includes(nv) ? nv : 'conseil';
   return rangNiveau(retenu) > rangNiveau(x.c.niveau) ? retenu : x.c.niveau;
 }
+/* La file que prend une dépense ou une carte du plan : une seule à la fois
+   par planète pour les bâtiments, les formes de vie et le chantier spatial,
+   une seule pour tout l'empire pour la recherche. */
+const FILE_DE_LA_CARTE = {b:'b', lf:'lf', def:'x', shipbuild:'x', ship:'x', sats:'x', t:'t'};
+function fileDeLaCarte(kind, p){ const f = FILE_DE_LA_CARTE[kind]; return !f ? null : f === 't' ? 't' : `${f}:${p}`; }
+/**
+ * Les remèdes d'une ressource en trop qui ne doublent pas la connexion en
+ * cours (ENH-419). Maintenant les montre à côté des cartes du plan : une
+ * dépense sur une file que le plan prend déjà, un hangar qu'il lance déjà, ou
+ * un envoi de la même ressource depuis la même planète proposeraient deux
+ * gestes pour une seule place. Le plan garde la main.
+ * @param {Object} x une ligne de surplusListe
+ * @param {Object[]} acts les cartes de la connexion en cours
+ * @returns {Object} la ligne, ses solutions filtrées
+ */
+export function sansDoublon(x, acts){
+  if(!x || !Array.isArray(x.solutions) || !acts || !acts.length) return x;
+  const pi = (S.planets || []).indexOf(x.p), files = new Set(), envois = new Set(), quoi = new Set();
+  for(const a of acts){
+    const f = fileDeLaCarte(a.kind, a.p); if(f) files.add(f);
+    if(a.kind === 'b' && a.p === pi && a.k) quoi.add(a.k);
+    if(a.kind === 'transfer' && Array.isArray(a.res)) a.res.forEach((r, k) => { if(r > 0) envois.add(`${a.p}:${k}`); });
+  }
+  x.solutions = x.solutions.filter(s => {
+    if(s.type === 'depense') return !files.has(fileDeLaCarte(s.kind, s.kind === 't' ? null : pi));
+    if(s.type === 'hangar') return !quoi.has(s.k);
+    if(s.type === 'transfert') return !envois.has(`${pi}:${x.k}`);
+    return true;
+  });
+  return x;
+}
 /** Une ligne de Ressources en trop compte-t-elle ? */
 export function surplusAFaire(x){ return !!(x && x.solutions && x.solutions.length) && niveauCompte(x.c.niveau); }
 
 /* Les constats que le dernier calcul a trouvés sans geste possible : la météo
    les lit, comme elle lit les niveaux baissés (ISS-219). Retenus d'un calcul
    à l'autre, pour que la météo dise la même chose sur toutes les pages. */
-let _sansAction = null;
+let _sansAction = null, _avecAction = new Set();
 /**
  * Un constat brut a-t-il été vu sans geste possible au dernier calcul ?
  * @param {Object} c un constat de constats()
  */
 export function sansAction(c){ return !!(_sansAction && _sansAction.has(ignKey(c))); }
+/**
+ * Un constat brut a-t-il été vu avec un geste possible au dernier calcul ? Sa
+ * carte est alors dans Maintenant (ENH-419).
+ * @param {Object} c un constat de constats()
+ */
+export function avecAction(c){ return _avecAction.has(ignKey(c)); }
 /** Vrai une fois qu'un calcul a été retenu : avant, la météo ne sait pas. */
 export function aFaireConnu(){ return _sansAction !== null; }
 
@@ -105,12 +145,13 @@ export function aFaireConnu(){ return _sansAction !== null; }
  */
 export function aFaire(plan){
   const alertes = conseilLignes(plan).map(l => Object.assign(l, {aFaire:conseilAFaire(l)}));
-  const surplus = surplusListe(plan).map(x => Object.assign(x, {aFaire:surplusAFaire(x)}));
+  const s0 = plan && plan.sessions && plan.sessions[0], acts = s0 ? s0.acts : null;
+  const surplus = surplusListe(plan).map(x => sansDoublon(x, acts)).map(x => Object.assign(x, {aFaire:surplusAFaire(x)}));
   /* Un constat que le plan sert a sa carte dans Maintenant : il se fait. Les
      autres se font si leur ligne le dit. */
-  const sans = new Set();
-  for(const l of alertes) if(l.regle && !l.aFaire) sans.add(ignKey(l));
-  for(const x of surplus) if(!x.aFaire) sans.add(ignKey(x.c));
-  _sansAction = sans;
+  const sans = new Set(), avec = new Set();
+  for(const l of alertes) if(l.regle) (l.aFaire ? avec : sans).add(ignKey(l));
+  for(const x of surplus) (x.aFaire ? avec : sans).add(ignKey(x.c));
+  _sansAction = sans; _avecAction = avec;
   return {alertes, surplus};
 }

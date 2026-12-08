@@ -411,7 +411,7 @@ function popTextes(p, b){
   const action = popPousse(p, b).map(nom).join(', puis ');
   return {jeu, frein:causes.length ? `${chiffres}, ${causes.join(' et ')} : c'est ce qui retient la population.`
       : `${chiffres}, tout le monde nourri : la population monte d'elle-même${croit}. Monter la nourriture ou le logement n'y change rien : il suffit d'attendre.`,
-    action:action || 'Attendre que la population monte'};
+    action:action || 'Attendre que la population monte', attendre:!action};
 }
 EVAL.lifeformPop = p => {
   const b = baseDe(p), pop = casesPop(p);

@@ -364,9 +364,10 @@ export const CARTES = {
     /* Une attaque ou un espionnage entrants : la carte n'existe que tant qu'il y en a. */
     {cardId:'attaque', titre:'Attaque', fixe:false, getSummary:()=>RESUMES.attaque},
     {cardId:'maintenant', titre:'Maintenant', fixe:true, getSummary:()=>RESUMES.maintenant},
-    /* Une ressource au plafond, ou qui va l'atteindre : la carte n'existe que tant qu'il y en a. */
-    {cardId:'surplus', titre:'Ressources en trop', court:'En trop', fixe:false, getSummary:()=>RESUMES.surplus},
-    {cardId:'alertes', titre:'Alertes', fixe:false, getSummary:()=>RESUMES.alertes},
+    /* ENH-419 : ce qui se fait vit dans Maintenant. Conseils (l'ancien onglet
+       Alertes) garde ce qui tourne et ce qui se lit pour information, plafonds
+       sans remède compris ; Ressources en trop n'a plus d'onglet. */
+    {cardId:'alertes', titre:'Conseils', fixe:false, getSummary:()=>RESUMES.alertes},
     {cardId:'securite', titre:'Sécurité', fixe:true, getSummary:()=>RESUMES.securite},
     {cardId:'expeditions', titre:'Expéditions', court:'Expé.', fixe:true, getSummary:()=>RESUMES.expeditions},
   ],

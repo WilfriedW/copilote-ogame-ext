@@ -106,7 +106,8 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
     for (const cle of ['pl', 'cib', 'def']) assert.equal(g.UI.etats[`${cle}:${colo}`], 'open', cle + ' : la planète du jeu s\'ouvre');
     const src = f => require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'vues', f), 'utf8');
     const auj = src('aujourdhui.js');
-    for (const cle of ['maintenant', 'surplus', 'expo', 'nuit']) assert.ok(auj.includes(`plierTout('${cle}'`), cle + ' : la barre');
+    /* ENH-419 : plus de liste Ressources en trop, ses cartes vivent dans Maintenant et Conseils. */
+    for (const cle of ['maintenant', 'expo', 'nuit']) assert.ok(auj.includes(`plierTout('${cle}'`), cle + ' : la barre');
     assert.match(auj, /foldPlanete\('nuit:' \+ x\.p\.id, x\.p,/, 'nuit : la planète du jeu s\'ouvre');
     assert.ok(src('conseils.js').includes("plierTout('conseils'"), 'conseils : la barre');
   });

@@ -11,7 +11,7 @@ import { fleetUrl, commandeUrl, goAttr, goNote } from '../jeu/liens.js';
 import { clock } from '../minuteurs/minuteurs.js';
 import { whyLead } from '../plan/journee.js';
 import { dailyMissions, NO_KINDS, actKey, noLabel, noCourt } from '../plan/missions.js';
-import { NIVEAU_SEV } from '../regles/moteur.js';
+import { NIVEAU_SEV, constatsIgnores } from '../regles/moteur.js';
 import { uiOuvert, uiVu } from './navigation.js';
 import { vitessesHtml, vaisseauxTexte } from './itineraire.js';
 import { gabCarte, gabPuces, gabNiv, gabLigne } from './carte.js';
@@ -186,20 +186,26 @@ export function noBtn(key){ return `<button class="btn sm ghost" data-no="${esc(
  * @returns {string} vide quand rien n'est de côté
  */
 export function noListe(){
-  const keys = Object.keys(S.daily.no);
-  if(!keys.length) return '';
+  const keys = Object.keys(S.daily.no), ign = constatsIgnores();
+  if(!keys.length && !ign.length) return '';
   // Les missions ne se nomment qu'en les recalculant : on ne le fait que s'il
   // y en a une de côté.
   const miss = keys.some(k=>k.slice(0,2) === 'm:') ? dailyMissions() : [];
   const lignes = keys.map(k=>{ const nom = noLabel(k, miss), court = noCourt(k, miss);
     // ENH-325 : une ligne d'état (gabarit C), son bouton à droite.
-    return `<li class="refus">` + gabLigne({nom:`<span${court !== nom ? ` title="${esc(nom)}"` : ''}>${esc(court)}</span>`, echeance:ageDuRefus(S.daily.no[k]), boutons:`<button class="btn sm ghost" data-noone="${esc(k)}">Remettre</button>`}) + `</li>`; }).join('');
+    return `<li class="refus">` + gabLigne({nom:`<span${court !== nom ? ` title="${esc(nom)}"` : ''}>${esc(court)}</span>`, echeance:ageDuRefus(S.daily.no[k]), boutons:`<button class="btn sm ghost" data-noone="${esc(k)}">Remettre</button>`}) + `</li>`; }).join('')
+    /* ENH-419 : une alerte ou un plafond écarté par « Non » (ou « Ignorer »
+       dans Conseils) se remet d'ici aussi ; avant, il ne revenait qu'à son
+       délai ou quand la situation changeait. */
+    + ign.map(x => `<li class="refus" title="Revient aussi seule quand la situation change, ou au bout du délai des Réglages">` + gabLigne({nom:esc(x.what), echeance:ageDuRefus(x.at), boutons:`<button class="btn sm ghost" data-ignone="${esc(x.key)}">Remettre</button>`}) + `</li>`).join('');
   /* ENH-398 : la liste est une vue de Maintenant, plus un volet. Le plan
      retire vraiment ce qui est de côté (`refused`) : un vieux « Non » peut
      tenir un bâtiment à l'écart depuis des jours, d'où son âge sur la ligne. */
   return `<ul class="advice cartes">${lignes}</ul>
-    <div class="row cote-pied"><span class="note">Le plan fait sans elles ; rien ne les ramène toutes seules.</span>${keys.length>1 ? `<button class="btn sm ghost" data-noclear="1">Tout remettre</button>` : ''}</div>`;
+    <div class="row cote-pied"><span class="note">Le plan fait sans elles ; rien ne les ramène toutes seules.</span>${keys.length + ign.length > 1 ? `<button class="btn sm ghost" data-noclear="1">Tout remettre</button>` : ''}</div>`;
 }
+/** Combien de cartes sont de côté : celles du plan et les constats écartés (ENH-419). */
+export function coteN(){ return Object.keys(S.daily.no).length + constatsIgnores().length; }
 /**
  * Depuis quand une carte est de côté, en jours au-delà d'une journée.
  * @param {number} t l'heure du « Non » ; une ancienne sauvegarde peut ne pas l'avoir

@@ -30,7 +30,7 @@ import { poidsCat } from './plan/profil.js';
 import { SEV_NIVEAU, chantierConseille } from './regles/moteur.js';
 import { REGLES } from './regles/fichier.js';
 import { simulateDay } from './plan/journee.js';
-import { SURPLUS_REGLES } from './plan/surplus.js';
+import { avecAction } from './plan/a-faire.js';
 import { tab } from './vues/navigation.js';
 import { render, planetAlerts, toast, allerVers } from '../app.js';
 import { planetesEnOrdre } from './vues/ordre-planetes.js';
@@ -269,8 +269,8 @@ export function carteSur(x, p){
    Une pastille colorée mène là où se lit ce qu'il faut faire, pas seulement à
    un filtre sur la page où l'on se trouve. La cause la plus grave du domaine
    décide de la carte, comme le panneau la range : un constat que le plan sert
-   a sa carte dans Maintenant, un stockage plein dans Ressources en trop, le
-   reste dans Alertes. */
+   a sa carte dans Maintenant, comme tout ce qui a un geste (ENH-419) ; le
+   reste se lit dans Conseils. */
 const METEO_RANG = {critique:0, important:1};
 /**
  * La page et la carte d'Aujourd'hui où se lit la cause la plus grave du
@@ -288,9 +288,10 @@ function meteoDestination(elems, pid, dom, plan){
   const e = l[0];
   // Le chantier qui attend ses ressources se lit dans Maintenant, « En attente ».
   if(e.manque) return {vue:'today', carte:'maintenant'};
-  if(e.regle && SURPLUS_REGLES.includes(e.regle)) return {vue:'today', carte:'surplus'};
+  /* ENH-419 : ce qui a un geste se lit dans Maintenant — carte du plan,
+     alerte ou ressource au plafond ; le reste dans Conseils. */
   const c = e.regle && ((plan && plan.constats) || []).find(x => x.pid === pid && x.regle === e.regle);
-  return {vue:'today', carte: c && c.servi ? 'maintenant' : 'alertes'};
+  return {vue:'today', carte: c && (c.servi || avecAction(c)) ? 'maintenant' : 'alertes'};
 }
 /** Le clic sur une pastille : y aller, ou dire qu'il n'y a rien à y faire. */
 function meteoVa(pid, dom){

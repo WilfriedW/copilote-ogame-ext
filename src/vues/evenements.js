@@ -437,7 +437,9 @@ export function brancheEcoutes(){
       if(p && lfPosePaliers(p)){ save(); render(); publieLePlan(); toast('Paliers de population posés'); }
       return; }
     const n1 = e.target.closest('[data-noone]'); if(n1){ delete S.daily.no[n1.dataset.noone]; save(); render(); toast('Carte remise'); return; }
-    const nc = e.target.closest('[data-noclear]'); if(nc){ S.daily.no = {}; save(); render(); toast('Cartes refusées remises'); return; }
+    /* ENH-419 : un constat écarté se remet de De côté, comme une carte du plan. */
+    const i1 = e.target.closest('[data-ignone]'); if(i1){ const ign = Object.assign({}, S.daily.ign || {}); delete ign[i1.dataset.ignone]; S.daily.ign = ign; save(); render(); toast('Carte remise'); return; }
+    const nc = e.target.closest('[data-noclear]'); if(nc){ S.daily.no = {}; S.daily.ign = {}; save(); render(); toast('Cartes refusées remises'); return; }
     /* ENH-398 : les quatre vues de Maintenant sont déjà écrites ; la pastille
        n'en montre qu'une, sans redessiner. */
     const mf = e.target.closest('[data-mfiltre]');
