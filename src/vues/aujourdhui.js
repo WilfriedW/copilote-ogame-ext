@@ -10,7 +10,7 @@
    toléré tant qu'app.js existe, et rien n'y est lu au chargement. */
 import { LF_MODE, lfMode } from '../plan/place-formes-de-vie.js';
 import { lfCandidates } from '../formes-de-vie/formes-de-vie.js';
-import { EXPO_FRET, S } from '../core/etat.js';
+import { EXPO_FRET, KEY, S } from '../core/etat.js';
 import {
   fmtLigne, fmt, esc, num, costHtml, planetRef, planetTag, planetHue, qHtml, fmtK,
   majus
@@ -146,6 +146,36 @@ function prioHtml(plan){
  * clic du joueur. Baisser la production n'y figure jamais.
  * @returns {{html:string, items:{sev:string, key:string}[]}}
  */
+/* ---------- les filtres de Maintenant (ENH-398) ----------
+   Trois volets repliés sous la liste (en attente, en cours, de côté) se
+   ressemblaient et ajoutaient un niveau qu'on n'ouvrait presque jamais. Ce
+   sont désormais quatre vues de la même liste, choisies par une pastille. Le
+   choix reste sur ce poste, comme l'onglet ouvert. */
+const FILTRES = [['afaire', 'À faire', 'À faire maintenant'], ['attente', 'En attente', 'En attente de ressources'], ['encours', 'En cours', 'Déjà en cours'], ['cote', 'De côté', 'Cartes mises de côté']];
+let filtreMaint = 'afaire';
+try{ filtreMaint = LS.getItem(KEY + '-maint') || 'afaire'; }catch(e){}
+/**
+ * Retient la vue choisie dans Maintenant.
+ * @param {string} f `afaire`, `attente`, `encours` ou `cote`
+ */
+export function poseFiltreMaint(f){
+  if(!FILTRES.some(([k]) => k === f)) return;
+  filtreMaint = f;
+  try{ LS.setItem(KEY + '-maint', f); }catch(e){}
+}
+/**
+ * Les pastilles et les quatre vues de Maintenant. Toutes sont écrites, une
+ * seule se montre : changer de pastille ne recalcule rien. Une vue vide n'a
+ * pas de pastille, sauf « À faire », qui dit alors qu'il n'y a rien.
+ * @param {Object<string,{n:number, html:string}>} vues
+ */
+export function filtresMaint(vues){
+  const presents = FILTRES.filter(([k]) => k === 'afaire' || vues[k].n > 0);
+  const choisi = presents.some(([k]) => k === filtreMaint) ? filtreMaint : 'afaire';
+  const pastilles = presents.map(([k, court, long]) => `<button class="filtre${k === 'cote' ? ' cote' : ''}" data-mfiltre="${k}" aria-pressed="${k === choisi}" title="${long}">${court} <b>${vues[k].n}</b></button>`).join('');
+  return (presents.length > 1 ? `<div class="filtres-maint" role="group" aria-label="Que montrer">${pastilles}</div>` : '')
+    + presents.map(([k]) => `<div class="maint-vue" data-mvue="${k}"${k === choisi ? '' : ' hidden'}>${vues[k].html}</div>`).join('');
+}
 /**
  * Maintenant, planète par planète, au format des autres onglets d'Aujourd'hui
  * (demande de Wilfried, 2026-12-01) : une ligne repliable à la couleur de la
@@ -180,7 +210,7 @@ function maintenantParPlanete(cartes){
  * planète, dans l'ordre du jeu. Rien n'y est à faire : les lignes restent
  * fermées et ne portent pas de compteur, leur résumé dit combien. Ce qui n'a
  * pas de planète vient après, sous « Pour tout l'empire ».
- * @param {string} cle la liste (`attente`, `encours`) : son menu « Afficher » et ses volets
+ * @param {string} cle la liste (`attente`, `encours`) : son menu « Afficher », ses lignes, Tout ouvrir / Tout fermer
  * @param {{html:string, crit:boolean, p:number}[]} cartes
  * @param {string} mot ce que dit le résumé après le nombre
  */
@@ -192,8 +222,9 @@ function rangeParPlanete(cle, cartes, mot){
     if(!groupes.has(p)) groupes.set(p, []);
     groupes.get(p).push(c);
   }
-  return planetesEnOrdre().filter(p => groupes.has(p)).map(p => { const l = groupes.get(p);
-    return lignePlanete({p, cle, resume:`${l.length} ${mot}`, n:0, corps:listeCartes(cle, l, 'advice cartes')}); }).join('')
+  const lignes = planetesEnOrdre().filter(p => groupes.has(p)).map(p => { const l = groupes.get(p);
+    return lignePlanete({p, cle, resume:`${l.length} ${mot}`, n:0, corps:listeCartes(cle, l, 'advice cartes')}); });
+  return plierTout(cle, lignes.length, cartesMenu(cle)) + lignes.join('')
     + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes(cle, empire, 'advice cartes')}` : '');
 }
 /**
@@ -732,7 +763,7 @@ today(){
      cache le rappel ; hors du compteur, rien ne se lance avant l'arrivée. */
   const livs = livraisonsEnRoute(plan, Date.now()).filter(l => meteoVoit({pid:S.planets[l.p].id}))
     .map(l => ({html: livraisonHtml(l), crit: false, p: l.p, info: true, arrivee: l.arrivee}));
-  if(cartesNow.length || livs.length) nowParts.push(maintenantParPlanete(livs.concat(cartesNow)));
+  const vues = {afaire: {n: cartesNow.length, html: cartesNow.length || livs.length ? maintenantParPlanete(livs.concat(cartesNow)) : ''}};
   const RN = ['métal','cristal','deutérium'];
   const missTxt = w => { const parts = (w.miss||[]).map((x,j)=>x>0?`${fmt(x)} ${RN[j]}`:'').filter(Boolean); return parts.length ? 'Il manque '+parts.join(' · ') : ''; };
   /* Les conseils finançables plus tôt passent devant : ceux de maintenant sont
@@ -755,20 +786,22 @@ today(){
     const [wi, wb] = whyParts([detail.join(' ')], 'attente:' + (w.k || '') + ':' + w.p + ':' + (w.lvl || ''), {complet:true});
     return `<li class="wait"${gabNiv(jamais ? 'bad' : '')}>` + gabLigne({nom:(S.planets[w.p] ? '' : `<span class="note">${qHtml(w.q)}</span> `) + esc(nom), echeance:ech, wi, wb}) + `</li>`;
   };
-  if(waits0.length) nowParts.push(`<details class="volet"${fold('attente', false)}><summary class="note" data-fold="attente">En attente de ressources (${waits0.length})</summary>${cartesMenu('attente')}${rangeParPlanete('attente', waits0.map(w=>({crit:false, p:w.p, html:attente(w)})), 'en attente')}</details>`);
+  vues.attente = {n: waits0.length, html: waits0.length ? rangeParPlanete('attente', waits0.map(w=>({crit:false, p:w.p, html:attente(w)})), 'en attente') : ''};
   const ligneEnCours = b => `<li class="busy">` + gabLigne({nom:`<span class="note">${rubrique(b.q, !!S.planets[b.p])}</span> ${esc(b.what)}`, echeance:`fin ${formatTime(b.end)}`}) + `</li>`;
   /* Une info sans planète parle de l'empire : un constat (gabarit B). */
   const info = m => { const sur = !!S.planets[m.p], [wi, wb, lead] = whyParts([m.why], 'info:' + m.id, {complet:sur});
     return sur ? `<li class="busy">` + gabLigne({nom:`<span class="note">${rubrique(m.q, true)}</span> ${esc(m.what)}`, wi, wb}) + `</li>`
       : `<li class="busy"${gabNiv('info')}${goAttr(m.url ? missionGo(m) : null)}>` + gabCarte({sev:'info', sur:qHtml(m.q), titre:esc(m.what), faits:(m.faits || []).map(f => `<span>${esc(f)}</span>`).join('') + (lead ? `<span>${esc(lead)}</span>` : ''), wi, wb}) + `</li>`; };
-  if(busy0.length || infoMs.length) nowParts.push(`<details class="volet"${fold('encours', false)}><summary class="note" data-fold="encours">Déjà en cours (${busy0.length + infoMs.length})</summary>${cartesMenu('encours')}${rangeParPlanete('encours', busy0.map(b=>({crit:false, p:b.p, html:ligneEnCours(b)})).concat(infoMs.map(m=>({crit:false, p:m.p, html:info(m)}))), 'en cours')}</details>`);
+  vues.encours = {n: busy0.length + infoMs.length, html: busy0.length || infoMs.length ? rangeParPlanete('encours', busy0.map(b=>({crit:false, p:b.p, html:ligneEnCours(b)})).concat(infoMs.map(m=>({crit:false, p:m.p, html:info(m)}))), 'en cours') : ''};
   const nextS = plan.sessions.slice(1).find(x=>actsVus(x).length);
-  if(!a0.length && !nowMs.length) nowParts.unshift(`<p class="note">Rien à lancer pour l'instant.${nextS?` Prochaine action à <b>${formatTime(nextS.T)}</b>.`:''}</p>`);
+  if(!a0.length && !nowMs.length) vues.afaire.html = `<p class="note">Rien à lancer pour l'instant.${nextS?` Prochaine action à <b>${formatTime(nextS.T)}</b>.`:''}</p>` + vues.afaire.html;
   const remets = noListe();
+  vues.cote = {n: remets ? Object.keys(S.daily.no).length : 0, html: remets};
+  nowParts.push(filtresMaint(vues));
   /* Le profil est un réglage (ENH-75) : tant qu'il n'est pas posé, une ligne
      y mène, en tête de ce que le joueur vient lire. */
   const profil = S.profil.set ? '' : `<p class="note">Ton profil n'est pas encore posé : le plan suit un style par défaut. <button class="btn sm" data-goto="settings:jeu">Répondre aux trois questions</button></p>`;
-  document.getElementById('tdNow').innerHTML = profil + nowParts.join('') + remets;
+  document.getElementById('tdNow').innerHTML = profil + nowParts.join('');
   const tp = document.getElementById('tdPrios'); if(tp) tp.innerHTML = prioHtml(plan);
   /* Ce que chaque carte contient, pour le compteur de son onglet : les
      chantiers sont des conseils, les missions portent leur gravité. */

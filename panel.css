@@ -733,3 +733,11 @@ details.card.ligne[style*="--pc"][open]{border-left:3px solid var(--pc)}
    d'une vue sur une ligne ; trop étroit, la barre passe encore à la ligne (ISS-171). */
 #carteTabs{gap:var(--sp-05)}
 #carteTabs button{padding:var(--sp-2) var(--sp-1);font-size:var(--fs-sm)}
+/* ENH-398 : les pastilles de Maintenant, une par vue de la liste. */
+.filtres-maint{display:flex;flex-wrap:wrap;gap:var(--sp-1);margin-block:var(--sp-1) var(--sp-2)}
+.filtres-maint button{border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:var(--sp-1) var(--sp-3);font:600 var(--fs-sm) var(--f-body);cursor:pointer}
+.filtres-maint button b{color:var(--fg)}
+.filtres-maint button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.filtres-maint button[aria-pressed="true"] b{color:var(--accent-ink)}
+.filtres-maint button.cote{border-style:dashed}
+.cote-pied{justify-content:space-between;flex-wrap:nowrap;margin-top:var(--sp-2)}
