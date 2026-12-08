@@ -6746,6 +6746,7 @@ require('./livraisons-page.test')({ t, assert, loadApp, fixtureState, runPage, S
 require('./combats-page.test')({ t, assert, runPage });
 require('./en-tete.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./navigation.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
+require('./menu-plus.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./lunes.test')({ t, assert, loadApp, fixtureState, runPage, lu, SOIR });
 require('./ordre-planetes.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });
 
@@ -6976,7 +6977,9 @@ t('ISS-171 : les onglets passent à la ligne au lieu de se cacher à droite', ()
      un panneau étroit, les derniers onglets sortaient du cadre sans que rien
      ne dise qu'ils existaient. */
   const css = CSS();
-  assert.match(css, /nav\.tabs\{[^}]*flex-wrap:wrap/, 'la barre principale passe à la ligne');
+  /* ENH-397 (accord de Wilfried) : la barre principale tient sur une ligne,
+     ses boutons rétrécissent ensemble ; aucun ne sort du cadre. */
+  assert.match(css, /nav\.tabs>button,nav\.tabs>\.plus>summary\{flex:1 1 0;min-width:0/, 'les boutons de la barre principale rétrécissent');
   assert.match(css, /\.seg\{[^}]*flex-wrap:wrap/, 'les sous-onglets aussi');
   /* Une pilule à 999px sur deux lignes devient un ovale : la barre prend
      l'arrondi des cartes. */
@@ -8661,8 +8664,11 @@ const LUNE = s => {
   s.moonCalc = { pid: s.planets[0].id, ship: 'lf', n: 1000, bou: 0, viser: 12 };
 };
 
-t('l\'onglet Lune est dans la barre d\'Outils', () => {
-  assert.ok(/Lune/.test(lu(app(LUNE).VIEWS.tools())));
+/* ENH-397 (accord de Wilfried) : Lune s'ouvre depuis le menu « Plus »
+   (test/menu-plus.test.js) ; Outils montre alors la page Lune. */
+t('Outils ouvert sur Lune montre la page Lune', () => {
+  const g = app(LUNE);
+  assert.equal(g.VIEWS.tools(), g.VIEWS.moon());
 });
 
 t('la carte sort les débris, la chance et ce que la défense tue', () => {
@@ -11527,11 +11533,13 @@ t('cartes : compteurs colorés, rien quand l\'onglet est vide', () => {
   assert.ok(/class="cpt info"[^>]*>\(3\)/.test(h), 'gris pour des conseils seuls');
   assert.ok(/data-carte-tab="x" aria-selected="false">X<\/button>/.test(h));
 });
-t('cartes : Outils garde la même barre, construite par le même composant', () => {
+/* ENH-397 (accord de Wilfried) : plus de sous-barre dans Outils, ses pages
+   s'ouvrent depuis la barre principale ou le menu « Plus ». */
+t('cartes : Outils n\'a plus de sous-barre, Colonie par défaut', () => {
   const g = appCartes();
   const h = g.VIEWS.tools();
-  assert.ok(/<div class="seg" role="tablist"><button role="tab" data-tool="explore" aria-selected="false">Pillage<\/button>/.test(h)); // ENH-75
-  assert.ok(/data-tool="colony" aria-selected="true">Colonie</.test(h));
+  assert.ok(!/data-tool=/.test(h));
+  assert.equal(h, g.VIEWS.colony());
 });
 t('cartes : une carte dynamique vide n\'a pas d\'onglet, une fixe toujours', () => {
   const g = appCartes();

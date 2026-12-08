@@ -486,7 +486,6 @@ export function brancheEcoutes(){
     const rpc = e.target.closest('[data-raidclose]'); if(rpc){ S.raid = null; save(); render(); return; }
     const ct = e.target.closest('[data-cotarget]'); if(ct){ S.colo.target = ct.dataset.cotarget; save(); render(); toast('Destination de colonie mise à jour'); return; }
     const ar = e.target.closest('[data-apirefresh]'); if(ar){ try{ chrome.runtime.sendMessage({type:'apiRefresh', force:true}); }catch(err){} toast('Actualisation demandée'); return; }
-    const tl = e.target.closest('[data-tool]'); if(tl){ S.ui.tool = tl.dataset.tool; save(); render(); return; }
     const go = e.target.closest('[data-goto]'); if(go){ allerVers(go.dataset.goto); return; }
     const sent = e.target.closest('[data-sent]'); if(sent){ S.colo.sentAt = Date.now(); S.colo.built = false; save(); refresh(); toast('Colonisation en route'); return; }
     const la = e.target.closest('[data-launch]');
@@ -516,7 +515,12 @@ export function brancheEcoutes(){
   /* L'âge du relevé vieillit tout seul : sans ce battement, le bouton n'apparaîtrait
      qu'au prochain clic du joueur — au moment où il se fie déjà au plan. */
   setInterval(header, 60000);
-  document.getElementById('tabs').addEventListener('click',e=>{ const b=e.target.closest('button[data-tab]'); if(!b) return; allerOnglet(b.dataset.tab); });
+  /* Une entrée de la barre ou du menu « Plus » est un renvoi comme un autre :
+     « tools:fleet » ouvre Outils sur Flotte. Le menu se referme au choix, et
+     à tout clic ailleurs. */
+  const plus = () => document.getElementById('plusMenu');
+  document.getElementById('tabs').addEventListener('click',e=>{ const b=e.target.closest('button[data-tab]'); if(!b) return; if(plus()) plus().open = false; allerVers(b.dataset.tab); });
+  document.addEventListener('click', e=>{ const m = plus(); if(m && m.open && !(e.target.closest && e.target.closest('#plusMenu'))) m.open = false; });
   /* Les deux boutons de l'en-tête sont posés une fois pour toutes : ils ne sont
      pas refaits à chaque dessin, et `bind()` les doublerait. */
   document.getElementById('gearBtn').addEventListener('click',()=>allerOnglet('settings'));

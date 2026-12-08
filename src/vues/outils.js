@@ -1,6 +1,7 @@
 /* ---------- l'onglet Outils ----------
-   Les sous-onglets Cibles, Colonie, Flotte, Lune et Serveur (`VIEWS_OUTILS`,
-   `REFRESH_OUTILS`, `TOOLS` en tête de la barre), avec ce qu'ils affichent
+   Les pages Pillage, Colonie, Flotte, Lune, Minuteurs et Serveur
+   (`VIEWS_OUTILS`, `REFRESH_OUTILS` ; ouvertes depuis la barre ou le menu
+   « Plus », ENH-397), avec ce qu'elles affichent
    seuls : les faits du serveur mis en forme, le calculateur de lune. La
    Défense a son module ; la configuration des expéditions vit sous
    Aujourd'hui › Expéditions (ENH-384).
@@ -34,7 +35,7 @@ import { myScore } from '../univers/univers.js';
 import { actHtml } from './carte-action.js';
 import { renderTimers } from '../minuteurs/minuteurs.js';
 import { gauge } from './commun.js';
-import { fold, segTabs, TOOLS, aide } from './navigation.js';
+import { fold, aide, outilOuvert } from './navigation.js';
 import { VIEWS, REFRESH } from '../../app.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
 /* Le tableau des positions libres sert deux onglets : Cibles le montre parmi
@@ -146,7 +147,6 @@ function timerOptions(){
   const b = planetesEnOrdre().map(p=>`<optgroup label="Bâtiments · ${esc(p.name)}">${Object.keys(B).map(k=>`<option value="b:${p.id}:${k}">${B[k].n} ${num(p.b[k])+1}</option>`).join('')}</optgroup>`).join('');
   return `<optgroup label="Recherche">${r}</optgroup>${b}<optgroup label="Autre"><option value="x:fleet">Retour de flotte</option><option value="x:expo">Retour d'expédition</option><option value="x:other">Autre</option></optgroup>`;
 }
-function toolTab(){ return TOOLS.some(([k])=>k===S.ui.tool) ? S.ui.tool : 'colony'; }
 export const VIEWS_OUTILS = {
 explore(){
   if(!IS_EXT) return `<details class="card"${fold('px:info', true)}><summary data-fold="px:info">Pillage</summary><p class="note">Cette partie utilise les données publiques officielles d'OGame. Elle ne fonctionne que dans l'extension Copilote.</p></details>`;
@@ -201,10 +201,9 @@ server(){
     ${cards}
   </section>`;
 },
-tools(){
-  const sub = toolTab();
-  return `<section class="panel"><div class="seg" role="tablist">${segTabs(TOOLS, 'data-tool', sub)}</div>${VIEWS[sub]()}</section>`;
-},
+/* Plus de barre de sous-onglets (ENH-397) : chaque page d'Outils s'ouvre
+   depuis la barre principale ou le menu « Plus ». */
+tools(){ return VIEWS[outilOuvert()](); },
 timers(){
   return `<section class="panel"><details class="card"${fold('tm', true)}><summary data-fold="tm">Minuteurs <span class="note" id="tmSum"></span></summary>
       <ul class="timers" id="tmList"></ul>
@@ -309,7 +308,7 @@ colony(){
 },
 };
 export const REFRESH_OUTILS = {
-tools(){ (REFRESH[toolTab()]||(()=>{}))(); },
+tools(){ (REFRESH[outilOuvert()]||(()=>{}))(); },
 timers(){ renderTimers(); },
 explore(){
   const el = document.getElementById('exColo'); if(!el || !API || !API.planets) return;
