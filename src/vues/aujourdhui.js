@@ -47,7 +47,7 @@ import { livraisonsEnRoute } from '../plan/livraisons.js';
 import { NIVEAU_SEV, regleParam, publieCritiques, ignKey, abriReglages } from '../regles/moteur.js';
 import { FS_MISSION, secu, espionnagesEntrants, planSecurite, fsRappelActif } from '../securite/securite.js';
 import {
-  copyChips, whyParts, actHtml, rebours, noBtn, noListe, rubrique
+  copyChips, whyParts, actHtml, rebours, noBtn, noListe, coteN, rubrique
 } from './carte-action.js';
 import { conseilsHtml, conseilHtml, ignBouton } from './conseils.js';
 import { aFaire, surplusAFaire, niveauSurplus } from '../plan/a-faire.js';
@@ -797,7 +797,7 @@ today(){
   const nextS = plan.sessions.slice(1).find(x=>actsVus(x).length);
   if(!cartesNow.length) vues.afaire.html = `<p class="note">Rien à lancer pour l'instant.${nextS?` Prochaine action à <b>${formatTime(nextS.T)}</b>.`:''}</p>` + vues.afaire.html;
   const remets = noListe();
-  vues.cote = {n: remets ? Object.keys(S.daily.no).length : 0, html: remets};
+  vues.cote = {n: remets ? coteN() : 0, html: remets};
   nowParts.push(filtresMaint(vues));
   /* Le profil est un réglage (ENH-75) : tant qu'il n'est pas posé, une ligne
      y mène, en tête de ce que le joueur vient lire. */

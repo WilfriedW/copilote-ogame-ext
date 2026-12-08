@@ -83,6 +83,22 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.ok(g.RESUMES.alertes.count > 0, 'Conseils compte ce qui se ferait');
   });
 
+  t('ENH-419 : une alerte refusée quitte Maintenant, se lit dans De côté et s\'y remet', () => {
+    const g = charge(HANGAR);
+    const l = g.aFaire(g.simulateDay()).alertes.find(x => x.aFaire && x.regle);
+    assert.ok(l, 'préalable : une alerte à faire');
+    const cle = g.ignKey(l);
+    g.S.daily.ign = { [cle]: SOIR };
+    const h = maintenant(g);
+    assert.ok(!h.split('data-mvue="cote"')[0].includes(l.what), 'plus dans À faire');
+    assert.match(h, /data-mfiltre="cote"[^>]*>De côté <b>1<\/b>/, 'De côté la compte');
+    const cote = lu(g.noListe());
+    assert.ok(cote.includes(l.what) && cote.includes(`data-ignone="${cle}"`), 'nommée, avec Remettre : ' + cote);
+    g.click('view', { closest: sel => (sel === '[data-ignone]' ? { dataset: { ignone: cle } } : null) });
+    assert.ok(!(cle in (g.S.daily.ign || {})), 'Remettre la rend');
+    assert.ok(maintenant(g).includes(l.what), 'de retour dans Maintenant');
+  });
+
   t('ENH-419 : « Attendre que la population monte » n\'est pas une action', () => {
     const g = charge();
     const l = { niveau: 'important', pid: 'mere', action: 'Attendre que la population monte', vars: { attendre: true } };

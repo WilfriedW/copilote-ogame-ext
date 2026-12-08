@@ -311,6 +311,20 @@ export function secoursEnergieMax(){
 export function ignores(){ return S.daily && S.daily.ign && typeof S.daily.ign === 'object' ? S.daily.ign : {}; }
 function ignore(c){ if(!c) return; S.daily.ign = Object.assign({}, ignores(), {[ignKey(c)]: Date.now()}); }
 function estIgnore(c){ const t = ignores()[ignKey(c)]; return Number.isFinite(t) && Date.now() - t < ignMs(); }
+/**
+ * Les constats écartés et encore masqués, un par clé, nommés (ENH-419) : De
+ * côté les liste avec leur « Remettre », comme les cartes du plan.
+ * @returns {{key:string, what:string, at:number}[]}
+ */
+export function constatsIgnores(){
+  const ign = ignores(), vus = new Set(), out = [];
+  for(const c of constats()){
+    const k = ignKey(c);
+    if(vus.has(k) || !estIgnore(c)) continue;
+    vus.add(k); out.push({key:k, what:c.what, at:ign[k]});
+  }
+  return out;
+}
 /** Les constats que le joueur n'a pas mis de côté. Ignorer ne change rien au
     plan : un constat ignoré pousse et suspend comme avant. */
 export function constatsVus(cs){ return (cs || constats()).filter(c => !estIgnore(c)); }
