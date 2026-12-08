@@ -25,6 +25,7 @@ import { flotteCible, flotteAjout } from '../flotte/cible.js';
 import { EXPO_LABELS, top1Tier, expoPts, expoRes, expoPropose, expoEtat, expoVitesses } from '../flotte/expeditions.js';
 import { SHIPS, SHIP_COURT, shipList, shipCourt, mcd, mouvements, aQuai, volsSelonVitesse } from '../flotte/vaisseaux.js';
 import { envoiEnAttente } from '../flotte/envois.js';
+import { finisHtml } from '../minuteurs/minuteurs.js';
 import { LF_NAMES } from '../formes-de-vie/cases.js';
 import { LUNE_B, luneNomDe, priosLune } from '../lunes/lunes.js';
 import { routeHtml, vitessesHtml, vaisseauxTexte } from './itineraire.js';
@@ -671,7 +672,9 @@ today(){
        Tes priorités juste dessous (ENH-75). */
     maintenant: carteHtml('maintenant', 'Maintenant <span class="note" id="tdNowN"></span>',
       `<div id="tdNow"></div>`, {ouvert:true, pliable:true})
-      + `<div id="tdPrios"></div>`,
+      + `<div id="tdPrios"></div>`
+      /* ENH-409 : les fins de file en attente, en bas, sans recouvrir le reste. */
+      + `<div id="tdFinis"></div>`,
     surplus: `<div id="tdSurplus"></div>`,
     alertes: `<div id="tdAlerts"></div>`,
     securite: `<div id="tdSecu"></div>`,
@@ -803,6 +806,7 @@ today(){
   const profil = S.profil.set ? '' : `<p class="note">Ton profil n'est pas encore posé : le plan suit un style par défaut. <button class="btn sm" data-goto="settings:jeu">Répondre aux trois questions</button></p>`;
   document.getElementById('tdNow').innerHTML = profil + nowParts.join('');
   const tp = document.getElementById('tdPrios'); if(tp) tp.innerHTML = prioHtml(plan);
+  const tf = document.getElementById('tdFinis'); if(tf) tf.innerHTML = finisHtml();
   /* Ce que chaque carte contient, pour le compteur de son onglet : les
      chantiers sont des conseils, les missions portent leur gravité. */
   RESUMES.maintenant = resumeDe(a0.map(()=>({sev:'info'})).concat(nowMs.map(m=>({sev:m.sev, key:'m:'+m.id}))), 'maintenant');

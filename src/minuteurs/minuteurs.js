@@ -2,8 +2,8 @@
    Les minuteurs que le joueur pose ou que le relevé lit (`parseLeft`,
    `timerLabel`), la fin d'un chantier qu'ils annoncent (`finishTimer`), le
    son et le titre qui clignote (`chime`, `flashTitle`, `stopFlash`), la file
-   des alertes à acquitter (`alertQueue`, `ackFinished`, `showBigAlert`,
-   `mirrorAlerts`), et leur liste à l'écran (`visibleTimers`, `renderTimers`,
+   des alertes à acquitter (`ackFinished`, `showBigAlert`,
+   `mirrorAlerts`, `finisHtml`, `finisVus`), et leur liste à l'écran (`visibleTimers`, `renderTimers`,
    `clock`).
 
    Domaine de l'issue #49. Il ne lit que le noyau, et emprunte à app.js
@@ -40,7 +40,6 @@ export function chime(){
 const baseTitle = document.title;
 let flashT = null;
 function flashTitle(quoi){ clearInterval(flashT); let allume=false; flashT=setInterval(()=>{ document.title = (allume=!allume) ? `Terminé : ${quoi}` : baseTitle; },1000); }
-export const alertQueue = [];
 /* showBigAlert est déclarée plus bas (« one alert, one acknowledgment ») :
    elle passe par le service worker. La version locale qui vivait ici n'a
    jamais servi — en script classique, la dernière déclaration l'emportait —
@@ -95,9 +94,30 @@ export function renderTimers(){
 function showBigAlert(label){
   try { chrome.runtime.sendMessage({type:'alert', text:label}); } catch(e) {}
 }
+/* ENH-409 : les fins en attente ne sortent plus dans une modale verte qui
+   clignote par-dessus le panneau — trop de bruit pour un rappel que la
+   notification système, le son et le badge portent déjà. Elles attendent dans
+   un encart sobre en bas de Maintenant. */
+let finsEnAttente = [];
+/**
+ * Suit la liste partagée des fins en attente (`pendingAlerts`, tenue par le
+ * service worker) et redessine l'encart s'il est affiché.
+ * @param {string[]|undefined} items les fins à montrer, vide une fois vues
+ */
 export function mirrorAlerts(items){
-  const box = document.getElementById('bigAlert');
-  if(!items || !items.length){ if(!box.hidden) ackFinished(); box.hidden = true; stopFlash(); return; }
-  document.getElementById('bigAlertMsg').innerHTML = items.map(esc).join('<br>');
-  box.hidden = false;
+  const avant = finsEnAttente.length;
+  finsEnAttente = Array.isArray(items) ? items.slice() : [];
+  if(!finsEnAttente.length){ if(avant) ackFinished(); stopFlash(); }
+  const el = document.getElementById('tdFinis');
+  if(el) el.innerHTML = finisHtml();
+}
+/** L'encart des fins en attente, vide quand il n'y en a aucune. */
+export function finisHtml(){
+  if(!finsEnAttente.length) return '';
+  return `<div class="card finis" role="status"><div class="txt"><span class="note">Terminé</span>${finsEnAttente.map(f => `<div>${esc(f)}</div>`).join('')}</div><button class="btn sm ghost" data-finok="1">OK, vu</button></div>`;
+}
+/** « OK, vu » : vide la liste partagée — le worker efface alors les notifications de fin de file et le badge. */
+export function finisVus(){
+  try{ chrome.storage.local.set({pendingAlerts: []}); }catch(e){ console.error('Copilote : fins vues non enregistrées', e); }
+  mirrorAlerts([]);
 }

@@ -6748,6 +6748,7 @@ require('./combats-page.test')({ t, assert, runPage });
 require('./en-tete.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./navigation.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./maintenant-filtres.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
+require('./fins-de-file.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./menu-plus.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./lunes.test')({ t, assert, loadApp, fixtureState, runPage, lu, SOIR });
 require('./ordre-planetes.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });
@@ -11626,7 +11627,10 @@ t('ISS-72 : les minuteurs vivent dans Outils, et s\'y rafraîchissent', () => {
   const g = app(s => { s.timers = [{id: 't1', label: 'Mine de métal', end: SOIR + 3600e3}]; s.ui = Object.assign(s.ui || {}, {tool: 'timers'}); });
   assert.ok(!/id="tmList"/.test(g.VIEWS.today()), 'plus dans Aujourd\'hui');
   assert.ok(/id="tmList"/.test(g.VIEWS.tools()) && /id="tmAdd"/.test(g.VIEWS.tools()), 'la liste et l\'ajout à la main dans Outils');
-  g.el('tmList').innerHTML = '';
+  /* ENH-409 (accord de Wilfried) : la liste n'existe plus forcément avant le
+     premier rendu — c'était l'ancienne modale, acquittée au démarrage dans le
+     DOM factice, qui la créait. */
+  if (g.el('tmList')) g.el('tmList').innerHTML = '';
   g.REFRESH.tools();
   assert.ok(/fin à/.test(g.el('tmList').innerHTML), 'renderTimers() est toujours appelé : ' + g.el('tmList').innerHTML);
 });

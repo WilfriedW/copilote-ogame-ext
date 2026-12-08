@@ -24,7 +24,7 @@ import { envoiPrepare } from '../flotte/envois.js';
 import { rescanner, lfPosePaliers } from '../formes-de-vie/formes-de-vie.js';
 import { LIFEFORMS } from '../formes-de-vie/cases.js';
 import {
-  parseLeft, unlockAudio, chime, stopFlash, finishTimer, clock,
+  parseLeft, unlockAudio, chime, stopFlash, finishTimer, clock, finisVus,
   visibleTimers, renderTimers
 } from '../minuteurs/minuteurs.js';
 import { applyReport } from '../pillage/pillage.js';
@@ -360,6 +360,7 @@ export function brancheEcoutes(){
        et non la carte entière : le clic de carte ignore les boutons exprès, pour
        que « Lancé » et « Fait » ne fassent jamais changer de page par surprise. */
     if(e.target.closest('[data-fsvu]')) fsRappelVu();
+    if(e.target.closest('[data-finok]')) finisVus();
     const pr = e.target.closest('[data-prep]');
     if(pr){
       const url = pr.dataset.prep;
