@@ -10,6 +10,7 @@ import { mouvements } from '../flotte/vaisseaux.js';
 import { prios } from './priorites.js';
 import { DEF } from '../defense/defense.js';
 import { planetRef } from '../core/format.js';
+import { B } from '../core/formules.js';
 
 /* Ce qui se lance sur une planète : la case que le rappel ouvrira. */
 const CHANTIERS = new Set(['b', 'lf', 't', 'def', 'shipbuild', 'sats', 'ship']);
@@ -22,7 +23,8 @@ const memeHeure = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs
 
 /**
  * Le chantier que la cargaison `v` vient payer sur la planète d'indice `d`.
- * D'abord l'attente que ce convoi finance, nommément ; sinon le premier
+ * D'abord le bâtiment que le joueur s'y est posé en priorité ; puis
+ * l'attente que ce convoi finance, nommément ; sinon le premier
  * chantier que le plan y lance après l'arrivée ; sinon la première attente de
  * la planète. Rien quand le plan n'y prévoit rien.
  * @returns {{a:object, at:number|null}|null} `at` : l'heure où le plan le lance
@@ -35,6 +37,18 @@ function chantierPour(plan, v, d){
      une case ou une recherche avant un vaisseau. */
   const pid = (S.planets[d] || {}).id, pr = prios();
   const rang = w => pr.some(e => e.kind === w.kind && e.k === w.k && (e.kind === 't' || e.pid === pid)) ? 0 : ['b', 'lf', 't'].includes(w.kind) ? 1 : 2;
+  /* Un vol envoyé à la main ne dit pas ce qu'il vient payer. Le bâtiment
+     que le joueur s'est posé en priorité sur cette planète en est la raison,
+     plus sûrement que le premier chantier du plan : Wilfried faisait venir
+     le métal d'une Usine de nanites 2, la carte annonçait autre chose
+     (2026-12-08). */
+  const voulu = pr.find(e => e.kind === 'b' && e.pid === pid && B[e.k]);
+  if(voulu){
+    const p = S.planets[d], lvl = (p.b[voulu.k] || 0) + 1;
+    const a = {kind:'b', k:voulu.k, lvl, p:d, what:`${B[voulu.k].n} ${lvl}`, q:`Bâtiment · ${planetRef(p)}`};
+    const x = plan.sessions.find(y => y.T >= v.arrivee - MEME_HEURE && (y.acts || []).some(z => z.p === d && z.kind === 'b' && z.k === voulu.k));
+    return {a, at: x ? x.T : null};
+  }
   const financee = attentes.filter(w => w.fin && w.fin.statut === 'convoi' && w.fin.convoi && w.fin.convoi.mv
     && (w.fin.convoi.mv.origine || {}).coords === v.origine.coords && memeHeure(w.fin.convoi.at, v.arrivee))
     .sort((x, y) => rang(x) - rang(y))[0];

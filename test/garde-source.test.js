@@ -62,4 +62,18 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR }) => {
     const don = g.gameSkin([], [], [], plan).donors[m.gid].find(x => x.n === c.name);
     assert.deepEqual(don.st, plan.dispo[c.id]);
   });
+
+  /* Cas de Wilfried (2026-12-08, save 9) : HQ 88 4 avait 5 M de métal, mais
+     son prochain chantier, une Centrale solaire 31 à 14,4 M, ne se payait
+     qu'en trois jours. La garde le retenait en entier : plus un gramme de
+     métal à livrer, et l'encart n'offrait que le deutérium. */
+  t('Livrer tout le manque : un premier chantier hors de portée dans l\'horizon ne gèle pas le stock', () => {
+    const stock = { m: 400000, c: 400000, d: 1000 };
+    // Robots 7 manque de deutérium : la colonie ne se le paie qu'au bout de plusieurs heures
+    const [a] = vols(scene({ chantiers: 1 }, stock));
+    assert.ok(a && a.res[0] < 400000, 'dans l\'horizon, la colonie garde Robots 7 : ' + (a && a.res));
+    // le même chantier, payable seulement au-delà d'une minute d'horizon, ne retient plus rien
+    const [b] = vols(scene({ chantiers: 1, heures: 1 / 60 }, stock));
+    assert.ok(b && b.res[0] === 400000, 'hors de l\'horizon, tout le métal part : ' + (b && b.res));
+  });
 };
