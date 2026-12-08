@@ -90,6 +90,21 @@
    * Reads what the current OGame page already displays. Never clicks, never requests.
    * @returns {object|null} snapshot, or null outside the game
    */
+  /**
+   * La page Empire du jeu, quand le joueur l'ouvre (ENH-412) : le jeu écrit
+   * toutes ses planètes dans un script de la page. On lit ce texte, rien
+   * n'est exécuté ni demandé au serveur.
+   * @returns {object|null} ce que rend `ogEmpire`, ou null hors de cette page
+   */
+  function lireEmpire() {
+    if (new URLSearchParams(location.search).get('component') !== 'empire') return null;
+    for (const sc of document.querySelectorAll('script')) {
+      const e = ogEmpire(sc.textContent);
+      if (e && e.planets.length) return e;
+    }
+    return null;
+  }
+
   function snapshot() {
     const planetId = meta('planet-id');
     if (!planetId) return null;
@@ -409,6 +424,7 @@
          d'alliance) : on ne garde pas l'adresse lue, on la reconstruit à partir
          de la seule chose qu'on en accepte, la forme du paramètre. */
       prodUrl: prodLink(),
+      empire: lireEmpire(),
       lf,
       /* ISS-377 : population et nourriture, dans la barre de ressources de
          toute page de planète ; elles disent ce qui retient la population. */

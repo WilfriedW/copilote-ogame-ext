@@ -24,11 +24,7 @@ Un transport, un stationnement ou un retour dont le jeu montre la cargaison (lis
 ## Lot 3 : lire la page Empire du jeu
 La page Empire (`component=empire`) montre en un écran toutes les planètes : stock, production, niveaux, vaisseaux, défense. Quand le joueur l'ouvre (clic, touche E du rail), content.js la lit et date chaque planète de ce chargement. Un seul clic remplace alors la cinquantaine d'arrêts du relevé.
 
-À vérifier avant de coder ce lot, sur une vraie page enregistrée par Wilfried :
-- la page est-elle accessible sans l'officier Commandant sur son compte ;
-- où vivent les données (tableau HTML ou objet JavaScript dans la page) ;
-- les lunes (onglet séparé) ;
-- l'identifiant de planète lu (pour le relier à `p.gid` sans passer par les coordonnées, ADR 0001).
+Vérifié sur la page enregistrée par Wilfried le 2026-12-08 (s284-fr) : la page lui est accessible ; le jeu passe à `createImperiumHtml` un objet JSON avec, par planète, `id` (le `gid`), stock, niveaux de bâtiments, vaisseaux, défense, formes de vie, recherches et énergie (« consommée / produite »). Lu comme du texte par `ogEmpire` (ids.js), rangé par `fondEmpire` (background.js). Les lunes (vue séparée, `type` 3) ne sont pas lues : leur page n'a pas été vue.
 
 ## Critères
 - Planète relevée il y a 2 h, rien arrivé : bouton caché.
