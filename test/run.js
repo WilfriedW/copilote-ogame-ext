@@ -6746,6 +6746,7 @@ require('./livraisons-page.test')({ t, assert, loadApp, fixtureState, runPage, S
 require('./combats-page.test')({ t, assert, runPage });
 require('./en-tete.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./navigation.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
+require('./maintenant-filtres.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./menu-plus.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./lunes.test')({ t, assert, loadApp, fixtureState, runPage, lu, SOIR });
 require('./ordre-planetes.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });

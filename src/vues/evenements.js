@@ -50,6 +50,7 @@ import {
   CARTES_DEF, cartesVal, voirPlusCle, voirPlusOuvert, garderVue, TOOLS
 } from './navigation.js';
 import { pushLook } from './page-du-jeu.js';
+import { poseFiltreMaint } from './aujourdhui.js';
 import {
   toast, render, refresh, VIEWS, REFRESH, on, msg, appliqueSauvegarde,
   publieLePlan
@@ -471,6 +472,13 @@ export function brancheEcoutes(){
       return; }
     const n1 = e.target.closest('[data-noone]'); if(n1){ delete S.daily.no[n1.dataset.noone]; save(); render(); toast('Carte remise'); return; }
     const nc = e.target.closest('[data-noclear]'); if(nc){ S.daily.no = {}; save(); render(); toast('Cartes refusées remises'); return; }
+    /* ENH-398 : les quatre vues de Maintenant sont déjà écrites ; la pastille
+       n'en montre qu'une, sans redessiner. */
+    const mf = e.target.closest('[data-mfiltre]');
+    if(mf){ const f = mf.dataset.mfiltre, bloc = mf.closest('#tdNow'); poseFiltreMaint(f);
+      if(bloc){ bloc.querySelectorAll('[data-mfiltre]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mfiltre === f)));
+        bloc.querySelectorAll('[data-mvue]').forEach(v => { v.hidden = v.dataset.mvue !== f; }); }
+      return; }
     const ctb = e.target.closest('[data-carte-tab]'); if(ctb){ carteChoisie(ctb.dataset.carteTab); return; }
     /* Tout ouvrir / Tout fermer : sur place, sans redessiner ; chaque ligne
        note le choix comme un clic sur son titre. */

@@ -12,7 +12,7 @@ import { clock } from '../minuteurs/minuteurs.js';
 import { whyLead } from '../plan/journee.js';
 import { dailyMissions, NO_KINDS, actKey, noLabel, noCourt } from '../plan/missions.js';
 import { NIVEAU_SEV } from '../regles/moteur.js';
-import { uiOuvert, uiVu, fold } from './navigation.js';
+import { uiOuvert, uiVu } from './navigation.js';
 import { vitessesHtml, vaisseauxTexte } from './itineraire.js';
 import { gabCarte, gabPuces, gabNiv, gabLigne } from './carte.js';
 /* Les valeurs à retaper dans le jeu, en pastilles cliquables. Le presse-papier
@@ -193,11 +193,20 @@ export function noListe(){
   const miss = keys.some(k=>k.slice(0,2) === 'm:') ? dailyMissions() : [];
   const lignes = keys.map(k=>{ const nom = noLabel(k, miss), court = noCourt(k, miss);
     // ENH-325 : une ligne d'état (gabarit C), son bouton à droite.
-    return `<li class="refus">` + gabLigne({nom:`<span${court !== nom ? ` title="${esc(nom)}"` : ''}>${esc(court)}</span>`, boutons:`<button class="btn sm ghost" data-noone="${esc(k)}">Remettre</button>`}) + `</li>`; }).join('');
-  return `<details class="volet"${fold('refus', false)}><summary class="note" data-fold="refus">Cartes mises de côté (${keys.length})</summary>
-    <ul class="advice cartes mt-2">${lignes}</ul>
-    <p class="note">Un « Non » met la carte de côté jusqu'à ce que tu la remettes : rien ne la ramène tout seul.</p>
-    ${keys.length>1 ? `<div class="row"><button class="btn sm ghost" data-noclear="1">Tout remettre</button></div>` : ''}
-  </details>`;
+    return `<li class="refus">` + gabLigne({nom:`<span${court !== nom ? ` title="${esc(nom)}"` : ''}>${esc(court)}</span>`, echeance:ageDuRefus(S.daily.no[k]), boutons:`<button class="btn sm ghost" data-noone="${esc(k)}">Remettre</button>`}) + `</li>`; }).join('');
+  /* ENH-398 : la liste est une vue de Maintenant, plus un volet. Le plan
+     retire vraiment ce qui est de côté (`refused`) : un vieux « Non » peut
+     tenir un bâtiment à l'écart depuis des jours, d'où son âge sur la ligne. */
+  return `<ul class="advice cartes">${lignes}</ul>
+    <div class="row cote-pied"><span class="note">Le plan fait sans elles ; rien ne les ramène toutes seules.</span>${keys.length>1 ? `<button class="btn sm ghost" data-noclear="1">Tout remettre</button>` : ''}</div>`;
+}
+/**
+ * Depuis quand une carte est de côté, en jours au-delà d'une journée.
+ * @param {number} t l'heure du « Non » ; une ancienne sauvegarde peut ne pas l'avoir
+ */
+function ageDuRefus(t){
+  if(typeof t !== 'number' || !(t > 0)) return '';
+  const h = Math.floor((Date.now() - t) / 3600e3);
+  return h >= 24 ? `depuis ${Math.floor(h / 24)} j` : h >= 1 ? `depuis ${h} h` : 'à l\'instant';
 }
 
