@@ -14,7 +14,7 @@
 import { planetIndexById } from '../core/planetes.js';
 import {
   DEF_ORDER, defRatio, computeDefenseGap, DEF, defPropositions, defPhrase,
-  defBloqueTexte, defsAuSol
+  defBloqueTexte, defsAuSol, lotDefReste
 } from '../defense/defense.js';
 import {
   tournee, hubIndex, centreIndex, POURQUOI_LABO, centreNote, labPlanet,
@@ -33,7 +33,7 @@ import { goulotDeut, goulot } from './goulot.js';
 import { rankUpgrades, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
   HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, enCoursPour, convoiSeuils, secoursEnergieMax,
-  regle, NIVEAUX, gardeSourceReglages
+  regle, NIVEAUX, gardeSourceReglages, lotDefenseHeures
 } from '../regles/moteur.js';
 import { KITS, colShipAt, colSentNow, colBuilt, maxPlanets, coloTarget, coloFleet } from '../colonisation/colonisation.js';
 import { COL_SHIP_COST, SHIP_COST, shipReqOk, shipTime } from '../flotte/coques.js';
@@ -964,6 +964,11 @@ export function nanitesVars(np){
    alors que sérialiser S coûte moins d'une milliseconde. */
 const PLAN_TENU_MS = 15e3;
 let planTenu = null;
+/**
+ * Le dernier plan calculé, sans en recalculer un : ce que le panneau montre.
+ * @returns {object|null}
+ */
+export const dernierPlan = () => planTenu ? planTenu.plan : null;
 /** Simulates the day: production, queues, and what to launch at each connection. */
 export function simulateDay(){
   const now = Date.now();
@@ -990,6 +995,9 @@ function journeeSimulee(){
      simulée recalculait un bilan positif sur une planète que le jeu montre en
      négatif, et proposait une mine au lieu de la centrale. */
   const P = S.planets.map((p,i)=>({i, id:p.id, name:p.name, coords:p.coords, tmax:p.tmax, cases:p.cases, sats:p.sats, eAdj:p.eAdj, b:Object.assign({},p.b), ships:flotteAuSol(p, now), st:projectResources(p, now), liv:livraisons(p).filter(l=>l.at>now), bq:now, bqKey:null, sq:now, flou:chantierFlou(p), lf:Object.assign({},p.lf||{}), lfq:{lfbuilding:now, lfresearch:now}, vie:p.vie, gid:p.gid, crawlers:p.crawlers, overload:p.overload, satsOk:p.satsOk, def:p.def, defs:p.defs ? Object.assign({},defsAuSol(p, now)) : p.defs, defModele:p.defModele, defPalier:p.defPalier, regOff:p.regOff, race:p.race}));
+  /* ISS-411 : le reste d'un lot de défense commencé, lu sur les vraies
+     planètes avant que la copie ne les remplace. */
+  const restesLot = S.planets.map(p => lotDefReste(p, now, lotDefenseHeures()));
   const expoBusy = [], expoDeja = {};
   const fleetReturns = (S.timers||[]).filter(t=>t.kind==='x' && (t.k==='fleet'||t.k==='expo') && !t.done && t.end>now).map(t=>t.end).sort((a,b)=>a-b);
   const sim = {tech:Object.assign({},S.tech), rq:now, ev:[], colShip:colBuilt(), colReady:colBuilt()?now:Infinity, colSent:colSentNow(), rSince:{}, away:{}, paliers:new Set()};
@@ -2054,6 +2062,28 @@ function journeeSimulee(){
       const surplusApres = [];
       for(const p of P){
         const estHub = p === hubP;
+        /* ISS-411 : le reste d'un lot commencé passe avant toute autre
+           commande du chantier, même occupé : le jeu en accepte d'autres à
+           la suite de sa file, et c'est le lot que le joueur a commencé. */
+        const rl = restesLot[p.i];
+        if(rl && p.b.shipyard>=1 && !p.flou && !chantierBloque(p, Tm) && !refused(cardKey('def', p.id, 'reste'))){
+          const ships = {};
+          const L = p.st.slice();
+          for(const [k, n0] of Object.entries(rl.ships)){
+            const c = DEF[k].c, n = Math.min(n0, ...c.map((x,j)=>x>0 ? Math.floor(L[j]/x) : Infinity));
+            if(n < 1) continue;
+            ships[k] = n; c.forEach((x,j)=>{ L[j] -= x*n; });
+          }
+          if(Object.keys(ships).length){
+            restesLot[p.i] = null;
+            const cost = [0,1,2].map(j=>Object.entries(ships).reduce((a,[k,n])=>a+DEF[k].c[j]*n, 0));
+            const d = Object.entries(ships).reduce((a,[k,n])=>a+shipTime(k,n,p), 0), fin = Math.max(p.sq, Tm)+d*1000;
+            pay(p,cost); p.sq = fin; sim.ev.push({at:fin, fn:()=>addBuilt(p, ships)});
+            acts.push({q:'Défense · '+planetRef(p), what:'Construire '+shipList(ships), cost, dur:d, end:fin, kind:'def', k:'reste', reste:true, ships, p:p.i,
+              why:`Reste du lot commencé à ${formatTime(rl.at)} : ${shipList(rl.fait)} déjà commandé${Object.values(rl.fait).reduce((a,n)=>a+n,0) > 1 ? 's' : ''}. Le jeu commande une pièce à la fois : une case, son nombre, Construire, puis la suivante.`});
+            continue;
+          }
+        }
         /* `flou` : le chantier a sorti un lot dont le jeu n'a pas dit le
            nombre. Proposer ici reviendrait à compter sur une flotte et une
            défense d'avant le lot — c'est ce qui faisait revenir « 10 grands
