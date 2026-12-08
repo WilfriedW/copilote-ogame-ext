@@ -112,4 +112,22 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     autre.livPourRecoit([{ gid: '<b>', tech: 406, n: 3, at: SOIR }, { gid: '101', tech: 999, n: 3, at: SOIR }, null], SOIR);
     assert.equal(autre.S.livPour.length, 1, JSON.stringify(autre.S.livPour));
   });
+
+  /* Cas de Wilfried (2026-12-08) : il a fait venir à la main le métal et le
+     deutérium d'une Usine de nanites 2 qu'il s'était posée en priorité. Le
+     vol lu dans le jeu se rattachait au premier chantier du plan, qui n'était
+     pas celui-là : le « pourquoi » du vol se perdait. */
+  t('Livrer tout le manque : un vol envoyé à la main nomme la priorité posée sur la planète qui reçoit', () => {
+    const g = charge((s, at) => {
+      s.moves = [convoi(at, 2 * H)];
+      const mere = s.planets[0];
+      s.prio = [{ kind: 'b', pid: mere.id, k: 'nanite', lvl: (mere.b.nanite || 0) + 1 }];
+    });
+    const [l] = g.livraisonsEnRoute(g.simulateDay(), SOIR);
+    assert.ok(l && l.chantier, 'un chantier nommé');
+    assert.match(l.chantier.what, /nanites/i, 'la priorité du joueur, pas la devinette du plan : ' + l.chantier.what);
+    assert.equal(l.chantier.kind, 'b');
+    const c = cartes(maintenant(g))[0];
+    assert.match(c, /data-go="[^"]*openTech=15&cpvise=\d+/, 'le lien ouvre l\'Usine de nanites : ' + c);
+  });
 };
