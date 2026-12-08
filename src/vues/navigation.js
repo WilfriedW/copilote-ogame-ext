@@ -87,12 +87,8 @@ const UI_GARDE_MS = 7*24*3600e3;
    panneau se redessine toutes les 30 s, et l'âge ne compte qu'en jours. */
 const UI_VU_PAS_MS = 3600e3;
 export const UI = {etats: {}, vus: {}};
-/* Une ligne ouverte par l'arrivée sur sa planète, et non par le joueur, porte
-   une marque dans le store, à côté de son état : `AUTO + clé`. Sa valeur dit
-   quoi rendre au départ : 'closed' si le joueur l'avait fermée, 'open' si
-   elle n'avait aucun choix enregistré (elle reprend alors son défaut). La
-   marque vit dans le store, pas en mémoire : le panneau se ferme et se
-   rouvre, et une ligne ouverte avant la fermeture doit encore se refermer. */
+/* ENH-302 marquait dans le store les lignes ouvertes par l'arrivée ; ENH-410
+   l'a remplacé. Une marque restée d'une version d'avant s'efface. */
 const AUTO = 'auto>';
 var uiT = 0;
 /**
@@ -131,9 +127,7 @@ export function uiOuvert(id, def, force){
 }
 /** Le choix du joueur, au clic. */
 export function uiNote(id, ouvert){ noteEtat(id, ouvert); uiPlusTard(); }
-/* Un choix du joueur efface la marque d'ouverture à l'arrivée : en partant de
-   la planète, la ligne garde ce qu'il a choisi. */
-function noteEtat(id, ouvert){ UI.etats[id] = ouvert ? 'open' : 'closed'; delete UI.etats[AUTO + id]; }
+function noteEtat(id, ouvert){ UI.etats[id] = ouvert ? 'open' : 'closed'; }
 /** Une carte dynamique vient d'être dessinée : sa date de dernière apparition avance. */
 export function uiVu(key){
   const now = Date.now(), d = UI.vus[key];
@@ -225,41 +219,68 @@ export function resumeDe(items, cardId){
 export function resumeAFaire(items, cardId){
   return Object.assign(resumeDe(items.filter(x => x.aFaire), cardId), {total: items.length});
 }
-/* La planète ouverte dans le jeu au dernier dessin, et les lignes déjà
-   ouvertes pour elle : changer de planète remet la liste à zéro. */
+/* ---------- une seule planète ouverte (ENH-410) ----------
+   Demande de Wilfried (2026-12-08) : en arrivant sur une planète, chaque liste
+   n'ouvre que sa ligne et ferme toutes les autres, même celles qu'il avait
+   ouvertes à la main ; il rouvre le reste à la volée. Ça remplace ENH-302, où
+   une ligne ouverte à la main restait ouverte et où toute planète qui avait
+   quelque chose à faire s'ouvrait : huit lignes dépliées, la liste se lisait
+   en plusieurs écrans.
+   « Arriver », c'est voir la planète du jeu changer, ou rouvrir le panneau.
+   La remise se fait ligne par ligne, au premier dessin qui suit l'arrivée :
+   une liste d'un onglet fermé se remet quand on l'ouvre, et un clic du joueur
+   après ce dessin tient jusqu'à l'arrivée suivante. */
 let _cur = null;
-const _ouvertes = new Set();
-/** La planète du jeu a changé : les lignes que l'arrivée avait ouvertes
-    reprennent l'état d'avant, sauf celles de la planète où l'on est. */
-function rendLesLignes(cur){
-  const ici = S.planets.find(p => p.gid != null && String(p.gid) === cur);
-  for(const m of Object.keys(UI.etats)){
-    if(!m.startsWith(AUTO)) continue;
-    const k = m.slice(AUTO.length);
-    if(ici && k.endsWith(':' + ici.id)) continue;
-    if(UI.etats[m] === 'closed') UI.etats[k] = 'closed'; else delete UI.etats[k];
-    delete UI.etats[m];
-  }
-  uiPlusTard();
+const _remises = new Set();
+/** Vrai si la planète du jeu est connue ; une arrivée oublie les remises faites. */
+function planeteChangee(){
+  if(S.cur == null) return false;
+  const cur = String(S.cur);
+  if(cur === _cur) return true;
+  _cur = cur; _remises.clear();
+  for(const k of Object.keys(UI.etats)) if(k.startsWith(AUTO)) delete UI.etats[k];
+  return true;
 }
 /**
- * Le joueur vient de passer sur cette planète dans le jeu : sa ligne s'ouvre,
- * une fois. Après, son choix tient : refermée, elle le reste jusqu'au
- * prochain passage sur la planète. Sans ça, changer de planète dans le jeu
- * laissait la ligne fermée, et il fallait la chercher dans la liste.
- * Demande de Wilfried (2026-12-01) : en partant, la ligne se referme. Seule
- * celle que l'arrivée a ouverte : une ligne ouverte à la main reste ouverte.
+ * La première fois qu'une ligne ou un volet se dessine depuis l'arrivée, il
+ * prend l'état voulu, en le notant comme un clic.
+ * @param {string} k clé de repli
+ * @param {boolean} ouvert
  */
-function ouvreSiArrivee(k, p){
-  if(S.cur == null) return;
+function remiseALArrivee(k, ouvert){
+  if(!planeteChangee() || _remises.has(k)) return;
+  _remises.add(k);
+  const v = ouvert ? 'open' : 'closed';
+  if(UI.etats[k] !== v){ UI.etats[k] = v; uiPlusTard(); }
+}
+/**
+ * La planète ouverte dans le jeu, ou null. Sur une lune, sa planète : sa
+ * ligne est la seule qui la montre.
+ */
+export function planeteDuJeu(){
+  if(S.cur == null) return null;
   const cur = String(S.cur);
-  if(cur !== _cur){ _cur = cur; _ouvertes.clear(); rendLesLignes(cur); }
-  if(p.gid == null || String(p.gid) !== cur || _ouvertes.has(k)) return;
-  _ouvertes.add(k);
-  /* Déjà ouverte par le joueur : rien à rendre au départ. */
-  if(UI.etats[k] === 'open') return;
-  UI.etats[AUTO + k] = UI.etats[k] === 'closed' ? 'closed' : 'open';
-  UI.etats[k] = 'open';
+  return (S.planets || []).find(p => (p.gid != null && String(p.gid) === cur) || (p.lune && p.lune.gid != null && String(p.lune.gid) === cur)) || null;
+}
+/**
+ * La planète dont la ligne s'ouvre, dans une liste où seules certaines
+ * planètes ont quelque chose (Maintenant, Expéditions) : celle du jeu si elle
+ * y est, sinon la première. Sans elle, une planète calme laisserait toute la
+ * liste fermée, et le panneau ne montrerait plus rien à faire.
+ * @param {Object[]} ps les planètes qui ont du contenu, dans l'ordre de la liste
+ */
+export function teteDe(ps){
+  const ici = planeteDuJeu();
+  return ps.includes(ici) ? ici : (ps[0] || null);
+}
+/**
+ * Un volet hors liste de planètes (les réglages d'Expéditions) : fermé à
+ * chaque arrivée, comme les lignes qui ne sont pas la planète du jeu.
+ * @param {string} k clé de repli
+ */
+export function foldVolet(k){
+  remiseALArrivee(k, false);
+  return fold(k, false);
 }
 /**
  * L'attribut `open` d'une ligne de planète : `fold`, plus l'ouverture à
@@ -271,7 +292,7 @@ function ouvreSiArrivee(k, p){
  * @param {boolean} [force] une alerte critique la garde ouverte
  */
 export function foldPlanete(k, p, def, force){
-  ouvreSiArrivee(k, p);
+  remiseALArrivee(k, p === planeteDuJeu());
   return fold(k, def, force);
 }
 /**
@@ -315,18 +336,19 @@ export function plierLesLignes(racine, cle, ouvert){
  * se lit replié, et le nombre de ce qui s'y fait maintenant. Les onglets
  * d'Aujourd'hui (hors Maintenant) se lisent tous ainsi (ENH-279) : on voit
  * d'un coup d'œil sur quelle planète il y a quelque chose.
- * @param {{p:Object, cle:string, resume:string, n:number, crit?:boolean, corps:string, classe?:string, ferme?:boolean}} o
+ * @param {{p:Object, cle:string, resume:string, n:number, crit?:boolean, corps:string, classe?:string, ferme?:boolean, tete?:boolean}} o
  *   `cle` préfixe la clé de repli ; une planète qui a quelque chose à faire
  *   s'ouvre par défaut, un critique la garde ouverte ; `ferme` : rien dessous,
- *   la ligne reste fermée quoi qu'en dise l'état retenu
+ *   la ligne reste fermée quoi qu'en dise l'état retenu ; `tete` : la ligne
+ *   qui s'ouvre à l'arrivée (voir `teteDe`), la planète du jeu par défaut
  */
 export function lignePlanete(o){
   const p = o.p, hue = planetHue(planetRef(p));
   const cpt = o.n ? `<span class="pl-afaire${o.crit ? ' crit' : ''}" title="${esc(`${o.n} à faire maintenant sur ${p.name}`)}">${o.n}</span>` : '';
   const k = `${o.cle}:${p.id}`;
-  /* Une ligne fermée faute de contenu retient quand même l'arrivée : elle
-     s'ouvre dès qu'elle a quelque chose à montrer. */
-  ouvreSiArrivee(k, p);
+  /* Une ligne fermée faute de contenu est remise quand même : elle s'ouvre
+     dès qu'elle a quelque chose à montrer, si elle est en tête. */
+  remiseALArrivee(k, o.tete != null ? !!o.tete : p === planeteDuJeu());
   return `<details class="card ligne pl-onglet${o.classe ? ' ' + o.classe : ''}"${hue == null ? '' : ` style="--pc:var(--p${hue})"`}${o.ferme ? '' : fold(k, o.n > 0, !!o.crit)}>
       <summary data-fold="${esc(k)}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords || '')}</span><span class="mono">${esc(o.resume)}</span>${cpt}</summary>
       ${o.corps || ''}

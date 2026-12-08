@@ -34,4 +34,29 @@ module.exports = ({ t, assert, app, lu, JOUR, flotteDExpedition }) => {
     const g = app(s => { flotteDExpedition(s); s.tech.astro = 7; }, JOUR);
     assert.ok(!/Outils › Flotte/.test(lu(g.expoHtml().html)));
   });
+
+  /* ENH-410 : à l'arrivée, une seule ligne ouverte, la planète du jeu ou à
+     défaut la première qui a une expédition ; les réglages fermés. */
+  const ouvertes = h => [...h.matchAll(/<details[^>]*?( open)?>\s*<summary data-fold="([^"]+)"/g)].filter(m => m[1]).map(m => m[2]);
+  const avecGid = s => { flotteDExpedition(s); s.tech.astro = 7; s.planets.forEach((p, i) => { p.gid = 100 + i; }); };
+
+  t('ENH-410 : Expéditions n\'ouvre que la ligne de la planète du jeu', () => {
+    const g = app(s => { avecGid(s); s.cur = 100; s.__ui = { etats: { 'expo:colo': 'open' } }; }, JOUR);
+    const h = g.expoHtml().html;
+    assert.match(h, /class="mono">[^<]*pts/, 'préalable : une expédition à lancer');
+    assert.deepEqual(ouvertes(h), ['expo:mere']);
+  });
+
+  t('ENH-410 : sans expédition sur la planète du jeu, la première qui en a une s\'ouvre, seule', () => {
+    const g = app(s => { avecGid(s); s.cur = 101; }, JOUR);
+    assert.deepEqual(ouvertes(g.expoHtml().html), ['expo:mere']);
+    assert.equal(g.UI.etats['expo:colo'], 'closed', 'la planète du jeu, sans rien dessous, reste fermée');
+  });
+
+  t('ENH-410 : les réglages d\'expédition sont fermés à l\'arrivée, même ouverts avant', () => {
+    const g = app(s => { avecGid(s); s.cur = 100; s.__ui = { etats: { 'fl:expo': 'open', 'fl:stats': 'open', 'fl:calib': 'open' } }; }, JOUR);
+    const c = carteExpeditions(lu(g.VIEWS.today()));
+    for (const k of ['fl:expo', 'fl:stats']) assert.ok(c.includes(`data-fold="${k}"`), k + ' dessiné');
+    assert.deepEqual(ouvertes(c).filter(k => k.startsWith('fl:')), [], 'aucun réglage ouvert');
+  });
 };

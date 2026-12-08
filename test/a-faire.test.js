@@ -200,8 +200,11 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     g.renderReleve();
     g.S.cur = colo.gid;
     g.renderReleve();
-    for (const cle of ['conseils', 'surplus', 'expo'])
+    for (const cle of ['conseils', 'surplus'])
       assert.equal(g.UI.etats[cle + ':' + colo.id], 'open', cle + ' : la ligne de la planète du jeu s\'ouvre au relevé');
+    // ENH-410 : Expéditions ouvre la planète du jeu si elle a une expédition, sinon la première qui en a une
+    const expo = g.S.planets.filter(p => g.UI.etats['expo:' + p.id] === 'open');
+    assert.ok(expo.length <= 1, 'expo : une seule ligne ouverte');
   });
 
   /* Demande de Wilfried (2026-12-01) : Maintenant aussi se lit planète par

@@ -52,7 +52,7 @@ import {
 import { conseilsHtml } from './conseils.js';
 import { aFaire, surplusAFaire, niveauSurplus } from '../plan/a-faire.js';
 import {
-  uiVu, fold, foldPlanete, plierTout, RESUMES, resumeDe, resumeAFaire, lignePlanete, cardLayout, listeCartes, carteHtml
+  uiVu, fold, foldPlanete, teteDe, plierTout, RESUMES, resumeDe, resumeAFaire, lignePlanete, cardLayout, listeCartes, carteHtml
 } from './navigation.js';
 import { gameSkin } from './page-du-jeu.js';
 import { on } from '../../app.js';
@@ -201,7 +201,8 @@ function maintenantParPlanete(cartes){
      son heure pour qu'on la voie sans ouvrir. */
   const resume = l => { const n = l.filter(c => !c.info).length, liv = l.filter(c => c.info);
     return [n ? `${n} à faire` : '', ...liv.map(c => `livraison ${formatTime(c.arrivee)}`)].filter(Boolean).join(' · '); };
-  const lignes = planetesEnOrdre().filter(p => groupes.has(p)).map(p => [p, groupes.get(p)]).map(([p, l]) => lignePlanete({p, cle:'maintenant', resume:resume(l),
+  const ps = planetesEnOrdre().filter(p => groupes.has(p)), tete = teteDe(ps);
+  const lignes = ps.map(p => [p, groupes.get(p)]).map(([p, l]) => lignePlanete({p, cle:'maintenant', resume:resume(l), tete:p === tete,
     n:l.filter(c => !c.info).length, crit:l.some(c => c.crit), corps:listeCartes(l, 'advice cartes')}));
   return plierTout('maintenant', lignes.length) + lignes.join('') + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes(empire, 'advice cartes')}` : '');
 }
@@ -605,10 +606,13 @@ function expoHtml(){
     'expo.aide', {complet:true});
   /* Wilfried (2026-12-02) : une planète sans rien à lancer reste fermée,
      même la planète ouverte dans le jeu : il n'y a rien dessous. */
+  /* ENH-410 : une seule ligne ouverte, la planète du jeu ou à défaut la
+     première qui a une expédition. */
+  const teteExpo = teteDe(psExpo.filter(p => props.some(y => y.p === p)));
   if(S.tech.astro) parts.push(plierTout('expo', psExpo.length, `<span class="note devant">Réglages plus bas${ai}</span>`) + ab + psExpo.map(p => {
     const x = props.find(y => y.p === p);
     const resume = x ? `${fmt(x.f.pts)} pts · retour ${formatTime(x.retour)}` : 'rien à lancer';
-    return lignePlanete({p, cle:'expo', resume, n:x ? 1 : 0, ferme:!x, corps:x ? `<ul class="advice cartes">${ligne(x)}</ul>` : ''});
+    return lignePlanete({p, cle:'expo', resume, n:x ? 1 : 0, ferme:!x, tete:p === teteExpo, corps:x ? `<ul class="advice cartes">${ligne(x)}</ul>` : ''});
   }).join(''));
   /* L'en-tête porte le compte, à la couleur de l'état : vert quand une
      expédition part, jaune quand la flotte bloque, bleu quand on attend. */
