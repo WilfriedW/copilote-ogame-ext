@@ -6743,6 +6743,7 @@ require('./garde-source.test')({ t, assert, loadApp, fixtureState, JOUR });
 require('./empire-planetes.test')({ t, assert, app, lu, SOIR });
 require('./empire-planetes.test').total({ t, assert, app, lu, SOIR });
 require('./a-faire.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
+require('./tout-dans-maintenant.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./plier-tout.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./maintenant-volets.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./gabarits.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
