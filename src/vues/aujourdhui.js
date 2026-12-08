@@ -42,7 +42,6 @@ import {
   classeSuggeree, classeEcart, catActe, catMission, profilLigne,
   profilFocusHtml, profilEtape, profilFlotteHtml
 } from '../plan/profil.js';
-import { surplusListe } from '../plan/surplus.js';
 import { livraisonsEnRoute } from '../plan/livraisons.js';
 import { NIVEAU_SEV, regleParam, publieCritiques, ignKey, abriReglages } from '../regles/moteur.js';
 import { FS_MISSION, secu, espionnagesEntrants, planSecurite, fsRappelActif } from '../securite/securite.js';
@@ -50,7 +49,7 @@ import {
   copyChips, whyParts, actHtml, rebours, noBtn, noListe, coteN, rubrique
 } from './carte-action.js';
 import { conseilsHtml, conseilHtml, ignBouton, cleLigne } from './conseils.js';
-import { aFaire, surplusAFaire, niveauSurplus } from '../plan/a-faire.js';
+import { aFaire, niveauSurplus } from '../plan/a-faire.js';
 import {
   uiVu, fold, foldPlanete, teteDe, plierTout, RESUMES, resumeDe, resumeAFaire, lignePlanete, cardLayout, listeCartes, carteHtml
 } from './navigation.js';
