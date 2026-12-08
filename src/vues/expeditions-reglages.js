@@ -19,13 +19,13 @@ import {
 } from '../flotte/expeditions.js';
 import { shipStats, planeteEn } from '../flotte/vaisseaux.js';
 import { bascule, gauge } from './commun.js';
-import { fold } from './navigation.js';
+import { foldVolet } from './navigation.js';
 
 /** La carte de calibrage, ou rien. */
 function expoCalibHtml(){
   const p = expoFretPropose(S.expoLog, S.settings.expoFret);
   if(!p.montre) return '';
-  return `<details class="card" data-ck="expo-calib"${fold('fl:calib', true)}><summary data-fold="fl:calib">Facteur de fret calibré</summary>
+  return `<details class="card" data-ck="expo-calib"${foldVolet('fl:calib')}><summary data-fold="fl:calib">Facteur de fret calibré</summary>
     <p>Tes ${p.n} dernières expéditions à ressources suggèrent un facteur de <b>${fmt(p.prop)}</b> (réglage actuel : ${fmt(p.cur)}).</p>
     ${p.pleines ? `<p class="note">⚠ Plus de la moitié de ces soutes sont revenues pleines : ${fmt(p.prop)} est une <b>borne basse</b>, le vrai gain est peut-être plus haut.</p>` : ''}
     <p class="note">Médiane de (ressources ramenées ÷ points envoyés ÷ vitesse éco), sur les ${EXPO_STATS_N} dernières au plus. Rien ne change sans ton clic.</p>
@@ -35,7 +35,7 @@ function expoCalibHtml(){
 /** Le bloc « Expéditions : résultats ». */
 function expoStatsHtml(){
   const st = expoStats(S.expoLog);
-  if(!st.n) return `<details class="card"${fold('fl:stats', false)}><summary data-fold="fl:stats">Expéditions : résultats</summary><p class="note">Aucun retour d'expédition lu pour l'instant. Le copilote les enregistre quand tu ouvres la vue d'ensemble ou les mouvements de flotte pendant le vol retour, et lit le type d'événement des rapports que tu ouvres dans ta messagerie.</p></details>`;
+  if(!st.n) return `<details class="card"${foldVolet('fl:stats')}><summary data-fold="fl:stats">Expéditions : résultats</summary><p class="note">Aucun retour d'expédition lu pour l'instant. Le copilote les enregistre quand tu ouvres la vue d'ensemble ou les mouvements de flotte pendant le vol retour, et lit le type d'événement des rapports que tu ouvres dans ta messagerie.</p></details>`;
   const r = (S.settings.ratio || [3,2,1]).join(' / ');
   const rend = x => x == null ? '–' : `${fmt(x)}/h`;
   const evts = Object.entries(st.evts).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${esc(EXPO_EVTS[k]||k)} ${Math.round(100*v/st.n)} %`).join(' · ');
@@ -45,7 +45,7 @@ function expoStatsHtml(){
   const tete = `<thead><tr><th></th><th class="n">Exp.</th><th class="n">M / C / D moyens</th><th class="n">Vaisseaux</th><th class="n">Rendement</th></tr></thead>`;
   const nomDe = c => { const p = planeteEn(c); return p ? esc(planetRef(p)) : `<span class="mono">${esc(c||'?')}</span>`; };
   const det = st.liste.map(e => `<tr><td class="mono">${formatTime(e.at)}</td><td>${nomDe(e.de)}</td><td>${esc(EXPO_EVTS[e.evenement]||e.evenement)}</td><td class="n">${fmt(e.cargaison[0])} / ${fmt(e.cargaison[1])} / ${fmt(e.cargaison[2])}</td><td class="n">${e.navires ? fmt(e.navires) : '0'}</td><td class="n">${fmt(e.gain)}</td></tr>`).join('');
-  return `<details class="card"${fold('fl:stats', false)}><summary data-fold="fl:stats">Expéditions : résultats</summary>
+  return `<details class="card"${foldVolet('fl:stats')}><summary data-fold="fl:stats">Expéditions : résultats</summary>
     <p class="note">Sur <b>${st.n} expédition${st.n>1?'s':''}</b> au résultat connu (les ${EXPO_STATS_N} dernières au plus).</p>
     <div class="res">
       ${gauge('m','m','Métal moyen',fmt(st.res[0]))}${gauge('c','c','Cristal moyen',fmt(st.res[1]))}${gauge('d','d','Deut. moyen',fmt(st.res[2]))}
@@ -68,7 +68,7 @@ function expoStatsHtml(){
  * @returns {string}
  */
 export function expoReglagesHtml(){
-  return `<details class="card"${fold('fl:expo', false)}><summary data-fold="fl:expo">Taille d'expédition</summary>
+  return `<details class="card"${foldVolet('fl:expo')}><summary data-fold="fl:expo">Taille d'expédition</summary>
       <div class="grid">
         <label class="f">Points du n°1 de l'univers<select id="top1" data-set="top1">${EXPO_LABELS.map((l,i)=>`<option value="${i}" ${S.settings.top1==i?'selected':''}>${l}</option>`).join('')}</select>${API && API.scores ? `<span class="note">Lu dans le classement public : ${EXPO_LABELS[top1Tier()]}. Ce réglage ne sert plus.</span>` : '<span class="note">Sera lu dans le classement public dès que l\'extension aura joint l\'API du serveur.</span>'}</label>
       </div>
