@@ -152,8 +152,10 @@ export function mouvements(){
   const out = (S.moves || []).concat(envoisEnVol()).filter(m => m && Number.isFinite(+m.arrival)).map(m => ({
     id: m.id || null, mission: +m.mission, sens: m.ret ? 'retour' : 'aller',
     hostile: !!m.hostile, camp: m.camp || (m.hostile ? 'hostile' : 'own'),
-    origine: {coords: m.origin || '', nom: m.originName || (planeteEn(m.origin)||{}).name || ''},
-    cible: {coords: m.dest || '', nom: m.destName || (planeteEn(m.dest)||{}).name || ''},
+    /* `lune` : le jeu a dessiné une lune à ce bout (ENH-400) ; mêmes
+       coordonnées que la planète, autre stock, autres vaisseaux. */
+    origine: {coords: m.origin || '', nom: m.originName || (planeteEn(m.origin)||{}).name || '', lune: !!m.originLune},
+    cible: {coords: m.dest || '', nom: m.destName || (planeteEn(m.dest)||{}).name || '', lune: !!m.destLune},
     arrivee: m.arrival * 1000, retour: null,
     vaisseaux: m.ships || {}, cargaison: Array.isArray(m.cargo) ? m.cargo.map(x => +x || 0) : null,
     /* Où la flotte se pose : la cible à l'aller, l'origine au retour. */

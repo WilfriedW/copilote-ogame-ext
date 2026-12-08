@@ -53,7 +53,8 @@ export function chargeParam(res){
 export function fleetUrl(a){
   const c = a && a.dest ? parseC(a.dest) : null;
   if(!S.host || !c || !a.mission) return null;
-  const gid = (S.planets[a.p] || {}).gid;
+  // ENH-400 : une flotte qui part d'une lune nomme la lune (`gid` du transport)
+  const gid = a.gid || (S.planets[a.p] || {}).gid;
   const q = ['page=ingame', 'component=fleetdispatch'];
   if(gid) q.push('cp='+gid);
   q.push('galaxy='+c[0], 'system='+c[1], 'position='+c[2], 'type=1', 'mission='+a.mission);
