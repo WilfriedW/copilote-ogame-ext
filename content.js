@@ -2711,15 +2711,14 @@ width:auto !important;max-width:none !important;background-image:none !important
     /* Sur trois lignes, l'encart débordait sur le champ Nombre du jeu
        (constaté par Wilfried le 2026-11-30) : le nom du modèle passe au survol. */
     const modele = lot ? `${qte(lot.n)} à construire pour ${qte(lot.cible)} · ${chargeTxt(prix, court) || 'gratuit'}` : '';
-    /* Une lune ne produit rien et garde un stock presque vide : c'est tout le
-       coût qui manque, et une seule planète l'a rarement (base lunaire 4 → 5,
-       640K cristal et 320K deutérium : constaté par Wilfried le 2026-12-01).
-       Elle se fait donc livrer par plusieurs planètes. */
-    const lune = meta('planet-type') === 'moon';
     // le lot voyage avec sa livraison (ENH-311) : la planète, la case, le nombre
     const pour = lot ? { gid: String(meta('planet-id') || ''), tech: String((det.dataset && det.dataset.technologyId) || ''), n: lot.n } : null;
-    // ENH-315 : seul le bâtiment d'une lune se partage, jamais un lot de défense
-    const liv = delivery(miss, worst, lot ? null : chantierLivre(det), lune && !lot, pour);
+    /* Un bâtiment que personne ne paie seul se fait livrer par plusieurs
+       planètes, sur une lune comme sur une planète : le deutérium manque
+       souvent là où le métal abonde (Usine de nanites 1 → 2, constaté par
+       Wilfried le 2026-12-08 : l'encart se taisait). ENH-315 : jamais un lot
+       de défense, qui ne se finit que d'une seule planète. */
+    const liv = delivery(miss, worst, lot ? null : chantierLivre(det), !lot, pour);
     if (!eta && !liv.txt && !modele) { if (vieux) vieux.remove(); return; }
     // Au-dessus de la boîte de coût, pas dedans : cette boîte a sa hauteur et
     // rognait la ligne sans rien laisser voir. Ici elle tombe dans le vide au

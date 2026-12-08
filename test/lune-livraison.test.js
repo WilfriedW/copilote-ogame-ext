@@ -47,9 +47,10 @@ module.exports = ({ t, assert, runPage }) => {
     assert.ok(/type=3(&|$)/.test(v.etaLink) && /cpprio=33671991-41-5(&|$)/.test(v.etaLink), v.etaLink);
   });
 
-  t('sur une planète, un bâtiment que personne ne couvre seul ne se partage pas', () => {
+  // 2026-12-08, choix de Wilfried : une planète partage aussi (planete-livraison.test.js)
+  t('sur une planète, un bâtiment que personne ne couvre seul se partage aussi', () => {
     const r = lunePage({ ...SKIN, donors: { [LUNE]: DONS } }, { planetType: 'planet' });
-    assert.equal(r.liens().length, 0, JSON.stringify(r.liens()));
+    assert.equal(r.liens().length, 2, JSON.stringify(r.liens()));
     // ENH-315 : le message « aucune planète » ne parle que d'un lot de défense
     assert.ok(!/Aucune planète/.test(r.read().eta || ''), r.read().eta);
   });

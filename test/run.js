@@ -6064,6 +6064,7 @@ require('./file-chantier.test')({ t, assert, loadApp, fixtureState, runPage, SOI
 require('./defense-livraison.test')({ t, assert, app, relie, runPage });
 require('./livraison-plancher.test')({ t, assert, app, relie, runPage });
 require('./lune-livraison.test')({ t, assert, runPage });
+require('./planete-livraison.test')({ t, assert, runPage });
 
 /* ---------- inventaire des transporteurs ---------- */
 /* Le cas vécu : les rapatriements laissent la soute stationnée sur les
