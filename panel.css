@@ -78,9 +78,22 @@ h1 span{color:var(--accent)}
 h2{font-family:var(--f-display);font-weight:600;font-size:var(--fs-lg);letter-spacing:.08em;text-transform:uppercase;margin:0;color:var(--muted)}
 h3{font-family:var(--f-display);font-weight:600;font-size:var(--fs-lg);margin:0;text-wrap:balance}
 /* ISS-171 : à la ligne plutôt qu'en défilement masqué, où les onglets de droite disparaissaient sur un panneau étroit. */
-nav.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;gap:var(--sp-2);padding-block:var(--sp-3)}
-nav.tabs button{flex:0 0 auto;font-family:var(--f-display);font-weight:600;font-size:var(--fs-md);letter-spacing:.06em;text-transform:uppercase;padding:var(--sp-2) var(--sp-3);border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted);cursor:pointer}
-nav.tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+/* ENH-397 : une seule ligne, icône sur libellé ; « Plus » ouvre un menu accroché à la barre. */
+nav.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;flex-wrap:nowrap;gap:var(--sp-1);padding-block:var(--sp-2)}
+nav.tabs>button,nav.tabs>.plus>summary{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:var(--sp-05);font-family:var(--f-display);font-weight:600;font-size:var(--fs-xs);letter-spacing:0;padding:var(--sp-1) var(--sp-05);border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);color:var(--muted);cursor:pointer;list-style:none;position:relative}
+nav.tabs>.plus{flex:1 1 0;min-width:0;display:flex}
+nav.tabs>.plus>summary::-webkit-details-marker{display:none}
+nav.tabs>.plus>summary::after{content:none}
+nav.tabs .ico{font-size:var(--fs-lg);line-height:1.2}
+nav.tabs .lib{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav.tabs>button[aria-selected="true"],nav.tabs>.plus>summary[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+nav.tabs>.plus[open]>summary{border-color:var(--accent)}
+.plus-pt{position:absolute;top:4px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--warn)}
+.plus-menu{position:absolute;right:0;top:100%;z-index:6;min-width:220px;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 14px 40px rgba(0,0,0,.5);padding:var(--sp-1)}
+.plus-menu button{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2);border:0;border-radius:var(--r-sm);background:none;color:var(--fg);font:var(--fs-md) var(--f-body);text-align:left;cursor:pointer}
+.plus-menu button .lib{flex:1}
+.plus-menu button:hover,.plus-menu button[aria-selected="true"]{background:var(--surface-2)}
+.plus-menu hr{border:0;border-top:1px solid var(--line);margin:var(--sp-1) 0}
 /* L'engrenage : l'onglet des réglages sorti de la barre, en haut à droite.
    Rond comme les onglets, et il s'allume quand les réglages sont ouverts. */
 .gear{border-radius:999px;padding:var(--sp-1) var(--sp-2);font-size:var(--fs-base);line-height:1.2}
@@ -439,9 +452,9 @@ details.vitesses tr.choisie td{color:var(--fg);font-weight:600}
 :root[data-skin=hud] h2{display:flex;align-items:center;gap:var(--sp-2)}
 :root[data-skin=hud] h2::before,:root[data-skin=hud] details.card>summary::before{content:"";flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
 :root[data-skin=hud] .card{clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));box-shadow:0 0 22px rgba(57,230,195,.07)}
-:root[data-skin=hud] .btn,:root[data-skin=hud] nav.tabs button{clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px));font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.1em}
+:root[data-skin=hud] .btn,:root[data-skin=hud] nav.tabs>button,:root[data-skin=hud] nav.tabs>.plus>summary{clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px));font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.1em}
 :root[data-skin=hud] .btn.primary{box-shadow:0 0 14px color-mix(in srgb,var(--accent) 45%,transparent)}
-:root[data-skin=hud] nav.tabs button,:root[data-skin=hud] .seg,:root[data-skin=hud] .seg button,:root[data-skin=hud] .pill,:root[data-skin=hud] .chip,:root[data-skin=hud] .ptag,:root[data-skin=hud] .toast,:root[data-skin=hud] .gear,:root[data-skin=hud] label.f.bascule input,:root[data-skin=hud] label.f.bascule input::after,:root[data-skin=hud] input.interrupteur,:root[data-skin=hud] input.interrupteur::after{border-radius:0}
+:root[data-skin=hud] nav.tabs>button,:root[data-skin=hud] nav.tabs>.plus>summary,:root[data-skin=hud] .seg,:root[data-skin=hud] .seg button,:root[data-skin=hud] .pill,:root[data-skin=hud] .chip,:root[data-skin=hud] .ptag,:root[data-skin=hud] .toast,:root[data-skin=hud] .gear,:root[data-skin=hud] label.f.bascule input,:root[data-skin=hud] label.f.bascule input::after,:root[data-skin=hud] input.interrupteur,:root[data-skin=hud] input.interrupteur::after{border-radius:0}
 :root[data-skin=hud] .gauge,:root[data-skin=hud] .acts li,:root[data-skin=hud] .timers li,:root[data-skin=hud] .list li{border-left:2px solid var(--rc,var(--accent))}
 :root[data-skin=hud] .acts li.wait{border-left-color:var(--warn)}
 :root[data-skin=hud] .gauge .v,:root[data-skin=hud] .timers .cd,:root[data-skin=hud] .big{font-family:var(--f-mono);font-weight:700;text-shadow:0 0 10px color-mix(in srgb,currentColor 45%,transparent)}
@@ -468,7 +481,7 @@ details.vitesses tr.choisie td{color:var(--fg);font-weight:600}
 :root[data-skin=arcade] .btn.primary{background:linear-gradient(135deg,#ff5fa2,#8b5cf6);color:#fff;box-shadow:0 3px 0 #5b2a84,0 7px 18px rgba(255,95,162,.35)}
 :root[data-skin=arcade] .btn.ghost{background:rgba(255,255,255,.07);box-shadow:none}
 :root[data-skin=arcade] .btn:active{transform:translateY(2px);box-shadow:none}
-:root[data-skin=arcade] nav.tabs button[aria-selected=true],:root[data-skin=arcade] .seg button[aria-selected=true]{background:linear-gradient(135deg,#ff5fa2,#8b5cf6);border-color:transparent;color:#fff;box-shadow:0 5px 16px rgba(255,95,162,.4)}
+:root[data-skin=arcade] nav.tabs>button[aria-selected=true],:root[data-skin=arcade] nav.tabs>.plus>summary[aria-selected=true],:root[data-skin=arcade] .seg button[aria-selected=true]{background:linear-gradient(135deg,#ff5fa2,#8b5cf6);border-color:transparent;color:#fff;box-shadow:0 5px 16px rgba(255,95,162,.4)}
 :root[data-skin=arcade] .gauge{background:linear-gradient(160deg,color-mix(in srgb,var(--rc,var(--surface-2)) 24%,transparent),var(--surface-2))}
 :root[data-skin=arcade] .gauge .v{font-weight:800}
 :root[data-skin=arcade] .gauge .k i{box-shadow:0 0 10px currentColor}
@@ -716,3 +729,7 @@ details.card.ligne[style*="--pc"][open]{border-left:3px solid var(--pc)}
 /* ENH-339 : un nom de planète à sa couleur, un montant à celle de sa ressource, partout dans le texte. */
 .ptag-t{color:var(--pc);font-weight:600}
 .cp .chip.c-m{color:var(--metal)} .cp .chip.c-c{color:var(--crystal)} .cp .chip.c-d{color:var(--deut)}
+/* ENH-397 : des libellés courts et un rembourrage serré font tenir les onglets
+   d'une vue sur une ligne ; trop étroit, la barre passe encore à la ligne (ISS-171). */
+#carteTabs{gap:var(--sp-05)}
+#carteTabs button{padding:var(--sp-2) var(--sp-1);font-size:var(--fs-sm)}

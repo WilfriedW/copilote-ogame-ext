@@ -22,7 +22,8 @@ import { simulateDay, chantierARelire } from '../plan/journee.js';
 import { carteSur } from '../meteo.js';
 import { REGLES, REGLES_ERR } from '../regles/fichier.js';
 import { syncFailed, save } from '../synchro/synchro.js';
-import { tab, view, habillage } from './navigation.js';
+import { tab, view, habillage, cibleActive, PLUS } from './navigation.js';
+import { maxPlanets } from '../colonisation/colonisation.js';
 import { toast, render, on } from '../../app.js';
 
 /* ---------- fraîcheur du relevé ---------- */
@@ -407,12 +408,27 @@ export function header(){
      fois pour toutes : ils vivent dans les Réglages, plus dans l'en-tête. */
   /* L'engrenage est un onglet comme les autres, hors de la barre : il porte le
      même `data-tab`, donc le même état sélectionné. */
-  document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected', String(b.dataset.tab===tab)));
+  document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected', String(cibleActive(b.dataset.tab))));
+  menuPlus();
   /* L'habillage et l'onglet courant vivent sur <html> : « une couleur par
      page » lit le second, les trois autres peaux l'ignorent. */
   const r = document.documentElement;
   r.dataset.skin = habillage();
   r.dataset.page = tab;
+}
+/**
+ * Le menu « Plus » (ENH-397) : il prend le nom de la page qu'il a ouverte, et
+ * signale un emplacement de planète libre, le seul moment où Colonie sert.
+ */
+function menuPlus(){
+  const btn = document.getElementById('plusBtn'); if(!btn) return;
+  const dedans = PLUS.find(([k])=>cibleActive(k));
+  btn.setAttribute('aria-selected', String(!!dedans));
+  document.getElementById('plusNom').textContent = dedans ? dedans[2] : 'Plus';
+  const libres = Math.max(0, maxPlanets() - S.planets.length);
+  document.getElementById('plusPt').hidden = !libres;
+  const note = document.querySelector('[data-plusnote="tools:colony"]');
+  if(note) note.textContent = libres ? `${libres} emplacement${libres > 1 ? 's' : ''} libre${libres > 1 ? 's' : ''}` : '';
 }
 /** Vrai tant que l'écran du relevé tient la place du contenu. */
 export function enScan(){ return !!(scanEcran && releveEnCours); }

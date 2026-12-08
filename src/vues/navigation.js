@@ -20,22 +20,45 @@ import { render, on } from '../../app.js';
 
 /* ---------- views ---------- */
 export const view = document.getElementById('view');
-/* ---------- la barre principale (ENH-75) ----------
-   Un onglet, un rôle : le quotidien, l'état des planètes, ce que le joueur
-   vise, la défense, puis les outils. La barre est écrite d'ici, et nulle part
-   ailleurs : sidepanel.html et le code ne peuvent plus diverger. */
+/* ---------- la barre principale (ENH-75, ENH-397) ----------
+   Les vues du panneau. La barre n'en montre que quatre, celles que le joueur
+   ouvre chaque jour ; les autres attendent dans le menu « Plus » (ENH-397) :
+   deux lignes de boutons, puis une seconde barre dans Outils, c'était trois
+   niveaux de menu avant la moindre carte. La barre est écrite d'ici, et nulle
+   part ailleurs : sidepanel.html et le code ne peuvent plus diverger. */
 export const ONGLETS = [['today',"Aujourd'hui"],['empire','Empire'],['niveaux','Recherche / Cibles'],['defense','Défense'],['tools','Outils']];
+/* Une entrée : [cible de allerVers, icône, libellé]. Flotte est une page
+   d'Outils mise devant : c'est celle que Wilfried ouvre, pas les autres. */
+export const BARRE = [['today','☀️',"Aujourd'hui"],['empire','🪐','Empire'],['defense','🛡️','Défense'],['tools:fleet','🚀','Flotte']];
+/* Colonie en tête : elle sert dès qu'un emplacement de planète se libère, et
+   l'entrée le dit. Le trait sépare ce qui sert parfois de ce qui ne sert pas. */
+export const PLUS = [['tools:colony','🌱','Colonie'],['niveaux','🔬','Recherche / Cibles'],['tools:explore','🎯','Pillage'],['tools:moon','🌙','Lune'],['tools:timers','⏱️','Minuteurs'],['tools:server','🖥️','Serveur']];
+const PLUS_TRAIT = 2;
 /**
- * Les onglets principaux dans l'ordre de la barre : Outils toujours le plus à
- * droite, quel que soit l'ordre où la liste est écrite. Un onglet ajouté demain
- * se range donc à sa gauche sans qu'on y pense.
+ * Les vues principales dans l'ordre : Outils toujours le dernier, quel que
+ * soit l'ordre où la liste est écrite.
  * @param {Array<[string,string]>} [liste]
  */
 export function ongletsPrincipaux(liste = ONGLETS){ return [...liste.filter(([k])=>k!=='tools'), ...liste.filter(([k])=>k==='tools')]; }
-/** Le HTML de la barre principale. */
-export function barreHtml(liste){ return ongletsPrincipaux(liste).map(([k, l])=>`<button role="tab" data-tab="${esc(k)}">${esc(l)}</button>`).join(''); }
+/** Le HTML de la barre principale : quatre vues et le menu « Plus ». */
+export function barreHtml(){
+  const bouton = ([k, i, l], role) => `<button role="${role}" data-tab="${esc(k)}"><span class="ico" aria-hidden="true">${i}</span><span class="lib">${esc(l)}</span>${role === 'menuitem' ? `<span class="note" data-plusnote="${esc(k)}"></span>` : ''}</button>`;
+  return BARRE.map(e => bouton(e, 'tab')).join('')
+    + `<details class="plus" id="plusMenu"><summary role="tab" id="plusBtn"><span class="ico" aria-hidden="true">⋯</span><span class="lib" id="plusNom">Plus</span><span class="plus-pt" id="plusPt" hidden></span></summary>`
+    + `<div class="plus-menu" role="menu">${PLUS.map((e, n) => (n === PLUS_TRAIT ? '<hr>' : '') + bouton(e, 'menuitem')).join('')}</div></details>`;
+}
+/** La page d'Outils ouverte : le choix retenu, ou Colonie. */
+export function outilOuvert(){ return TOOLS.some(([k])=>k===(S.ui||{}).tool) ? S.ui.tool : 'colony'; }
+/**
+ * Vrai si la cible d'un bouton (« today », « tools:fleet ») est la page affichée.
+ * @param {string} cible
+ */
+export function cibleActive(cible){
+  const [t, sous] = String(cible || '').split(':');
+  return t === tab && (!sous || (t === 'tools' && outilOuvert() === sous));
+}
 /** Un onglet retenu qui n'existe plus (une version d'avant, un autre poste) rouvre sur Aujourd'hui. */
-export function ongletValide(k){ return k === 'settings' || ONGLETS.some(([x])=>x===k) ? k : 'today'; }
+export function ongletValide(k){ return k === 'settings' || ongletsPrincipaux().some(([x])=>x===k) ? k : 'today'; }
 export let tab = 'today';
 try{ tab = LS.getItem(KEY+'-tab') || 'today'; }catch(e){}
 tab = ongletValide(tab);
@@ -320,10 +343,10 @@ export const CARTES = {
     {cardId:'attaque', titre:'Attaque', fixe:false, getSummary:()=>RESUMES.attaque},
     {cardId:'maintenant', titre:'Maintenant', fixe:true, getSummary:()=>RESUMES.maintenant},
     /* Une ressource au plafond, ou qui va l'atteindre : la carte n'existe que tant qu'il y en a. */
-    {cardId:'surplus', titre:'Ressources en trop', fixe:false, getSummary:()=>RESUMES.surplus},
+    {cardId:'surplus', titre:'Ressources en trop', court:'En trop', fixe:false, getSummary:()=>RESUMES.surplus},
     {cardId:'alertes', titre:'Alertes', fixe:false, getSummary:()=>RESUMES.alertes},
     {cardId:'securite', titre:'Sécurité', fixe:true, getSummary:()=>RESUMES.securite},
-    {cardId:'expeditions', titre:'Expéditions', fixe:true, getSummary:()=>RESUMES.expeditions},
+    {cardId:'expeditions', titre:'Expéditions', court:'Expé.', fixe:true, getSummary:()=>RESUMES.expeditions},
   ],
   /* Réglages (ENH-54) : cinq onglets, chacun un groupe de cartes. Toujours en
      onglets, quel que soit le choix d'Aujourd'hui (voir VUES_ONGLETS). */
@@ -356,7 +379,7 @@ const CPT_TITRE = {crit:'dont au moins un urgent', imp:'dont au moins un importa
  * La barre d'onglets du panneau, la même partout (Outils, cartes en onglets) :
  * `.seg`, qui passe à la ligne quand les onglets ne tiennent pas (ISS-171).
  * @param {Array<[string, string, {count:number, maxLevel:string}?]>} items clé, libellé, compteur
- * @param {string} attr l'attribut qui porte la clé (data-tool, data-carte-tab)
+ * @param {string} attr l'attribut qui porte la clé (data-carte-tab)
  * @param {string} sel la clé sélectionnée
  */
 export function segTabs(items, attr, sel){
@@ -424,7 +447,8 @@ export function cartesSync(){
   });
   const bar = sec.querySelector('#carteTabs');
   if(bar){
-    const h = segTabs(presentes.map(({c, r})=>[c.cardId, c.titre, r]), 'data-carte-tab', affiche);
+    /* Le libellé court (ENH-397) : la barre tient sur une ligne, la carte garde son titre entier. */
+    const h = segTabs(presentes.map(({c, r})=>[c.cardId, c.court || c.titre, r]), 'data-carte-tab', affiche);
     // réécrite seulement quand elle change : le focus clavier et le défilement de la barre restent
     if(bar.dataset.h !== h){ bar.innerHTML = h; bar.dataset.h = h; }
     if(bascule || bar.dataset.vu !== affiche){

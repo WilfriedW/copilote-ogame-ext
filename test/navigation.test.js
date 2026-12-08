@@ -15,11 +15,13 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   const vue = g => lu(g.html().view || '');
 
   /* ---------- la barre ---------- */
-  t('ENH-75 : la barre principale, dans l\'ordre, Outils à droite', () => {
+  /* ENH-397 (accord de Wilfried) : la barre montre quatre vues et le menu
+     « Plus » ; les vues restent les cinq d'ENH-75, Outils en dernier. */
+  t('ENH-75 : les vues principales, dans l\'ordre, Outils à la fin ; la barre en montre quatre et Plus', () => {
     const g = charge();
     assert.deepEqual(g.ongletsPrincipaux().map(([k]) => k), ['today', 'empire', 'niveaux', 'defense', 'tools']);
     assert.deepEqual(g.ongletsPrincipaux().map(([, l]) => l), ["Aujourd'hui", 'Empire', 'Recherche / Cibles', 'Défense', 'Outils']);
-    assert.match(g.barreHtml(), /^<button role="tab" data-tab="today">Aujourd&#39;hui<\/button>.*data-tab="tools">Outils<\/button>$/);
+    assert.match(g.barreHtml(), /^<button role="tab" data-tab="today">.*Aujourd&#39;hui.*data-tab="tools:fleet">.*Flotte.*id="plusMenu"/);
   });
 
   t('ENH-75 : un onglet ajouté, même écrit après Outils, se range à sa gauche', () => {
