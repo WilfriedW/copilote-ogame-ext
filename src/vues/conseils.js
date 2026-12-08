@@ -85,6 +85,8 @@ export function conseilHtml(l, avecPlanete, o){
   return `<li${goAttr(conseilUrl(l))}${gabNiv(l.sev)}>`
     + gabCarte({sev:l.sev, sur:tete ? esc(tete) : '', titre, faits:lead ? esc(lead) : '', wi, wb, boutons, remedes:[remede]}) + `</li>`;
 }
+/** Ce qui reconnaît une ligne d'un calcul à l'autre (ENH-419). */
+export function cleLigne(l){ return `${l.regle || ''}|${l.pid || ''}|${l.what}`; }
 /**
  * L'onglet Conseils d'Aujourd'hui, planète par planète (ENH-279) : une ligne
  * repliable par planète. Ce qui se fait maintenant vit dans Maintenant
@@ -93,13 +95,16 @@ export function conseilHtml(l, avecPlanete, o){
  * monte dans Maintenant : ce qui se ferait reste ici, en tête, et compte.
  * Les filtres valent pour toutes les lignes. Rien quand il n'y a rien à dire.
  * @param {Object} plan le plan du jour
- * @param {{dansMaint?:Set, surplus?:Object[], surplusHtml?:function}} [o]
+ * @param {{dansMaint?:Set<string>, surplus?:Object[], surplusHtml?:function}} [o]
+ *   dansMaint : les cleLigne des lignes montées dans Maintenant
  *   les lignes montées dans Maintenant, les plafonds à montrer ici et leur rendu
  */
 export function conseilsHtml(plan, o){
   o = o || {};
   const carte = o.surplusHtml || (() => '');
-  const ici = l => !(o.dansMaint && o.dansMaint.has(l));
+  /* conseilLignes rend des objets neufs à chaque appel : une ligne se
+     reconnaît à sa règle, sa planète et son texte. */
+  const ici = l => !(o.dansMaint && o.dansMaint.has(cleLigne(l)));
   const toutes = conseilLignes(plan).filter(x => typeof meteoVoit !== 'function' || meteoVoit(x)).filter(ici);
   const plafonds = (o.surplus || []).filter(x => typeof meteoVoit !== 'function' || meteoVoit({pid:x.p.id}));
   if(!toutes.length && !plafonds.length) return '';

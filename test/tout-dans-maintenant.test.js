@@ -55,7 +55,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     const g = charge(HANGAR);
     const h = maintenant(g), af = g.aFaire(g.simulateDay()), alertes = af.alertes.filter(l => l.aFaire);
     assert.ok(alertes.length, 'préalable : des alertes à faire');
-    for (const l of alertes) assert.ok(h.includes(l.what), l.what);
+    const c = lu(g.html().tdAlerts || '');
+    for (const l of alertes) assert.ok(h.includes(l.what) && !c.includes(l.what), l.what + ' : dans Maintenant, pas dans Conseils');
+    assert.ok(!/\(\d+\)<\/span><\/summary>/.test(c.split('</summary>')[0]), 'Conseils sans chiffre');
     assert.match(h, /Métal au plafond sur Planète mère/);
     assert.match(h, /Agrandir/);
     // sous la planète, comme les cartes du plan

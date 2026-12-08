@@ -49,7 +49,7 @@ import { FS_MISSION, secu, espionnagesEntrants, planSecurite, fsRappelActif } fr
 import {
   copyChips, whyParts, actHtml, rebours, noBtn, noListe, coteN, rubrique
 } from './carte-action.js';
-import { conseilsHtml, conseilHtml, ignBouton } from './conseils.js';
+import { conseilsHtml, conseilHtml, ignBouton, cleLigne } from './conseils.js';
 import { aFaire, surplusAFaire, niveauSurplus } from '../plan/a-faire.js';
 import {
   uiVu, fold, foldPlanete, teteDe, plierTout, RESUMES, resumeDe, resumeAFaire, lignePlanete, cardLayout, listeCartes, carteHtml
@@ -834,8 +834,8 @@ today(){
   /* Conseils garde ce qui n'est pas monté dans Maintenant : ce qui tourne,
      ce qui se lit pour information, les plafonds sans remède. Son chiffre ne
      compte que ce qui s'y fait encore, c'est-à-dire rien le jour. */
-  const dansMaint = new Set(alertesIci), plafonds = af.surplus.filter(x => !plafondsIci.includes(x));
-  RESUMES.alertes = resumeAFaire(af.alertes.filter(meteoVoit).filter(a => !dansMaint.has(a)).map(a=>({sev:a.sev, key:a.what, aFaire:a.aFaire}))
+  const dansMaint = new Set(alertesIci.map(cleLigne)), plafonds = af.surplus.filter(x => !plafondsIci.includes(x));
+  RESUMES.alertes = resumeAFaire(af.alertes.filter(meteoVoit).filter(a => !dansMaint.has(cleLigne(a))).map(a=>({sev:a.sev, key:a.what, aFaire:a.aFaire}))
     .concat(plafonds.filter(x => meteoVoit({pid:x.p.id})).map(x => ({sev:NIVEAU_SEV[niveauSurplus(x)] || 'warn', key:x.c.what, aFaire:!!x.aFaire}))), 'alertes');
   document.getElementById('tdAlerts').innerHTML = conseilsHtml(plan, {dansMaint, surplus:plafonds, surplusHtml:x => surplusCarte(x)});
   publieCritiques(plan.constats);

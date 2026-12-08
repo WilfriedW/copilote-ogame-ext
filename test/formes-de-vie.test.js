@@ -553,7 +553,8 @@ module.exports = ({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_O
     assert.match(c.why, /^Noms des bâtiments Roctas inconnus \(1\)/);
     assert.equal(c.vars.url, 'https://s1-fr.ogame.gameforge.com/game/index.php?page=ingame&component=lfbuildings&cp=101');
     g.REFRESH.today();
-    assert.match(lu(g.el('tdAlerts').innerHTML), /data-prep="https:[^"]*component=lfbuildings&cp=101">Scanner/);
+    // ENH-419 : un Scanner se fait toujours : sa carte est dans Maintenant
+    assert.match(lu(g.el('tdNow').innerHTML), /data-prep="https:[^"]*component=lfbuildings&cp=101">Scanner/);
   });
 
   t('race Rock\'tal posée sans aucune donnée : noms inconnus, et l\'Encyclopédie est nommée', () => {
