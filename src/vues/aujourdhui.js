@@ -750,7 +750,7 @@ today(){
     const cp = copyChips(m);
     let [wi2, wb2] = [wi, wb];
     if(cp){ if(!wb2) [wi2, wb2] = whyParts(['Si la page du jeu ne reprend pas les valeurs :'], ck, {complet:true}); wb2 = wb2.replace(/<\/div>$/, cp + '</div>'); }
-    const btns = `<button class="btn sm" data-done="${m.id}"${m.mark?` data-mark="${m.mark.join(',')}"`:''}>Fait</button>${noBtn('m:'+m.id)}`;
+    const btns = `<button class="btn sm" data-done="${esc(m.fait || m.id)}"${m.mark?` data-mark="${m.mark.join(',')}"`:''}>Fait</button>${noBtn('m:'+m.id)}`;
     return `<li class="task" data-ck="${esc(ck)}"${gabNiv(m.sev || 'info')}${goAttr(missionGo(m))}>` + gabCarte({sev:m.sev, sur:rubrique(m.rubrique||m.q||'À faire', !!S.planets[m.p]), titre:`<span${m.whatHtml ? ` title="${esc(m.what)}"` : ''}>${m.whatHtml || esc(m.what)}</span>`, faits:meta, wi:wi2, wb:wb2, boutons:btns}) + `</li>`;
   };
   /* Une carte « Urgent » passe la limite. */

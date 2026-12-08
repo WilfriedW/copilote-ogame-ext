@@ -322,7 +322,11 @@ export function dailyMissions(plan){
        planète qui a encore des positions à explorer, et son bouton ouvre la
        Galaxie dessus. Le clic sur Découverte reste au joueur. Plus rien à
        explorer autour des planètes : rien à proposer. */
-    const cible = decouverteSystemes(now)[0];
+    /* « Fait » vaut pour un système, pas pour toutes les découvertes du jour :
+       marqué sur l'id nu, il cachait la carte jusqu'à minuit alors que le
+       système suivant attendait. Un système marqué fait laisse la place au suivant. */
+    const fait = x => `discovery:${x.sys}`;
+    const cible = decouverteSystemes(now).find(x => !missionDone({id:'discovery', fait:fait(x), every:24}));
     if(cible){
       const libres = fs ? fs[1]-fs[0] : null, enVol = expoInFlight();
       /* Les expéditions rapportent plus : le bouton Découverte prend autant
@@ -330,7 +334,7 @@ export function dailyMissions(plan){
       const garde = enVol && libres != null ? Math.min(libres, Math.max(0, expoCap() - enVol.n)) : 0;
       const ou = cible.dist === 0 ? `le système de ${planetRef(cible.de)}` : `à ${cible.dist} système${cible.dist>1?'s':''} de ${planetRef(cible.de)}`;
       const pos = `${cible.left} position${cible.left>1?'s':''}`;
-      out.push({id:'discovery', q:'Exploration', every:24, sev:'info', coords:`${cible.sys}:1`,
+      out.push({id:'discovery', fait:fait(cible), q:'Exploration', every:24, sev:'info', coords:`${cible.sys}:1`,
         what:`Découverte : système ${cible.sys}`,
         why:`${cible.lu ? `${pos} à explorer, lue${cible.left>1?'s':''} dans la Galaxie` : `Jamais ouvert dans la Galaxie : jusqu'à ${pos} à explorer`}, ${ou}. ${toutes ? 'Tu as les quatre races : les découvertes ne rapportent plus que des artefacts.' : 'Les découvertes rapportent des artefacts et de nouvelles races.'} Chacune occupe un emplacement de flotte jusqu'à son retour.${fs?` Il t'en reste ${libres} sur ${fs[1]}.`:''}${toutes?'':` Trouvées : ${trouvees.map(k=>LIFEFORMS[k].n).join(', ')}.`}${S.artefacts!=null?` Artefacts : ${fmt(S.artefacts)}.`:''}`,
         how:[`Ouvrir mène la Galaxie sur ${cible.sys} : clique sur <b>Découverte</b> en haut, il envoie une exploration sur chaque position libre.`,
@@ -751,7 +755,10 @@ export function missionDone(m){
      rare, marquée faite hier, revenait quand même à minuit — sa période ne
      servait à rien. Au-delà de 24 h, seule la durée compte. */
   const vivante = d => !!d && (Date.now() - d) < m.every*3600e3 && (m.every!==24 || new Date(d).toDateString()===new Date().toDateString());
-  if(!vivante(S.daily.done[m.id]) && flotteEnVol(m)){ S.daily.done[m.id] = Date.now(); save(); }
-  return vivante(S.daily.done[m.id]); }
+  /* `fait` : la clé de la marque quand elle est plus fine que l'id (une
+     découverte se marque par système). */
+  const k = m.fait || m.id;
+  if(!vivante(S.daily.done[k]) && flotteEnVol(m)){ S.daily.done[k] = Date.now(); save(); }
+  return vivante(S.daily.done[k]); }
 /** Le niveau d'Ordinateur qui ajouterait un emplacement de flotte. */
 export function leverFlotte(){ return `Technologie Ordinateur ${S.tech.computer+1} ajoute un emplacement de flotte.`; }
