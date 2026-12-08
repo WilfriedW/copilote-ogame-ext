@@ -27,7 +27,26 @@ function planeteOuverte(){
   const ps = S.planets || [];
   return ps.find(p => S.cur != null && p.gid != null && String(p.gid) === String(S.cur)) || ps[0] || null;
 }
-function conseilHtml(l, avecPlanete){
+/**
+ * Le bouton qui écarte un constat. « Non » dans Maintenant, comme les cartes du
+ * plan ; « Ignorer » ailleurs. Les deux masquent jusqu'à ce que la situation
+ * change, ou le délai des Réglages.
+ * @param {string} cle ignKey du constat
+ * @param {boolean} [non]
+ */
+export function ignBouton(cle, non){
+  return non ? `<button class="btn sm ghost" data-ign="${esc(cle)}" title="Ne plus proposer ça tant que la situation ne change pas : se remet depuis De côté">Non</button>`
+    : `<button class="btn sm ghost" data-ign="${esc(cle)}" title="Masqué jusqu'à ce que la situation change, ou 24 h">Ignorer</button>`;
+}
+/**
+ * Une ligne du moteur de règles, en carte. Dans Maintenant (ENH-419), son
+ * bouton s'appelle « Non » comme celui des cartes du plan, et la ligne écartée
+ * se remet depuis De côté.
+ * @param {Object} l une ligne de conseilLignes
+ * @param {boolean} avecPlanete nommer la planète dans l'en-tête
+ * @param {{non?:boolean}} [o]
+ */
+export function conseilHtml(l, avecPlanete, o){
   const p = planetById(l.pid);
   const prix = l.cost;
   const payable = prix ? ` <span class="note">${conseilPayable(l) ? 'payable maintenant' : 'pas encore payable'}</span>` : '';
@@ -37,7 +56,7 @@ function conseilHtml(l, avecPlanete){
   /* « Scanner » ouvre la page à relire, d'un clic du joueur, comme toutes les
      cartes : le copilote ne navigue jamais seul. */
   const boutons = `${l.vars && l.vars.url ? `<button class="btn sm" data-prep="${esc(l.vars.url)}">Scanner</button>` : ''}`
-    + `${l.regle ? `<button class="btn sm ghost" data-ign="${esc(ignKey(l))}" title="Masqué jusqu'à ce que la situation change, ou 24 h">Ignorer</button>` : ''}`;
+    + `${l.regle ? ignBouton(ignKey(l), o && o.non) : ''}`;
   /* ENH-324 (revue des cartes) : le remède se lit à plat sous le constat, le
      coût en puces étiquetées. ISS-368 : sans bouton « Ouvrir » — la carte
      entière mène déjà au jeu (ENH-291), le bouton ne faisait que la répéter. */
@@ -67,18 +86,28 @@ function conseilHtml(l, avecPlanete){
     + gabCarte({sev:l.sev, sur:tete ? esc(tete) : '', titre, faits:lead ? esc(lead) : '', wi, wb, boutons, remedes:[remede]}) + `</li>`;
 }
 /**
- * Le bloc des conseils d'Aujourd'hui, planète par planète (ENH-279) : une
- * ligne repliable par planète, au format d'Empire, avec le nombre de ce qui
- * s'y fait maintenant ; dedans, ce qui se fait d'abord, puis ce qui se lit
- * pour information. Les filtres valent pour toutes les lignes. Rien quand il
- * n'y a rien à dire.
+ * L'onglet Conseils d'Aujourd'hui, planète par planète (ENH-279) : une ligne
+ * repliable par planète. Ce qui se fait maintenant vit dans Maintenant
+ * (ENH-419) ; ici restent ce qui tourne déjà et ce qui se lit pour
+ * information, dont les ressources au plafond sans remède. La nuit, rien ne
+ * monte dans Maintenant : ce qui se ferait reste ici, en tête, et compte.
+ * Les filtres valent pour toutes les lignes. Rien quand il n'y a rien à dire.
+ * @param {Object} plan le plan du jour
+ * @param {{dansMaint?:Set, surplus?:Object[], surplusHtml?:function}} [o]
+ *   les lignes montées dans Maintenant, les plafonds à montrer ici et leur rendu
  */
-export function conseilsHtml(plan){
-  const toutes = conseilLignes(plan).filter(x => typeof meteoVoit !== 'function' || meteoVoit(x));
-  if(!toutes.length) return '';
+export function conseilsHtml(plan, o){
+  o = o || {};
+  const carte = o.surplusHtml || (() => '');
+  const ici = l => !(o.dansMaint && o.dansMaint.has(l));
+  const toutes = conseilLignes(plan).filter(x => typeof meteoVoit !== 'function' || meteoVoit(x)).filter(ici);
+  const plafonds = (o.surplus || []).filter(x => typeof meteoVoit !== 'function' || meteoVoit({pid:x.p.id}));
+  if(!toutes.length && !plafonds.length) return '';
   const f = (S.ui && S.ui.cf) || {};
   const tri = toutes.filter(x => (!f.domaine || x.domaine === f.domaine) && (!f.niveau || x.niveau === f.niveau)
     && (!f.manque || x.regle === 'FDV_DATA_MISSING'));
+  /* Un plafond est du domaine Ressources : les filtres le traitent comme les autres lignes. */
+  const plaf = plafonds.filter(x => (!f.domaine || x.c.domaine === f.domaine) && (!f.niveau || x.c.niveau === f.niveau) && !f.manque);
   const sel = (k, vide, opts) => `<select data-cf="${k}" class="w-auto"><option value="">${esc(vide)}</option>${opts.map(([v, n]) => `<option value="${esc(v)}" ${f[k] === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
   /* Les filtres partagent la ligne de Tout ouvrir / Tout fermer
      (demande de Wilfried, 2026-12-02) : une ligne de gagnée. */
@@ -92,20 +121,23 @@ export function conseilsHtml(plan){
   const ps = planetesEnOrdre().filter(p => typeof meteoVoit !== 'function' || meteoVoit({pid:p.id}));
   const lignes = ps.map(p => {
     const siennes = tri.filter(x => x.pid === p.id), faire = siennes.filter(conseilAFaire), cours = siennes.filter(x => x.enCours),
-      info = siennes.filter(x => !faire.includes(x) && !cours.includes(x));
-    const resume = siennes.length ? [faire.length ? `${faire.length} à faire` : '', cours.length ? `${cours.length} en cours` : '', info.length ? `${info.length} pour info` : ''].filter(Boolean).join(' · ') : 'rien à signaler';
-    const corps = (faire.length ? `<ul class="advice cartes">${faire.map(x => conseilHtml(x, false)).join('')}</ul>` : '')
+      info = siennes.filter(x => !faire.includes(x) && !cours.includes(x)), sp = plaf.filter(x => x.p === p), spFaire = sp.filter(x => x.aFaire),
+      spInfo = sp.filter(x => !x.aFaire), nInfo = info.length + spInfo.length;
+    const resume = siennes.length || sp.length ? [faire.length + spFaire.length ? `${faire.length + spFaire.length} à faire` : '', cours.length ? `${cours.length} en cours` : '', nInfo ? `${nInfo} pour info` : ''].filter(Boolean).join(' · ') : 'rien à signaler';
+    const corps = (faire.length || spFaire.length ? `<ul class="advice cartes">${spFaire.map(carte).join('')}${faire.map(x => conseilHtml(x, false)).join('')}</ul>` : '')
       + (cours.length ? `<p class="note mt-2">En cours (${cours.length})</p><ul class="advice cartes">${cours.map(x => conseilHtml(x, false)).join('')}</ul>` : '')
-      + (info.length ? `<p class="note pour-info mt-2" title="Un conseil, ou rien de faisable maintenant : ces lignes ne comptent ni dans le chiffre de l'onglet ni dans la météo.">Pour info · rien à faire maintenant (${info.length})</p>`
-        + `<ul class="advice cartes">${info.map(x => conseilHtml(x, false)).join('')}</ul>` : '');
-    return lignePlanete({p, cle:'conseils', resume, n:faire.length, crit:faire.some(x => x.sev === 'bad'), corps});
+      + (nInfo ? `<p class="note pour-info mt-2" title="Un conseil, ou rien de faisable maintenant : ces lignes ne comptent ni dans le chiffre de l'onglet ni dans la météo.">Pour info · rien à faire maintenant (${nInfo})</p>`
+        + `<ul class="advice cartes">${spInfo.map(carte).join('')}${info.map(x => conseilHtml(x, false)).join('')}</ul>` : '');
+    const n = faire.length + spFaire.length;
+    return lignePlanete({p, cle:'conseils', resume, n, crit:faire.some(x => x.sev === 'bad'), corps});
   });
   /* Une ligne qui ne dit pas sa planète parle de l'empire entier. */
   const empire = tri.filter(x => !ps.some(p => p.id === x.pid) && !(S.planets || []).some(p => p.id === x.pid));
   if(empire.length) lignes.push(`<ul class="advice cartes mt-2">${empire.map(x => conseilHtml(x, true)).join('')}</ul>`);
-  const n = toutes.filter(conseilAFaire).length;
+  const n = toutes.filter(conseilAFaire).length + plafonds.filter(x => x.aFaire).length;
+  const rien = !tri.length && !plaf.length;
   /* Repliable comme toute carte titrée (ENH-75) ; un critique la garde ouverte. */
   return `<details class="card pliable"${fold('alertes', true, toutes.some(x => x.sev === 'bad' && conseilAFaire(x)))}><summary data-fold="alertes">Conseils${n ? ` <span class="note">(${n})</span>` : ''}</summary>`
-    + plierTout('conseils', tri.length ? ps.length : 0, filtres) + (tri.length ? lignes.join('') : '<p class="note">Aucun conseil pour ces filtres.</p>')
+    + plierTout('conseils', rien ? 0 : ps.length, filtres) + (rien ? '<p class="note">Aucun conseil pour ces filtres.</p>' : lignes.join(''))
     + `</details>`;
 }

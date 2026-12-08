@@ -49,7 +49,7 @@ import { FS_MISSION, secu, espionnagesEntrants, planSecurite, fsRappelActif } fr
 import {
   copyChips, whyParts, actHtml, rebours, noBtn, noListe, rubrique
 } from './carte-action.js';
-import { conseilsHtml } from './conseils.js';
+import { conseilsHtml, conseilHtml, ignBouton } from './conseils.js';
 import { aFaire, surplusAFaire, niveauSurplus } from '../plan/a-faire.js';
 import {
   uiVu, fold, foldPlanete, teteDe, plierTout, RESUMES, resumeDe, resumeAFaire, lignePlanete, cardLayout, listeCartes, carteHtml
@@ -248,79 +248,58 @@ function livraisonHtml(l){
   return `<li class="livraison"${gabNiv('info')}${goAttr(url)}>` + gabLigne({nom:`<span class="note">Livraison en route</span> de ${esc(l.de.name)} : ${esc(charge)}`, wi, wb,
     echeance:`${formatTime(l.arrivee)} · <span data-impact="${l.arrivee}">${rebours(l.arrivee)}</span>`}) + `</li>`;
 }
-function surplusHtml(plan, liste){
-  /* Sans solution, une ressource au plafond descend au niveau Conseil et ne
-     se compte plus (ENH-279) : la prochaine dépense la fera redescendre. */
-  const l = (liste || surplusListe(plan).map(x => Object.assign(x, {aFaire:surplusAFaire(x)}))).filter(x => typeof meteoVoit !== 'function' || meteoVoit({pid:x.p.id}));
-  if(!l.length) return {html:'', items:[]};
-  /* ENH-326 (revue des cartes) : une entrée suit le gabarit B. Le constat une
-     fois, puis ses remèdes à plat, un par ligne, chacun avec son bouton ; plus
-     de carte dans la carte. Le pourquoi se lit au survol (ENH-160). Les
-     boutons passent par data-prep, qui ouvre la page sans que le clic de
-     carte s'en mêle. */
-  const solHtml = (s, x) => {
-    if(s.type === 'depense'){
-      /* Une recherche payée ailleurs se lance depuis la planète qui paie :
-         actGo mènerait au labo, qui n'a pas le stock. */
-      const url = s.kind === 't' ? goUrl('research', s.p) : commandeUrl(s);
-      return gabRemede({verbe:'Dépenser', objet:`<b title="${esc(`${fmt(s.cost[x.k])} de ${NOM_RES[x.k]} d'un coup, déjà dans ton plan.`)}">${esc(s.what)}</b>`, faits:gabPuces(s.cost),
-        bouton:url ? `<button class="btn sm" data-prep="${esc(url)}" title="Ouvre la page du jeu où le lancer">Ouvrir</button>` : ''});
-    }
-    if(s.type === 'transfert'){
-      /* Préparer a été cliqué, le jeu n'a pas encore montré le départ : la
-         carte le dit, pour qu'on sache que le clic a porté (ISS-161). */
-      const att = envoiEnAttente(x.p.coords, s.dest.coords);
-      return envoiRemede(s, 'Envoyer', `surplus:${x.p.id}:${x.k}`, att ? `<p class="note sol-etat"><span class="pill info">Préparé à ${formatTime(att.at)}</span> Il reste à cliquer Envoyer dans le jeu : la carte se met à jour quand les vaisseaux sont partis.</p>` : '');
-    }
-    const url = goUrl('supplies', S.planets.indexOf(x.p));
-    return gabRemede({verbe:'Agrandir', objet:`<b title="${esc(`${majus(s.pourquoi)}.`)}">${esc(s.what)}</b>`, faits:`${gabPuces(s.cost)}<span>${dur(s.duree)} de chantier</span>`,
-      bouton:url ? `<button class="btn sm" data-prep="${esc(url)}" title="Ouvre la page Ressources du jeu">Ouvrir</button>` : ''});
-  };
-  const ligne = x => {
-    const c = x.c, sev = NIVEAU_SEV[niveauSurplus(x)] || 'warn', where = S.planets.length > 1 ? ` sur ${x.p.name}` : '';
-    const titre = x.plein ? `${majus(NOM_RES[x.k])} au plafond${where} : ${fmtK(x.pertes.res)} ${NOM_RES[x.k]}/h perdus`
-      : `${majus(NOM_RES[x.k])} au plafond dans ${c.vars.dans}${where} : ${fmtK(x.pertes.res)} ${NOM_RES[x.k]}/h en jeu`;
-    const e = x.st[x.k] - x.cap;
-    const detail = (e > 0 ? `${fmt(e)} au-dessus de la capacité (${fmt(x.cap)})` : `${Math.floor(x.st[x.k] / x.cap * 100)} % de la capacité (${fmt(x.cap)})`)
-      + (x.k ? ` · ≈ ${fmtK(x.pertes.eqM)} métal/h au ratio` : '') + '.';
-    const n = surplusCompte(x.p.id, x.k), recur = regleParam('RES_STORAGE_FULL', 'recurrence', 3), now = Date.now();
-    /* Ce qui est déjà parti de cette ressource : le joueur voit que son envoi
-       a été pris en compte, et pourquoi la carte a changé (ISS-161). */
-    const partis = mouvements().filter(v => v.sens === 'aller' && !v.hostile && v.origine.coords === x.p.coords && [3, 4].includes(v.mission)
-      && v.arrivee > now && v.cargaison && v.cargaison[x.k] > 0)
-      .map(v => `<p class="note sol-etat"><span class="pill good">En route</span> ${fmt(v.cargaison[x.k])} ${NOM_RES[x.k]} vers ${esc(v.cible.nom || v.cible.coords)}, arrivée ${formatTime(v.arrivee)}.</p>`).join('');
-    const remedes = x.solutions.length ? x.solutions.map(s => solHtml(s, x)) : x.enCours || x.hangarPlusTard ? []
-      : [`<p class="note sol-etat" title="${esc(`Rien d'utile à financer ici, et aucune planète qui en manque n'a la place. Le hangar ne se propose qu'après ${recur} débordements en 7 jours (${n} pour l'instant) : un plafond ponctuel redescend avec la prochaine dépense.`)}">Rien à faire maintenant : la prochaine dépense le fera redescendre.</p>`];
-    return `<li${gabNiv(sev)}>` + gabCarte({sev, sur:`Stock · ${esc(x.p.name)}`, titre:esc(titre), faits:`${c.vars.cause ? esc(c.vars.cause) : ''}${esc(detail)}`,
-      boutons:`<button class="btn sm ghost" data-ign="${esc(ignKey(c))}" title="Masqué jusqu'à ce que la situation change, ou 24 h">Ignorer</button>`,
-      remedes:[partis, ...remedes, x.enCours ? gabLigne({nom:`<span class="pill good">En cours</span> ${esc(x.enCours.what)}`, echeance:`fin ${formatTime(x.enCours.end)}`}) : '',
-        /* Le hangar justifié mais pas payable : dit, sans bouton, avec ce qui manque. */
-        x.hangarPlusTard ? gabLigne({nom:`<span class="pill info">Plus tard</span> ${esc(x.hangarPlusTard.what)} <span class="note">il manque</span> ${gabPuces(x.hangarPlusTard.manque)}`}) : '']}) + `</li>`;
-  };
-  const items = l.map(x => ({sev:NIVEAU_SEV[niveauSurplus(x)] || 'warn', key:x.c.what, aFaire:!!x.aFaire}));
-  return {items,
-        /* Wilfried (2026-12-02) : plus de phrase d'en-tête, les remèdes de chaque
-       carte disent déjà quoi faire. */
-    html:carteHtml('surplus', 'Ressources en trop', surplusParPlanete(l, ligne), {resume:resumeAFaire(items.map(x => ({sev:x.sev, aFaire:x.aFaire})), 'surplus')})};
+/* ---------- les ressources au plafond ----------
+   Plus d'onglet à elles (ENH-419) : une ressource au plafond qui a un remède
+   est une carte de Maintenant, sous sa planète ; sans remède, elle se lit dans
+   Conseils, pour information. Le pourquoi se lit au survol (ENH-160). Les
+   boutons passent par data-prep, qui ouvre la page sans que le clic de carte
+   s'en mêle. */
+/** Un remède d'une ressource au plafond, en ligne : dépenser, envoyer, agrandir. */
+function solHtml(s, x){
+  if(s.type === 'depense'){
+    /* Une recherche payée ailleurs se lance depuis la planète qui paie :
+       actGo mènerait au labo, qui n'a pas le stock. */
+    const url = s.kind === 't' ? goUrl('research', s.p) : commandeUrl(s);
+    return gabRemede({verbe:'Dépenser', objet:`<b title="${esc(`${fmt(s.cost[x.k])} de ${NOM_RES[x.k]} d'un coup, déjà dans ton plan.`)}">${esc(s.what)}</b>`, faits:gabPuces(s.cost),
+      bouton:url ? `<button class="btn sm" data-prep="${esc(url)}" title="Ouvre la page du jeu où le lancer">Ouvrir</button>` : ''});
+  }
+  if(s.type === 'transfert'){
+    /* Préparer a été cliqué, le jeu n'a pas encore montré le départ : la
+       carte le dit, pour qu'on sache que le clic a porté (ISS-161). */
+    const att = envoiEnAttente(x.p.coords, s.dest.coords);
+    return envoiRemede(s, 'Envoyer', `surplus:${x.p.id}:${x.k}`, att ? `<p class="note sol-etat"><span class="pill info">Préparé à ${formatTime(att.at)}</span> Il reste à cliquer Envoyer dans le jeu : la carte se met à jour quand les vaisseaux sont partis.</p>` : '');
+  }
+  const url = goUrl('supplies', S.planets.indexOf(x.p));
+  return gabRemede({verbe:'Agrandir', objet:`<b title="${esc(`${majus(s.pourquoi)}.`)}">${esc(s.what)}</b>`, faits:`${gabPuces(s.cost)}<span>${dur(s.duree)} de chantier</span>`,
+    bouton:url ? `<button class="btn sm" data-prep="${esc(url)}" title="Ouvre la page Ressources du jeu">Ouvrir</button>` : ''});
 }
-
 /**
- * Ressources en trop planète par planète, au format d'Empire (ENH-279) : une
- * ligne repliable par planète, à la couleur de sa pastille, avec le nombre de
- * ce qui s'y fait maintenant. Toutes les planètes y sont, pour voir d'un coup
- * d'œil où ça déborde et où non ; une planète calme reste repliée.
- * @param {Object[]} l les lignes de surplus, `aFaire` posé
- * @param {function} ligne le rendu d'une ligne
+ * Une ressource au plafond, en carte (gabarit B, ENH-326) : le constat une
+ * fois, puis ses remèdes à plat. Dans Maintenant (ENH-419), son bouton est le
+ * « Non » des cartes du plan ; dans Conseils, « Ignorer ».
+ * @param {Object} x une ligne de surplusListe, `aFaire` posé
+ * @param {boolean} [non]
  */
-function surplusParPlanete(l, ligne){
-  const ps = planetesEnOrdre().filter(p => typeof meteoVoit !== 'function' || meteoVoit({pid:p.id}));
-  return plierTout('surplus', ps.length) + ps.map(p => {
-    const siennes = l.filter(x => x.p === p), faire = siennes.filter(x => x.aFaire);
-    /* Le résumé replié : quelles ressources, pleines ou bientôt, sans ouvrir. */
-    const resume = siennes.length ? siennes.map(x => `${NOM_RES[x.k]} ${x.plein ? 'plein' : 'bientôt'}`).join(' · ') : 'rien au plafond';
-    return lignePlanete({p, cle:'surplus', resume, n:faire.length, crit:faire.some(x => niveauSurplus(x) === 'critique'),
-      classe:'surplus-pl', corps:siennes.length ? `<ul class="advice cartes surplus">${siennes.map(ligne).join('')}</ul>` : ''});
-  }).join('');
+export function surplusCarte(x, non){
+  const c = x.c, sev = NIVEAU_SEV[niveauSurplus(x)] || 'warn', where = S.planets.length > 1 ? ` sur ${x.p.name}` : '';
+  const titre = x.plein ? `${majus(NOM_RES[x.k])} au plafond${where} : ${fmtK(x.pertes.res)} ${NOM_RES[x.k]}/h perdus`
+    : `${majus(NOM_RES[x.k])} au plafond dans ${c.vars.dans}${where} : ${fmtK(x.pertes.res)} ${NOM_RES[x.k]}/h en jeu`;
+  const e = x.st[x.k] - x.cap;
+  const detail = (e > 0 ? `${fmt(e)} au-dessus de la capacité (${fmt(x.cap)})` : `${Math.floor(x.st[x.k] / x.cap * 100)} % de la capacité (${fmt(x.cap)})`)
+    + (x.k ? ` · ≈ ${fmtK(x.pertes.eqM)} métal/h au ratio` : '') + '.';
+  const n = surplusCompte(x.p.id, x.k), recur = regleParam('RES_STORAGE_FULL', 'recurrence', 3), now = Date.now();
+  /* Ce qui est déjà parti de cette ressource : le joueur voit que son envoi
+     a été pris en compte, et pourquoi la carte a changé (ISS-161). */
+  const partis = mouvements().filter(v => v.sens === 'aller' && !v.hostile && v.origine.coords === x.p.coords && [3, 4].includes(v.mission)
+    && v.arrivee > now && v.cargaison && v.cargaison[x.k] > 0)
+    .map(v => `<p class="note sol-etat"><span class="pill good">En route</span> ${fmt(v.cargaison[x.k])} ${NOM_RES[x.k]} vers ${esc(v.cible.nom || v.cible.coords)}, arrivée ${formatTime(v.arrivee)}.</p>`).join('');
+  const remedes = x.solutions.length ? x.solutions.map(s => solHtml(s, x)) : x.enCours || x.hangarPlusTard ? []
+    : [`<p class="note sol-etat" title="${esc(`Rien d'utile à financer ici, et aucune planète qui en manque n'a la place. Le hangar ne se propose qu'après ${recur} débordements en 7 jours (${n} pour l'instant) : un plafond ponctuel redescend avec la prochaine dépense.`)}">Rien à faire maintenant : la prochaine dépense le fera redescendre.</p>`];
+  return `<li${gabNiv(sev)}>` + gabCarte({sev, sur:`Stock · ${esc(x.p.name)}`, titre:esc(titre), faits:`${c.vars.cause ? esc(c.vars.cause) : ''}${esc(detail)}`,
+    boutons:ignBouton(ignKey(c), non),
+    remedes:[partis, ...remedes, x.enCours ? gabLigne({nom:`<span class="pill good">En cours</span> ${esc(x.enCours.what)}`, echeance:`fin ${formatTime(x.enCours.end)}`}) : '',
+      /* Le hangar justifié mais pas payable : dit, sans bouton, avec ce qui manque. */
+      x.hangarPlusTard ? gabLigne({nom:`<span class="pill info">Plus tard</span> ${esc(x.hangarPlusTard.what)} <span class="note">il manque</span> ${gabPuces(x.hangarPlusTard.manque)}`}) : '']}) + `</li>`;
 }
 
 /* ---------- la sécurité : le bloc ---------- */
@@ -679,7 +658,6 @@ today(){
       + `<div id="tdPrios"></div>`
       /* ENH-409 : les fins de file en attente, en bas, sans recouvrir le reste. */
       + `<div id="tdFinis"></div>`,
-    surplus: `<div id="tdSurplus"></div>`,
     alertes: `<div id="tdAlerts"></div>`,
     securite: `<div id="tdSecu"></div>`,
     expeditions: `<details class="card"${fold('expeditions', false)}><summary data-fold="expeditions">Expéditions <span class="note" id="expoSum"></span></summary>
@@ -763,7 +741,23 @@ today(){
   /* Une carte « Urgent » passe la limite. */
   const tache = m => ({html: taskHtml(m), crit: m.sev === 'bad'});
   /* `p` : l'indice de la planète où la carte se joue, pour la ranger sous elle. */
-  const cartesNow = a0.map(a=>({html: actHtml(a, true, {sousPlanete: !!S.planets[a.p]}), crit: false, p: a.p})).concat(nowMs.map(m => Object.assign(tache(m), {p: m.p})));
+  /* ENH-419 : tout ce qui se fait maintenant se lit ici, plus dans trois
+     onglets. Les alertes que le plan ne sert pas et les ressources au plafond
+     qui ont un remède rejoignent les cartes du plan, sous leur planète. La
+     nuit, rien ne se lance : elles restent dans Conseils. Un seul calcul de ce
+     qui se fait (ENH-279) : onglets, météo et Empire lisent le même. */
+  const af = aFaire(plan), iDe = pid => S.planets.findIndex(p => p.id === pid);
+  const alertesIci = night ? [] : af.alertes.filter(l => l.aFaire && meteoVoit(l));
+  const plafondsIci = night ? [] : af.surplus.filter(x => x.aFaire && meteoVoit({pid:x.p.id}));
+  const alerteCarte = l => { const p = iDe(l.pid); return {html: conseilHtml(l, !S.planets[p], {non:true}), crit: l.sev === 'bad', p, sev: l.sev, key: l.what}; };
+  const plafondCarte = x => { const sev = NIVEAU_SEV[niveauSurplus(x)] || 'warn'; return {html: surplusCarte(x, true), crit: sev === 'bad', p: S.planets.indexOf(x.p), sev, key: x.c.what}; };
+  const critiques = alertesIci.filter(l => l.sev === 'bad'), autres = alertesIci.filter(l => l.sev !== 'bad');
+  /* Dans une planète : le critique d'abord, puis le plan dans son ordre, puis
+     les plafonds, puis les autres alertes. */
+  const cartesNow = critiques.map(alerteCarte)
+    .concat(a0.map(a=>({html: actHtml(a, true, {sousPlanete: !!S.planets[a.p]}), crit: false, p: a.p, sev: 'info'})))
+    .concat(nowMs.map(m => Object.assign(tache(m), {p: m.p, sev: m.sev, key: 'm:'+m.id})))
+    .concat(plafondsIci.map(plafondCarte), autres.map(alerteCarte));
   /* Le compteur dit tout ce que la liste porte, cartes masquées comprises. */
   const nN = document.getElementById('tdNowN'); if(nN) nN.textContent = cartesNow.length ? `(${cartesNow.length})` : '';
   /* ENH-311 : en tête de leur planète, pour qu'aucune limite d'affichage ne
@@ -801,7 +795,7 @@ today(){
       : `<li class="busy"${gabNiv('info')}${goAttr(m.url ? missionGo(m) : null)}>` + gabCarte({sev:'info', sur:qHtml(m.q), titre:esc(m.what), faits:(m.faits || []).map(f => `<span>${esc(f)}</span>`).join('') + (lead ? `<span>${esc(lead)}</span>` : ''), wi, wb}) + `</li>`; };
   vues.encours = {n: busy0.length + infoMs.length, html: busy0.length || infoMs.length ? rangeParPlanete('encours', busy0.map(b=>({crit:false, p:b.p, html:ligneEnCours(b)})).concat(infoMs.map(m=>({crit:false, p:m.p, html:info(m)}))), 'en cours') : ''};
   const nextS = plan.sessions.slice(1).find(x=>actsVus(x).length);
-  if(!a0.length && !nowMs.length) vues.afaire.html = `<p class="note">Rien à lancer pour l'instant.${nextS?` Prochaine action à <b>${formatTime(nextS.T)}</b>.`:''}</p>` + vues.afaire.html;
+  if(!cartesNow.length) vues.afaire.html = `<p class="note">Rien à lancer pour l'instant.${nextS?` Prochaine action à <b>${formatTime(nextS.T)}</b>.`:''}</p>` + vues.afaire.html;
   const remets = noListe();
   vues.cote = {n: remets ? Object.keys(S.daily.no).length : 0, html: remets};
   nowParts.push(filtresMaint(vues));
@@ -813,7 +807,7 @@ today(){
   const tf = document.getElementById('tdFinis'); if(tf) tf.innerHTML = finisHtml();
   /* Ce que chaque carte contient, pour le compteur de son onglet : les
      chantiers sont des conseils, les missions portent leur gravité. */
-  RESUMES.maintenant = resumeDe(a0.map(()=>({sev:'info'})).concat(nowMs.map(m=>({sev:m.sev, key:'m:'+m.id}))), 'maintenant');
+  RESUMES.maintenant = resumeDe(cartesNow.map(c => ({sev: c.sev, key: c.key})), 'maintenant');
   /* Le bloc Expéditions se recalcule à chaque passage, comme le reste : un
      emplacement qui se libère — retour de flotte, échec, annulation — fait
      apparaître sa recommandation sans que le joueur recharge la page. */
@@ -837,11 +831,13 @@ today(){
      sont pas des règles. Le compteur de l'onglet compte les mêmes lignes. */
   /* Un seul calcul de ce qui se fait maintenant, pour les onglets, la météo
      et Empire (ENH-279) : seul ce qui a un geste possible se compte. */
-  const af = aFaire(plan);
-  try{ const sp = surplusHtml(plan, af.surplus); RESUMES.surplus = resumeAFaire(sp.items, 'surplus'); document.getElementById('tdSurplus').innerHTML = sp.html; }
-  catch(e){ console.error('Copilote : ressources en trop', e); }
-  RESUMES.alertes = resumeAFaire(af.alertes.filter(meteoVoit).map(a=>({sev:a.sev, key:a.what, aFaire:a.aFaire})), 'alertes');
-  document.getElementById('tdAlerts').innerHTML = conseilsHtml(plan);
+  /* Conseils garde ce qui n'est pas monté dans Maintenant : ce qui tourne,
+     ce qui se lit pour information, les plafonds sans remède. Son chiffre ne
+     compte que ce qui s'y fait encore, c'est-à-dire rien le jour. */
+  const dansMaint = new Set(alertesIci), plafonds = af.surplus.filter(x => !plafondsIci.includes(x));
+  RESUMES.alertes = resumeAFaire(af.alertes.filter(meteoVoit).filter(a => !dansMaint.has(a)).map(a=>({sev:a.sev, key:a.what, aFaire:a.aFaire}))
+    .concat(plafonds.filter(x => meteoVoit({pid:x.p.id})).map(x => ({sev:NIVEAU_SEV[niveauSurplus(x)] || 'warn', key:x.c.what, aFaire:!!x.aFaire}))), 'alertes');
+  document.getElementById('tdAlerts').innerHTML = conseilsHtml(plan, {dansMaint, surplus:plafonds, surplusHtml:x => surplusCarte(x)});
   publieCritiques(plan.constats);
 },
 };

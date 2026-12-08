@@ -11,6 +11,8 @@ const { runPage } = require('./page');
 /** Le HTML tel que le joueur le lit : les entités redeviennent des caractères.
     esc() échappe l'apostrophe depuis qu'un attribut à apostrophes s'y cassait. */
 const lu = h => String(h).replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+/* ENH-419 : plus d'onglet Ressources en trop ; ses cartes se dessinent une à une (surplusCarte). */
+const plafondsHtml = (g, plan) => ({html: g.surplusListe(plan).map(x => g.surplusCarte(x)).join('')});
 
 let passed = 0;
 const failures = [];
@@ -12090,7 +12092,7 @@ require('./flotte-posee.test')({ t, assert, fc, MIDI, chargeWorker });
 require('./reactivite.test')({ t, assert, loadApp, fixtureState });
 
 /* ---------- ressources en trop : dépenser, transférer, monter le hangar (#44) ---------- */
-const SURPLUS_NOMS = ['S', 'solutionsSurplus', 'surplusListe', 'surplusHtml', 'surplusNote', 'surplusCompte', 'transfertVersBesoin',
+const SURPLUS_NOMS = ['S', 'solutionsSurplus', 'surplusListe', 'surplusCarte', 'surplusNote', 'surplusCompte', 'transfertVersBesoin',
   'hangarSiJustifie', 'depenseSurPlace', 'flotteLibre', 'pertesParHeure', 'transportSuggere', 'debordeA', 'debordeTexte', 'expoFleet',
   'stockNow', 'production', 'storageCap', 'simulateDay', 'constats', 'REFRESH', 'transportHtml'];
 /** L'application avec les fonctions du surplus ; `ext` pour le stockage de l'extension. */
@@ -12277,7 +12279,7 @@ t('surplus : rien n\'est envoyé tout seul — un transfert ne se prépare que p
 const transfertRendu = () => {
   const g = appSurplus(VERS_COLONIE);
   const plan = ATTENTE_COLONIE(1e5); plan.constats = g.constats();
-  const h = g.surplusHtml(plan).html, i = h.indexOf('<span class="c-verbe">Envoyer</span>');
+  const h = plafondsHtml(g, plan).html, i = h.indexOf('<span class="c-verbe">Envoyer</span>');
   assert.ok(i >= 0, 'le transfert n\'a pas sa ligne de remède : ' + h.slice(0, 400));
   return lu(h.slice(h.lastIndexOf('<div class="c-rem">', i), h.indexOf('</li>', i)));
 };
@@ -12316,7 +12318,7 @@ t('ENH-160 : une dépense sur place a son bouton Ouvrir vers la page du jeu, l\'
   const d = g.solutionsSurplus(g.S.planets[1], 1, plan)[0];
   assert.equal(d.type, 'depense');
   plan.constats = g.constats();
-  const h = lu(g.surplusHtml(plan).html), i = h.indexOf('<span class="c-verbe">Dépenser</span>');
+  const h = lu(plafondsHtml(g, plan).html), i = h.indexOf('<span class="c-verbe">Dépenser</span>');
   assert.ok(i >= 0, h.slice(0, 600));
   const li = h.slice(h.lastIndexOf('<li', i), h.indexOf('</li>', i));
   assert.match(li, /<button class="btn sm"[^>]* data-prep="https:\/\/s1-fr\.ogame\.gameforge\.com\/game\/index\.php\?page=ingame&component=research&cp=102"[^>]*>Ouvrir<\/button>/, 'Ouvrir mène à la page du jeu de la bonne planète : ' + li);
@@ -12328,7 +12330,7 @@ t('ENH-160 : sans solution, une ligne courte, le détail du hangar au survol', (
   const g = appSurplus(ENTREE_SANS_SOLUTION);
   const plan = planDe([]); plan.constats = g.constats();
   assert.ok(g.surplusListe(plan).some(x => x.k === 1 && !x.solutions.length), 'le cristal n\'a aucune solution');
-  const h = lu(g.surplusHtml(plan).html);
+  const h = lu(plafondsHtml(g, plan).html);
   assert.match(h, /Cristal au plafond sur Planète mère/);
   const vu = sansTitres(h);
   assert.ok(!/Rien d'utile à financer|débordements en 7 jours/.test(vu), 'plus de paragraphe : ' + vu);
@@ -12398,10 +12400,10 @@ t('ISS-161 : la carte dit l\'envoi préparé, puis le vol en route', () => {
   const g = appEnvoi();
   const t0 = prepareVersColonie(g);
   const plan = () => { const p = ATTENTE_COLONIE(2e5); p.constats = g.constats(); return p; };
-  assert.match(lu(g.surplusHtml(plan()).html), /Préparé à \d\d:\d\d<\/span> Il reste à cliquer Envoyer dans le jeu/);
+  assert.match(lu(plafondsHtml(g, plan()).html), /Préparé à \d\d:\d\d<\/span> Il reste à cliquer Envoyer dans le jeu/);
   const quai = Object.assign({}, g.S.planets[0].ships);
   releveMere(g, Object.assign({}, quai, { lc: quai.lc - t0.ships.lc }), 60000);
-  const h = lu(g.surplusHtml(plan()).html);
+  const h = lu(plafondsHtml(g, plan()).html);
   assert.match(h, /En route<\/span> 100 k cristal vers Colonie, arrivée \d\d:\d\d\./, h.slice(h.indexOf('Cristal au plafond'), h.indexOf('Cristal au plafond') + 900));
   assert.ok(!/Préparé à/.test(h), 'plus en attente');
 });
@@ -12455,7 +12457,7 @@ t('ENH-228 : une dépense en défense garde sa quantité par case', () => {
 t('ENH-228 : le bouton Ouvrir d\'une dépense en défense ouvre la case et porte la quantité', () => {
   const g = appSurplus(s => { RELEVE(s); s.planets[0].stock.m = 1e9; });
   const plan = PLAN_LANCEURS_N(); plan.constats = g.constats();
-  const h = lu(g.surplusHtml(plan).html), i = h.indexOf('<span class="c-verbe">Dépenser</span>');
+  const h = lu(plafondsHtml(g, plan).html), i = h.indexOf('<span class="c-verbe">Dépenser</span>');
   assert.ok(i >= 0, h.slice(0, 600));
   const li = h.slice(h.lastIndexOf('<li', i), h.indexOf('</li>', i));
   assert.match(li, /data-prep="https:\/\/s1-fr\.ogame\.gameforge\.com\/game\/index\.php\?page=ingame&component=defenses&cp=101&openTech=401&cpnombre=50"/, li);
@@ -12507,7 +12509,7 @@ t('ENH-236 : le bouton Ouvrir d\'une dépense en bâtiment ouvre la case et port
   plan.constats = g.constats();
   const d = g.depenseSurPlace(g.S.planets[0], 1, plan);
   assert.equal(d && d.lvl, 7, JSON.stringify(d));
-  const h = lu(g.surplusHtml(plan).html), i = h.indexOf('<span class="c-verbe">Dépenser</span>');
+  const h = lu(plafondsHtml(g, plan).html), i = h.indexOf('<span class="c-verbe">Dépenser</span>');
   assert.ok(i >= 0, h.slice(0, 600));
   const li = h.slice(h.lastIndexOf('<li', i), h.indexOf('</li>', i));
   assert.match(li, /data-prep="https:\/\/s1-fr\.ogame\.gameforge\.com\/game\/index\.php\?page=ingame&component=supplies&cp=101&openTech=24&cpvise=7"/, li);
@@ -12574,7 +12576,7 @@ t('ISS-255 : une attente de bâtiment porte son niveau, et Ouvrir mène à sa ca
   const h = appSurplus(s2 => { RELEVE(s2); s2.planets[0].stock.m = 3e5; s2.planets[0].stock.c = 1e9; });
   const plan = planDe([{ kind: 'b', k: 'sdeut', lvl: 7, p: 0, what: 'Réservoir de deutérium 7', cost: [1e5, 1e5, 0], miss: [0, 0, 0] }]);
   plan.constats = h.constats();
-  const html = lu(h.surplusHtml(plan).html);
+  const html = lu(plafondsHtml(h, plan).html);
   assert.match(html, /data-prep="[^"]*component=supplies&cp=101&openTech=24&cpvise=7"/, 'une attente mène aussi à sa case');
 });
 
@@ -12587,7 +12589,7 @@ t('ISS-255 : une attente de bâtiment porte son niveau, et Ouvrir mène à sa ca
 t('ISS-192 : une entrée de Ressources en trop suit le gabarit commun des cartes', () => {
   const g = appEnvoi();
   const plan = ATTENTE_COLONIE(1e5); plan.constats = g.constats();
-  const h = lu(g.surplusHtml(plan).html);
+  const h = lu(plafondsHtml(g, plan).html);
   assert.match(h, /<ul class="advice cartes surplus">/, 'la liste des cartes : ' + h.slice(0, 400));
   const i = h.indexOf('Cristal au plafond'), li = h.slice(h.lastIndexOf('<li', i), h.indexOf('</li>', i));
   assert.match(li, /^<li data-niv="bad"><div class="c-tete"><span class="c-sur"><span class="pill bad">Critique<\/span> Stock · Planète mère<\/span><span class="c-bt"><button class="btn sm ghost" data-ign="[^"]+"[^>]*>Ignorer<\/button><\/span><\/div><div class="c-titre">Cristal au plafond sur Planète mère : [^<]+<\/div><div class="c-faits">[^<]*au-dessus de la capacité[^<]*<\/div>/, li.slice(0, 700));

@@ -2,7 +2,9 @@
    — A Action, B Constat, C Ligne d'état — et les Alertes passent les
    premières dessus. Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
-  const W = ['S', 'simulateDay', 'conseilsHtml', 'conseilLignes', 'conseilAFaire', 'gabCarte', 'gabRemede', 'gabLigne', 'gabPuces', 'gabNiv', 'ignKey', 'conseilHtml', 'surplusHtml', 'volEnCours', 'HANGARS', 'aFaire', 'formatTime', 'surplusListe', 'colorieTexte', 'PLANET_COLORS', 'copyChips'];
+  /* ENH-419 : plus d'onglet Ressources en trop ; ses cartes se dessinent une à une (surplusCarte). */
+  const plafondsHtml = (g, plan) => ({html: g.surplusListe(plan).map(x => g.surplusCarte(x)).join('')});
+  const W = ['S', 'simulateDay', 'conseilsHtml', 'conseilLignes', 'conseilAFaire', 'gabCarte', 'gabRemede', 'gabLigne', 'gabPuces', 'gabNiv', 'ignKey', 'conseilHtml', 'surplusCarte', 'volEnCours', 'HANGARS', 'aFaire', 'formatTime', 'surplusListe', 'colorieTexte', 'PLANET_COLORS', 'copyChips'];
   const charge = modifier => {
     const s = fixtureState();
     s.planets.forEach(p => { p.stock.at = SOIR; });
@@ -76,7 +78,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
 
   t('ENH-326 : Ressources en trop n\'a plus de phrase d\'en-tête, ses entrées suivent le gabarit B', () => {
     const g = charge(s => { Object.assign(s.planets[0].b, { metal: 20, solar: 1, smetal: 0 }); s.planets[0].stock = { m: 9e9, c: 0, d: 0, at: SOIR }; });
-    const h = lu(g.surplusHtml(g.simulateDay()).html);
+    const h = lu(plafondsHtml(g, g.simulateDay()).html);
     assert.ok(h.includes('Métal au plafond'), 'préalable : une entrée');
     assert.ok(!/la production s'arrête/.test(h), 'la phrase d\'en-tête est partie');
     assert.match(h, /<ul class="advice cartes surplus"><li data-niv="[a-z]+"><div class="c-tete">/);
@@ -122,11 +124,11 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   t('ENH-335 : le hangar en construction se lit sous sa ressource en trop', () => {
     const plein = s => { Object.assign(s.planets[0].b, { metal: 20, solar: 1, smetal: 0 }); s.planets[0].stock = { m: 9e9, c: 0, d: 0, at: SOIR }; };
     const g = lance('smetal', plein);
-    const h = lu(g.surplusHtml(g.simulateDay()).html);
+    const h = lu(plafondsHtml(g, g.simulateDay()).html);
     assert.ok(h.includes('Métal au plafond'), 'préalable : une entrée');
     assert.match(h, /<div class="c-ligne"><span class="c-nom"><span class="pill good">En cours<\/span> [^<]*Hangar de métal 1<\/span><span class="c-ech">fin [^<]*\d\d:\d\d<\/span><\/div>/, h.slice(0, 1500));
     const sans = charge(plein);
-    assert.ok(!lu(sans.surplusHtml(sans.simulateDay()).html).includes('pill good">En cours'), 'sans chantier, pas de ligne en cours');
+    assert.ok(!lu(plafondsHtml(sans, sans.simulateDay()).html).includes('pill good">En cours'), 'sans chantier, pas de ligne en cours');
   });
 
   /* Wilfried (2026-12-02, capture de D 90 13) : « Agrandir : Hangar de
@@ -139,7 +141,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     const g = avec(0), x = g.surplusListe(g.simulateDay()).find(y => y.k === 1);
     assert.ok(x, 'préalable : le cristal déborde');
     assert.ok(!x.solutions.some(y => y.type === 'hangar'), 'le hangar n\'est pas un remède : ' + x.solutions.map(y => y.type));
-    const h = lu(g.surplusHtml(g.simulateDay()).html);
+    const h = lu(plafondsHtml(g, g.simulateDay()).html);
     assert.ok(!/c-verbe">Agrandir/.test(h), 'pas d\'Agrandir avec Ouvrir');
     assert.match(h, /<div class="c-ligne"><span class="c-nom"><span class="pill info">Plus tard<\/span> Hangar de cristal 11 <span class="note">il manque<\/span> <span class="puces"><span class="c-m">M [^<]+<\/span><\/span><\/span><\/div>/, 'ce qui manque, sans bouton');
     const r = avec(9e9), y = r.surplusListe(r.simulateDay()).find(z => z.k === 1);
