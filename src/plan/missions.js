@@ -703,7 +703,7 @@ export function noLabel(key, miss){
   let nom = quoi;
   if(kind === 'b') nom = (B[quoi]||{}).n || quoi;
   else if(kind === 't') nom = (T[quoi]||{}).n || quoi;
-  else if(kind === 'def') nom = quoi === 'pack' ? 'Packs du modèle (surplus)' : (DEF[quoi]||{}).n || quoi;
+  else if(kind === 'def') nom = quoi === 'pack' ? 'Packs du modèle (surplus)' : quoi === 'reste' ? "Reste d'un lot de défense" : (DEF[quoi]||{}).n || quoi;
   else if(kind === 'shipbuild') nom = (SHIPS[quoi]||{}).n || quoi;
   else if(kind === 'lf') nom = p ? lfNom(p, quoi) : quoi;
   else if(kind === 'sats') nom = '';

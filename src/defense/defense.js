@@ -204,6 +204,63 @@ function defEnFile(p, now = Date.now()){
   }
   return out;
 }
+/* ISS-411 : le jeu ne commande qu'une pièce à la fois. Une carte de défense
+   à plusieurs pièces (les packs du modèle) se fait donc en plusieurs
+   Construire, et le premier occupe le chantier : le plan ne proposait plus
+   rien sur la planète et le reste du lot se perdait. Le lot affiché est
+   retenu sur la planète (`p.lotDef`), avec ce qui était au sol et en file à
+   cet instant ; ce qui s'y ajoute ensuite compte comme commandé. */
+/** Au sol et en file, pièce par pièce : ce qu'un lot commandé fait monter. */
+function defSolEtFile(p, now){
+  const o = Object.assign({}, defsAuSol(p, now) || {});
+  for(const [k, n] of Object.entries(defEnFile(p, now))) o[k] = (o[k] || 0) + n;
+  return o;
+}
+/**
+ * Ce qui reste à commander d'un lot de défense retenu, ou null : lot oublié
+ * (plus vieux que `heures`), jamais commencé, ou tout commandé.
+ * @param {object} p planète
+ * @param {number} now
+ * @param {number} heures délai d'oubli (rules.json `lotDefense.heures`)
+ * @returns {{ships:object, fait:object, at:number}|null}
+ */
+export function lotDefReste(p, now, heures){
+  const l = p && p.lotDef;
+  if(!l || !l.ships || !l.base || !(now - l.at <= heures * 3600e3) || !defsOf(p)) return null;
+  const tot = defSolEtFile(p, now), ships = {}, fait = {};
+  for(const [k, n] of Object.entries(l.ships)){
+    if(!DEF[k]) continue;
+    const f = Math.min(n, Math.max(0, num(tot[k], 0) - num(l.base[k], 0)));
+    if(f > 0) fait[k] = f;
+    if(n - f > 0) ships[k] = n - f;
+  }
+  /* Un lot jamais commencé n'a pas de reste : la carte qui le proposait
+     revient d'elle-même si le plan le veut encore. */
+  return Object.keys(fait).length && Object.keys(ships).length ? {ships, fait, at:l.at} : null;
+}
+/**
+ * Retient sur chaque planète le lot de défense à plusieurs pièces que la
+ * connexion en cours propose, et oublie ceux qui n'ont plus de reste.
+ * Appelée avant de fondre un relevé : le plan affiché est celui que le
+ * joueur avait sous les yeux, l'état d'avant le relevé dit ce qui était au
+ * sol à ce moment.
+ * @param {object[]} acts cartes de la connexion en cours (plan affiché)
+ * @param {object[]} planets les planètes du panneau, dans l'ordre du plan
+ * @param {number} now
+ * @param {number} heures délai d'oubli
+ */
+export function retiensLotsDef(acts, planets, now, heures){
+  for(const p of planets || []){
+    if(p && p.lotDef && !lotDefReste(p, now, heures)) delete p.lotDef;
+  }
+  for(const a of acts || []){
+    const p = planets[a.p];
+    if(!p || a.kind !== 'def' || a.reste || !a.ships || !defsOf(p)) continue;
+    const ships = Object.fromEntries(Object.entries(a.ships).filter(([k, n]) => DEF[k] && n >= 1));
+    if(Object.keys(ships).length < 2) continue;
+    p.lotDef = {ships, base:defSolEtFile(p, now), at:now};
+  }
+}
 /**
  * La seule source de vérité de la défense : ce que le modèle actif demande à
  * cette planète, type par type, et ce qui lui manque. Outils › Défense et les

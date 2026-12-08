@@ -13,7 +13,9 @@ import { envoisSuivis } from '../flotte/envois.js';
 import { suisLaFile } from '../flotte/file-chantier.js';
 import { lfMetEnCommun, lfMerge, lfNomsRetiens } from '../formes-de-vie/formes-de-vie.js';
 import { decouvertesRecoit } from '../formes-de-vie/decouverte.js';
-import { casesSaines } from '../plan/journee.js';
+import { casesSaines, dernierPlan } from '../plan/journee.js';
+import { retiensLotsDef } from '../defense/defense.js';
+import { lotDefenseHeures } from '../regles/moteur.js';
 import { prioRecoit } from '../plan/priorites.js';
 import { LUNE_B, luneFond, luneNomDe, planeteDeLune } from '../lunes/lunes.js';
 import { prioIn, save } from '../synchro/synchro.js';
@@ -37,6 +39,11 @@ export function fondReleve(g){
   /* ENH-353 : la planète mère, telle que la liste du jeu la désigne ; l'ordre
      par éloignement part d'elle. */
   if(g.mere) S.mereGid = g.mere;
+  /* ISS-411 : avant que ce relevé ne dise ce que le joueur vient de
+     commander, le lot de défense qu'il avait sous les yeux est retenu avec
+     le sol d'avant. Le plan gardé est celui de ces planètes, dans cet ordre. */
+  const plan = dernierPlan();
+  retiensLotsDef(plan && plan.sessions && plan.sessions[0] ? plan.sessions[0].acts : [], S.planets, Date.now(), lotDefenseHeures());
   const ids = (g.order && g.order.length) ? g.order : Object.keys(g.planets || {});
   const kept = [];
   for(const id of ids){

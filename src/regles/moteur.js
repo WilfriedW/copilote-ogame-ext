@@ -291,6 +291,15 @@ export function gardeSourceReglages(){
   const lit = (v, d, min, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= min && +v <= max ? +v : d;
   return {chantiers:Math.round(lit(f.chantiers, 3, 1, 10)), heures:lit(f.heures, 12, 0, 168)};
 }
+/**
+ * ISS-411 — combien d'heures un lot de défense commencé garde son reste :
+ * au-delà, le joueur l'a laissé, et le plan repart de ce qui manque.
+ * Lu dans `lotDefense` de rules.json ; illisible ou hors bornes : 12 h.
+ */
+export function lotDefenseHeures(){
+  const f = REGLES.lotDefense && typeof REGLES.lotDefense === 'object' ? REGLES.lotDefense : {}, v = f.heures;
+  return v != null && v !== '' && Number.isFinite(+v) && +v > 0 && +v <= 168 ? +v : 12;
+}
 /* Sous ce facteur d'énergie, une planète qui ne peut pas payer sa centrale
    est secourue même par un petit convoi. Au-dessus, elle perd peu, et la
    secourir faisait partir quelques milliers de deut sous le minimum que le
