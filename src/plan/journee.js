@@ -1175,11 +1175,23 @@ function journeeSimulee(){
       const b = Object.assign({}, q.b);
       if(q.bq > Tm && q.bqKey && B[q.bqKey]) b[q.bqKey] = (b[q.bqKey]||0) + 1;
       let t = Math.max(Tm, q.bq||Tm);
+      const pr = production(q), r = [pr.m,pr.c,pr.d];
       for(let n=0; n<chantiers; n++){
         if(n > 0 && t - Tm > heures*3600e3) break;
         const copie = Object.assign({}, q, {b});
         const c = pickBuildings(copie, {T:Tm, iv, goals:[]})[0];
         if(!c) break;
+        /* Un premier chantier que la planète ne se paie pas dans l'horizon
+           n'est pas « prévu » : HQ 88 4 gelait 5 M de métal pour une Centrale
+           solaire 31 à 14,4 M, payable dans trois jours, et l'encart de
+           livraison n'offrait plus que son deutérium (constaté par Wilfried
+           le 2026-12-08). Ce qu'elle donne ne la retarde que d'autant.
+           La chaîne garde ensuite ses heures d'avant : seul ce seuil change. */
+        if(n === 0){
+          const cout = levelCost(B[c.k], c.lvl);
+          const h = Math.max(0, ...cout.map((x,j)=>x > q.st[j] ? (x - q.st[j]) / Math.max(r[j], 1e-9) : 0));
+          if(Math.max(t, Tm + h*3600e3) - Tm > heures*3600e3) break;
+        }
         pas.push({cost:levelCost(B[c.k], c.lvl), h:(t-Tm)/3600e3, premier:n === 0});
         t += buildTime(c.k, c.lvl, copie)*1000;
         b[c.k] = c.lvl;

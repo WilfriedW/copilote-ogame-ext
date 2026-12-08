@@ -18,7 +18,7 @@ import {
   satEnergy
 } from '../core/formules.js';
 import { ecoSpeed, researchDiv } from '../core/serveur.js';
-import { parseC } from '../flotte/vaisseaux.js';
+import { parseC, cargaisonsPosees } from '../flotte/vaisseaux.js';
 /* Le bonus de forme de vie lu dans le panneau décrit les niveaux du moment :
    au-delà de sept jours on le laisse, mieux vaut sous-estimer que décrire un
    empire qui n'existe plus. */
@@ -175,11 +175,16 @@ export function mse(m,c,d){ const r=S.settings.ratio; return m + c*r[0]/r[1] + d
 /* ---------- ce qui manque à l'empire ---------- */
 export const NOM_RES = ['métal', 'cristal', 'deutérium'];
 /* ---------- les stocks et l'attente ---------- */
+/* Le stock d'une planète maintenant : le stock lu, la production depuis
+   (arrêtée au hangar), et les cargaisons sûres posées depuis (ENH-412), qui
+   ne sont jamais plafonnées. La production est comptée comme si la cargaison
+   n'avait pas rempli le hangar plus tôt : l'écart reste petit, et la journée
+   simulée, elle, suit l'ordre exact (`projectResources`). */
 export function stockNow(p){
-  const pr = production(p), h = (Date.now()-p.stock.at)/36e5;
-  return [Math.min(Math.max(p.stock.m, pr.cap[0]), p.stock.m + pr.m*h),
-          Math.min(Math.max(p.stock.c, pr.cap[1]), p.stock.c + pr.c*h),
-          Math.min(Math.max(p.stock.d, pr.cap[2]), p.stock.d + pr.d*h)];
+  const pr = production(p), h = (Date.now()-p.stock.at)/36e5, liv = cargaisonsPosees(p);
+  return [Math.min(Math.max(p.stock.m, pr.cap[0]), p.stock.m + pr.m*h) + liv[0],
+          Math.min(Math.max(p.stock.c, pr.cap[1]), p.stock.c + pr.c*h) + liv[1],
+          Math.min(Math.max(p.stock.d, pr.cap[2]), p.stock.d + pr.d*h) + liv[2]];
 }
 /**
  * Délai avant que `cost` soit payable sur la planète p.

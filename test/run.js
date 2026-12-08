@@ -59,9 +59,9 @@ const appRegles = (rules, modifier, ext) => app(modifier, null, null, ext, null,
 
 /** Deux planètes que le jeu nomme, sur un serveur connu. */
 const RELEVE = s => { s.host = 's1-fr.ogame.gameforge.com'; s.planets[0].gid = '101'; s.planets[1].gid = '102'; };
-/** Un relevé assez vieux pour que le bouton sorte : plus de trois fois la
-    fraîcheur (ENH-77 : 60 min, contre 10 avant), carte du jour ou non. */
-const PERIME = s => { s.planets.forEach(p => { p.stock.at = SOIR - 200 * 60e3; }); };
+/** Un relevé assez vieux pour que le bouton sorte : au-delà du plafond de
+    sûreté (ENH-412 : 24 h ; l'âge seul ne compte plus en deçà). */
+const PERIME = s => { s.planets.forEach(p => { p.stock.at = SOIR - 1500 * 60e3; }); };
 
 t('un relevé du jour même est frais, le bouton reste caché', () => {
   const g = app();
@@ -69,9 +69,9 @@ t('un relevé du jour même est frais, le bouton reste caché', () => {
 });
 
 t("c'est la planète la moins souvent vue qui donne l'âge", () => {
-  const g = app(s => { RELEVE(s); s.planets[1].stock.at = SOIR - 200 * 60e3; });
+  const g = app(s => { RELEVE(s); s.planets[1].stock.at = SOIR - 1500 * 60e3; });
   assert.ok(g.releveAge() > g.FRAIS_MS);
-  assert.equal(Math.round(g.releveAge() / 60e3), 200);
+  assert.equal(Math.round(g.releveAge() / 60e3), 1500);
 });
 
 t("une planète que le jeu vient de révéler rend tout l'empire périmé", () => {
