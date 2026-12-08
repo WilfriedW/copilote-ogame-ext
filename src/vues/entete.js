@@ -390,7 +390,7 @@ function majBouton(){
       ? `Le relevé repasse par ${ar.pages.map(c => PAGE_NOM[c] || c).join(', ')}.` : '';
     b.title = court
       ? `${arr}${chantier}${defense}${court}${synchro}`
-      : `${arr}${chantier}${defense}${vieux} : ${n} page${n>1?'s':''} à relire pour tout savoir.${synchro}`;
+      : `${arr}${chantier}${defense}${vieux} : ${n} page${n>1?'s':''} à relire pour tout savoir, ou ouvre la page Empire du jeu, qui les dit toutes.${synchro}`;
   }
 }
 export function header(){

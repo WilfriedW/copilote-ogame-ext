@@ -394,3 +394,53 @@ function decouverteDuJeu(lignes, now) {
   }
   return { libres, retours };
 }
+
+/**
+ * La page Empire du jeu (`component=empire`, ENH-412) : le jeu passe à
+ * `createImperiumHtml` un objet qui décrit toutes les planètes d'un coup —
+ * stock, niveaux, vaisseaux, défense, formes de vie, recherches. Une page
+ * ouverte par le joueur remplace alors la cinquantaine d'arrêts du relevé.
+ *
+ * Lu comme du texte, sans rien exécuter : on découpe l'objet à ses accolades
+ * (en sautant les chaînes) et on le donne à JSON.parse. Seules les clés
+ * numériques et les trois stocks sont gardés ; les morceaux de HTML qui
+ * accompagnent chaque valeur restent dehors.
+ * @param {string} texte le texte d'un script de la page
+ * @returns {{planets:Array<{id:string, type:number, stock:{m:number,c:number,d:number},
+ *   levels:Object<string,number>, energy:number|null}>}|null} null si le texte ne le porte pas
+ */
+function ogEmpire(texte) {
+  const s = String(texte || '');
+  /* L'appel, pas la définition de la fonction : son objet commence par la
+     liste des planètes. */
+  const k = s.search(/createImperiumHtml\([^{)]*\{"planets":/);
+  if (k < 0) return null;
+  const a = s.indexOf('{"planets":', k);
+  let prof = 0, chaine = false, fin = -1;
+  for (let i = a; i < s.length; i++) {
+    const c = s[i];
+    if (chaine) { if (c === '\\') i++; else if (c === '"') chaine = false; continue; }
+    if (c === '"') chaine = true;
+    else if (c === '{') prof++;
+    else if (c === '}' && --prof === 0) { fin = i; break; }
+  }
+  if (fin < 0) return null;
+  let d;
+  try { d = JSON.parse(s.slice(a, fin + 1)); } catch (e) { return null; }
+  if (!d || !Array.isArray(d.planets)) return null;
+  const n = v => Number.isFinite(+v) ? +v : null;
+  const planets = [];
+  for (const p of d.planets) {
+    if (!p || !/^\d+$/.test(String(p.id))) continue;
+    const levels = {};
+    for (const [cle, v] of Object.entries(p)) if (/^\d+$/.test(cle) && n(v) != null) levels[cle] = n(v);
+    /* « consommée / produite » : le net est ce que la barre du jeu appelle
+       énergie, celle que le relevé d'une page lit aussi. */
+    const e = /([\d.]+)\D*\/\s*([\d.]+)/.exec(String(p.energyTooltip || '').replace(/<[^>]*>/g, ''));
+    const nombre = x => +x.replace(/\./g, '');
+    planets.push({ id: String(p.id), type: +p.type || 0,
+      stock: { m: n(p.metal), c: n(p.crystal), d: n(p.deuterium) }, levels,
+      energy: e ? nombre(e[2]) - nombre(e[1]) : null });
+  }
+  return { planets };
+}

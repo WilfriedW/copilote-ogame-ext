@@ -114,7 +114,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   casesIntruses = false, planetList = true, menuMuet = false, champsFlotte = false,
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
   prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [], briefing = null, fileChantier = null,
-  ferrailleur = null, combats = [], joueur = null, infobulles = {}, barreVie = null, galaxie = null, evenements = [] }) {
+  ferrailleur = null, combats = [], joueur = null, infobulles = {}, barreVie = null, galaxie = null, evenements = [], scripts = [] }) {
   const html = el('html');
   const head = el('head');
   const body = el('body');
@@ -470,6 +470,8 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     rangees['#galaxyRow' + q] = r;
   }
   const routes = {
+    // les scripts de la page, lus comme du texte (page Empire, ENH-412)
+    'script': () => scripts.map(t => el('script', { textContent: t })),
     '#galaxy_input': () => (galaxie ? { value: String(galaxie.g) } : null),
     '#system_input': () => (galaxie ? { value: String(galaxie.s) } : null),
     '#middle .maincontent': () => principal,

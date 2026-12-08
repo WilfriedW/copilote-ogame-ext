@@ -174,6 +174,47 @@ function fondLune(game, s) {
 }
 
 /**
+ * La page Empire du jeu (ENH-412) : toutes les planètes lues d'un coup, comme
+ * si chacune venait d'être relevée page par page. Le stock surtout : daté du
+ * chargement de la page, il fait taire « Actualiser » sur toute la liste.
+ * Les lunes (type 3) ne sont pas encore lues : leur page n'a pas été vue.
+ * @param {object} game l'état gardé, modifié sur place
+ * @param {object} s l'instantané de content.js
+ */
+function fondEmpire(game, s) {
+  const e = s.empire;
+  if (!e || !Array.isArray(e.planets)) return;
+  let tech = null;
+  for (const p of e.planets) {
+    if (p.type !== 1 || !/^\d+$/.test(p.id)) continue;
+    const cur = game.planets[p.id] = game.planets[p.id] || { b: {} };
+    cur.b = cur.b || {};
+    const lv = p.levels || {};
+    for (const [id, n] of Object.entries(lv)) if (OG_BUILD[id]) cur.b[OG_BUILD[id]] = n;
+    if (lv[212] != null) cur.sats = lv[212];
+    if (lv[217] != null) cur.crawlers = lv[217];
+    const ships = {};
+    for (const [id, n] of Object.entries(lv)) if (OG_SHIPS[id]) ships[OG_SHIPS[id]] = n;
+    if (Object.keys(ships).length) { cur.ships = ships; cur.shipsAt = s.at; }
+    const defs = {};
+    let def = 0, vu = false;
+    for (const [id, n] of Object.entries(lv)) if (OG_DEF[id]) { defs[OG_DEF[id]] = n; def += n; vu = true; }
+    if (vu) { cur.def = def; cur.defs = defs; cur.defsAt = s.at; }
+    /* Les formes de vie : le niveau seul. Une case jamais vue sur cette
+       planète n'est créée que si elle y a un niveau — la page liste les
+       cases des quatre espèces, à zéro pour les trois autres. */
+    const lf = { ...(cur.lf || {}) };
+    for (const [id, n] of Object.entries(lv)) if (+id >= 11000 && (lf[id] || n > 0)) lf[id] = { ...(lf[id] || {}), lvl: n };
+    cur.lf = lf;
+    const st = p.stock || {};
+    if (st.m != null && st.c != null && st.d != null) cur.stock = { m: st.m, c: st.c, d: st.d, at: s.at };
+    if (p.energy != null) { cur.energy = p.energy; cur.energyLevels = JSON.stringify(cur.b); }
+    if (!tech) { tech = {}; for (const [id, n] of Object.entries(lv)) if (OG_TECH[id]) tech[OG_TECH[id]] = n; }
+  }
+  if (tech && Object.keys(tech).length) game.tech = { ...(game.tech || {}), ...tech };
+}
+
+/**
  * Merges a page snapshot into the stored game state and schedules alarms.
  * @param {object} s snapshot from content.js
  */
@@ -217,6 +258,7 @@ async function merge(s) {
     if (p.tmax != null) cur.tmax = p.tmax;
   }
   fondLune(game, s);
+  fondEmpire(game, s);
 
   // La planète et la page que le joueur regarde : le relevé y lit son avancement,
   // et y revient à la fin.
