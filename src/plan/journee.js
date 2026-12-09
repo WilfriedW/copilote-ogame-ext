@@ -33,7 +33,7 @@ import { goulotDeut, goulot } from './goulot.js';
 import { rankUpgrades, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
   HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, enCoursPour, convoiSeuils, secoursEnergieMax,
-  regle, NIVEAUX, gardeSourceReglages, lotDefenseHeures
+  regle, NIVEAUX, gardeSourceReglages, lotDefenseHeures, previsionnelReglages
 } from '../regles/moteur.js';
 import { KITS, colShipAt, colSentNow, colBuilt, maxPlanets, coloTarget, coloFleet } from '../colonisation/colonisation.js';
 import { COL_SHIP_COST, SHIP_COST, shipReqOk, shipTime } from '../flotte/coques.js';
@@ -55,6 +55,7 @@ import { lfCandidates, lfSuspendu, lfCost } from '../formes-de-vie/formes-de-vie
 import { timerLabel } from '../minuteurs/minuteurs.js';
 import { poseHeure, isNight } from './nuit.js';
 import { prios, priosLf, prioOf, prioDevant, FOCUS, FOCUS_FLOTTE } from './priorites.js';
+import { cheminDe, ensuiteDe } from './chemin.js';
 import { poidsCat, catActe } from './profil.js';
 import { stationnersEnRoute } from '../flotte/stationner.js';
 import { sortisDepuisSol, calendrier, dansFileLue } from '../flotte/file-chantier.js';
@@ -357,11 +358,18 @@ export function styleRepose(avant, apres){
   if(S.settings.defModele === (vieux ? vieux.defense : def.settings.defModele))
     S.settings.defModele = neuf.defense;
 }
-/** Connection times over the planning horizon, skipping the night window. */
-function sessionTimes(now){
-  const out=[now], end=now+(+S.day.horizon||24)*3600e3, step=Math.max(15,+S.day.interval||90)*60e3;
+/**
+ * Les heures de connexion sur l'horizon, nuit sautée.
+ * @param {number} now
+ * @param {number} [heures] l'horizon, celui du plan du jour par défaut
+ * @param {number} [max] le nombre de connexions au plus. 80 tient le plan du
+ *   jour léger ; le prévisionnel (ENH-444) en demande autant que son horizon
+ *   en contient, sans quoi 72 h à 30 min s'arrêtaient au bout de 40 h.
+ */
+function sessionTimes(now, heures, max){
+  const out=[now], end=now+(heures||+S.day.horizon||24)*3600e3, step=Math.max(15,+S.day.interval||90)*60e3;
   let t=now;
-  while(out.length<80){
+  while(out.length<(max||80)){
     t+=step;
     /* En pleine nuit, la connexion suivante est le réveil lui-même, à la
        minute : avancer d'heure en heure faisait d'un réveil à 7 h 30 une
@@ -982,8 +990,55 @@ export function simulateDay(){
   try{ planTenu = {cle:JSON.stringify(S), api:API, now, plan}; }catch(e){ planTenu = null; }
   return plan;
 }
-/** La journée elle-même, sans mémoire : `simulateDay` la garde quinze secondes. */
-function journeeSimulee(){
+/* ENH-444 : le prévisionnel est la même simulation, poussée sur plusieurs
+   jours. Elle coûte trois fois le plan du jour : elle se garde donc tant que
+   ce qui dessine le chemin — cibles, files, vols, niveaux — n'a pas bougé, et
+   au plus `tenuMinutes`. Le stock qui avance à chaque relevé n'en fait pas
+   partie : c'est ce qui empêche les dates du chemin de bouger à chaque
+   seconde, la production étant de toute façon une estimation. */
+let prevTenue = null;
+/** La partie de l'état qui dessine le chemin d'une cible. */
+function clePrevision(){
+  try{
+    return JSON.stringify([S.prio, S.timers, S.moves, S.tech, S.day, S.settings, S.colo,
+      S.planets.map(p => [p.id, p.b, p.lf, p.ships, p.defs])]);
+  }catch(e){ return null; }
+}
+/**
+ * Le plan poussé jusqu'à l'horizon du prévisionnel (`previsionnelReglages`),
+ * gardé tant que la clé et la durée le permettent. Ne touche pas au plan du
+ * jour : `dernierPlan` et `simulateDay` gardent le leur.
+ * @returns {object} même forme que `simulateDay()`
+ */
+export function simulePrevision(){
+  const now = Date.now(), {heures, tenuMinutes} = previsionnelReglages(), cle = clePrevision();
+  if(cle !== null && prevTenue && prevTenue.cle === cle && prevTenue.api === API && prevTenue.heures === heures
+     && now >= prevTenue.now && now - prevTenue.now < tenuMinutes*60e3) return prevTenue.plan;
+  const step = Math.max(15, +S.day.interval||90);
+  const plan = journeeSimulee({heures, max:Math.ceil(heures*60/step) + 2});
+  prevTenue = cle === null ? null : {cle, api:API, now, heures, plan};
+  return plan;
+}
+/** Le jour d'une heure, à l'heure de la machine : la clé des groupes de « Ensuite ». */
+const jourLocal = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+/**
+ * Le prévisionnel des cibles (ENH-444) : le plan sur plusieurs jours, le
+ * chemin de chaque priorité du joueur, et ce que le plan monte ensuite sans
+ * cible. Ce que l'onglet Prévu affichera.
+ * @returns {{plan:object, chemins:ReturnType<typeof cheminDe>, ensuite:ReturnType<typeof ensuiteDe>}}
+ */
+export function previsionnel(){
+  const plan = simulePrevision();
+  const cibles = [...prios(), ...priosLf().map(x => Object.assign({kind:'lf'}, x))];
+  const chemins = cheminDe(plan, cibles, S.planets);
+  return {plan, chemins, ensuite:ensuiteDe(plan, chemins, jourLocal)};
+}
+/**
+ * La journée elle-même, sans mémoire : `simulateDay` la garde quinze secondes.
+ * @param {{heures?:number, max?:number}} [o] l'horizon et le plafond de
+ *   connexions du prévisionnel ; rien pour le plan du jour.
+ */
+function journeeSimulee(o = {}){
   /* La copie porte l'id de sa planète : plus bas, `S.planets` est remplacé par
      cette liste, et sans id le centre choisi par le joueur devenait
      introuvable — `centreIndex()` retombait en silence sur le choix
@@ -1214,7 +1269,7 @@ function journeeSimulee(){
        second de son propre chef — la recherche critique et le vaisseau de
        colonisation attendent leur tour, et leur ligne d'attente le dit. */
     const epargnePrio = p => goals.some(g=>g.p===p && g.key.startsWith('prio:'));
-    for(const Tm of sessionTimes(now)){
+    for(const Tm of sessionTimes(now, o.heures, o.max)){
       advance(Tm);
       const acts=[], waits=[], soft=[];
       /* Tout ce qu'un bâtiment de cette planète est en train de réunir, sans
@@ -1688,7 +1743,7 @@ function journeeSimulee(){
               + (dernier && somme(reste) >= surplusMin() ? ` Il restera ${fmt(reste[0])} M, ${fmt(reste[1])} C, ${fmt(reste[2])} D à réunir par la production de ${planetRef(dst)}.` : '');
             acts.push({q:'Flotte · '+planetRef(q), what:`Transporter ${fmt(sent[0])} M, ${fmt(sent[1])} C, ${fmt(sent[2])} D vers ${planetRef(dst)}`,
               why:`De quoi monter ${cible}${pal.a < pal.vise ? `, vers ta cible ${pal.vise}` : ''}. ${shipList(ships)} · mission Transporter · arrivée vers ${formatTime(arrive)}.${avis}`,
-              dur:fl.secs, end:arrive, kind:'transfer', ships, p:q.i, dest:dst.coords, res:sent, mission:3, titre:'Livrer le palier · Transporter', livrePrio:true});
+              dur:fl.secs, end:arrive, kind:'transfer', ships, p:q.i, dest:dst.coords, res:sent, mission:3, titre:'Livrer le palier · Transporter', livrePrio:true, pour:[g.key]});
             parts.push(planetRef(q)); envoie.add(q);
             libres--;
           }
@@ -1792,9 +1847,9 @@ function journeeSimulee(){
            une source pleine de deutérium l'envoyait à l'autre bout de
            l'univers vers une planète qui n'en manquait pas, sous le motif de
            l'objectif. */
-        const pr = production(q), besoin = [0,0,0], pourRes = [[],[],[]];
+        const pr = production(q), besoin = [0,0,0], pourRes = [[],[],[]], pourCle = [[],[],[]];
         for(const g of goals) if(g.p===dst){
-          g.cost.forEach((x,j)=>{ const d = x-dst.st[j]; if(d>0){ besoin[j]=Math.max(besoin[j], d); pourRes[j].push(g.label); } });
+          g.cost.forEach((x,j)=>{ const d = x-dst.st[j]; if(d>0){ besoin[j]=Math.max(besoin[j], d); pourRes[j].push(g.label); pourCle[j].push(g.key); } });
         }
         /* Le manque d'une planète bridée est un besoin comme un objectif : sans
            lui ici, la destination changeait et rien ne partait. */
@@ -1874,6 +1929,9 @@ function journeeSimulee(){
            d'une planète à l'arrêt, un objectif qui épargne à destination, et
            sinon le hangar qui déborde ici. Les ressources qui partent pour la
            même raison se disent ensemble. */
+        /* ENH-444 : les objectifs qu'une cargaison sert, par leur clé : le
+           prévisionnel rattache ainsi un rapatriement au chemin d'une cible. */
+        const pourDe = (sent, besoin, cles) => { const k = [...new Set([0,1,2].filter(j=>sent[j]>0 && besoin[j]>0).flatMap(j=>cles[j]))]; return k.length ? k : undefined; };
         const raisonDe = j => besoin[j] > 0 && secours && manqueDe.get(dst)[j] > 0 ? `${planetRef(dst)} tourne au ralenti faute d'énergie et n'a pas de quoi payer sa centrale`
           : besoin[j] > 0 && pourRes[j].length ? `pour ${[...new Set(pourRes[j])].join(' et ')} sur ${planetRef(dst)}`
           : `${j === 2 ? 'réservoir' : 'hangar'} de ${planetRef(q)} ${pleinA[j]}`;
@@ -1884,7 +1942,8 @@ function journeeSimulee(){
         acts.push(own
           ? {q:'Flotte · '+planetRef(q), what:`Rapatrier vers ${planetRef(dst)} : ${charge}`,
              why:`${motif}${shipList(ships)} déjà sur place · mission Transporter · arrivée vers ${formatTime(arrive)}${avert}`,
-             dur:(arrive-Tm)/1000, end:arrive, kind:'transfer', ships, p:src.i, dest:dst.coords, res:sent, mission:3, titre:'Rapatrier · Transporter'}
+             dur:(arrive-Tm)/1000, end:arrive, kind:'transfer', ships, p:src.i, dest:dst.coords, res:sent, mission:3, titre:'Rapatrier · Transporter',
+             pour:pourDe(sent, besoin, pourCle)}
           : {q:'Flotte · '+planetRef(src), what:`Envoie ${shipList(ships)} vers ${planetRef(q)}`,
              why:`${motif}À vide : il n'y a aucun transporteur sur ${planetRef(q)}. Mission Stationner, arrivée vers ${formatTime(aller)}. Tu lances ensuite depuis ${planetRef(q)} un Transporter chargé de ${charge} vers ${planetRef(dst)}, arrivée vers ${formatTime(arrive)} — il repart à vide, ces vaisseaux restent basés sur ${planetRef(q)}.${avert}`,
              dur:(aller-Tm)/1000, end:aller, kind:'transfer', ships, p:src.i, dest:q.coords, mission:4, titre:'Envoyer à vide · Stationner',
@@ -2049,7 +2108,7 @@ function journeeSimulee(){
           const pal = gPrio.palier, l = (p.liv||[]).filter(x=>(x.cargo||[])[ph.j] > 0).sort((a,b)=>a.at-b.at)[0];
           ch.why = `Pour loger le ${NOM_RES[ph.j]} livré${l ? ` vers ${formatTime(l.at)}` : ''} : ${B_SHORT[pal.k]} ${pal.a} en demande ${fmt(pal.cost[ph.j])}, le hangar actuel n'en loge que ${fmt(production(p).cap[ph.j])}. ${whyLead(ch.why)}`.trim();
         }
-        if(ch){ const c=levelCost(B[ch.k],ch.lvl); pay(p,c); const d=buildTime(ch.k,ch.lvl,p), k=ch.k, L=ch.lvl, fin=Tm+d*1000; p.bq=fin; p.bqKey=k; sim.ev.push({at:fin, fn:()=>{ p.b[k]=Math.max(p.b[k],L); }}); acts.push({q:'Bâtiment · '+planetRef(p), what:`${B[k].n} ${L}`, why:ch.why, cost:c, dur:d, end:fin, kind:'b', k, lvl:L, p:p.i}); }
+        if(ch){ const c=levelCost(B[ch.k],ch.lvl); pay(p,c); const d=buildTime(ch.k,ch.lvl,p), k=ch.k, L=ch.lvl, fin=Tm+d*1000; p.bq=fin; p.bqKey=k; sim.ev.push({at:fin, fn:()=>{ p.b[k]=Math.max(p.b[k],L); }}); acts.push({q:'Bâtiment · '+planetRef(p), what:`${B[k].n} ${L}`, why:ch.why, cost:c, dur:d, end:fin, kind:'b', k, lvl:L, p:p.i, pour:ch.prio && gPrio ? [gPrio.key] : undefined}); }
         else { const w=cands.map(x=>({x, eta:wait(p,levelCost(B[x.k],x.lvl))})).sort((a,b)=>a.eta-b.eta)[0];
           // `held` dira un jour « retenu : tu épargnes pour Labo 10 », et un
           // candidat que la réserve ne regarde pas ne doit pas le dire à tort.
@@ -2266,7 +2325,7 @@ function journeeSimulee(){
         prio:prioEtat.map(e=>({id:e.id, etat:e.etat, recoit:e === recoit, convoi:e.convoi})),
         goals:goals.map(g=>({key:g.key, label:g.label, deadline:g.deadline, res:g.res, rang:g.rang, p:g.p.i, cost:g.cost.slice()}))});
     }
-    const end = now + (+S.day.horizon||24)*3600e3;
+    const end = now + (o.heures || +S.day.horizon||24)*3600e3;
     advance(end);
     const endV = P.reduce((a,p)=>{ const r=production(p); return a+mse(r.m,r.c,r.d); },0);
     const ups = [];

@@ -300,6 +300,18 @@ export function lotDefenseHeures(){
   const f = REGLES.lotDefense && typeof REGLES.lotDefense === 'object' ? REGLES.lotDefense : {}, v = f.heures;
   return v != null && v !== '' && Number.isFinite(+v) && +v > 0 && +v <= 168 ? +v : 12;
 }
+/**
+ * ENH-444 — le prévisionnel des cibles : jusqu'où il simule (`heures`), et
+ * combien de minutes il garde un calcul tant que ni les cibles, ni les
+ * files, ni les vols n'ont changé (`tenuMinutes`). Lu dans `previsionnel` de
+ * rules.json ; illisible ou hors bornes : 72 h, 5 min.
+ * @returns {{heures:number, tenuMinutes:number}}
+ */
+export function previsionnelReglages(){
+  const f = REGLES.previsionnel && typeof REGLES.previsionnel === 'object' ? REGLES.previsionnel : {};
+  const lit = (v, d, min, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= min && +v <= max ? +v : d;
+  return {heures:lit(f.heures, 72, 24, 168), tenuMinutes:lit(f.tenuMinutes, 5, 0, 60)};
+}
 /* Sous ce facteur d'énergie, une planète qui ne peut pas payer sa centrale
    est secourue même par un petit convoi. Au-dessus, elle perd peu, et la
    secourir faisait partir quelques milliers de deut sous le minimum que le
