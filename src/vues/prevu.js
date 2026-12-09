@@ -40,7 +40,14 @@ function etapeHtml(e){
   }else if(e.type === 'cible') quoi = `${esc(e.quoi)} atteinte`;
   else if(e.etat === 'en cours' && e.fin) sous = `Fin ${formatTime(e.fin)}`;
   else if(e.type === 'lancer' && e.fin) sous = `Fin ${formatTime(e.fin)}`;
-  else if(e.type === 'hors') sous = 'Passe avant, dans la même file';
+  else if(e.type === 'hors'){
+    /* Le joueur décide de ce qu'on vise (choix de Wilfried, 2026-12-09) : un
+       chantier prévu devant sa cible se repousse d'un clic. Un chantier déjà
+       lancé dans le jeu, lui, ne se retire plus. */
+    const pl = S.planets[e.p];
+    sous = 'Passe avant, dans la même file';
+    if(e.etat === 'prévue' && e.k && pl) sous += ` <button class="btn sm ghost" data-pas-avant="${esc(pl.id)}|${esc(e.k)}" title="Le plan ne le propose plus sur cette planète tant que ta cible n'est pas atteinte">Pas avant ma cible</button>`;
+  }
   const cls = [e.type === 'cible' ? 'fin' : '', e.type === 'hors' ? 'hors' : '', e.etat === 'en cours' ? 'fait' : '', e.etat === 'prochaine' ? 'prochaine' : ''].filter(Boolean).join(' ');
   return `<li${cls ? ` class="${cls}"` : ''}><span class="h">${quand}</span><span class="pt"></span><span class="t"><span class="tag">${ETAPES[e.type] || e.type}</span>${quoi}${sous ? `<small>${sous}</small>` : ''}</span></li>`;
 }
@@ -56,7 +63,10 @@ function cibleHtml(c){
   const corps = c.etapes.length
     ? `<ol class="chemin">${c.etapes.map(etapeHtml).join('')}</ol>`
     : `<p class="note">Rien ne part pour elle dans l'horizon : le plan ne trouve ni de quoi la payer ni de quoi la livrer.</p>`;
-  return lignePlanete({p, cle:`prevu-${c.kind}-${c.k}`, resume:`${nomCible(c)} · ${c.fin == null ? 'plus tard' : formatTime(c.fin)}`, corps:pastille + corps});
+  const apres = c.kind === 'b' ? ((S.pasAvant || {})[p.id] || []) : [];
+  const repousses = apres.length
+    ? `<p class="note pas-avant">Après ta cible : ${apres.map(k => `${esc(B_SHORT[k] || k)} <button class="btn sm ghost" data-pas-avant-off="${esc(p.id)}|${esc(k)}">Remettre</button>`).join(' ')}</p>` : '';
+  return lignePlanete({p, cle:`prevu-${c.kind}-${c.k}`, resume:`${nomCible(c)} · ${c.fin == null ? 'plus tard' : formatTime(c.fin)}`, corps:pastille + corps + repousses});
 }
 
 /** Le nom court d'un chantier, sans son niveau : « Solaire », « Ordinateur ». */

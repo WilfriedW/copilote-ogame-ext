@@ -79,8 +79,11 @@ module.exports = ({ t, assert }) => {
     const sous = cands(charge(beaucoup)), i = sous.findIndex(c => c.d > 0);
     assert.ok(i > 0, 'un chantier qui coûte du deutérium, derrière au moins un autre : ' + JSON.stringify(sous));
     assert.ok(sous.slice(i).every(c => c.d > 0), JSON.stringify(sous));
-    // sans goulot, le classement garde son ordre : le labo d'abord, ici
-    const sans = cands(charge({ stock: { d: 6e6 } }));
+    // sans goulot, le classement garde son ordre : le labo d'abord, ici.
+    // ENH-453 : les mines passent devant les installations par défaut ; le
+    // décor range les installations d'abord pour garder le labo en tête.
+    const r = regles(); r.ordreChantiers = ['cible', 'besoin', 'installation', 'mine', 'energie', 'plafond', 'hangar'];
+    const sans = cands(charge({ stock: { d: 6e6 }, rules: r }));
     assert.ok(sans.length > 1 && sans[0].d > 0, JSON.stringify(sans));
   });
 

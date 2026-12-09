@@ -427,6 +427,16 @@ export function brancheEcoutes(){
     const ig = e.target.closest('[data-ign]'); if(ig){ S.daily.ign = Object.assign({}, ignores(), {[ig.dataset.ign]: Date.now()}); save(); refresh(); toast('Masqué jusqu\'à ce que ça change'); return; }
     const pu = e.target.closest('[data-prio-up]'); if(pu){ prioDevant(pu.dataset.prioUp); save(); render(); publieLePlan(); return; }
     const pd = e.target.closest('[data-prio-del]'); if(pd){ prioRetire(pd.dataset.prioDel); save(); render(); return; }
+    /* « Pas avant ma cible » et « Remettre » (onglet Prévu) : la liste vit par
+       planète, et le plan la relit à chaque calcul. */
+    const pa = e.target.closest('[data-pas-avant],[data-pas-avant-off]');
+    if(pa){
+      const off = pa.hasAttribute('data-pas-avant-off'), [pid, k] = (off ? pa.dataset.pasAvantOff : pa.dataset.pasAvant).split('|');
+      const l = new Set((S.pasAvant = S.pasAvant || {})[pid] || []);
+      off ? l.delete(k) : l.add(k);
+      if(l.size) S.pasAvant[pid] = [...l]; else delete S.pasAvant[pid];
+      save(); refresh(); publieLePlan(); toast(off ? 'Remis dans le plan' : 'Repoussé après ta cible'); return;
+    }
     /* publieLePlan() comme après un champ de priorité : sans lui, les tuiles du
        jeu ignoreraient ce qu'on vient de poser sur dix planètes d'un coup. */
     const pg = e.target.closest('[data-posego]');

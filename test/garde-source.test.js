@@ -6,6 +6,10 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR }) => {
   const regles = garde => {
     const r = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'rules.json'), 'utf8'));
     if (garde) r.gardeSource = Object.assign({}, r.gardeSource, garde);
+    /* ENH-453 : les mines passent devant les installations par défaut. La
+       chaîne de la colonie (Robots 7, 8, 9) est le décor de ces vérifications :
+       on la garde en rangeant les installations avant les mines. */
+    r.ordreChantiers = ['cible', 'besoin', 'installation', 'mine', 'energie', 'plafond', 'hangar'];
     return r;
   };
   /** La mère épargne pour Astrophysique 12. La colonie, dans la même galaxie,

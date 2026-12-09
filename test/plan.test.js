@@ -208,8 +208,12 @@ module.exports = ({ t, assert, app, lu, SOIR, prioLabo, prePlasma, POSE }) => {
     const p = app(prioNanite).simulateDay();
     const vus = [...new Set(p.sessions.flatMap(x => x.acts.concat(x.waits))
       .filter(a => a.k === 'smetal').map(a => a.what))];
-    assert.deepEqual(vus, ['Hangar de métal 4', 'Hangar de métal 5', 'Hangar de métal 6', 'Hangar de métal 7'],
+    /* ENH-453 : la cible passe devant le secours d'énergie, la journée va
+       donc plus loin qu'avant (jusqu'au 8). Ce qui compte : un niveau à la
+       fois, à partir du 4. */
+    assert.deepEqual(vus.slice(0, 4), ['Hangar de métal 4', 'Hangar de métal 5', 'Hangar de métal 6', 'Hangar de métal 7'],
       'vus : ' + vus.join(', '));
+    assert.ok(vus.every((v, i) => v === 'Hangar de métal ' + (4 + i)), 'un niveau à la fois : ' + vus.join(', '));
     assert.ok(p.sessions[0].goals.some(g => g.key === 'prio:mere:smetal4'),
       'et l\'épargne commence dès la première session : ' + p.sessions[0].goals.map(g => g.key).join(', '));
   });
@@ -254,10 +258,12 @@ module.exports = ({ t, assert, app, lu, SOIR, prioLabo, prePlasma, POSE }) => {
     assert.equal(g.prioBloque(g.S.planets[0], 'lab'), '');
   });
 
-  t('la centrale passe devant la priorité quand l\'énergie est négative', () => {
+  /* ENH-453, choix de Wilfried (2026-12-09) : sa cible passe devant le
+     secours d'énergie. Cette vérification disait l'inverse. */
+  t('la priorité passe devant la centrale même quand l\'énergie est négative', () => {
     const p = app(s => { prioLabo(s); s.planets[0].b.solar = 1; }).simulateDay();
     const a = p.sessions[0].acts.find(x => x.kind === 'b' && x.p === 0);
-    assert.equal(a && a.k, 'solar', 'la centrale d\'abord');
+    assert.equal(a && a.k, 'lab', 'la priorité d\'abord');
   });
 
   t('la réserve de la priorité ne gèle pas la centrale', () => {

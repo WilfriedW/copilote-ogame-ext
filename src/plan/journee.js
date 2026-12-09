@@ -33,7 +33,7 @@ import { goulotDeut, goulot } from './goulot.js';
 import { rankUpgrades, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
   HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, enCoursPour, convoiSeuils, secoursEnergieMax,
-  regle, NIVEAUX, gardeSourceReglages, lotDefenseHeures, previsionnelReglages
+  regle, NIVEAUX, gardeSourceReglages, lotDefenseHeures, previsionnelReglages, ordreChantiers, CAT_FAMILLE
 } from '../regles/moteur.js';
 import { KITS, colShipAt, colSentNow, colBuilt, maxPlanets, coloTarget, coloFleet } from '../colonisation/colonisation.js';
 import { COL_SHIP_COST, SHIP_COST, shipReqOk, shipTime } from '../flotte/coques.js';
@@ -634,13 +634,22 @@ function prioAvant(p, k, depth){
  *   qui tient dans les hangars : elle suit alors son propre chemin, la feuille
  *   de route, et n'a rien à construire ici.
  */
-function prioStep(p, pr, cost, enChantier){
+function prioStep(p, pr, cost, enChantier, livrable){
   const cap = production(p).cap, sk = ['smetal','scrystal','sdeut'], bat = pr.kind === 'b';
   const suivant = (p.b[pr.k]||0)+1+(enChantier||0), c = bat ? levelCost(B[pr.k], suivant) : cost;
   /* `pr.vise` : la phrase toute faite d'un pas qui n'est pas la cible elle-même
      — un prérequis. Sans elle, la carte annonçait « Tu as mis Robots 10 en
      priorité » sur une priorité que le joueur avait posée sur les Nanites. */
   const vise = pr.vise || `Tu as mis ${bat ? B_SHORT[pr.k] : T[pr.k].n} ${pr.lvl} en priorité.`;
+  /* Choix de Wilfried (2026-12-09) : une livraison n'est pas plafonnée. Quand
+     un convoi peut venir, le bâtiment visé reste le pas : le convoi apporte ce
+     que le hangar ne loge pas, et on perd seulement quelques heures de
+     production de cette ressource. Le hangar devient une carte du soir. */
+  const dessus = bat && livrable ? [0,1,2].filter(j => c[j] > cap[j]) : [];
+  if(dessus.length){
+    const pas = `${B_SHORT[pr.k]} ${suivant}`, noms = dessus.map(j => `${fmt(c[j])} de ${NOM_RES[j]}`).join(' et ');
+    return {k:pr.k, lvl:suivant, livre:dessus, why:`${vise} ${pas} demande ${noms} d'un coup, plus que le hangar n'en loge : un convoi l'apporte, une livraison n'est pas plafonnée.`};
+  }
   for(let j=0;j<3;j++) if(c[j] > cap[j]){
     /* Le niveau qui logerait le coût est la destination, pas le pas : le jeu ne
        construit un hangar qu'un niveau à la fois, et viser le niveau 8 depuis le
@@ -712,6 +721,19 @@ function mineWhy(p, k){
 }
 
 /** Building candidates for a simulated planet, most urgent first. */
+/**
+ * Les bâtiments que le joueur a mis « Pas avant ma cible » sur cette planète,
+ * tant qu'une cible de bâtiment y reste à atteindre. La cible atteinte ou
+ * retirée, la liste ne retient plus rien : rien à nettoyer à la main.
+ * @param {object} p planète (réelle ou simulée, même `id`)
+ * @returns {Set<string>}
+ */
+export function pasAvantDe(p){
+  const l = ((S.pasAvant || {})[p.id]) || [];
+  if(!l.length) return new Set();
+  const vise = prios().some(x => x.kind === 'b' && x.pid === p.id && (p.b[x.k]||0) < x.lvl);
+  return vise ? new Set(l) : new Set();
+}
 function pickBuildings(p, ctx){
   /* Planète pleine : le jeu refuse tout, y compris la montée d'une mine — un
      niveau de plus est un emplacement de plus. Proposer quand même serait la
@@ -728,7 +750,23 @@ function pickBuildings(p, ctx){
      que le joueur attend quand il met le hangar de côté pour monter son usine.
      La priorité du joueur, plus bas, ne passe pas par `add` : elle ne peut pas
      s'écarter elle-même. */
-  const add = (k, why, libre)=>{ if(!out.some(o=>o.k===k) && !refused(cardKey('b', p.id, k)) && !chantierOccupe(p, k, ctx.T) && !lfOccupe(p, k, ctx.T)) out.push({k, lvl:p.b[k]+1, why, libre:!!libre}); };
+  /* `fam` : la famille du candidat. La cible passe d'abord, puis ce qu'un
+     but posé réclame ; les autres familles se rangent par le poids que le
+     profil donne à leur catégorie (`poidsCat`), et à poids égal dans l'ordre
+     de `ordreChantiers` (rules.json). Sans profil, tous les poids sont égaux :
+     reste l'ordre de rules.json.
+     Un même bâtiment ajouté par deux familles garde la phrase de la première
+     et la place de la mieux rangée. « Pas avant ma cible » écarte un
+     bâtiment tant que la planète a une cible de bâtiment à atteindre, sauf
+     le secours d'énergie : une planète bridée paie sa cible plus tard. */
+  const ordre = ordreChantiers(), apres = pasAvantDe(p);
+  const rangDe = fam => CAT_FAMILLE[fam] ? (3 - poidsCat(CAT_FAMILLE[fam])) * 100 + ordre.indexOf(fam) : ordre.indexOf(fam) - 100;
+  const add = (k, why, libre, fam)=>{
+    const r = rangDe(fam || 'installation'), deja = out.find(o=>o.k===k);
+    if(deja){ deja.rang = Math.min(deja.rang, r); return; }
+    if(apres.has(k) && !(fam === 'energie' && libre)) return;
+    if(!refused(cardKey('b', p.id, k)) && !chantierOccupe(p, k, ctx.T) && !lfOccupe(p, k, ctx.T)) out.push({k, lvl:p.b[k]+1, why, libre:!!libre, rang:r});
+  };
   /* ENH-245 : satellites refusés, ceux qui sont au sol ne justifient plus une
      mine. Le plan travaille comme si le prochain raid les emportait ; la
      production affichée, elle, reste celle du jeu (choix de Wilfried). */
@@ -737,7 +775,7 @@ function pickBuildings(p, ctx){
      comptent le temps du goulot, et la carte du soir rappelle le risque. */
   const ranked = rankUpgrades(satsOk(p) || goulotDeut() ? p : Object.assign({}, p, {sats:0})).filter(u=>u.payback<Infinity && B[u.key]);
   const satsSoon = p.satPending && p.satPending > ctx.T;
-  if(pr.factor<1 && !satsSoon && regleActive('RES_ENERGY_NEGATIVE')) add('solar', regleTexte('RES_ENERGY_NEGATIVE', 'plan', 'Énergie négative : tes mines tournent au ralenti'), true);
+  if(pr.factor<1 && !satsSoon && regleActive('RES_ENERGY_NEGATIVE')) add('solar', regleTexte('RES_ENERGY_NEGATIVE', 'plan', 'Énergie négative : tes mines tournent au ralenti'), true, 'energie');
   const plafond = regleParam('RES_STORAGE_FULL', 'seuil', .98), plafondOn = regleActive('RES_STORAGE_FULL'), bientotOn = regleActive('RES_STORAGE_SOON');
   /* Deux régimes, deux gestes. Avant la saturation, le hangar — mais assez tôt
      pour être MONTÉ avant le plafond : son propre temps de construction fait
@@ -767,7 +805,7 @@ function pickBuildings(p, ctx){
       /* Même garde que le secours d'énergie juste au-dessus : des satellites
          déjà en chantier apportent l'énergie, et une centrale de plus serait
          payée pour rien — même pour vider un hangar. */
-      if(d && d.k && !(d.k === 'solar' && satsSoon)){ add(d.k, `Le ${NOM_RES[j]} est au plafond : ta production est arrêtée, et c'est le plus gros chantier payable tout de suite`, true); continue; }
+      if(d && d.k && !(d.k === 'solar' && satsSoon)){ add(d.k, `Le ${NOM_RES[j]} est au plafond : ta production est arrêtée, et c'est le plus gros chantier payable tout de suite`, true, 'plafond'); continue; }
     }
     /* Le hangar ne passe qu'en dernier, et seulement quand le débordement
        revient (RES_STORAGE_FULL.recurrence fois en sept jours) ou que la mine
@@ -779,9 +817,13 @@ function pickBuildings(p, ctx){
     /* ISS-197 : un stock déjà au plafond — une livraison peut le pousser bien
        au-dessus — ne se dit pas « plein dans moins de 8 h ». */
     const deja = p.st[j] >= pr.cap[j]*plafond;
-    if(bientotOn && p.st[j]+rates[j]*lead >= pr.cap[j]*plafond && hangarSiJustifie(p, j))
+    /* Choix de Wilfried (2026-12-09) : un hangar qui n'est pas encore plein
+       se monte le soir, avec ce qui reste, pour la nuit qui va remplir le
+       stock. Le jour, les convois et les dépenses suffisent. */
+    const soir = deja || isNight(ctx.T + (ctx.iv||0)*3600e3);
+    if(bientotOn && soir && p.st[j]+rates[j]*lead >= pr.cap[j]*plafond && hangarSiJustifie(p, j))
       add(sk[j], deja ? `Le ${NOM_RES[j]} est au plafond (${fmt(p.st[j])} pour ${fmt(pr.cap[j])}), et le hangar met ${dur(mont)} à sortir`
-        : `Hangar plein dans moins de ${dur(lead*3600)}, et il met ${dur(mont)} à sortir`, true);
+        : `Hangar plein dans moins de ${dur(lead*3600)}, et il met ${dur(mont)} à sortir`, true, 'hangar');
   }
   /* La priorité du joueur passe ici : derrière les deux secours — une mine au
      ralenti coûte de la production à chaque heure, une priorité repoussée ne
@@ -804,7 +846,8 @@ function pickBuildings(p, ctx){
     /* La priorité parle en premier (ISS-197) : c'est la raison que le joueur
        a posée lui-même, et la carte n'affiche que la première phrase. */
     if(deja){ deja.why = deja.why ? `${pas.why} ${deja.why}.` : pas.why; deja.prio = true; }
-    else out.push({k:pas.k, lvl:pas.lvl, why:pas.why, libre:true, prio:true});
+    else out.push({k:pas.k, lvl:pas.lvl, why:pas.why, libre:true, prio:true, rang:rangDe('cible')});
+    if(deja) deja.rang = rangDe('cible');
   }
   /* ENH-245 : satellites refusés, ceux qui sont au sol (un seuil franchi, un
      raid qui les a épargnés) sont un pont, pas une centrale. Celle qui couvre
@@ -816,24 +859,25 @@ function pickBuildings(p, ctx){
      utiles ; la carte `satsRemplaceCartes` la propose le soir ou sur des
      ressources en trop. */
   const rs = satsOk(p) || satsTiennent(p) ? null : remplacementSats(p);
-  if(rs) add(rs.k, `Remplace les ${fmt(p.sats)} satellites solaires : sans eux, il manquerait ${fmt(rs.manque)} d'énergie, marge de ${Math.round(satsReglages().margeEnergie * 100)} % comprise. ${B[rs.k].n} ${rs.vise} ${rs.couvre ? 'les couvre' : 'en comble ' + fmt(rs.gain)}, le moins cher par point d'énergie`);
+  if(rs) add(rs.k, `Remplace les ${fmt(p.sats)} satellites solaires : sans eux, il manquerait ${fmt(rs.manque)} d'énergie, marge de ${Math.round(satsReglages().margeEnergie * 100)} % comprise. ${B[rs.k].n} ${rs.vise} ${rs.couvre ? 'les couvre' : 'en comble ' + fmt(rs.gain)}, le moins cher par point d'énergie`, false, 'energie');
   /* ENH-352 : le deutérium retient les priorités du joueur. Le synthétiseur
      passe devant le classement : le seul chantier qui le rétablit sans en
      dépenser. Seulement s'il ne fait pas tomber l'énergie (extraSolar). */
   const gd = goulotDeut() ? goulot() : null, syn = gd && ranked.find(u => u.key === 'deut');
   if(syn && !syn.extraSolar)
-    add('deut', `Le deutérium retient tes priorités : il en manque ${fmt(gd.manque)}, soit ${dur(gd.heures*3600)} de production. Le synthétiseur le rétablit sans en dépenser`);
+    add('deut', `Le deutérium retient tes priorités : il en manque ${fmt(gd.manque)}, soit ${dur(gd.heures*3600)} de production. Le synthétiseur le rétablit sans en dépenser`, false, 'mine');
   const best = ranked[0];
-  if(best){ const bc = best.extraSolar ? levelCost(B.solar,p.b.solar+1) : levelCost(B[best.key],best.lvl); for(let j=0;j<3;j++) if(bc[j]>pr.cap[j]) add(sk[j], regleTexte('RES_MINE_BLOCKED_BY_STORAGE', 'raison', 'Hangar trop petit pour la suite', {mine:upLabel(best)})); }
-  for(const g of ctx.goals||[]) if(g.p===p) for(let j=0;j<3;j++) if(g.cost[j]>pr.cap[j]) add(sk[j], `Hangar trop petit pour ${g.label}`);
+  if(best){ const bc = best.extraSolar ? levelCost(B.solar,p.b.solar+1) : levelCost(B[best.key],best.lvl); for(let j=0;j<3;j++) if(bc[j]>pr.cap[j]) add(sk[j], regleTexte('RES_MINE_BLOCKED_BY_STORAGE', 'raison', 'Hangar trop petit pour la suite', {mine:upLabel(best)}), false, 'hangar'); }
+  // Un objectif qu'un convoi livre n'a pas besoin du hangar : une livraison n'est pas plafonnée.
+  for(const g of ctx.goals||[]) if(g.p===p && !g.livre) for(let j=0;j<3;j++) if(g.cost[j]>pr.cap[j]) add(sk[j], `Hangar trop petit pour ${g.label}`, false, 'hangar');
   if(ctx.wantColony && p===ctx.dep && p.b.shipyard<4){
-    if(p.b.robot<2) add('robot', 'Prérequis du chantier spatial.' + centreNote());
-    else add('shipyard', 'Prérequis du vaisseau de colonisation.' + centreNote());
+    if(p.b.robot<2) add('robot', 'Prérequis du chantier spatial.' + centreNote(), false, 'besoin');
+    else add('shipyard', 'Prérequis du vaisseau de colonisation.' + centreNote(), false, 'besoin');
   }
-  if(ctx.labNeed && p===ctx.labP && p.b.lab<ctx.labNeed && !ctx.researchRunning) add('lab', POURQUOI_LABO + centreNote());
+  if(ctx.labNeed && p===ctx.labP && p.b.lab<ctx.labNeed && !ctx.researchRunning) add('lab', POURQUOI_LABO + centreNote(), false, 'besoin');
   if(needsOwnCargo(p, ctx.hub) && p.b.shipyard < 2){
-    if(p.b.robot < 2) add('robot', 'Prérequis du chantier spatial');
-    else add('shipyard', 'Pour que cette colonie ait ses propres transporteurs');
+    if(p.b.robot < 2) add('robot', 'Prérequis du chantier spatial', false, 'besoin');
+    else add('shipyard', 'Pour que cette colonie ait ses propres transporteurs', false, 'besoin');
   }
   /* Les règles d'installation et l'équilibre des mines entrent comme les robots
      juste en dessous : des candidats forcés, avant le classement par
@@ -862,15 +906,20 @@ function pickBuildings(p, ctx){
     add('lab', regleTexte('INST_LAB_NETWORK', 'plan', 'Laboratoire {niveau} pour {centre} au centre : avec le Réseau, ce labo compte dans la vitesse de tes recherches', lr));
   const eq = regleActive('RES_MINE_BALANCE') && mineEnRetard(p);
   if(eq && !(ranked.find(u => u.key === eq.k) || {}).extraSolar && borne(levelCost(B[eq.k], p.b[eq.k] + 1), regleParam('RES_MINE_BALANCE', 'facteurCout', 2)))
-    add(eq.k, regleTexte('RES_MINE_BALANCE', 'plan', 'Cible métal − cristal : {cible}, actuel : {actuel}{pourquoi}', {cible:signe(eq.cible), actuel:signe(eq.actuel), pourquoi:mineWhy(p, eq.k)}));
+    add(eq.k, regleTexte('RES_MINE_BALANCE', 'plan', 'Cible métal − cristal : {cible}, actuel : {actuel}{pourquoi}', {cible:signe(eq.cible), actuel:signe(eq.actuel), pourquoi:mineWhy(p, eq.k)}), false, 'mine');
   const rb = regleActive('INST_ROBOTS_TARGET') && robotsEnRetard(p);
   if(rb && borne(levelCost(B.robot, p.b.robot + 1), regleParam('INST_ROBOTS_TARGET', 'facteurCout', 3)))
     add('robot', regleTexte('INST_ROBOTS_TARGET', 'plan', 'Accélère toutes les constructions', rb));
-  for(const u of ranked.slice(0,2)){
-    if(u.extraSolar && satsSoon) add(u.key, `Meilleur rendement, énergie fournie par les satellites`);
-    else if(u.extraSolar) add('solar', regleTexte('RES_ENERGY_NEXT_MINE', 'raison', 'Énergie pour {mine}', {mine:`${B_SHORT[u.key]} ${u.lvl}`}));
-    else add(u.key, `Meilleur rendement : amorti en ${dur(u.payback*3600)}${mineWhy(p, u.key)}`);
+  /* Des satellites déjà en chantier apportent l'énergie : la centrale, même
+     bien classée, serait payée en double (même garde que le secours). */
+  for(const u of ranked.filter(u => !(u.key === 'solar' && satsSoon)).slice(0,2)){
+    if(u.extraSolar && satsSoon) add(u.key, `Meilleur rendement, énergie fournie par les satellites`, false, 'mine');
+    else if(u.extraSolar) add('solar', regleTexte('RES_ENERGY_NEXT_MINE', 'raison', 'Énergie pour {mine}', {mine:`${B_SHORT[u.key]} ${u.lvl}`}), false, 'mine');
+    else add(u.key, `Meilleur rendement : amorti en ${dur(u.payback*3600)}${mineWhy(p, u.key)}`, false, 'mine');
   }
+  /* Le premier candidat payable l'emporte : ranger la liste, c'est décider
+     qui passe devant. Le tri est stable, l'ordre d'ajout départage. */
+  out.sort((a, b) => a.rang - b.rang);
   /* ISS-209 : un niveau dont l'énergie dépasse ce que la planète produit, le
      jeu refuse de le lancer, priorité du joueur comprise. ISS-226 : c'est la
      production qui compte, pas le bilan — le jeu a lancé un Terraformeur 5 à
@@ -1002,7 +1051,7 @@ let prevTenue = null;
 /** La partie de l'état qui dessine le chemin d'une cible. */
 function clePrevision(){
   try{
-    return JSON.stringify([S.prio, S.timers, S.moves, S.tech, S.day, S.settings, S.colo,
+    return JSON.stringify([S.prio, S.pasAvant, S.timers, S.moves, S.tech, S.day, S.settings, S.colo,
       S.planets.map(p => [p.id, p.b, p.lf, p.ships, p.defs])]);
   }catch(e){ return null; }
 }
@@ -1200,10 +1249,13 @@ function journeeSimulee(o = {}){
        planète épargne. `skip` est celui que la carte sert elle-même, qui ne
        la retient pas. */
     const heldByOf = (p, Tm, skip)=>goals.filter(g=>g.p===p && g!==skip && reserveOf(p,Tm,null,g).some(x=>x>0)).map(g=>g.label).join(' et ');
-    const setGoal = (key, label, cost, p, Tm)=>{
+    const setGoal = (key, label, cost, p, Tm, livre)=>{
       let g = goals.find(x=>x.key===key);
       if(g) return g;
-      const w = wait(p, cost); if(!isFinite(w)) return null;
+      /* Un objectif livré par convoi n'attend pas que la planète le loge :
+         son échéance est la session suivante, et la planète garde ce qu'elle
+         a pour lui en attendant le convoi. */
+      let w = wait(p, cost); if(!isFinite(w)){ if(!livre) return null; w = 0; }
       const pr=production(p), r=[pr.m,pr.c,pr.d];
       let bott=0, worst=-1; cost.forEach((x,j)=>{ const t = x>p.st[j] ? (x-p.st[j])/Math.max(r[j],1e-9) : 0; if(t>worst){ worst=t; bott=j; } });
       g = {key, label, cost, p, deadline: Tm + w*1000 + iv*3600e3, res:RES[bott], since:Tm,
@@ -1434,7 +1486,10 @@ function journeeSimulee(o = {}){
           prioEtat.push({id, etat:`${avant ? but.vise + ' ' : ''}Elle avance : ${B[but.k].n} ${(pp.b[but.k]||0) + 1} en construction, fin à ${formatTime(pp.bq)}.`});
           continue;
         }
-        const pas = prioStep(pp, but, R ? levelCost(T[R.k], R.lvl) : null, enChantier);
+        /* Un convoi peut venir quand une autre planète a des transporteurs à
+           quai : c'est la condition pour que la cible passe avant le hangar. */
+        const livrable = but.kind === 'b' && P.some(q => q !== pp && q.coords && (flotteLibre(q).lc || flotteLibre(q).sc));
+        const pas = prioStep(pp, but, R ? levelCost(T[R.k], R.lvl) : null, enChantier, livrable);
         if(!pas){
           /* Une recherche qui tient dans les hangars n'a rien à construire ici :
              c'est `tryResearch` qui posera son objectif, sous la clé de la
@@ -1492,8 +1547,9 @@ function journeeSimulee(o = {}){
            lieu de tenir une réserve calculée pour un prix qui n'est plus. */
         const key = `prio:${pr.pid}:${pas.k}${pas.lvl}`;
         prioRang.set(key, rang);
-        const g = setGoal(key, `${B_SHORT[pas.k]} ${pas.lvl}`, c, pp, Tm);
+        const g = setGoal(key, `${B_SHORT[pas.k]} ${pas.lvl}`, c, pp, Tm, !!pas.livre);
         if(g){
+          g.livre = pas.livre || null;
           prioClefs.add(key);
           const etat = {id, key, pi:pp.i, bk:pas.k};
           prioEtat.push(etat);
@@ -1700,6 +1756,8 @@ function journeeSimulee(o = {}){
           const heures = avecSoute.length ? Math.min(...avecSoute.map(c=>c.secs))/3600 : 0;
           const prD = production(dst), capD = prD.cap.slice();
           if(pal.hangar) capD[pal.hangar.j] = Math.max(capD[pal.hangar.j], pal.hangar.cap);
+          // Au-dessus du hangar, voulu : le convoi n'est pas plafonné (choix de Wilfried).
+          for(const j of g.livre || []) capD[j] = Infinity;
           const {besoin, plafond} = besoinPalier(pal.cost, libreD, enRoute, [prD.m,prD.c,prD.d], heures, livraisonMode(S.day) === 'palier' ? placePalier(capD) : null);
           /* Servie même sans convoi à poser quand ce qui est en route couvre le
              palier : la boucle par source enverrait le pas une seconde fois. */
