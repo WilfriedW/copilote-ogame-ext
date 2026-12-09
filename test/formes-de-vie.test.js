@@ -709,6 +709,25 @@ module.exports = ({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_O
     assert.match(JSON.stringify(popConstat(g)), /50\s000 affamés/);
   });
 
+  t('ISS-438 : la case poussée que la planète ne paie pas ne se dit pas à faire', () => {
+    // Le cas de Wilfried sur C 88 1 : Culture du cristal poussée à 513 k de
+    // métal, payable dans 39 min. La carte se disait à faire dans Maintenant.
+    const g = app(s => { POP_BLOQUEE({ ...VIE_M798, affames: 50000 })(s);
+      Object.assign(s.planets[0].lf[11102], { cost: [513000000, 146000000, 0] }); });
+    const c = popConstat(g);
+    assert.deepEqual(c.cost, [513000000, 146000000, 0], 'le prix du prochain niveau de la case poussée');
+    const h = g.conseilHtml(c, false);
+    assert.match(h, /pas encore payable/);
+    assert.match(h, /class="pour-info"/, 'pour info, pas à faire');
+  });
+
+  t('ISS-438 : payable, la même carte reste à faire', () => {
+    const g = app(POP_BLOQUEE({ ...VIE_M798, affames: 50000 }));
+    const c = popConstat(g);
+    assert.deepEqual(c.cost, [1, 1, 0]);
+    assert.doesNotMatch(g.conseilHtml(c, false), /pour-info/);
+  });
+
   t('ISS-377 : logement plein, nourriture en surplus : l\'habitat seul', () => {
     const g = app(POP_BLOQUEE({ ...VIE_M798, logement: 18000000, nour: 5000, surprod: 12 }));
     const ids = g.lfCandidates(g.S.planets[0], 'lfbuilding').map(c => c.id);

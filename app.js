@@ -51,7 +51,7 @@ import { litVersions } from './src/vues/version.js';
 import './src/plan/constats.js';
 import { fondReleve } from './src/jeu/releve.js';
 
-const APP_VERSION = '2.131.0';
+const APP_VERSION = '2.132.0';
 
 
 
