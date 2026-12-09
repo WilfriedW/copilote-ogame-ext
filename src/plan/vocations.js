@@ -149,28 +149,24 @@ export function vocations(){
   return out;
 }
 /**
- * La spécialité de chaque planète (ENH-353) : la ressource où son sol
- * s'approche le plus du meilleur de l'empire. Contrairement à `vocations`,
- * chaque planète en reçoit une — le carré de la liste du jeu en veut un par
- * planète — mais la mesure reste relative : une planète tiède en position 4
- * n'est « à métal » que parce qu'elle y perd le moins.
- * À égalité, l'ordre de VOC_KEYS (métal, cristal, deutérium) départage.
+ * La spécialité de chaque planète (ENH-353), par sa position (ENH-436) :
+ * les positions à bonus de cristal (POS_BONUS_C) sont « à cristal », celles
+ * au-delà de la bande à bonus de métal (POS_BONUS_M) « à deutérium », car
+ * plus froides, et le reste « à métal ». La première version comparait le sol
+ * au meilleur de l'empire : une colonie plus froide sortait alors une planète
+ * en 11 du deutérium, alors qu'un joueur en tient plusieurs de 11 à 15 pour
+ * ça. La position ne bouge pas, le groupe non plus.
  * @returns {Object<string,string>} par id de planète : 'metal', 'crystal' ou
- *   'deut' ; vide quand moins de deux sols se lisent, rien à comparer.
+ *   'deut' ; une planète sans coordonnées lisibles n'en reçoit pas.
  */
 export function specialites(){
-  const lus = S.planets.map(p => ({p, r: terrainRates(p)})).filter(x => x.r);
+  const finC = Math.max(...Object.keys(POS_BONUS_C).map(Number));
+  const finM = Math.max(...Object.keys(POS_BONUS_M).map(Number));
   const out = {};
-  if(lus.length < 2) return out;
-  const max = {};
-  for(const k of VOC_KEYS){ const f = VOC_RATE[k]; max[k] = Math.max(...lus.map(x => x.r[f])); }
-  for(const x of lus){
-    let best = null, part = -Infinity;
-    for(const k of VOC_KEYS){
-      const v = max[k] > 0 ? x.r[VOC_RATE[k]] / max[k] : 0;
-      if(v > part){ part = v; best = k; }
-    }
-    out[x.p.id] = best;
+  for(const p of S.planets){
+    const pos = (parseC(p.coords) || [])[2];
+    if(!pos) continue;
+    out[p.id] = pos <= finC ? 'crystal' : pos > finM ? 'deut' : 'metal';
   }
   return out;
 }
