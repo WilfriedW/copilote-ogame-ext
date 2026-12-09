@@ -575,8 +575,9 @@ t('chaque menu du plan dit ce que le choix en place fait', () => {
      menu : sans eux, trois phrases se suivent sans qu'on sache laquelle répond
      à quoi. */
   assert.ok(/Ce que le plan vise/.test(eco) && /Économie pure/.test(eco), 'le menu et le choix sont nommés : ' + eco);
-  assert.ok(/devant les chantiers/.test(eco), 'la place de la recherche est dite : ' + eco);
-  assert.ok(/Place des formes de vie/.test(eco), 'celle des formes de vie aussi : ' + eco);
+  /* ENH-454 (accord de Wilfried) : « Place de la recherche » et « Place des
+     formes de vie » ne sont plus des menus, leur aide s'en va avec eux. */
+  assert.ok(!/Place de la recherche|Place des formes de vie/.test(eco), 'plus de menus de place : ' + eco);
 });
 
 t('deux heures de nuit égales s\'annoncent comme aucune nuit', () => {
@@ -6755,6 +6756,7 @@ require('./a-faire.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./tout-dans-maintenant.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./prevu.test')({ t, assert, loadApp, fixtureState, JOUR, lu });
 require('./cible-avant.test')({ t, assert, loadApp, fixtureState, SOIR });
+require('./profil-points.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./plier-tout.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./maintenant-volets.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./gabarits.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
@@ -7699,7 +7701,8 @@ t('une référence mal encodée ne lève pas et ne retire rien', () => {
 
 t('le réglage des formes de vie est localisé, et la demande dit son délai', () => {
   const g = lfBloc({11101: lfCase(1, [10, 0, 0], {name:'Habitation'})}, 'off');
-  assert.match(lfHtml(g, lf11101), /Réglages › Plan du jour/);
+  // ENH-454 : la place se règle par la case Formes de vie du profil.
+  assert.match(lfHtml(g, lf11101), /case Formes de vie de ton profil/);
   const a = app();
   a.S.prioAsk = [{gid:'99999', tech:14, nom:'Usine de robots', lvl:8, at:SOIR - 3600e3}];
   assert.match(lu(a.prioHtml(a.simulateDay())), /s'efface dans 23h 00m/);
@@ -10083,14 +10086,15 @@ t('le menu du plan dit quand c\'est le style qui l\'a posé', () => {
 });
 
 t('le profil survit à la fermeture du panneau', () => {
-  const g = app(PROFIL('turtle', {activite: 'peu', focus: ['def']}));
+  // ENH-454 : `points` posé, la reprise des anciens menus ne coche rien de plus.
+  const g = app(PROFIL('turtle', {activite: 'peu', focus: ['def'], points: {}}));
   assert.equal(g.S.profil.style, 'turtle', 'relu du stockage au démarrage');
   assert.equal(g.S.profil.activite, 'peu', 'l\'activité aussi');
   assert.deepEqual(g.S.profil.focus, ['def'], 'et les focus posés');
 });
 
 t('le profil part sur l\'autre poste entier', () => {
-  const g = app(PROFIL('turtle', {focus: ['expo']}));
+  const g = app(PROFIL('turtle', {focus: ['expo'], points: {}}));
   const envoye = g.syncOut()['sy:profil'];
   assert.equal(envoye.style, 'turtle', 'le style voyage');
   assert.deepEqual(envoye.focus, ['expo'], 'les focus avec lui');
@@ -10154,11 +10158,9 @@ t('la catégorie d\'une carte se lit sur ce qu\'elle construit', () => {
   assert.equal(g.catActe({kind: 'fleet'}), 'abri', 'la mise à l\'abri n\'est pas une préférence');
   assert.equal(g.catActe({kind: 'b', k: 'lab'}), 'infra', 'un labo est une installation');
   assert.equal(g.catActe({kind: 'b', k: 'nanite'}), 'infra');
-  /* Les formes de vie n'ont pas de catégorie, et c'est voulu : leur place dans
-     le plan se règle dans Réglages (« Place des formes de vie »), qui décide
-     avant / après / jamais — bien plus qu'un ordre. Un focus qui les pousserait
-     aussi ferait deux commandes pour une seule chose. */
-  assert.equal(g.catActe({kind: 'lf', id: 11201}), '', 'une forme de vie a son propre réglage');
+  /* ENH-454 (accord de Wilfried) : les formes de vie ont leur catégorie, et
+     leur case du profil remplace le menu « Place des formes de vie ». */
+  assert.equal(g.catActe({kind: 'lf', id: 11201}), 'lf', 'une forme de vie relève de sa case');
   // Un chantier vaut ce qu'il sort, pas la file dont il relève.
   assert.equal(g.catActe({kind: 'def', ships: {rl: 20}}), 'def');
   assert.equal(g.catActe({kind: 'shipbuild', ships: {lc: 3}}), 'cargo');
@@ -10324,7 +10326,7 @@ t('le focus Recherche dit qu\'il ne porte pas les formes de vie', () => {
     'et son libellé le dit : ' + g.PROFILS.focus.recherche.n);
   /* La case a la place de le dire, la ligne du profil non : elle doit tenir
      sur une ligne, et c'est là que le joueur lit son profil d'un coup d'œil. */
-  const ligne = app(PROFIL('turtle', {focus: ['recherche', 'expo']})).profilLigne();
+  const ligne = app(PROFIL('turtle', {focus: ['recherche', 'expo'], points: {}})).profilLigne();
   assert.ok(!/armes et économie/.test(ligne), 'la ligne garde le nom court : ' + ligne);
   assert.ok(ligne.endsWith('+ Recherche, Expéditions'), ligne);
 });

@@ -589,7 +589,10 @@ ol.etapes{margin:0;padding-left:var(--sp-4);display:flex;flex-direction:column;g
 input.court{width:6em}
 /* Une pastille qu'on coche : plus grande qu'une étiquette, elle se clique. */
 .pill.choix{padding:var(--sp-1) var(--sp-3)}
-label.pill.choix{cursor:pointer}
+label.pill.choix,.pill.choix>label{cursor:pointer}
+/* ENH-454 : les points d'une case cochée du profil, un clic par point. */
+.pill.choix .points{margin-left:var(--sp-2);display:inline-flex;gap:var(--sp-1)}
+.pill.choix .points .pt{background:none;border:0;padding:0;color:inherit;cursor:pointer;font:inherit;line-height:1}
 /* Les choix exclusifs d'une rangée de boutons : même largeur pour tous. */
 .btn.choix{min-width:152px}
 

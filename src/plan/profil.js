@@ -38,6 +38,48 @@ export function profilSain(){
   S.profil.flotteExpo = S.profil.flotteExpo === true;
   // Répondu sans style : le questionnaire n'a pas abouti, il se repose.
   S.profil.set = !!S.profil.set && !!S.profil.style;
+  /* ENH-454 : les points d'une case cochée, 1 à 3. Une valeur hors de là
+     retombe sur le défaut de la case (`pointsDe`). */
+  const pts = S.profil.points && typeof S.profil.points === 'object' ? S.profil.points : null;
+  if(pts) S.profil.points = Object.fromEntries(Object.entries(pts)
+    .filter(([k, v]) => profilConnu(PROFILS.focus, k) && [1, 2, 3].includes(+v)).map(([k, v]) => [k, +v]));
+  else if(S.profil.set) repriseDesPlaces();
+}
+/* Les menus « Place de la recherche » et « Place des formes de vie » se
+   traduisent une fois en points, pour que rien ne bouge le jour de la mise à
+   jour (plan ENH-454) : formes de vie « Ne pas s'en occuper » = case
+   décochée, « Après » = 1 point, « Avant » = le poids des mines ; recherche
+   cochée et « À son tour » = juste sous les mines, « Avant » = les mines. */
+function repriseDesPlaces(){
+  const d = S.day || {}, f = new Set(S.profil.focus), pts = {};
+  S.profil.points = pts;
+  const mines = poidsCat('mines');
+  if(d.lf === 'off') f.delete('lf');
+  else { f.add('lf'); pts.lf = d.lf === 'first' ? Math.max(1, mines) : 1; }
+  if(f.has('recherche')) pts.recherche = d.research === 'first' ? Math.max(1, mines) : Math.max(1, mines - 1);
+  S.profil.focus = [...f];
+}
+/**
+ * Les points d'un focus coché : ceux que le joueur a réglés, sinon ce que la
+ * case donnait avant les points (poids du style + 2, jusqu'à 3).
+ * @param {string} k clé de `PROFILS.focus`
+ * @returns {number} 1 à 3
+ */
+export function pointsDe(k){
+  const v = (S.profil.points || {})[k];
+  if([1, 2, 3].includes(v)) return v;
+  const base = (PROFILS.poids[S.profil.style] || {}), cats = (PROFILS.focus[k] || {cats:[]}).cats;
+  return Math.max(1, Math.min(3, Math.max(0, ...cats.map(c => base[c] == null ? PROFILS.neutre : base[c])) + 2));
+}
+/**
+ * La place qu'un focus donne dans le plan : null sans profil (le plan relit
+ * alors les anciens réglages), 0 décoché, sinon ses points.
+ * @param {'recherche'|'lf'} k
+ * @returns {number|null}
+ */
+export function placeProfil(k){
+  if(!S.profil || !S.profil.set) return null;
+  return S.profil.focus.indexOf(k) < 0 ? 0 : pointsDe(k);
 }
 /* Le réglage « Ce que le plan vise » est posé par le style, mais le joueur peut
    en changer : tant qu'il ne l'a pas fait, le dire sur place vaut mieux qu'un
@@ -77,8 +119,10 @@ export function poidsCat(cat, focus){
   if(cat === 'abri') return PROFILS.abri[pr.activite] || 3;
   let w = (PROFILS.poids[pr.style] || {})[cat];
   if(w == null) return PROFILS.neutre;
-  // Un focus ajoute +2 une fois, pas +2 par focus qui le réclame.
-  if(mis.some(f => (PROFILS.focus[f] || {cats:[]}).cats.indexOf(cat) >= 0)) w = Math.min(3, w + 2);
+  /* Un focus coché donne ses points (ENH-454), +2 par défaut : une fois, pas
+     une fois par focus qui le réclame. Le plus fort l'emporte. */
+  const lesSiens = mis.filter(f => (PROFILS.focus[f] || {cats:[]}).cats.indexOf(cat) >= 0);
+  if(lesSiens.length) w = focus ? Math.min(3, w + 2) : Math.max(...lesSiens.map(pointsDe));
   const cap = (PROFILS.plafonds[pr.activite] || {})[cat];
   return cap == null ? w : Math.min(w, cap);
 }
@@ -149,7 +193,12 @@ export function profilAideHtml(){
 export function profilFocusHtml(){
   return Object.entries(PROFILS.focus).map(([k,f]) => {
     const mis = S.profil.focus.indexOf(k) >= 0, inerte = focusInerte(k);
-    return `<label class="pill ${mis?'good':'info'} choix" title="${inerte?'Ton style met déjà cette catégorie au maximum : la cocher ne changerait rien.':''}"><input type="checkbox" data-pfocus="${k}" ${mis?'checked':''} class="w-auto mr-2">${esc(f.n)}${inerte?' <span class="note">· déjà au max</span>':''}</label>`;
+    /* ENH-454 : une case cochée porte ses points, de 1 à 3, réglés d'un clic
+       sur un point. Ils rangent les cartes, et pour la recherche et les
+       formes de vie, ils décident de leur place dans le plan. */
+    const n = mis ? pointsDe(k) : 0;
+    const points = mis ? `<span class="points" role="group" aria-label="${esc(f.n)} : ${n} point${n > 1 ? 's' : ''} sur 3">${[1, 2, 3].map(i => `<button type="button" class="pt${i <= n ? ' on' : ''}" data-ppoints="${k}|${i}" title="${i} point${i > 1 ? 's' : ''}">${i <= n ? '●' : '○'}</button>`).join('')}</span>` : '';
+    return `<span class="pill ${mis?'good':'info'} choix"><label title="${inerte && !mis?'Ton style met déjà cette catégorie au maximum : la cocher ne changerait rien.':''}"><input type="checkbox" data-pfocus="${k}" ${mis?'checked':''} class="w-auto mr-2">${esc(f.n)}${inerte && !mis?' <span class="note">· déjà au max</span>':''}</label>${points}</span>`;
   }).join('');
 }
 /* Trois questions, une par écran : la deuxième dépend de la première, puisque

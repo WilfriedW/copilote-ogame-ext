@@ -62,6 +62,7 @@ var PROFILS = {
     combat:  'Flotte de combat',
     expo:    'Expéditions',
     espio:   'Espionnage, vitesse, emplacements',
+    lf:      'Formes de vie',
   },
 
   /* 0 : jamais. 3 : prioritaire. Une ligne par style, pour qu'on puisse la
@@ -72,23 +73,19 @@ var PROFILS = {
      de sa flotte. Ce qui donne au joueur une vraie prise, c'est le focus :
      +2 par-dessus, donc 3 pour tout le monde quand il le coche. */
   poids: {
-    mineur:      {mines:3, stock:2, infra:2, def:2, techdef:1, techeco:3, cargo:2, combat:0, expo:1, espio:1},
-    turtle:      {mines:3, stock:2, infra:2, def:3, techdef:3, techeco:2, cargo:2, combat:0, expo:1, espio:1},
-    raideur:     {mines:1, stock:1, infra:2, def:0, techdef:2, techeco:1, cargo:3, combat:2, expo:1, espio:3},
-    fleeter:     {mines:1, stock:1, infra:3, def:1, techdef:3, techeco:1, cargo:1, combat:3, expo:1, espio:3},
-    explorateur: {mines:2, stock:2, infra:2, def:1, techdef:1, techeco:2, cargo:3, combat:1, expo:3, espio:2},
+    mineur:      {mines:3, stock:2, infra:2, def:2, techdef:1, techeco:3, cargo:2, combat:0, expo:1, espio:1, lf:0},
+    turtle:      {mines:3, stock:2, infra:2, def:3, techdef:3, techeco:2, cargo:2, combat:0, expo:1, espio:1, lf:0},
+    raideur:     {mines:1, stock:1, infra:2, def:0, techdef:2, techeco:1, cargo:3, combat:2, expo:1, espio:3, lf:0},
+    fleeter:     {mines:1, stock:1, infra:3, def:1, techdef:3, techeco:1, cargo:1, combat:3, expo:1, espio:3, lf:0},
+    explorateur: {mines:2, stock:2, infra:2, def:1, techdef:1, techeco:2, cargo:3, combat:1, expo:3, espio:2, lf:0},
   },
 
   /* Un focus ponctuel ne remplace pas le style : il ajoute +2 à ses
      catégories, plafonné à 3. Il reste posé jusqu'à ce que le joueur le
      retire — aucune date, aucune expiration. */
   /* Le libellé d'un focus dit ce qu'il pousse, et rien de plus. « Recherche »
-     tout court laissait croire qu'il portait aussi les recherches de forme de
-     vie : il ne les touche pas, elles ont leur propre réglage dans Réglages
-     (« Place des formes de vie »), qui décide bien plus que l'ordre — avant
-     les bâtiments, après, ou pas du tout. Deux commandes pour une même chose
-     s'annuleraient l'une l'autre ; celle qui existait est la plus forte, on la
-     laisse seule et on cesse de promettre à côté. */
+     ne porte pas les recherches de forme de vie : elles relèvent de la case
+     « Formes de vie », avec les bâtiments de forme de vie. */
   focus: {
     mines:     {n:'Mines',            cats:['mines']},
     stock:     {n:'Stockage',         cats:['stock']},
@@ -103,6 +100,12 @@ var PROFILS = {
        résumé — et c'est sur cette ligne-là que le joueur lit son profil d'un
        coup d'œil. */
     recherche: {n:'Recherche (armes et économie)', court:'Recherche', cats:['techdef','techeco']},
+    /* ENH-454 : les formes de vie ont leur case, et les menus « Place de la
+       recherche » et « Place des formes de vie » sont partis. Une case cochée
+       porte de 1 à 3 points (`S.profil.points`) : ils rangent les cartes, et
+       décident aussi de la place dans le plan (`placeProfil`). Décochée, la
+       forme de vie vaut 0 : le plan n'y touche pas. */
+    lf:        {n:'Formes de vie',    cats:['lf']},
   },
 
   /* Peu présent : ce qui demande d'être en ligne au bon moment est plafonné à
@@ -120,7 +123,7 @@ var PROFILS = {
      listé nulle part garde son rang : un chantier spatial ou un laboratoire
      sert tous les styles. */
   actes: {
-    kinds: {sats:'mines', expo:'expo', transfer:'cargo', raid:'espio', fleet:'abri', def:'def'},
+    kinds: {sats:'mines', expo:'expo', transfer:'cargo', raid:'espio', fleet:'abri', def:'def', lf:'lf'},
     /* Un chantier se juge sur ce qu'il sort : un lot de grands transporteurs et
        un lot de chasseurs ne servent pas le même joueur. Sans cette table, la
        catégorie `combat` n'était attribuée nulle part et le 0 du mineur comme
