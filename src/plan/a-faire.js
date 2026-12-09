@@ -13,6 +13,7 @@ import { NIVEAUX, SEV_NIVEAU, NIVEAU_SEV, rangNiveau, regle, ignKey, constatsVus
 import { surplusListe, SURPLUS_REGLES } from './surplus.js';
 import { luneEnCarte } from './missions.js';
 import { poidsCat } from './profil.js';
+import { declasse } from './declasse.js';
 
 /* Les lignes du bloc des conseils vivent ici depuis ENH-279 : la vue les
    dessine, mais le compte de ce qui se fait les lit aussi, et la vue lit ce
@@ -31,8 +32,10 @@ export function conseilLignes(plan){
   const autres = (plan.alerts || []).filter(a => !a.regle).map(a => ({
     niveau:SEV_NIVEAU[a.sev] || 'conseil', sev:a.sev, what:a.what, why:a.why, pid:a.pid, domaine:'', cat:'', rang:Infinity}));
   const pi = new Map((S.planets || []).map((p, i) => [p.id, i]));
-  return cs.map(c => Object.assign({sev:NIVEAU_SEV[c.niveau]}, c)).concat(autres)
-    .sort((a, b) => rangNiveau(a.niveau) - rangNiveau(b.niveau) || poidsCat(b.cat) - poidsCat(a.cat)
+  /* ENH-447 : une ligne qui retarderait une cible passe derrière toutes les
+     autres, quel que soit son niveau. */
+  return cs.map(c => declasse(Object.assign({sev:NIVEAU_SEV[c.niveau]}, c), plan)).concat(autres)
+    .sort((a, b) => (a.retarde ? 1 : 0) - (b.retarde ? 1 : 0) || rangNiveau(a.niveau) - rangNiveau(b.niveau) || poidsCat(b.cat) - poidsCat(a.cat)
       || a.rang - b.rang || (pi.get(a.pid) || 0) - (pi.get(b.pid) || 0));
 }
 /** Les niveaux qui comptent : un Conseil ne se compte jamais. */
@@ -70,7 +73,9 @@ export function conseilFaisable(l){
   return conseilPayable(l) !== false;
 }
 /** Une ligne d'Alertes compte-t-elle ? */
-export function conseilAFaire(l){ return niveauCompte(l && l.niveau) && conseilFaisable(l); }
+/* ENH-447 : déclassée, une ligne ne compte plus, et ne monte plus dans
+   Maintenant ; elle se lit dans Conseils avec son retard et « Quand même ». */
+export function conseilAFaire(l){ return niveauCompte(l && l.niveau) && conseilFaisable(l) && !l.retarde; }
 
 /**
  * Le niveau qu'une ressource au plafond garde sans aucune solution : réglable

@@ -11,6 +11,7 @@
   "gardeSource": {"chantiers": 3, "heures": 12},
   "previsionnel": {"heures": 72, "tenuMinutes": 5},
   "derive": {"retardH": 2, "retourH": 1, "part": 0.1, "releves": 2},
+  "declassement": {"jamais": ["RES_ENERGY_NEGATIVE", "RES_STORAGE_FULL", "RES_STORAGE_SOON", "RES_ENERGY_SATS_TEMP"], "quandMemeH": 24},
   "ordreChantiers": ["cible", "besoin", "mine", "energie", "installation", "plafond", "hangar"],
   "lotDefense": {"heures": 12},
   "decouverte": {"rayon": 6, "joursSansLecture": 7},

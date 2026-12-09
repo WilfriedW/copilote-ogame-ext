@@ -38,7 +38,7 @@ de le pousser sur plusieurs jours et de le montrer, pas d'écrire un second mote
   Il remplace « Tes priorités ». Le calcul se lance à l'ouverture de l'onglet,
   jamais à chaque relevé hors de l'onglet (environ 700 ms sur la save réelle).
 - [x] **ENH-446** : chemin engagé (`S.chemin`, synchronisé), dérive et cause.
-- [ ] **ENH-447** : déclassement des cartes hors chemin, avec le retard chiffré.
+- [x] **ENH-447** : déclassement des cartes hors chemin, avec le retard chiffré.
 
 ## Points de vigilance
 

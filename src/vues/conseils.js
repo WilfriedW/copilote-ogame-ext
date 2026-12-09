@@ -19,6 +19,7 @@ import { whyParts } from './carte-action.js';
 import { gabCarte, gabRemede, gabLigne, gabPuces, gabNiv, gabNiveau, SEV_LABEL } from './carte.js';
 import { fold, lignePlanete, plierTout } from './navigation.js';
 import { conseilLignes, conseilPayable, conseilAFaire } from '../plan/a-faire.js';
+import { retardTexte, cleQuandMeme } from '../plan/declasse.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
 
 /* ---------- les règles du moteur : le bloc des conseils ---------- */
@@ -77,8 +78,12 @@ export function conseilHtml(l, avecPlanete, o){
   if(!conseilAFaire(l)){
     let [wi, wb] = whyParts([l.why || (remede ? 'Quand il deviendra possible :' : '')], cle, {complet:true});
     if(remede && wb) wb = wb.replace(/<\/div>$/, remede + '</div>');
-    return `<li${goAttr(conseilUrl(l))}${gabNiv(l.sev)} class="pour-info" title="Pour info : rien à faire maintenant, cette ligne ne compte pas.">`
-      + gabLigne({nom:`${gabNiveau(l.sev)}${tete ? `<span class="note">${esc(tete)}</span> ` : ''}${titre}`, wi, wb, boutons}) + `</li>`;
+    /* ENH-447 : déclassée, la ligne dit ce qu'elle coûterait à la cible, et
+       se fait quand même d'un clic. */
+    const retard = l.retarde ? ` <span class="note retarde">· ${esc(retardTexte(l.retarde))}</span>` : '';
+    const quand = l.retarde ? `<button class="btn sm ghost" data-quand-meme="${esc(cleQuandMeme(l))}" title="La remet à sa place pour aujourd'hui">Quand même</button>` : '';
+    return `<li${goAttr(conseilUrl(l))}${gabNiv(l.sev)} class="pour-info${l.retarde ? ' declassee' : ''}" title="${l.retarde ? 'Déclassée : elle prendrait sur ce que la planète réserve pour sa cible.' : 'Pour info : rien à faire maintenant, cette ligne ne compte pas.'}">`
+      + gabLigne({nom:`${gabNiveau(l.sev)}${tete ? `<span class="note">${esc(tete)}</span> ` : ''}${titre}${retard}`, wi, wb, boutons:quand + boutons}) + `</li>`;
   }
   /* La raison tient en une phrase sur la carte ; la suite dans le ⓘ (ENH-324). */
   const [wi, wb, lead] = whyParts([l.why], cle);
