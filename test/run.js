@@ -6757,6 +6757,7 @@ require('./tout-dans-maintenant.test')({ t, assert, loadApp, fixtureState, SOIR,
 require('./prevu.test')({ t, assert, loadApp, fixtureState, JOUR, lu });
 require('./cible-avant.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./profil-points.test')({ t, assert, loadApp, fixtureState, SOIR });
+require('./derive.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./declasse.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./plier-tout.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./maintenant-volets.test')({ t, assert, loadApp, fixtureState, SOIR, lu });

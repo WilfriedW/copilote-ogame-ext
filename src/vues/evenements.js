@@ -435,6 +435,10 @@ export function brancheEcoutes(){
     const pd = e.target.closest('[data-prio-del]'); if(pd){ prioRetire(pd.dataset.prioDel); save(); render(); return; }
     /* « Pas avant ma cible » et « Remettre » (onglet Prévu) : la liste vit par
        planète, et le plan la relit à chaque calcul. */
+    /* ENH-446 : prendre la nouvelle date, c'est oublier l'engagement : le
+       prochain calcul engage le chemin tel qu'il est. */
+    const chp = e.target.closest('[data-chemin-prendre]');
+    if(chp){ const k = chp.dataset.cheminPrendre; delete S.chemin[k]; delete S.derive[k]; save(); refresh(); toast('Nouvelle date retenue'); return; }
     /* ENH-447 : « Quand même » remet une carte déclassée à sa place, pour la
        journée. */
     const qm = e.target.closest('[data-quand-meme]');
