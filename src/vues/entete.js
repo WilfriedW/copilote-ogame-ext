@@ -217,13 +217,13 @@ function lfRelance(e){
    qu'en secours, quand la page Empire n'a rien rendu. */
 const RELEVE_SECOURS = ['supplies', 'shipyard', 'defenses', 'facilities', 'research'];
 /* Les pages lues une fois pour tout l'empire, sur la planète de départ. */
-const RELEVE_GLOBALES = new Set(['empire', 'research', 'movement']);
+const RELEVE_GLOBALES = new Set(['empire', 'empirelunes', 'research', 'movement']);
 /* L'ordre des arrêts : Empire d'abord, puis les files de chaque planète, puis
    ce qui ne se relit que s'il a changé, et les vols pour finir — le dernier
    arrêt est ainsi le plus frais au moment où le panneau se redessine. Page
    par page et non planète par planète : arrêté à moitié, le relevé rend un
    empire cohérent sur ce qu'il a déjà lu. */
-const RELEVE_ORDRE = ['empire', 'overview', ...RELEVE_PAGES, 'research', 'movement'];
+const RELEVE_ORDRE = ['empire', 'empirelunes', 'overview', ...RELEVE_PAGES, 'research', 'movement'];
 /**
  * Ce paramétrage de production est-il encore celui des niveaux connus ?
  * (ENH-430) Sans signature — lu avant ce relevé, ou jamais —, il se relit.
@@ -271,7 +271,7 @@ function releveEtapes(filtre, secours){
   const arrets = filtre && !Array.isArray(filtre) && Array.isArray(filtre.arrets) ? filtre.arrets : null;
   const liste = arrets ? [...new Set(arrets.map(a => a.page))]
     : Array.isArray(filtre) ? filtre
-    : ['empire', 'overview', 'resourcesettings', 'lfbuildings', 'lfresearch', 'movement', ...RELEVE_SECOURS];
+    : ['empire', 'empirelunes', 'overview', 'resourcesettings', 'lfbuildings', 'lfresearch', 'movement', ...RELEVE_SECOURS];
   const parEmpire = liste.includes('empire') && !secours;
   /* Sans filtre, ce qui ne change pas ne se relit pas : le paramétrage de
      production suit des niveaux que la page Empire donne, et les cases de
@@ -286,7 +286,11 @@ function releveEtapes(filtre, secours){
   for(const page of RELEVE_ORDRE.filter(garde)){
     if(RELEVE_GLOBALES.has(page)){
       if(!gardeIci(page, gid0, true)) continue;
-      const url = page === 'empire' ? empireUrl(i0) : goUrl(page, i0);
+      /* Les lunes n'ont leur vue que s'il y en a une (ENH-432). */
+      if(page === 'empirelunes' && !S.planets.some(p => p.lune)) continue;
+      const url = page === 'empire' ? empireUrl(i0)
+        : page === 'empirelunes' ? (empireUrl(i0) ? empireUrl(i0) + '&planetType=1' : null)
+        : goUrl(page, i0);
       if(!url) continue;
       const e = {gid:gid0, page, url, global:true};
       if(page === 'empire') e.secours = RELEVE_SECOURS.filter(c => liste.includes(c));
@@ -330,7 +334,7 @@ export const RELEVE_NOMS = {
   supplies:'ressources', resourcesettings:'production', facilities:'installations',
   shipyard:'chantier', defenses:'défense', lfbuildings:'formes de vie',
   lfresearch:'recherche de forme de vie', research:'recherche', movement:'flotte',
-  empire:'page Empire', overview:'files'
+  empire:'page Empire', empirelunes:'lunes', overview:'files'
 };
 /* Vrai pendant que l'écran du relevé tient la place du contenu. Un clic sur un
    onglet le baisse : le joueur reprend la main sans attendre la fin. */
@@ -369,7 +373,23 @@ function lfChiffree(gid, tuile){
  * @param {string|null} tuile case de forme de vie à chiffrer, ou rien
  * @returns {Promise<{muet:boolean, ms:number}>}
  */
-function relevePas(gid, page, tuile){
+/**
+ * Cette page a-t-elle été lue depuis `t` ? Une page globale (Empire, lunes,
+ * vols) vaut pour tout l'empire : sa lecture compte d'où qu'elle vienne. La
+ * vue des lunes se note même sous l'identifiant d'une lune, pas sous la
+ * planète de son adresse (ENH-432, page enregistrée par Wilfried).
+ * @param {string} gid planète de l'arrêt
+ * @param {string} page
+ * @param {boolean} global
+ * @param {number} t heure à dépasser
+ * @param {boolean} [strict] vrai : strictement après `t`
+ */
+function luDepuis(gid, page, global, t, strict){
+  const lus = S.lus || {}, ok = v => strict ? v > t : v >= t;
+  if(!global) return ok(lus[gid + '|' + page] || 0);
+  return Object.keys(lus).some(k => k.endsWith('|' + page) && ok(lus[k] || 0));
+}
+function relevePas(gid, page, tuile, global){
   return new Promise(res=>{
     /* Ce que l'arrêt a donné : la page a parlé, ou le délai l'a emporté. Un
        relevé lent n'a pas la même cause selon le cas — des pages lentes à
@@ -390,8 +410,8 @@ function relevePas(gid, page, tuile){
     /* La page Empire ne compte que notée par le service worker, qui ne la
        note que si elle a rendu ses planètes (ENH-430) : chargée vide, elle
        passerait pour lue. */
-    const lue = () => ((S.lus || {})[gid + '|' + page] || 0) >= t0
-      || (page !== 'empire' && String(S.cur) === String(gid) && S.page === page && (S.syncAt || 0) >= t0);
+    const lue = () => luDepuis(gid, page, global, t0)
+      || (!page.startsWith('empire') && String(S.cur) === String(gid) && S.page === page && (S.syncAt || 0) >= t0);
     releveFin = ()=>{ if(lue() && lfChiffree(gid, tuile)) fin(false); };
   });
 }
@@ -412,8 +432,7 @@ export function releveManques(essais){
 function bilanManque(){
   const b = S.releveBilan;
   if(!b || !Array.isArray(b.manque)) return [];
-  const lus = S.lus || {};
-  return b.manque.filter(m => !((lus[m.gid + '|' + m.page] || 0) > b.at));
+  return b.manque.filter(m => !luDepuis(m.gid, m.page, m.global, b.at, true));
 }
 /** Les manques dits au joueur, planète par planète. */
 function manqueTexte(manque){
@@ -441,7 +460,7 @@ export async function faitLeReleve(filtre){
      soit lue. Chaque essai est gardé, pour le bilan. */
   const fais = async e => {
     chrome.runtime.sendMessage({type:'scan', url:e.url});
-    const r = await relevePas(e.gid, e.page, e.tuile);
+    const r = await relevePas(e.gid, e.page, e.tuile, e.global);
     essais.push({e, r});
     if(releveEnCours){ releveEnCours.etats.push(r); releveEnCours.fait++; render(); }
     return r;
