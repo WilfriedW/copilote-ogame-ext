@@ -46,6 +46,30 @@ export function prioIn(l){
     return o;
   });
 }
+/* ENH-446 : un chemin engagé voyage d'un poste à l'autre. Sa clé et ses
+   convois nomment des planètes : par leur gid, comme une priorité. Un chemin
+   dont une planète n'a pas de gid reste sur ce poste. */
+const gidPl = i => { const p = (S.planets || [])[i]; return p ? gidDe(p.id) : null; };
+export function cheminOut(m){
+  const out = {};
+  for(const [k, e] of Object.entries(m || {})){
+    const [kind, pid, c, lvl] = k.split('|'), g = pid ? gidDe(pid) : '';
+    if(g == null) continue;
+    const etapes = (e.etapes || []).map(x => Object.assign({}, x, {de: x.de == null ? null : gidPl(x.de)}));
+    out[[kind, g, c, lvl].join('|')] = Object.assign({}, e, {etapes});
+  }
+  return out;
+}
+export function cheminIn(m){
+  const out = {};
+  for(const [k, e] of Object.entries(m || {})){
+    const [kind, g, c, lvl] = k.split('|'), pid = g ? pidDe(g) : '';
+    if(!pid && g) continue;
+    const etapes = (e.etapes || []).map(x => Object.assign({}, x, {de: x.de == null ? null : (S.planets || []).findIndex(p => p.id === pidDe(x.de))}));
+    out[[kind, pid, c, lvl].join('|')] = Object.assign({}, e, {etapes});
+  }
+  return out;
+}
 export function syncOut(){
   const out = {};
   for(const k of SYNC_KEYS) out['sy:' + k] = S[k];
@@ -55,6 +79,7 @@ export function syncOut(){
   const prio = prioOut(S.prio);
   if(prio.every(e => !e || e.kind === 't' || e.gid != null)) out['sy:prio'] = prio;
   const centre = gidDe(S.centre); if(centre != null) out['sy:centre'] = centre;
+  out['sy:chemin'] = cheminOut(S.chemin);
   return out;
 }
 /* save() part dès le chargement d'app.js : ce module est évalué avant lui,
@@ -82,6 +107,7 @@ export function syncApply(d){
   for(const k of SYNC_KEYS) met(k, d['sy:' + k]);
   sainEtat();
   if(d['sy:prio'] !== undefined) met('prio', prioIn(d['sy:prio']));
+  if(d['sy:chemin'] !== undefined) met('chemin', cheminIn(d['sy:chemin']));
   if(d['sy:centre'] != null){ const pid = pidDe(d['sy:centre']); if(pid && pid !== S.centre){ S.centre = pid; chg = true; } }
   if(!chg) return;
   /* On enregistre sans repasser par save() : renvoyer ce qu'on vient de recevoir

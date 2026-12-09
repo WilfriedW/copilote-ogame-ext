@@ -722,7 +722,7 @@ details.card.ligne[style*="--pc"][open]{border-left:3px solid var(--pc)}
 /* ---------- l'onglet Prévu (ENH-445) : le chemin daté de chaque cible ---------- */
 .prev-tete{margin:var(--sp-1) 0 var(--sp-2)}
 details.ligne .etat{display:inline-block;margin:var(--sp-2) 0 0;font:700 var(--fs-xs)/1.6 var(--f-body);padding:0 var(--sp-2);border-radius:999px;border:1px solid currentColor;white-space:nowrap}
-.etat.ok{color:var(--good)}.etat.cours{color:var(--accent)}.etat.loin{color:var(--muted)}
+.etat.ok{color:var(--good)}.etat.cours{color:var(--accent)}.etat.loin{color:var(--muted)}.etat.retard{color:var(--bad)}
 ol.chemin{list-style:none;margin:var(--sp-2) 0 var(--sp-1);padding:0}
 ol.chemin li{display:grid;grid-template-columns:5.5em 14px 1fr;gap:var(--sp-2);align-items:start;padding:var(--sp-1) 0;line-height:1.35}
 ol.chemin .h{color:var(--muted);font-size:var(--fs-xs);text-align:right;font-variant-numeric:tabular-nums}

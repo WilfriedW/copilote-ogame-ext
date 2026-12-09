@@ -71,7 +71,7 @@ export function sample(){
        répondu — et vide veut dire « ne pondère rien », pas « mineur ». */
     profil:{style:'', classe:'', activite:'regulier', focus:[], set:false},
     lf:{found:['humans','rocktal']},
-    centre:null, raid:null, raids:{}, prio:[], prioAsk:[], livPour:[], pasAvant:{},
+    centre:null, raid:null, raids:{}, prio:[], prioAsk:[], livPour:[], pasAvant:{}, chemin:{}, derive:{},
     daily:{done:{}, no:{}},
     /* Les minuteurs : vides au départ. Sans la clé, « Réinitialiser » rendait
        un état que renderTimers ne savait pas filtrer, et le panneau levait
@@ -109,6 +109,8 @@ S.raids = S.raids || {};
 S.prio = Array.isArray(S.prio) ? S.prio : [];
 S.prioAsk = Array.isArray(S.prioAsk) ? S.prioAsk : [];
 S.livPour = Array.isArray(S.livPour) ? S.livPour : [];
+// ENH-446 : les chemins engagés (synchronisés) et leur suivi (ce poste seulement).
+for(const k of ['chemin', 'derive']) S[k] = S[k] && typeof S[k] === 'object' && !Array.isArray(S[k]) ? S[k] : {};
 // « Pas avant ma cible » : par planète, les bâtiments repoussés derrière sa cible.
 S.pasAvant = S.pasAvant && typeof S.pasAvant === 'object' && !Array.isArray(S.pasAvant) ? S.pasAvant : {};
 

@@ -312,6 +312,14 @@ export function previsionnelReglages(){
   const lit = (v, d, min, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= min && +v <= max ? +v : d;
   return {heures:lit(f.heures, 72, 24, 168), tenuMinutes:lit(f.tenuMinutes, 5, 0, 60)};
 }
+/* ENH-446 : la dérive d'un chemin engagé. En retard au-delà de
+   max(retardH, part du temps restant), de retour sous max(retourH, la
+   moitié de cette part), chaque fois `releves` calculs de suite. */
+export function deriveReglages(){
+  const f = REGLES.derive && typeof REGLES.derive === 'object' ? REGLES.derive : {};
+  const lit = (v, d, min, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= min && +v <= max ? +v : d;
+  return {retardH:lit(f.retardH, 2, 0, 48), retourH:lit(f.retourH, 1, 0, 48), part:lit(f.part, .1, 0, 1), releves:lit(f.releves, 2, 1, 10)};
+}
 /* L'ordre dans lequel une planète choisit son prochain chantier, par famille.
    Choix de Wilfried (2026-12-09) : c'est lui qui décide de ce qu'on vise,
    donc sa cible d'abord ; profil mineur, donc les mines ensuite ; l'énergie,

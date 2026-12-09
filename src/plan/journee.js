@@ -55,6 +55,7 @@ import { lfCandidates, lfSuspendu, lfCost } from '../formes-de-vie/formes-de-vie
 import { timerLabel } from '../minuteurs/minuteurs.js';
 import { poseHeure, isNight } from './nuit.js';
 import { prios, priosLf, prioOf, prioDevant, FOCUS, FOCUS_FLOTTE } from './priorites.js';
+import { suisChemins } from './derive.js';
 import { cheminDe, ensuiteDe } from './chemin.js';
 import { poidsCat, catActe, placeProfil } from './profil.js';
 import { stationnersEnRoute } from '../flotte/stationner.js';
@@ -1089,7 +1090,9 @@ export function previsionnel(){
   const plan = simulePrevision();
   const cibles = [...prios(), ...priosLf().map(x => Object.assign({kind:'lf'}, x))];
   const chemins = cheminDe(plan, cibles, S.planets);
-  return {plan, chemins, ensuite:ensuiteDe(plan, chemins, jourLocal)};
+  // ENH-446 : chaque chemin contre son chemin engagé.
+  const {suivi, change} = suisChemins(chemins, Date.now(), plan.now, plan.now + previsionnelReglages().heures * 3600e3);
+  return {plan, chemins, ensuite:ensuiteDe(plan, chemins, jourLocal), suivi, change};
 }
 /**
  * La journée elle-même, sans mémoire : `simulateDay` la garde quinze secondes.
