@@ -34,7 +34,7 @@ de le pousser sur plusieurs jours et de le montrer, pas d'écrire un second mote
   `cheminDe` / `ensuiteDe` (src/plan/chemin.js, fonctions pures), les actes portent
   `pour` (clés des objectifs servis), `previsionnelReglages` (moteur.js).
   Tests : test/chemin.test.js.
-- [ ] **ENH-445 (vue)** : onglet « Prévu » dans Aujourd'hui, juste après Maintenant.
+- [x] **ENH-445 (vue)** : onglet « Prévu » dans Aujourd'hui, juste après Maintenant.
   Il remplace « Tes priorités ». Le calcul se lance à l'ouverture de l'onglet,
   jamais à chaque relevé hors de l'onglet (environ 700 ms sur la save réelle).
 - [ ] **ENH-446** : chemin engagé (`S.chemin`, synchronisé), dérive et cause.
