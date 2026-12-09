@@ -70,11 +70,14 @@ function releveARelire(){
   const ages = lues.map(p => p.bNeuve || !(p.stock && p.stock.at) ? Infinity : now - p.stock.at);
   const tropVieux = ages.filter(a => a > frais);
   if(tropVieux.length) return {sort:true, age:Math.max(...tropVieux), chantier, defense, arrivees};
-  /* Un fait de stock se relit sur la page Ressources ; un chantier sur les
-     siennes. Le relevé se borne alors à ces pages. */
-  const pages = [...(arrivees.length ? ['supplies'] : []), ...(chantier.length + defense.length ? RELEVE_CHANTIER : [])];
-  return {sort: pages.length > 0, age:0, chantier, defense, arrivees, pages,
-    seulChantier: !arrivees.length && pages.length > 0};
+  /* Un chantier seul se recompte sur ses pages (ISS-268). Un fait de stock,
+     lui, demande tout le relevé : borné à Ressources, il laissait les vols,
+     les recherches, les installations et les formes de vie vieillir jusqu'au
+     plafond, puisque le bouton ne sortait presque plus que pour ces faits. */
+  const aLire = chantier.length + defense.length > 0;
+  const seulChantier = aLire && !arrivees.length;
+  return {sort: aLire || arrivees.length > 0, age:0, chantier, defense, arrivees,
+    pages: seulChantier ? RELEVE_CHANTIER : undefined, seulChantier};
 }
 /* Les pages qui recomptent un chantier. */
 const RELEVE_CHANTIER = ['shipyard', 'defenses'];
