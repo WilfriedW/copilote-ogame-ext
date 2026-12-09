@@ -309,7 +309,12 @@ export function fleetSlots(){
      en font deux), donc compter les rangées ne sous-estime jamais. */
   const vue = +S.listeVue || 0;
   if(vue > lu && now - vue < 3*3600e3){
-    const rangs = (S.moves||[]).filter(m => m && m.camp === 'own' && !m.hostile && m.arrival*1000 > now).length;
+    /* Le jeu peint une découverte en « neutre » : elle prend pourtant un
+       emplacement. Un vol neutre compte quand il part d'une de mes planètes ;
+       celui d'un autre joueur, non. */
+    const miennes = new Set((S.planets||[]).map(p => p && p.coords).filter(Boolean));
+    const rangs = (S.moves||[]).filter(m => m && !m.hostile && m.arrival*1000 > now
+      && (m.camp === 'own' || (m.camp === 'neutral' && miennes.has(m.origin)))).length;
     n = Math.min(n, rangs + lancees(vue));
   }
   return [Math.min(max, n), max];

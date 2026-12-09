@@ -1139,4 +1139,50 @@ module.exports = ({ t, assert, app, lu, JOUR, SOIR, flotteDExpedition }) => {
       s.listeVue = JOUR - 30 * 60e3; s.moves = []; }, JOUR);
     assert.ok(g.expoEtat(JOUR).flotteBloquee, 'liste plus ancienne que le compteur : bloqué');
   });
+
+  /* ---------- ISS-424 : expéditions rentrées depuis la lecture du compteur ---------- */
+
+  const volExpo = (k, min, o) => Object.assign({ mission: 15, ret: true, camp: 'own', origin: '1:142:8', dest: '1:142:16',
+    arrival: Math.floor((JOUR + min * 60e3) / 1000), id: 'x' + k }, o);
+
+  t('ISS-424 : des expéditions rentrées depuis la lecture du compteur libèrent leur place', () => {
+    // Save de Wilfried du 2026-12-08 : « Expéditions 3/3 » lu à 21:33, trois
+    // retours à 21:39, 21:41 et 21:43, liste des vols relue à 21:44 sans
+    // aucune expédition. Le panneau restait à 3/3 trois heures, sans rien proposer.
+    const g = app(s => { flotteDExpedition(s); s.tech.astro = 9; s.syncAt = JOUR;
+      s.slots = { fleet: [3, 14], expo: [3, 3], at: JOUR - 11 * 60e3 };
+      s.listeVue = JOUR - 60e3; s.moves = []; }, JOUR);
+    const e = g.expoEtat(JOUR);
+    assert.equal(e.pris, 0, 'aucune expédition dans la liste des vols : ' + JSON.stringify(e));
+    assert.ok(e.lancables >= 1, 'une expédition à lancer');
+    assert.ok(g.simulateDay().sessions[0].acts.some(a => a.kind === 'expo'), 'le plan en propose une');
+  });
+
+  t('ISS-424 : une expédition encore en vol, en trois rangées, compte pour une', () => {
+    const g = app(s => { flotteDExpedition(s); s.tech.astro = 9; s.syncAt = JOUR;
+      s.slots = { fleet: [3, 14], expo: [3, 3], at: JOUR - 11 * 60e3 };
+      s.listeVue = JOUR - 60e3;
+      s.moves = [volExpo(1, 30, { ret: false }), volExpo(2, 90, { ret: false }), volExpo(3, 150)]; }, JOUR);
+    assert.equal(g.expoEtat(JOUR).pris, 1);
+  });
+
+  t('ISS-424 : sans liste des vols plus récente, le compteur d\'expéditions lu fait foi', () => {
+    const g = app(s => { flotteDExpedition(s); s.tech.astro = 9; s.syncAt = JOUR;
+      s.slots = { fleet: [3, 14], expo: [3, 3], at: JOUR - 11 * 60e3 };
+      s.listeVue = JOUR - 20 * 60e3; s.moves = []; }, JOUR);
+    assert.equal(g.expoEtat(JOUR).pris, 3);
+  });
+
+  t('ISS-424 : une découverte partie d\'une de mes planètes prend un emplacement de flotte', () => {
+    // Le jeu peint les découvertes en « neutre » dans la liste des vols : non
+    // comptées, huit découvertes en vol laissaient croire à 1/14.
+    const dec = (k, ret) => ({ mission: 18, ret, camp: 'neutral', origin: '1:142:8', dest: '1:141:' + (k + 3),
+      arrival: Math.floor((JOUR + (ret ? 40 : 20) * 60e3) / 1000), id: 'd' + k + ret });
+    const g = app(s => { flotteDExpedition(s); s.tech.astro = 9; s.syncAt = JOUR;
+      s.slots = { fleet: [14, 14], expo: [0, 3], at: JOUR - 11 * 60e3 };
+      s.listeVue = JOUR - 60e3;
+      s.moves = [0, 1, 2, 3, 4, 5, 6, 7].flatMap(k => [dec(k, false), dec(k, true)])
+        .concat([{ mission: 3, ret: false, camp: 'neutral', origin: '2:2:2', dest: '1:142:8', arrival: Math.floor((JOUR + 5 * 60e3) / 1000), id: 'z' }]); }, JOUR);
+    assert.equal(g.expoEtat(JOUR).fs[0], 14, 'seize rangées pour huit découvertes ; le vol d\'un autre joueur ne compte pas');
+  });
 };

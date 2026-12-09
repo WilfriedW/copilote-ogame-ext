@@ -241,8 +241,23 @@ export function expoInFlight(){
      la 1.25, quand l'heure n'était pas estampillée : le panneau se tairait sur
      les expéditions jusqu'à la prochaine ouverture de la page de flotte. */
   const at = S.slots.at;
-  const n = Math.min(Math.max(0, Math.floor(Number(S.slots.expo[0]) || 0)), EXPO_MAX_READ);
-  return at && Date.now()-at < EXPO_READ_TTL ? {n, at} : null;
+  let n = Math.min(Math.max(0, Math.floor(Number(S.slots.expo[0]) || 0)), EXPO_MAX_READ);
+  const now = Date.now();
+  /* Le compteur ne se relit que sur la page Flotte : lu « 3/3 », il le restait
+     trois heures alors que les trois flottes étaient rentrées, et plus aucune
+     expédition n'était proposée (ISS-424). Comme pour les emplacements de
+     flotte (ISS-388), une liste des vols plus récente le borne. Une expédition
+     s'y montre en une à trois rangées (arrivée, fin d'exploration, retour),
+     dont toujours son retour : compter les retours, ou un tiers des rangées
+     s'il en manque, ne sous-estime jamais. */
+  const vue = +S.listeVue || 0;
+  if(at && vue > at && now - vue < EXPO_READ_TTL){
+    const rangs = (S.moves||[]).filter(m => m && +m.mission === 15 && !m.hostile && m.camp !== 'hostile' && m.arrival*1000 > now);
+    const vols = Math.max(rangs.filter(m => m.ret).length, Math.ceil(rangs.length / 3));
+    const lancees = (S.timers||[]).filter(t => t.kind==='x' && t.k==='expo' && t.manual && !t.done && t.end > now && t.at > vue).length;
+    n = Math.min(n, vols + lancees);
+  }
+  return at && now-at < EXPO_READ_TTL ? {n, at} : null;
 }
 /* Expéditions simultanées. Le chiffre du jeu fait foi quand il est frais : la
    formule ne sert plus qu'à prévoir ce qu'un niveau d'Astrophysique y
