@@ -417,7 +417,11 @@ EVAL.lifeformPop = p => {
   const b = baseDe(p), pop = casesPop(p);
   if(!b || !pop.length || lfManques(p).length) return [];
   const ids = popPousse(p, b), tx = popTextes(p, b);
-  return [{valeur:pop.join(','), ...(ids.length ? {repond:{kinds:['lf'], ids}} : {}),
+  /* Le prix de la case poussée en tête : sans lui, la carte se disait à faire
+     même quand la planète ne la paie pas, et le joueur cherchait le stock
+     qu'on lui supposait (Culture du cristal à 513 k sur C 88 1, ISS-438). */
+  const v = ids.length ? (p.lf || {})[ids[0]] : null, prix = v ? lfCost(v, (+v.lvl || 0) + 1) : null;
+  return [{valeur:pop.join(','), ...(ids.length ? {repond:{kinds:['lf'], ids}} : {}), ...(prix ? {cost:prix.cost} : {}),
     vars:{bloquees:pop.map(id => lfNom(p, id)).join(', '), nourriture:lfNom(p, b.nourriture), habitat:lfNom(p, b.habitat), ...tx}}];
 };
 /* La base sous son palier alors qu'une case avancée (rang 6 et plus) attend. */
