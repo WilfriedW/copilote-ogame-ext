@@ -6753,6 +6753,7 @@ require('./empire-planetes.test')({ t, assert, app, lu, SOIR });
 require('./empire-planetes.test').total({ t, assert, app, lu, SOIR });
 require('./a-faire.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./tout-dans-maintenant.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
+require('./prevu.test')({ t, assert, loadApp, fixtureState, JOUR, lu });
 require('./plier-tout.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./maintenant-volets.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./gabarits.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
@@ -11517,7 +11518,7 @@ t('cartes : le mode empilé, choisi, n\'a ni barre ni masquage', () => {
   const h = g.VIEWS.today();
   assert.ok(!/en-onglets|carteTabs/.test(h), 'rien du mode onglets');
   assert.ok(!/<div class="carte"[^>]* hidden/.test(h), 'aucune carte masquée');
-  assert.deepEqual(ordreCartes(h), ['attaque', 'maintenant', 'alertes', 'securite', 'expeditions']); // ENH-75 : le profil est dans Réglages ; ENH-419 : plus de Ressources en trop
+  assert.deepEqual(ordreCartes(h), ['attaque', 'maintenant', 'prevu', 'alertes', 'securite', 'expeditions']); // ENH-75 : le profil est dans Réglages ; ENH-419 : plus de Ressources en trop ; ENH-445 : Prévu après Maintenant (accord de Wilfried)
   for (const id of ['tdNow', 'tdAlerts', 'expoBloc']) assert.ok(h.includes(`id="${id}"`), id + ' toujours là');
 });
 t('cartes : un mode inconnu retombe sur les onglets, le défaut', () => {
@@ -11528,7 +11529,7 @@ t('cartes : un mode inconnu retombe sur les onglets, le défaut', () => {
 t('cartes : en onglets, une barre .seg en tête, les cartes dans le même ordre', () => {
   const h = appCartes('tabs').VIEWS.today();
   assert.ok(/<section class="panel en-onglets" data-disposition="today"><div class="seg" role="tablist" id="carteTabs"/.test(h));
-  assert.deepEqual(ordreCartes(h), ['attaque', 'maintenant', 'alertes', 'securite', 'expeditions']); // ENH-75 : le profil est dans Réglages ; ENH-419 : plus de Ressources en trop
+  assert.deepEqual(ordreCartes(h), ['attaque', 'maintenant', 'prevu', 'alertes', 'securite', 'expeditions']); // ENH-75 : le profil est dans Réglages ; ENH-419 : plus de Ressources en trop ; ENH-445 : Prévu après Maintenant (accord de Wilfried)
 });
 t('cartes : une carte ne sait pas dans quel mode elle est montrée', () => {
   const pile = appCartes('stacked').VIEWS.today();

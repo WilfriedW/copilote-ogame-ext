@@ -51,8 +51,9 @@ import {
 import { conseilsHtml, conseilHtml, ignBouton, cleLigne } from './conseils.js';
 import { aFaire, niveauSurplus } from '../plan/a-faire.js';
 import {
-  uiVu, fold, foldPlanete, teteDe, plierTout, RESUMES, resumeDe, resumeAFaire, lignePlanete, cardLayout, listeCartes, carteHtml
+  uiVu, fold, foldPlanete, teteDe, plierTout, RESUMES, resumeDe, resumeAFaire, lignePlanete, cardLayout, listeCartes, carteHtml, AU_CHOIX, carteVue
 } from './navigation.js';
+import { prevuHtml, prevuResume } from './prevu.js';
 import { gameSkin } from './page-du-jeu.js';
 import { on } from '../../app.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
@@ -640,6 +641,14 @@ function profilBloc(){
   </details>`;
 }
 
+/** Remplit l'onglet Prévu, s'il est lu et qu'il a de quoi se montrer. */
+function dessinePrevu(){
+  const el = document.getElementById('tdPrevu');
+  if(!el || !carteVue('today', 'prevu')) return;
+  try{ el.innerHTML = prevuHtml(); }catch(e){ console.error('Copilote : prévisionnel', e); }
+}
+AU_CHOIX.prevu = dessinePrevu;
+
 export const VIEWS_AUJOURDHUI = {
 /* Ce que le joueur vient chercher, c'est la carte à suivre maintenant : elle
    seule reste dépliée. Le reste — les expéditions — se
@@ -657,6 +666,7 @@ today(){
       + `<div id="tdPrios"></div>`
       /* ENH-409 : les fins de file en attente, en bas, sans recouvrir le reste. */
       + `<div id="tdFinis"></div>`,
+    prevu: carteHtml('prevu', 'Prévu', `<div id="tdPrevu"></div>`, {ouvert:true, pliable:true}),
     alertes: `<div id="tdAlerts"></div>`,
     securite: `<div id="tdSecu"></div>`,
     expeditions: `<details class="card"${fold('expeditions', false)}><summary data-fold="expeditions">Expéditions <span class="note" id="expoSum"></span></summary>
@@ -803,6 +813,8 @@ today(){
   const profil = S.profil.set ? '' : `<p class="note">Ton profil n'est pas encore posé : le plan suit un style par défaut. <button class="btn sm" data-goto="settings:jeu">Répondre aux trois questions</button></p>`;
   document.getElementById('tdNow').innerHTML = profil + nowParts.join('');
   const tp = document.getElementById('tdPrios'); if(tp) tp.innerHTML = prioHtml(plan);
+  /* ENH-445 : le prévisionnel ne se calcule que pour un onglet lu. */
+  if(prevuResume()) dessinePrevu();
   const tf = document.getElementById('tdFinis'); if(tf) tf.innerHTML = finisHtml();
   /* Ce que chaque carte contient, pour le compteur de son onglet : les
      chantiers sont des conseils, les missions portent leur gravité. */

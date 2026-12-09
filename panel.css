@@ -715,3 +715,22 @@ details.card.ligne[style*="--pc"][open]{border-left:3px solid var(--pc)}
 .filtres-maint button[aria-pressed="true"] b{color:var(--accent-ink)}
 .filtres-maint button.cote{border-style:dashed}
 .cote-pied{justify-content:space-between;flex-wrap:nowrap;margin-top:var(--sp-2)}
+
+/* ---------- l'onglet Prévu (ENH-445) : le chemin daté de chaque cible ---------- */
+.prev-tete{margin:var(--sp-1) 0 var(--sp-2)}
+details.ligne .etat{display:inline-block;margin:var(--sp-2) 0 0;font:700 var(--fs-xs)/1.6 var(--f-body);padding:0 var(--sp-2);border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.etat.ok{color:var(--good)}.etat.cours{color:var(--accent)}.etat.loin{color:var(--muted)}
+ol.chemin{list-style:none;margin:var(--sp-2) 0 var(--sp-1);padding:0}
+ol.chemin li{display:grid;grid-template-columns:5.5em 14px 1fr;gap:var(--sp-2);align-items:start;padding:var(--sp-1) 0;line-height:1.35}
+ol.chemin .h{color:var(--muted);font-size:var(--fs-xs);text-align:right;font-variant-numeric:tabular-nums}
+ol.chemin .pt{width:11px;height:11px;border-radius:50%;border:2px solid var(--pc,var(--accent));margin-top:var(--sp-1)}
+ol.chemin li.fait .pt,ol.chemin li.prochaine .pt,ol.chemin li.fin .pt{background:var(--pc,var(--accent))}
+ol.chemin li.prochaine .pt{box-shadow:0 0 0 3px color-mix(in srgb,var(--pc,var(--accent)) 35%,transparent)}
+ol.chemin li.fin .pt{border-radius:0}
+ol.chemin li.hors{opacity:.55}
+ol.chemin li.hors .pt{border-style:dashed}
+ol.chemin .tag{font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-right:var(--sp-1)}
+ol.chemin small{display:block;color:var(--muted);font-size:var(--fs-xs)}
+.ensuite{line-height:1.5}
+.ensuite>div{display:flex;gap:var(--sp-2);margin:var(--sp-1) 0}
+.ensuite .j{color:var(--muted);flex:none;width:5.5em}

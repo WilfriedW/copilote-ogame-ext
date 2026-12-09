@@ -364,6 +364,9 @@ export const CARTES = {
     /* Une attaque ou un espionnage entrants : la carte n'existe que tant qu'il y en a. */
     {cardId:'attaque', titre:'Attaque', fixe:false, getSummary:()=>RESUMES.attaque},
     {cardId:'maintenant', titre:'Maintenant', fixe:true, getSummary:()=>RESUMES.maintenant},
+    /* ENH-445 : le chemin daté de chaque cible. L'onglet n'existe que s'il y
+       a une cible : sans elle, il n'aurait rien à prévoir. */
+    {cardId:'prevu', titre:'Prévu', fixe:false, getSummary:()=>RESUMES.prevu},
     /* ENH-419 : ce qui se fait vit dans Maintenant. Conseils (l'ancien onglet
        Alertes) garde ce qui tourne et ce qui se lit pour information, plafonds
        sans remède compris ; Ressources en trop n'a plus d'onglet. */
@@ -501,6 +504,21 @@ export function carteChoisie(id){
   cardTabs[vue] = id; delete cardForce[vue];
   carteRetiens();
   cartesSync();
+  if(AU_CHOIX[id]) AU_CHOIX[id]();
+}
+/* Ce qu'un onglet dessine au moment où il se montre, quand son contenu est
+   trop cher pour être recalculé à chaque relevé alors que personne ne le lit
+   (l'onglet Prévu, ENH-445). Rempli par la vue qui le possède. */
+export const AU_CHOIX = {};
+/**
+ * L'onglet est-il lu ? Toujours en mode empilé ; en onglets, seulement s'il
+ * est celui qui s'affiche.
+ * @param {string} vue
+ * @param {string} id
+ */
+export function carteVue(vue, id){
+  if(!enOnglets(vue)) return true;
+  return (cardAffiche[vue] || cardTabs[vue]) === id;
 }
 export function carteRetiens(){
   try{
