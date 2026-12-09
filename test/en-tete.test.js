@@ -86,13 +86,15 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   });
   const sec = ms => ms / 1000;
 
-  t('ENH-412 : un retour d\'expédition arrivé sans butin lu fait sortir le bouton, sur Ressources seulement', () => {
+  t('ENH-412 : un retour d\'expédition arrivé sans butin lu fait sortir le bouton, et tout se relit', () => {
     const g = vols([], [{ mission: 15, ret: true, origin: COORDS[1], dest: '1:2:16', arrival: sec(SOIR - 30 * MIN), ships: { 203: 10 }, cargo: [0, 0, 0], camp: 'own' }]);
     const ar = g.releveARelire();
     assert.equal(ar.sort, true);
     assert.equal(ar.arrivees.length, 1);
     assert.equal(ar.arrivees[0].quoi, 'expédition');
-    assert.deepEqual(g.releveDemande(), ['supplies']);
+    /* Borné à Ressources, le relevé laissait vieillir tout le reste : le
+       bouton ne sortait presque plus que pour ces faits (signalé par Wilfried). */
+    assert.equal(g.releveDemande(), undefined, 'tout le relevé, pas seulement Ressources');
     g.header();
     assert.match(g.el('majBtn').title, /Stock à relire : .*retour d'expédition/);
   });
@@ -128,6 +130,12 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   t('ENH-412 : un butin inconnu ne s\'ajoute pas au stock', () => {
     const g = vols([], [{ mission: 15, ret: true, origin: COORDS[1], dest: '1:2:16', arrival: sec(SOIR - 30 * MIN), ships: { 203: 10 }, cargo: [0, 0, 0], camp: 'own' }]);
     assert.deepEqual(g.cargaisonsPosees(g.S.planets[1]), [0, 0, 0]);
+  });
+
+  t('ENH-412 : un fait de stock et un chantier à recompter : tout se relit aussi', () => {
+    const g = vols([], [{ mission: 15, ret: true, origin: COORDS[1], dest: '1:2:16', arrival: sec(SOIR - 30 * MIN), ships: { 203: 10 }, cargo: [0, 0, 0], camp: 'own' }]);
+    g.S.planets[0].def = null; g.S.planets[0].b.shipyard = 2;
+    assert.equal(g.releveDemande(), undefined);
   });
 
   t('ENH-412 : une attaque arrivée fait sortir le bouton, un espion non', () => {
