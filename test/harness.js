@@ -58,6 +58,8 @@ function loadApp(state, nowMs, want, api, ext, prioAsk, rules) {
   const ui = state.__ui || {}; delete state.__ui;
   // ce que boot.js pose sur window avant app.js (disposition des cartes, onglet choisi)
   const win = state.__win || {}; delete state.__win;
+  // des minuteries tenues par le test, qui les déclenche à la main (ENH-428)
+  const minuteries = state.__minuteries || null; delete state.__minuteries;
   const store = { 'ogame-copilot-v1': JSON.stringify(state) };
   if (tab) store['ogame-copilot-v1-tab'] = tab;
   const LS = {
@@ -123,7 +125,7 @@ function loadApp(state, nowMs, want, api, ext, prioAsk, rules) {
   // attendrait dix secondes pour rien et le runner ne rendrait pas la main
   const args = { document, window, chrome, LS, Date: FrozenDate,
     setInterval: () => 0, clearInterval: () => {},
-    setTimeout: () => 0, clearTimeout: () => {} };
+    setTimeout: minuteries ? minuteries.set : () => 0, clearTimeout: minuteries ? minuteries.clear : () => {} };
   const names = Object.keys(args);
   const out = new Function(...names, '"use strict";\n' + src + '\nreturn {' + want.join(', ') + '};')(
     ...names.map(n => args[n]));

@@ -69,15 +69,19 @@ function releveARelire(){
   for(const p of lues) for(const a of arriveesInconnues(p, now)) arrivees.push({p: planetRef(p), quoi: a.quoi, at: a.at});
   const ages = lues.map(p => p.bNeuve || !(p.stock && p.stock.at) ? Infinity : now - p.stock.at);
   const tropVieux = ages.filter(a => a > frais);
-  if(tropVieux.length) return {sort:true, age:Math.max(...tropVieux), chantier, defense, arrivees};
+  if(tropVieux.length) return {sort:true, age:Math.max(...tropVieux), chantier, defense, arrivees, manque: bilanManque()};
   /* Un chantier seul se recompte sur ses pages (ISS-268). Un fait de stock,
      lui, demande tout le relevé : borné à Ressources, il laissait les vols,
      les recherches, les installations et les formes de vie vieillir jusqu'au
      plafond, puisque le bouton ne sortait presque plus que pour ces faits. */
   const aLire = chantier.length + defense.length > 0;
-  const seulChantier = aLire && !arrivees.length;
-  return {sort: aLire || arrivees.length > 0, age:0, chantier, defense, arrivees,
-    pages: seulChantier ? RELEVE_CHANTIER : undefined, seulChantier};
+  /* Ce que le dernier relevé n'a pas pu lire (ENH-428) : seul, le clic ne
+     relit que ces arrêts ; avec autre chose, tout se relit. */
+  const manque = bilanManque();
+  const seulChantier = aLire && !arrivees.length && !manque.length;
+  const seulManque = manque.length > 0 && !aLire && !arrivees.length;
+  return {sort: aLire || arrivees.length > 0 || manque.length > 0, age:0, chantier, defense, arrivees, manque,
+    pages: seulChantier ? RELEVE_CHANTIER : seulManque ? {arrets: manque} : undefined, seulChantier};
 }
 /* Les pages qui recomptent un chantier. */
 const RELEVE_CHANTIER = ['shipyard', 'defenses'];
@@ -87,7 +91,7 @@ const RELEVE_CHANTIER = ['shipyard', 'defenses'];
  */
 function releveDemande(){
   const ar = releveARelire();
-  return ar.pages && ar.pages.length ? ar.pages : undefined;
+  return ar.pages && (ar.pages.length || ar.pages.arrets) ? ar.pages : undefined;
 }
 /**
  * L'âge du relevé le plus vieux de l'empire, en ms.
@@ -225,10 +229,15 @@ function releveEtapes(filtre){
      le relevé retomberait sur ce qu'il a vu plutôt que de s'arrêter. */
   const avecLf = !!S.lfMenu
     || S.planets.some(p=>Object.keys(p.lfSeen||{}).length || Object.keys(p.lf||{}).length);
-  const garde = c => !filtre || filtre.includes(c);
+  /* Le filtre : des pages (le relevé court d'un chantier), ou les arrêts
+     précis qu'un relevé précédent n'a pas pu lire (ENH-428). */
+  const arrets = filtre && !Array.isArray(filtre) && Array.isArray(filtre.arrets) ? filtre.arrets : null;
+  const garde = c => !filtre || (arrets ? arrets.some(a => a.page === c) : filtre.includes(c));
+  const gardeIci = (c, gid, global) => !arrets || arrets.some(a => a.page === c && (global || a.global || String(a.gid) === String(gid)));
   const pages = (avecLf ? RELEVE_PAGES : RELEVE_PAGES.filter(c=>!c.startsWith('lf'))).filter(garde);
   const out = [];
   for(const page of pages) S.planets.forEach((p,i)=>{
+    if(!gardeIci(page, p.gid)) return;
     let url = p.gid ? (page === 'resourcesettings' ? prodUrl(i) : goUrl(page, i)) : null;
     let tuile = null;
     if(url && LF_FILE[page]){
@@ -294,6 +303,13 @@ function lfChiffree(gid, tuile){
   const v = p && (p.lf || {})[tuile];
   return !!(v && v.secs > 0 && lfCost(v, (v.lvl||0)+1));
 }
+/**
+ * Un arrêt du relevé : attend que sa page ait été lue pour sa planète.
+ * @param {string} gid planète du jeu
+ * @param {string} page page attendue
+ * @param {string|null} tuile case de forme de vie à chiffrer, ou rien
+ * @returns {Promise<{muet:boolean, ms:number}>}
+ */
 function relevePas(gid, page, tuile){
   return new Promise(res=>{
     /* Ce que l'arrêt a donné : la page a parlé, ou le délai l'a emporté. Un
@@ -309,8 +325,44 @@ function relevePas(gid, page, tuile){
        arrêt qui part chercher une case attend donc de l'avoir — sinon on
        repartait sur le premier instantané, celui d'avant le prix, et aucune
        case n'était jamais chiffrée. Le délai borne l'attente comme ailleurs. */
-    releveFin = ()=>{ if(String(S.cur) === String(gid) && S.page === page && lfChiffree(gid, tuile)) fin(false); };
+    /* Lue pour cette planète depuis le départ de l'arrêt (ENH-428) : la
+       dernière page vue (`S.cur`, `S.page`) peut venir de l'onglet du joueur,
+       qui parle lui aussi toutes les cinq secondes. */
+    const lue = () => ((S.lus || {})[gid + '|' + page] || 0) >= t0
+      || (String(S.cur) === String(gid) && S.page === page && (S.syncAt || 0) >= t0);
+    releveFin = ()=>{ if(lue() && lfChiffree(gid, tuile)) fin(false); };
   });
+}
+/** La clé d'un arrêt : sa planète, sa page, sa case. */
+const cleArret = e => [e.global ? '' : e.gid, e.page, e.tuile || ''].join('|');
+/**
+ * Le bilan d'un relevé (ENH-428) : le dernier essai de chaque arrêt dit s'il
+ * a été lu. Un arrêt muet deux fois manque.
+ * @param {Array<{e:object, r:{muet:boolean}}>} essais dans l'ordre
+ * @returns {Array<{gid:string, page:string, global:boolean}>}
+ */
+export function releveManques(essais){
+  const dernier = new Map();
+  for(const x of essais || []) dernier.set(cleArret(x.e), x);
+  return [...dernier.values()].filter(x => x.r && x.r.muet).map(x => ({gid: String(x.e.gid), page: x.e.page, global: !!x.e.global}));
+}
+/** Les manques du dernier bilan que rien n'a relus depuis. */
+function bilanManque(){
+  const b = S.releveBilan;
+  if(!b || !Array.isArray(b.manque)) return [];
+  const lus = S.lus || {};
+  return b.manque.filter(m => !((lus[m.gid + '|' + m.page] || 0) > b.at));
+}
+/** Les manques dits au joueur, planète par planète. */
+function manqueTexte(manque){
+  const par = new Map();
+  for(const m of manque){
+    const p = m.global ? null : S.planets.find(x => String(x.gid) === String(m.gid));
+    const nom = p ? planetRef(p) : 'Empire';
+    if(!par.has(nom)) par.set(nom, new Set());
+    par.get(nom).add(RELEVE_NOMS[m.page] || m.page);
+  }
+  return [...par].map(([nom, pages]) => `${nom} (${[...pages].join(', ')})`).join(', ');
 }
 /** Le relevé complet : passe sur chaque page de chaque planète, puis ramène l'onglet. */
 export async function faitLeReleve(filtre){
@@ -319,24 +371,47 @@ export async function faitLeReleve(filtre){
   /* Le point de départ se note avant le relevé : chaque page visitée déplace la
      planète courante, et à la fin S.cur serait le dernier arrêt. */
   const depart = releveDepart();
-  releveEnCours = {fait:0, total:etapes.length, etapes, etats:[], debut:Date.now()}; scanEcran = true; render();
+  const debut = Date.now();
+  releveEnCours = {fait:0, total:etapes.length, etapes, etats:[], debut}; scanEcran = true; render();
+  const essais = [];
+  let fini = false;
+  /* Un arrêt : la page part dans l'onglet du relevé, et l'on attend qu'elle
+     soit lue. Chaque essai est gardé, pour le bilan. */
+  const fais = async e => {
+    chrome.runtime.sendMessage({type:'scan', url:e.url});
+    const r = await relevePas(e.gid, e.page, e.tuile);
+    essais.push({e, r});
+    if(releveEnCours){ releveEnCours.etats.push(r); releveEnCours.fait++; render(); }
+    return r;
+  };
   try{
-    for(const e of etapes){
+    for(let i = 0; i < etapes.length; i++){
       if(!releveEnCours) break; // le joueur a rappuyé sur le bouton
+      const e = etapes[i];
+      if(e.essai) break; // les nouveaux essais viennent après
       /* Le relevé a son propre onglet : l'onglet du joueur ne bouge pas, et il
          n'a plus sa page de jeu qui clignote sous les yeux. */
-      chrome.runtime.sendMessage({type:'scan', url:e.url});
-      const r = await relevePas(e.gid, e.page, e.tuile);
-      if(releveEnCours){ releveEnCours.etats.push(r); releveEnCours.fait++; render(); }
+      await fais(e);
       const deja = new Set(e.tuile ? [String(e.tuile)] : []);
       for(let rat; releveEnCours && (rat = lfEncore(e, deja));){
         deja.add(String(rat.tuile));
+        /* Rangé juste après son arrêt : l'écran lit les arrêts dans l'ordre où
+           ils se font. */
+        etapes.splice(++i, 0, rat);
         releveEnCours.total++; render();
-        chrome.runtime.sendMessage({type:'scan', url:rat.url});
-        const r2 = await relevePas(rat.gid, rat.page, rat.tuile);
-        if(releveEnCours){ releveEnCours.etats.push(r2); releveEnCours.fait++; render(); }
+        await fais(rat);
       }
     }
+    /* Les arrêts muets, une seconde fois (ENH-428) : sans elle, une page
+       lente laissait sa planète fausse jusqu'au relevé suivant. */
+    for(const m of releveEnCours ? releveManques(essais) : []){
+      const e0 = essais.find(x => cleArret(x.e) === [m.global ? '' : m.gid, m.page, x.e.tuile || ''].join('|') && x.r.muet);
+      if(!e0 || !releveEnCours) continue;
+      const e = Object.assign({}, e0.e, {essai: 2});
+      etapes.push(e); releveEnCours.total++; render();
+      await fais(e);
+    }
+    fini = !!releveEnCours;
     /* Chaque page visitée déplace la planète courante du côté du jeu, pour
        l'onglet du joueur aussi : le dernier arrêt le remet où il était. */
     const retour = goUrl('overview', depart);
@@ -344,6 +419,15 @@ export async function faitLeReleve(filtre){
   } catch(e){ console.error('Copilote : relevé interrompu', e); }
   finally{
     chrome.runtime.sendMessage({type:'scanFin'});
+    /* Le bilan d'un relevé allé au bout : ce qui manque reste dit, et le
+       bouton reste rouge, tant que rien ne l'a relu. Un relevé arrêté par le
+       joueur n'en laisse pas : il n'a pas tout tenté. */
+    if(fini){
+      const manque = releveManques(essais);
+      S.releveBilan = {at: Date.now(), debut, total: essais.length, manque};
+      save();
+      toast(manque.length ? `Relevé incomplet : ${manqueTexte(manque)}` : 'Relevé terminé : tout est relu');
+    }
     releveEnCours = null; scanEcran = false; header(); render();
   }
 }
@@ -389,11 +473,13 @@ function majBouton(){
        ce qui s'est passé, pas seulement qu'il faudrait relire. */
     const arr = ar.arrivees && ar.arrivees.length
       ? `Stock à relire : ${ar.arrivees.map(a => `${a.p} (${ARRIVEE_NOM[a.quoi] || a.quoi} à ${formatTime(a.at)})`).join(', ')}. ` : '';
-    const court = ar.pages && ar.pages.length
-      ? `Le relevé repasse par ${ar.pages.map(c => PAGE_NOM[c] || c).join(', ')}.` : '';
+    const manque = ar.manque && ar.manque.length ? `Relevé incomplet : ${manqueTexte(ar.manque)}. ` : '';
+    const court = ar.pages && ar.pages.arrets
+      ? `Le relevé repasse par ${ar.pages.arrets.length > 1 ? `les ${ar.pages.arrets.length} pages` : 'la page'} qui manque${ar.pages.arrets.length > 1 ? 'nt' : ''}.`
+      : ar.pages && ar.pages.length ? `Le relevé repasse par ${ar.pages.map(c => PAGE_NOM[c] || c).join(', ')}.` : '';
     b.title = court
-      ? `${arr}${chantier}${defense}${court}${synchro}`
-      : `${arr}${chantier}${defense}${vieux} : ${n} page${n>1?'s':''} à relire pour tout savoir, ou ouvre la page Empire du jeu, qui les dit toutes.${synchro}`;
+      ? `${manque}${arr}${chantier}${defense}${court}${synchro}`
+      : `${manque}${arr}${chantier}${defense}${vieux} : ${n} page${n>1?'s':''} à relire pour tout savoir, ou ouvre la page Empire du jeu, qui les dit toutes.${synchro}`;
   }
 }
 export function header(){
