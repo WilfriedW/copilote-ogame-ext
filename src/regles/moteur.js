@@ -312,6 +312,21 @@ export function previsionnelReglages(){
   const lit = (v, d, min, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= min && +v <= max ? +v : d;
   return {heures:lit(f.heures, 72, 24, 168), tenuMinutes:lit(f.tenuMinutes, 5, 0, 60)};
 }
+/* L'ordre dans lequel une planète choisit son prochain chantier, par famille.
+   Choix de Wilfried (2026-12-09) : c'est lui qui décide de ce qu'on vise,
+   donc sa cible d'abord ; profil mineur, donc les mines ensuite ; l'énergie,
+   puis le stock au plafond et les hangars à la fin. Une famille oubliée dans
+   rules.json reprend sa place par défaut, derrière celles qui sont nommées. */
+export const ORDRE_CHANTIERS = ['cible', 'besoin', 'mine', 'energie', 'installation', 'plafond', 'hangar'];
+/* La catégorie du profil (profils.js, `cats`) dont relève chaque famille :
+   c'est par elle que le profil du joueur range les familles (2026-12-09,
+   « le profil du joueur va prioriser les cartes »). La cible et les besoins
+   (colonie, labo d'une recherche) servent un but posé : ils n'en ont pas. */
+export const CAT_FAMILLE = {mine:'mines', energie:'mines', installation:'infra', plafond:'mines', hangar:'stock'};
+export function ordreChantiers(){
+  const f = Array.isArray(REGLES.ordreChantiers) ? REGLES.ordreChantiers.filter(x => ORDRE_CHANTIERS.includes(x)) : [];
+  return [...new Set([...f, ...ORDRE_CHANTIERS])];
+}
 /* Sous ce facteur d'énergie, une planète qui ne peut pas payer sa centrale
    est secourue même par un petit convoi. Au-dessus, elle perd peu, et la
    secourir faisait partir quelques milliers de deut sous le minimum que le

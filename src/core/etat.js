@@ -71,7 +71,7 @@ export function sample(){
        répondu — et vide veut dire « ne pondère rien », pas « mineur ». */
     profil:{style:'', classe:'', activite:'regulier', focus:[], set:false},
     lf:{found:['humans','rocktal']},
-    centre:null, raid:null, raids:{}, prio:[], prioAsk:[], livPour:[],
+    centre:null, raid:null, raids:{}, prio:[], prioAsk:[], livPour:[], pasAvant:{},
     daily:{done:{}, no:{}},
     /* Les minuteurs : vides au départ. Sans la clé, « Réinitialiser » rendait
        un état que renderTimers ne savait pas filtrer, et le panneau levait
@@ -109,6 +109,8 @@ S.raids = S.raids || {};
 S.prio = Array.isArray(S.prio) ? S.prio : [];
 S.prioAsk = Array.isArray(S.prioAsk) ? S.prioAsk : [];
 S.livPour = Array.isArray(S.livPour) ? S.livPour : [];
+// « Pas avant ma cible » : par planète, les bâtiments repoussés derrière sa cible.
+S.pasAvant = S.pasAvant && typeof S.pasAvant === 'object' && !Array.isArray(S.pasAvant) ? S.pasAvant : {};
 
 /**
  * Remplace l'état entier : réinitialisation, import d'une sauvegarde. Seul

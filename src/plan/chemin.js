@@ -85,7 +85,7 @@ export function cheminDe(plan, cibles, planetes){
           /* Un chantier de la même planète qui passe avant : la file est la
              même, il décale la cible, ou la planète l'a jugé sans effet. Le
              joueur le voit en gris, hors du chemin. */
-          etapes.push({type:'hors', at:s.T, fin:a.end, p, quoi:a.what, etat:'prévue'});
+          etapes.push({type:'hors', at:s.T, fin:a.end, p, k:a.k, quoi:a.what, etat:'prévue'});
         }
       }
       if(fin !== null) break;

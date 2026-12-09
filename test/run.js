@@ -6754,6 +6754,7 @@ require('./empire-planetes.test').total({ t, assert, app, lu, SOIR });
 require('./a-faire.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./tout-dans-maintenant.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./prevu.test')({ t, assert, loadApp, fixtureState, JOUR, lu });
+require('./cible-avant.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./plier-tout.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./maintenant-volets.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./gabarits.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
@@ -6919,8 +6920,11 @@ t('Tes priorités : chaque ligne ouvre la page de sa case, sa planète en couleu
 t('une seule attend son tour : celle qui agit dit ce que le plan en fait', () => {
   const h = app(prio2).prioHtml();
   assert.equal((h.match(/attend son tour/g) || []).length, 1);
-  assert.match(h.split('</li>')[0], /Elle épargne pour Labo 6/,
-    'la première dit l\'épargne que le plan a ouverte : ' + h);
+  /* ENH-453 : la cible passe devant le secours d'énergie, Labo 6 se paie
+     tout de suite au lieu d'épargner. La phrase dit toujours ce que le plan
+     en fait. */
+  assert.match(h.split('</li>')[0], /Laboratoire de recherche 6 part maintenant/,
+    'la première dit ce que le plan en fait : ' + h);
 });
 
 t('une priorité que rien ne sert ne s\'annonce pas en tête', () => {
