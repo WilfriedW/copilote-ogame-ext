@@ -307,6 +307,18 @@ export function lotDefenseHeures(){
  * rules.json ; illisible ou hors bornes : 72 h, 5 min.
  * @returns {{heures:number, tenuMinutes:number}}
  */
+/* ENH-447 : les règles dont une carte n'est jamais déclassée, même si elle
+   prend sur ce qu'une cible réserve (choix de Wilfried, 2026-12-09) : une
+   planète bridée ou au plafond perd plus que la cible ne gagne. */
+export function jamaisDeclasses(){
+  const f = REGLES.declassement && Array.isArray(REGLES.declassement.jamais) ? REGLES.declassement.jamais : null;
+  return new Set(f || ['RES_ENERGY_NEGATIVE', 'RES_STORAGE_FULL', 'RES_STORAGE_SOON', 'RES_ENERGY_SATS_TEMP']);
+}
+/** Combien d'heures dure un « Quand même » (ENH-447). */
+export function quandMemeHeures(){
+  const v = REGLES.declassement && REGLES.declassement.quandMemeH;
+  return v != null && Number.isFinite(+v) && +v > 0 && +v <= 168 ? +v : 24;
+}
 export function previsionnelReglages(){
   const f = REGLES.previsionnel && typeof REGLES.previsionnel === 'object' ? REGLES.previsionnel : {};
   const lit = (v, d, min, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= min && +v <= max ? +v : d;

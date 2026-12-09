@@ -435,6 +435,10 @@ export function brancheEcoutes(){
     const pd = e.target.closest('[data-prio-del]'); if(pd){ prioRetire(pd.dataset.prioDel); save(); render(); return; }
     /* « Pas avant ma cible » et « Remettre » (onglet Prévu) : la liste vit par
        planète, et le plan la relit à chaque calcul. */
+    /* ENH-447 : « Quand même » remet une carte déclassée à sa place, pour la
+       journée. */
+    const qm = e.target.closest('[data-quand-meme]');
+    if(qm){ S.daily.quand = Object.assign({}, S.daily.quand, {[qm.dataset.quandMeme]: Date.now()}); save(); refresh(); toast('Remise à sa place pour aujourd\'hui'); return; }
     const pa = e.target.closest('[data-pas-avant],[data-pas-avant-off]');
     if(pa){
       const off = pa.hasAttribute('data-pas-avant-off'), [pid, k] = (off ? pa.dataset.pasAvantOff : pa.dataset.pasAvant).split('|');
