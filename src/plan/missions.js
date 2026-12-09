@@ -43,7 +43,7 @@ import { poseHeure, heureTxt, isNight, nightLen, absenceJour, wakeTime, nuitCoup
 import { poidsCat, catMission } from './profil.js';
 import {
   pickCargo, FS_MISSION, FS_MISSION_N, partAbri, fleetsavePlan,
-  cargoGaps, secu, prochaineHeure
+  cargoGaps, secu, prochaineHeure, seuilAbri
 } from '../securite/securite.js';
 import { save } from '../synchro/synchro.js';
 import { routeHtml } from '../vues/itineraire.js';
@@ -451,6 +451,9 @@ export function dailyMissions(plan){
     const don = g.ailleurs[0]; if(!don) continue;
     const {ships, cargo} = pickCargo(don.p, Math.min(g.manque, don.dispo));
     if(!Object.keys(ships).length) continue;
+    /* ISS-441 : ce que ce vol met à l'abri doit valoir une mise à l'abri ;
+       sous ce minimum, une nuit à découvert coûte moins qu'un vol (ENH-383). */
+    if(Math.min(cargo, g.manque) < seuilAbri(g.p)) continue;
     const fl = flight(don.p.coords, g.p.coords, ships, 100); if(!fl) continue;
     const arrive = now + fl.secs*1000;
     const tard = arrive > nightAt + 3600e3;

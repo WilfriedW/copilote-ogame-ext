@@ -12106,6 +12106,7 @@ t('flotte cible : fonctions pures, écart et mouvements groupés par paire', () 
 });
 
 require('./flotte-posee.test')({ t, assert, fc, MIDI, chargeWorker });
+require('./vols-minuscules.test')({ t, assert, fc, MIDI, nue });
 require('./reactivite.test')({ t, assert, loadApp, fixtureState });
 
 /* ---------- ressources en trop : dépenser, transférer, monter le hangar (#44) ---------- */
