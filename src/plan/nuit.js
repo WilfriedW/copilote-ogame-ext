@@ -33,14 +33,34 @@ export function isNight(ms){ const d=new Date(ms), h=d.getHours()+d.getMinutes()
  * @returns {string|null} 'AAAA-MM-JJ'
  */
 export function nuitAutoCle(ms){
+  return S.day.nuitAuto === false ? null : nuitCle(ms);
+}
+/**
+ * La nuit dont la soirée court à cet instant, que l'allumage automatique soit
+ * coché ou non : de `nuitAvance` heures avant le coucher jusqu'au réveil.
+ * @param {number} ms
+ * @returns {string|null} 'AAAA-MM-JJ', la date du coucher
+ */
+export function nuitCle(ms){
   const d = S.day;
-  if(d.nuitAuto === false || +d.nightStart === +d.nightEnd) return null;
+  if(+d.nightStart === +d.nightEnd) return null;
   const avance = Math.max(0, +d.nuitAvance >= 0 ? +d.nuitAvance : 1) * 3600e3, long = nightLen() * 3600e3;
   for(const j of [-1, 0, 1]){
     const c = poseHeure(new Date(ms), d.nightStart); c.setDate(c.getDate() + j);
     if(ms >= c.getTime() - avance && ms < c.getTime() + long) return `${c.getFullYear()}-${p2(c.getMonth()+1)}-${p2(c.getDate())}`;
   }
   return null;
+}
+
+/**
+ * Le joueur a éteint le mode nuit dans la soirée de cette nuit-là (ISS-434) :
+ * il continue de jouer, et la mise à l'abri ne doit plus occuper Maintenant.
+ * Le choix ne vaut que pour cette nuit : la suivante a une autre clé.
+ * @param {number} ms
+ */
+export function nuitCoupee(ms){
+  const c = S.day.nuitCoupee;
+  return !!c && !S.day.night && c === nuitCle(ms);
 }
 
 /* ---------- la nuit et le réveil ---------- */

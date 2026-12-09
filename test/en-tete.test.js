@@ -267,6 +267,36 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.ok(!g.nuitAuto(), 'la nuit est comptée comme faite');
   });
 
+  /* ISS-434 : à 21 h le mode nuit s'allume seul, le joueur l'éteint pour continuer
+     à jouer. Le plan revenait, mais chaque planète gardait sa carte « Avant la
+     nuit : envoie… » : la soirée restait une soirée de mise à l'abri. */
+  const abri = g => g.dailyMissions().filter(m => /^(night|cargo-split)(:|$)/.test(m.id));
+  t('ISS-434 : éteint à la main dans la soirée, plus de carte de mise à l\'abri cette nuit', () => {
+    const g = nuitA(AVANT);
+    assert.ok(abri(g).length, 'avant, la soirée annonce la mise à l\'abri');
+    g.nuitAuto();
+    g.modeNuit(false);
+    assert.equal(g.S.day.night, false);
+    assert.deepEqual(abri(g).map(m => m.id), [], 'le joueur continue de jouer');
+  });
+
+  t('ISS-434 : rallumé, la mise à l\'abri revient', () => {
+    const g = nuitA(AVANT);
+    g.nuitAuto(); g.modeNuit(false); g.modeNuit(true);
+    assert.ok(abri(g).length);
+  });
+
+  t('ISS-434 : la nuit suivante, la mise à l\'abri revient d\'elle-même', () => {
+    const g = nuitA(AVANT + 24 * 3600e3, s => { s.day.nuitCoupee = '2026-11-08'; s.day.nuitAutoFaite = '2026-11-08'; });
+    assert.ok(abri(g).length, 'le choix ne valait que pour la nuit du 8');
+  });
+
+  t('ISS-434 : éteint à la main l\'après-midi, la soirée garde sa mise à l\'abri', () => {
+    const g = nuitA(new Date(2026, 10, 8, 15, 0).getTime(), s => { s.day.night = true; s.day.until = SOIR + 9 * 3600e3; });
+    g.modeNuit(false);
+    assert.equal(g.S.day.nuitCoupee || null, null, 'une absence finie ne dit rien de la nuit');
+  });
+
   t('ENH-77 : l\'allumage automatique ne lance aucun relevé (lecture seule)', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src/vues/entete.js'), 'utf8');
     const corps = src.slice(src.indexOf('export function nuitAuto('), src.indexOf('\n}', src.indexOf('export function nuitAuto(')));
