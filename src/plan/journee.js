@@ -56,7 +56,7 @@ import { timerLabel } from '../minuteurs/minuteurs.js';
 import { poseHeure, isNight } from './nuit.js';
 import { prios, priosLf, prioOf, prioDevant, FOCUS, FOCUS_FLOTTE } from './priorites.js';
 import { cheminDe, ensuiteDe } from './chemin.js';
-import { poidsCat, catActe } from './profil.js';
+import { poidsCat, catActe, placeProfil } from './profil.js';
 import { stationnersEnRoute } from '../flotte/stationner.js';
 import { sortisDepuisSol, calendrier, dansFileLue } from '../flotte/file-chantier.js';
 import { palierDe, besoinPalier, placePalier, choisirSources, livraisonMode, LIVRAISON, flotteLibre, soutePour, surplusMin, convoiVaut } from './palier.js';
@@ -304,7 +304,14 @@ const ROADMAPS = {
   fleet:[['combustion',6,'c'],['impulse',3,'c'],['espionage',4],['computer',6],['astro',4],['hyper',3],['hyperdrive',2],['impulse',5],['astro',6],['energy',8]],
 };
 export const RESEARCH_MODE = {normal:'À son tour', first:'Avant les bâtiments'};
-export function researchMode(){ return RESEARCH_MODE[S.day.research] ? S.day.research : 'normal'; }
+/* ENH-454 : avec un profil, la case « Recherche » décide : ses points au
+   moins égaux à ceux des mines, la prochaine recherche passe avant les
+   chantiers. Sans profil, l'ancien réglage reste lu. */
+export function researchMode(){
+  const w = placeProfil('recherche');
+  if(w === null) return RESEARCH_MODE[S.day.research] ? S.day.research : 'normal';
+  return w > 0 && w >= poidsCat('mines') ? 'first' : 'normal';
+}
 /**
  * Ce qu'un réglage de journée vaut, d'après son contrôle. Les modes sont des
  * mots d'une liste fermée, tout le reste est un nombre d'heures ou de minutes.

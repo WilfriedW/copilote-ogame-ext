@@ -105,6 +105,12 @@ export function bind(){
     const f = new Set(S.profil.focus); el.checked ? f.add(k) : f.delete(k);
     S.profil.focus = [...f]; save(); render();
   }));
+  /* ENH-454 : les points d'une case cochée. */
+  view.querySelectorAll('[data-ppoints]').forEach(el=>el.addEventListener('click',()=>{
+    const [k, n] = el.dataset.ppoints.split('|');
+    if(!profilConnu(PROFILS.focus, k) || ![1, 2, 3].includes(+n)) return;
+    S.profil.points = Object.assign({}, S.profil.points, {[k]: +n}); save(); render();
+  }));
   /* ENH-239 : le mode mineur change la flotte cible et ses cartes : la vue
      se redessine. */
   view.querySelectorAll('[data-pflotte]').forEach(el=>el.addEventListener('change',()=>{

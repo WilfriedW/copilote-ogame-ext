@@ -14,9 +14,8 @@ import {
   defPalierOpts
 } from '../defense/defense.js';
 import { raceDe, LIFEFORMS, lfIds } from '../formes-de-vie/cases.js';
-import { LF_MODE, lfMode } from '../plan/place-formes-de-vie.js';
 import { RACE_SRC, nomRace, readLifeforms } from '../formes-de-vie/formes-de-vie.js';
-import { RESEARCH_MODE, researchMode, simulateDay } from '../plan/journee.js';
+import { simulateDay } from '../plan/journee.js';
 import { LIVRAISON, livraisonMode } from '../plan/palier.js';
 import { hhmmDe, heureTxt, nightLen } from '../plan/nuit.js';
 import { timeMode, srvOffSec, LOCAL_TZ, formatTime } from '../core/temps.js';
@@ -93,15 +92,6 @@ const AIDE_JOUR = {
     fleet: 'Combustion, Impulsion, Ordinateur, Hyperespace : de quoi faire voler plus d\'expéditions et de pillages. Le plan colonise encore.',
     raid: 'Espionnage, Combustion, Impulsion 5 et Ordinateur : voir les inactifs, y aller vite, en mener plusieurs à la fois. Pas de technologie de combat — l\'onglet Cibles ne pille que ce qui ne tire pas. Le plan colonise encore.',
   }},
-  research: {t:'Place de la recherche', v:{
-    normal: 'La recherche attend son tour : le plan n\'épargne pour elle que si la feuille de route la juge critique.',
-    first: 'La prochaine recherche passe devant les chantiers : les bâtiments de la planète du labo attendent.',
-  }},
-  lf: {t:'Place des formes de vie', v:{
-    after: 'Les formes de vie passent après les bâtiments, et s\'effacent devant un chantier proche.',
-    first: 'Les formes de vie passent avant les bâtiments. La recherche garde sa place : réglée « Avant les bâtiments », elle est servie avant elles.',
-    off: 'Le plan ne propose aucune forme de vie.',
-  }},
 };
 const MASQUE_NOMS = {pub: 'Masquer la pub', bandeau: 'Masquer la bannière', chat: 'Masquer le chat'};
 const MASQUE_NOTES = {
@@ -164,8 +154,6 @@ settings(){
       <div class="row mb-3"><button class="btn sm ghost" data-refaire="1">Refaire le questionnaire</button></div>
       <div class="grid">
         <label class="f"><span>Ce que le plan vise${planPoseParLeStyle() ? ' ' + infoBulle(`Posé par ton style (${esc(PROFILS.styles[S.profil.style].n)}).`) : ''}</span><select id="dFocus" data-day="focus">${Object.entries(FOCUS).map(([k,l])=>`<option value="${k}" ${d.focus===k?'selected':''}>${l}</option>`).join('')}</select></label>
-        <label class="f">Place de la recherche<select id="dRes" data-day="research">${Object.entries(RESEARCH_MODE).map(([k,l])=>`<option value="${k}" ${researchMode()===k?'selected':''}>${l}</option>`).join('')}</select></label>
-        <label class="f">Place des formes de vie<select id="dLf" data-day="lf">${Object.entries(LF_MODE).map(([k,l])=>`<option value="${k}" ${lfMode()===k?'selected':''}>${l}</option>`).join('')}</select></label>
         <label class="f"><span>Livraison d'une cible de bâtiment ${infoBulle(`Le palier part en un convoi ; à la dernière connexion avant la nuit, seul le niveau suivant part.`)}</span><select id="dLiv" data-day="livraison">${Object.entries(LIVRAISON).map(([k,l])=>`<option value="${k}" ${livraisonMode(d)===k?'selected':''}>${l}</option>`).join('')}</select></label>
         <label class="f">Je me connecte toutes les<select id="dInt" data-day="interval">${[30,60,90,120,180].map(v=>`<option value="${v}" ${+d.interval===v?'selected':''}>${v} min</option>`).join('')}</select></label>
         <label class="f">Horizon<select id="dHz" data-day="horizon">${[12,24,48].map(v=>`<option value="${v}" ${+d.horizon===v?'selected':''}>${v} h</option>`).join('')}</select></label>
@@ -282,7 +270,9 @@ settings(){
   const d = S.day;
   /* Avant le retour du mode nuit : les menus restent à l'écran la nuit, et une
      phrase qui disparaît quand le plan dort n'explique plus rien. */
-  const choix = {focus: [d.focus, FOCUS], research: [researchMode(), RESEARCH_MODE], lf: [lfMode(), LF_MODE]};
+  /* ENH-454 : la place de la recherche et des formes de vie se règle par les
+     points des cases du profil, plus par deux menus. */
+  const choix = {focus: [d.focus, FOCUS]};
   const bloc = document.getElementById('aideJour');
   if(bloc) bloc.innerHTML = Object.keys(AIDE_JOUR).map(k=>{
     const [v, table] = choix[k];

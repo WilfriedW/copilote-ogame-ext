@@ -77,7 +77,7 @@ export function prioLfEtat(p, x, nuit){
   const l = lfCandidates(p, lfQueue(x.k));
   if(!l.some(c => c.id === x.k)) return 'Pas encore chiffrée : ouvre-la dans le jeu pour que le plan connaisse son prix.';
   if(nuit) return '';
-  const reglage = `Formes de vie : « ${LF_MODE[lfMode()]} », à changer dans Réglages › Plan du jour`;
+  const reglage = `Formes de vie : « ${LF_MODE[lfMode()]} », d'après la case Formes de vie de ton profil`;
   if(lfMode() === 'off') return `${reglage} — le plan n'y touche pas.`;
   /* Le planificateur saute une file de forme de vie tant qu'un chantier y
      tourne (même lecture que simulateDay : minuteur de jeu 'x', file, pas fini) :
