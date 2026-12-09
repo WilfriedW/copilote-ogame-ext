@@ -444,3 +444,33 @@ function ogEmpire(texte) {
   }
   return { planets };
 }
+
+/**
+ * ENH-430 : ce dont dépend la page du paramétrage de production. Le relevé
+ * « Empire d'abord » ne la relit que si l'une de ces valeurs a changé depuis
+ * sa dernière lecture : le facteur et les foreuses ne bougent que sur cette
+ * page même, que le joueur lit en l'ouvrant ; les lignes de production, elles,
+ * suivent les mines, les centrales et ces deux recherches.
+ * @param {object} pl planète ({b, sats, crawlers})
+ * @param {object} tech recherches par nom
+ * @returns {string}
+ */
+function prodSig(pl, tech) {
+  const b = (pl && pl.b) || {}, t = tech || {};
+  return [b.metal, b.crystal, b.deut, b.solar, b.fusion, pl && pl.sats, pl && pl.crawlers, t.plasma, t.energy]
+    .map(x => +x || 0).join('-');
+}
+
+/**
+ * ENH-430 : la technologie d'une ligne de file de la Vue d'ensemble. Cette
+ * page ne porte ni `data-technology` ni lien `openTech` : seul le bouton
+ * d'annulation la nomme, dans son `onclick` (« cancelbuilding(4, … »,
+ * « cancelresearch(124, … »), vu sur la page enregistrée par Wilfried le
+ * 2026-12-09. On ne fait que lire l'attribut ; rien n'est appelé.
+ * @param {string} onclick
+ * @returns {string|null}
+ */
+function ogTechAnnulee(onclick) {
+  const m = /\bcancel[a-z]*\(\s*(\d+)\s*,/i.exec(String(onclick || ''));
+  return m ? m[1] : null;
+}

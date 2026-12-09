@@ -31,7 +31,10 @@
     const qs = new URLSearchParams(location.search);
     const vues = qs.getAll('component').concat(qs.getAll('page'))
       .map(v => String(v).trim().toLowerCase())
-      .filter(v => v && v !== 'ingame');
+      /* `standalone` est le cadre de la page Empire, comme `ingame` celui des
+         autres (ENH-430) : la compter laissait la page Empire sans nom, et le
+         relevé ne pouvait pas savoir qu'il l'avait lue. */
+      .filter(v => v && v !== 'ingame' && v !== 'standalone');
     return vues.length === 1 ? vues[0] : '';
   }
   const clean = s => String(s || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -153,6 +156,14 @@
       if (!techId) {
         const a = box?.querySelector('a[href*="openTech="]');
         if (a) techId = new URL(a.href, location.href).searchParams.get('openTech');
+      }
+      /* La Vue d'ensemble ne nomme la technologie que dans son bouton
+         d'annulation (ENH-430) : sans elle, le relevé « Empire d'abord », qui
+         lit les files là, ne savait plus quel chantier finissait. La ligne
+         du minuteur d'abord, l'encadré ensuite. */
+      if (!techId) {
+        const c = (el.closest('table') || box)?.querySelector('[onclick*="cancel"]');
+        techId = c ? ogTechAnnulee(c.getAttribute('onclick')) : null;
       }
       const tipEl = techId ? document.querySelector(`[data-technology="${techId}"][data-tooltip-title]`) : null;
       const tipName = clean(String(tipEl?.dataset.tooltipTitle || '').split(/<br\s*\/?>|\n/i)[0]);

@@ -34,6 +34,17 @@ export function goUrl(comp, pi){
   const gid = (S.planets[pi] || {}).gid;
   return `https://${S.host}/game/index.php?page=ingame&component=${comp}${gid ? `&cp=${gid}` : ''}`;
 }
+/**
+ * ENH-430 : la page Empire du jeu, sur une planète. Le jeu l'ouvre hors du
+ * cadre habituel (`page=standalone`), comme son propre menu le fait.
+ * @param {number} pi rang dans S.planets
+ * @returns {string|null}
+ */
+export function empireUrl(pi){
+  if(!S.host) return null;
+  const gid = (S.planets[pi] || {}).gid;
+  return `https://${S.host}/game/index.php?page=standalone&component=empire${gid ? `&cp=${gid}` : ''}`;
+}
 /** URL où se fait une action du plan, ou null. */
 export const SHIP_ID = Object.fromEntries(Object.entries(OG_SHIPS).map(([id,k])=>[k,id]));
 /* Le jeu remplit lui-même son formulaire de flotte quand on arrive par un lien

@@ -215,6 +215,32 @@ function fondEmpire(game, s) {
 }
 
 /**
+ * ENH-430 : la page a-t-elle rendu ce que le relevé vient y chercher ? Pour
+ * presque toutes, l'avoir lue suffit. La page Empire, elle, peut se charger
+ * sans rien donner (pas d'accès, jeu qui change) : l'arrêt ne compte alors
+ * pas, et le relevé reprend l'ancien parcours plutôt que de croire tout relu.
+ * @param {object} s relevé de content.js
+ * @returns {boolean}
+ */
+function pageLue(s) {
+  if (!s.planetId || !s.page) return false;
+  if (s.page !== 'empire') return true;
+  return !!(s.empire && Array.isArray(s.empire.planets) && s.empire.planets.some(p => p.type === 1));
+}
+
+/**
+ * Le paramétrage de production lu, daté, avec la signature des niveaux qu'il
+ * reflète (ENH-430) : le relevé ne le relira que si elle change.
+ * @param {object} game état du worker
+ * @param {object} s relevé de content.js
+ */
+function prodLu(game, s) {
+  if (!s.prodPanel || !s.planetId) return;
+  const sig = prodSig((game.planets || {})[s.planetId], game.tech);
+  game.prod = { ...(game.prod || {}), [s.planetId]: { text: s.prodPanel, at: s.at, sig } };
+}
+
+/**
  * Merges a page snapshot into the stored game state and schedules alarms.
  * @param {object} s snapshot from content.js
  */
@@ -268,7 +294,7 @@ async function merge(s) {
      `page` ne disent que la dernière lecture, de n'importe quel onglet :
      l'onglet du joueur, qui parle aussi toutes les cinq secondes, faisait
      échouer un arrêt du relevé pourtant lu. */
-  if (s.planetId && s.page) {
+  if (pageLue(s)) {
     const lus = { ...(game.lus || {}), [s.planetId + '|' + s.page]: s.at || Date.now() };
     const cles = Object.keys(lus);
     if (cles.length > 400) cles.sort((a, b) => lus[a] - lus[b]).slice(0, cles.length - 400).forEach(k => delete lus[k]);
@@ -318,7 +344,7 @@ async function merge(s) {
   fondDecouverte(game, s.decouverte, s.at || now);
   // Les rapports d'expédition lus dans la messagerie : la dernière page ouverte suffit, le panneau les garde.
   if (Array.isArray(s.expoMsgs)) game.expoMsgs = s.expoMsgs.slice(0, 50);
-  if (s.prodPanel && s.planetId) game.prod = { ...(game.prod || {}), [s.planetId]: { text: s.prodPanel, at: s.at } };
+  prodLu(game, s);
   // L'adresse du paramétrage de la production, telle que le jeu l'écrit : le relevé la réutilise.
   if (s.prodUrl) game.prodUrl = s.prodUrl;
   // Cet univers a-t-il des formes de vie : su dès la première page lue, sur n'importe quel poste.

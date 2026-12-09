@@ -16,7 +16,7 @@ import {
 import { S } from '../core/etat.js';
 import { esc, planetRef } from '../core/format.js';
 import { lfAOuvrirCase, lfCost } from '../formes-de-vie/formes-de-vie.js';
-import { goUrl } from '../jeu/liens.js';
+import { goUrl, empireUrl } from '../jeu/liens.js';
 import { wakeTime, nuitAutoCle } from '../plan/nuit.js';
 import { chantierARelire } from '../plan/journee.js';
 import { arriveesInconnues } from '../flotte/vaisseaux.js';
@@ -122,15 +122,11 @@ function releveAge(){
    d'une planète annonçait une production bâtie sur une lecture d'il y a des
    jours. */
 const RELEVE_PAGES = ['supplies', 'resourcesettings', 'shipyard', 'defenses', 'facilities', 'lfbuildings', 'lfresearch'];
-/* Ce qui ne dépend pas de la planète se lit une fois, à la fin, sur la planète
-   de départ — ainsi le dernier arrêt est déjà celui du retour. */
-const RELEVE_GLOBAL = ['research', 'movement'];
 /* Ce que le coucher demande, et rien d'autre : ce qu'il y a au sol, ce qui peut
-   le lever, et ce qui est déjà en vol. Le relevé complet fait une cinquantaine
-   d'arrêts de quatre secondes — trois minutes devant un joueur qui veut aller
-   dormir, dont les trois quarts pour des niveaux de bâtiments que la nuit ne
-   regarde pas. Celui-ci en fait deux par planète, plus un. */
-export const RELEVE_NUIT = ['supplies', 'shipyard', 'movement'];
+   le lever, et ce qui est déjà en vol. La page Empire donne le sol et la
+   soute de tout l'empire, la Vue d'ensemble ce que le chantier va lever ;
+   Ressources et Chantier spatial ne servent qu'en secours (ENH-430). */
+export const RELEVE_NUIT = ['empire', 'overview', 'movement', 'supplies', 'shipyard'];
 /**
  * La planète d'où part le relevé, et où il ramène : celle que le joueur regarde.
  * `S.cur` se teste avant de chercher — sans lui, l'égalité trouvait la première
@@ -216,8 +212,49 @@ function lfEncore(e, deja){
 function lfRelance(e){
   return e.tuile ? null : lfEncore(e, new Set());
 }
-/** Les arrêts du relevé complet : {gid, page, url}, dans l'ordre. */
-function releveEtapes(filtre){
+/* ENH-430 : ce que la page Empire donne pour tout l'empire en une page —
+   stock, niveaux, flotte, défense, recherches. Ces pages ne servent plus
+   qu'en secours, quand la page Empire n'a rien rendu. */
+const RELEVE_SECOURS = ['supplies', 'shipyard', 'defenses', 'facilities', 'research'];
+/* Les pages lues une fois pour tout l'empire, sur la planète de départ. */
+const RELEVE_GLOBALES = new Set(['empire', 'research', 'movement']);
+/* L'ordre des arrêts : Empire d'abord, puis les files de chaque planète, puis
+   ce qui ne se relit que s'il a changé, et les vols pour finir — le dernier
+   arrêt est ainsi le plus frais au moment où le panneau se redessine. Page
+   par page et non planète par planète : arrêté à moitié, le relevé rend un
+   empire cohérent sur ce qu'il a déjà lu. */
+const RELEVE_ORDRE = ['empire', 'overview', ...RELEVE_PAGES, 'research', 'movement'];
+/**
+ * Ce paramétrage de production est-il encore celui des niveaux connus ?
+ * (ENH-430) Sans signature — lu avant ce relevé, ou jamais —, il se relit.
+ * @param {object} p planète de S.planets
+ */
+function prodAJour(p){
+  const r = (S.prod || {})[p.gid];
+  return !!(r && r.sig && typeof prodSig === 'function' && r.sig === prodSig(p, S.tech));
+}
+/**
+ * Cette page de forme de vie vaut-elle l'arrêt ? (ENH-430) Oui si une case
+ * attend son prix, si ce poste ne l'a jamais lue, ou si sa lecture a passé le
+ * plafond de fraîcheur : les niveaux viennent de la page Empire, mais l'état
+ * de chaque case (population, prérequis) ne se lit que là.
+ * @param {object} p planète de S.planets
+ * @param {string} page 'lfbuildings' ou 'lfresearch'
+ */
+function lfAVoir(p, page){
+  if(lfAOuvrir(p, LF_FILE[page])) return true;
+  const at = (S.lus || {})[p.gid + '|' + page] || 0;
+  return Date.now() - at > releveFraisMs();
+}
+/**
+ * Les arrêts du relevé : {gid, page, url, tuile?, global?, secours?}, dans l'ordre.
+ * Sans filtre : le relevé « Empire d'abord » (ENH-430). Avec une liste de
+ * pages : ces pages-là ; si la liste nomme Empire, les pages qu'elle remplace
+ * deviennent son secours au lieu d'arrêts. Avec `{arrets}` : ces arrêts précis.
+ * @param {string[]|{arrets:object[]}} [filtre]
+ * @param {boolean} [secours] vrai pour bâtir le parcours de secours lui-même
+ */
+function releveEtapes(filtre, secours){
   /* Les pages de formes de vie n'existent que pour qui en a : sans jamais en
      avoir lu une, le relevé irait attendre quatre secondes devant une page qui
      ne se nomme pas, deux fois par planète. Le panneau demande déjà d'en
@@ -232,24 +269,46 @@ function releveEtapes(filtre){
   /* Le filtre : des pages (le relevé court d'un chantier), ou les arrêts
      précis qu'un relevé précédent n'a pas pu lire (ENH-428). */
   const arrets = filtre && !Array.isArray(filtre) && Array.isArray(filtre.arrets) ? filtre.arrets : null;
-  const garde = c => !filtre || (arrets ? arrets.some(a => a.page === c) : filtre.includes(c));
+  const liste = arrets ? [...new Set(arrets.map(a => a.page))]
+    : Array.isArray(filtre) ? filtre
+    : ['empire', 'overview', 'resourcesettings', 'lfbuildings', 'lfresearch', 'movement', ...RELEVE_SECOURS];
+  const parEmpire = liste.includes('empire') && !secours;
+  /* Sans filtre, ce qui ne change pas ne se relit pas : le paramétrage de
+     production suit des niveaux que la page Empire donne, et les cases de
+     forme de vie se relisent au plafond. */
+  const auBesoin = !filtre && !secours;
+  const garde = c => liste.includes(c) && (!parEmpire || !RELEVE_SECOURS.includes(c))
+    && (avecLf || !c.startsWith('lf'));
   const gardeIci = (c, gid, global) => !arrets || arrets.some(a => a.page === c && (global || a.global || String(a.gid) === String(gid)));
-  const pages = (avecLf ? RELEVE_PAGES : RELEVE_PAGES.filter(c=>!c.startsWith('lf'))).filter(garde);
+  const i0 = releveDepart(), gid0 = (S.planets[i0]||{}).gid;
   const out = [];
-  for(const page of pages) S.planets.forEach((p,i)=>{
-    if(!gardeIci(page, p.gid)) return;
-    let url = p.gid ? (page === 'resourcesettings' ? prodUrl(i) : goUrl(page, i)) : null;
-    let tuile = null;
-    if(url && LF_FILE[page]){
-      tuile = lfAOuvrir(p, LF_FILE[page]);
-      if(tuile) url += '&openTech=' + encodeURIComponent(tuile);
+  if(!S.planets.some(p => p.gid)) return out;
+  for(const page of RELEVE_ORDRE.filter(garde)){
+    if(RELEVE_GLOBALES.has(page)){
+      if(!gardeIci(page, gid0, true)) continue;
+      const url = page === 'empire' ? empireUrl(i0) : goUrl(page, i0);
+      if(!url) continue;
+      const e = {gid:gid0, page, url, global:true};
+      if(page === 'empire') e.secours = RELEVE_SECOURS.filter(c => liste.includes(c));
+      out.push(e);
+      continue;
     }
-    if(url) out.push({gid:p.gid, page, url, tuile});
-  });
-  if(!out.length) return out;
-  const i = releveDepart(), gid = (S.planets[i]||{}).gid;
-  for(const page of RELEVE_GLOBAL.filter(garde)){ const url = goUrl(page, i); if(url) out.push({gid, page, url, global:true}); }
-  return out;
+    S.planets.forEach((p,i)=>{
+      if(!p.gid || !gardeIci(page, p.gid)) return;
+      if(auBesoin && page === 'resourcesettings' && prodAJour(p)) return;
+      if(auBesoin && LF_FILE[page] && !lfAVoir(p, page)) return;
+      let url = page === 'resourcesettings' ? prodUrl(i) : goUrl(page, i);
+      let tuile = null;
+      if(url && LF_FILE[page]){
+        tuile = lfAOuvrir(p, LF_FILE[page]);
+        if(tuile) url += '&openTech=' + encodeURIComponent(tuile);
+      }
+      if(url) out.push({gid:p.gid, page, url, tuile});
+    });
+  }
+  /* Les pages globales seules ne font pas un relevé : sans aucune page de
+     planète à lire, il n'y a rien à faire (serveur inconnu). */
+  return out.some(e => !e.global) || out.some(e => e.page === 'empire') ? out : [];
 }
 /**
  * L'état d'un arrêt du relevé, pour l'écran.
@@ -271,7 +330,7 @@ export const RELEVE_NOMS = {
   supplies:'ressources', resourcesettings:'production', facilities:'installations',
   shipyard:'chantier', defenses:'défense', lfbuildings:'formes de vie',
   lfresearch:'recherche de forme de vie', research:'recherche', movement:'flotte',
-  overview: 'retour'
+  empire:'page Empire', overview:'files'
 };
 /* Vrai pendant que l'écran du relevé tient la place du contenu. Un clic sur un
    onglet le baisse : le joueur reprend la main sans attendre la fin. */
@@ -328,8 +387,11 @@ function relevePas(gid, page, tuile){
     /* Lue pour cette planète depuis le départ de l'arrêt (ENH-428) : la
        dernière page vue (`S.cur`, `S.page`) peut venir de l'onglet du joueur,
        qui parle lui aussi toutes les cinq secondes. */
+    /* La page Empire ne compte que notée par le service worker, qui ne la
+       note que si elle a rendu ses planètes (ENH-430) : chargée vide, elle
+       passerait pour lue. */
     const lue = () => ((S.lus || {})[gid + '|' + page] || 0) >= t0
-      || (String(S.cur) === String(gid) && S.page === page && (S.syncAt || 0) >= t0);
+      || (page !== 'empire' && String(S.cur) === String(gid) && S.page === page && (S.syncAt || 0) >= t0);
     releveFin = ()=>{ if(lue() && lfChiffree(gid, tuile)) fin(false); };
   });
 }
@@ -391,7 +453,17 @@ export async function faitLeReleve(filtre){
       if(e.essai) break; // les nouveaux essais viennent après
       /* Le relevé a son propre onglet : l'onglet du joueur ne bouge pas, et il
          n'a plus sa page de jeu qui clignote sous les yeux. */
-      await fais(e);
+      const r = await fais(e);
+      /* La page Empire n'a rien rendu (ENH-430) : l'ancien parcours prend sa
+         place tout de suite, rangé juste après elle. L'arrêt est alors tenu
+         pour fait — ses pages de secours sont jugées, et refaites, une à une. */
+      if(r.muet && e.page === 'empire' && (e.secours || []).length){
+        const sec = releveEtapes(e.secours, true);
+        etapes.splice(i + 1, 0, ...sec);
+        releveEnCours.total += sec.length; render();
+        essais.push({e, r:{muet:false, remplace:true}});
+        continue;
+      }
       const deja = new Set(e.tuile ? [String(e.tuile)] : []);
       for(let rat; releveEnCours && (rat = lfEncore(e, deja));){
         deja.add(String(rat.tuile));
