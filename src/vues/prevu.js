@@ -15,6 +15,8 @@ import { LF_NAMES } from '../formes-de-vie/cases.js';
 import { previsionnel } from '../plan/journee.js';
 import { prios, priosLf } from '../plan/priorites.js';
 import { ETAPES } from '../plan/chemin.js';
+import { cleCible, ciblesEnRetard } from '../plan/derive.js';
+import { save } from '../synchro/synchro.js';
 import { previsionnelReglages } from '../regles/moteur.js';
 import { chargeTexte } from './itineraire.js';
 import { lignePlanete, RESUMES, fold } from './navigation.js';
@@ -52,21 +54,42 @@ function etapeHtml(e){
   return `<li${cls ? ` class="${cls}"` : ''}><span class="h">${quand}</span><span class="pt"></span><span class="t"><span class="tag">${ETAPES[e.type] || e.type}</span>${quoi}${sous ? `<small>${sous}</small>` : ''}</span></li>`;
 }
 
+/* ENH-446 : ce que la dérive dit d'une cible, sous sa pastille. En retard :
+   l'écart, la date engagée, la cause quand on la connaît, et de quoi prendre
+   la nouvelle date. En avance : l'écart seul. */
+/* Un écart en heures et minutes arrondies : « 3 h 10 », « 40 min ». Pas de
+   secondes, qui feraient croire à une précision que le prévisionnel n'a pas. */
+const ecartTxt = ms => { const m = Math.round(Math.abs(ms) / 60e3), h = Math.floor(m / 60); return h ? `${h} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}` : `${m} min`; };
+export function deriveHtml(c, s){
+  if(!s || s.etat === 'heure' || s.etat === 'libre') return '';
+  const h = ecartTxt(s.ecart);
+  if(s.etat === 'avance') return ` <span class="etat ok">en avance de ${h}</span>`;
+  let cause = '';
+  if(s.cause && s.cause.convoi){
+    const de = S.planets[s.cause.convoi.de];
+    cause = ` Le convoi${de ? ' depuis ' + esc(planetRef(de)) : ''} prévu à ${esc(formatTime(s.cause.convoi.at))} n'est pas parti : le plan le replace à ${esc(formatTime(s.cause.plusTard.at))}.`;
+  }else if(s.cause && s.cause.hors) cause = ` ${esc(s.cause.hors.quoi)} passe maintenant avant elle dans la même file.`;
+  return ` <span class="etat retard">en retard de ${h}</span><p class="note derive">Engagée pour ${esc(formatTime(s.engagee))}.${cause} <button class="btn sm ghost" data-chemin-prendre="${esc(cleCible(c))}">Prendre la nouvelle date</button></p>`;
+}
+
 /** La ligne d'une cible : repliée, elle dit la cible et son heure de fin. */
-function cibleHtml(c){
+function cibleHtml(c, suivi){
   const p = S.planets[c.p];
   if(!p) return '';
+  const s = (suivi || {})[cleCible(c)];
   const tourne = c.etapes.some(e => e.type === 'lancer' && e.etat === 'en cours');
   const pastille = c.fin == null
     ? `<span class="etat loin" title="Pas atteinte dans l'horizon du prévisionnel">au-delà de l'horizon</span>`
     : `<span class="etat ${tourne ? 'cours' : 'ok'}">${tourne ? 'en cours · ' : 'prête '}${esc(formatTime(c.fin))}</span>`;
+  const derive = deriveHtml(c, s);
   const corps = c.etapes.length
     ? `<ol class="chemin">${c.etapes.map(etapeHtml).join('')}</ol>`
     : `<p class="note">Rien ne part pour elle dans l'horizon : le plan ne trouve ni de quoi la payer ni de quoi la livrer.</p>`;
   const apres = c.kind === 'b' ? ((S.pasAvant || {})[p.id] || []) : [];
   const repousses = apres.length
     ? `<p class="note pas-avant">Après ta cible : ${apres.map(k => `${esc(B_SHORT[k] || k)} <button class="btn sm ghost" data-pas-avant-off="${esc(p.id)}|${esc(k)}">Remettre</button>`).join(' ')}</p>` : '';
-  return lignePlanete({p, cle:`prevu-${c.kind}-${c.k}`, resume:`${nomCible(c)} · ${c.fin == null ? 'plus tard' : formatTime(c.fin)}`, corps:pastille + corps + repousses});
+  const retard = s && s.etat === 'retard' ? ` · en retard de ${ecartTxt(s.ecart)}` : '';
+  return lignePlanete({p, cle:`prevu-${c.kind}-${c.k}`, resume:`${nomCible(c)} · ${c.fin == null ? 'plus tard' : formatTime(c.fin)}${retard}`, corps:pastille + derive + corps + repousses});
 }
 
 /** Le nom court d'un chantier, sans son niveau : « Solaire », « Ordinateur ». */
@@ -109,7 +132,8 @@ function ensuiteHtml(jours){
  */
 export function prevuResume(){
   const n = prios().length + priosLf().length;
-  RESUMES.prevu = n ? {count:0, total:n, maxLevel:null, critiques:[]} : null;
+  // ENH-446 : le compteur de l'onglet ne compte que les cibles en retard.
+  RESUMES.prevu = n ? {count:ciblesEnRetard(), total:n, maxLevel:null, critiques:[]} : null;
   return RESUMES.prevu;
 }
 
@@ -118,9 +142,11 @@ export function prevuResume(){
  * @returns {string}
  */
 export function prevuHtml(){
-  const {chemins, ensuite} = previsionnel();
+  const {chemins, ensuite, suivi, change} = previsionnel();
+  // Un chemin engagé ou une bascule de dérive se garde, et part sur l'autre poste.
+  if(change) save();
   if(!chemins.length) return `<p class="note">Aucune cible pour l'instant. Dans le jeu, fais un <b>clic droit</b> sur la case d'un bâtiment, d'une recherche ou d'une forme de vie : elle devient une cible, et son chemin s'affiche ici.</p>`;
   const avecFin = chemins.filter(c => c.fin != null).length;
   return `<p class="note prev-tete">${chemins.length} cible${chemins.length > 1 ? 's' : ''}, dont ${avecFin} atteinte${avecFin > 1 ? 's' : ''} dans les ${previsionnelReglages().heures} h du prévisionnel. Les heures sont des estimations : les expéditions n'y comptent pas.</p>`
-    + chemins.map(cibleHtml).join('') + ensuiteHtml(ensuite);
+    + chemins.map(c => cibleHtml(c, suivi)).join('') + ensuiteHtml(ensuite);
 }
