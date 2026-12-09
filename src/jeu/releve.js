@@ -158,7 +158,7 @@ export function fondReleve(g){
     for(const [gid, e] of Object.entries(g.prod)){
       if(!/^\d+$/.test(gid)) continue; // « __proto__ » & co : jamais une clé
       const r = e && parseProdPanel(e.text);
-      if(r){ r.at = +e.at || 0; S.prod[gid] = r; calePlanete(S.planets.find(x=>x.gid===gid)); }
+      if(r){ r.at = +e.at || 0; if(e.sig) r.sig = String(e.sig); S.prod[gid] = r; calePlanete(S.planets.find(x=>x.gid===gid)); }
     }
   }
   if(g.prodUrl) S.prodUrl = g.prodUrl;

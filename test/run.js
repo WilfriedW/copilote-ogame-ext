@@ -113,10 +113,11 @@ t('une planète que le jeu ne nomme pas ne fait pas étape', () => {
 
 t('le relevé va page par page, pas planète par planète', () => {
   // arrêté à moitié, il rend un empire cohérent sur ce qu'il a lu
+  // ENH-430 : la page Empire d'abord, puis les files de chaque planète
   const g = app(RELEVE);
   const e = g.releveEtapes();
-  assert.deepEqual(e.slice(0, 4).map(x => `${x.page}:${x.gid}`),
-    ['supplies:101', 'supplies:102', 'resourcesettings:101', 'resourcesettings:102']);
+  assert.deepEqual(e.slice(0, 5).map(x => `${x.page}:${x.gid}`),
+    ['empire:101', 'overview:101', 'overview:102', 'resourcesettings:101', 'resourcesettings:102']);
 });
 
 t('le relevé du coucher ne lit que le sol, la soute et les vols', () => {
@@ -125,18 +126,22 @@ t('le relevé du coucher ne lit que le sol, la soute et les vols', () => {
      recherche. Elle regarde ce qu'il y a au sol et ce qui peut le lever. */
   const g = app(RELEVE);
   const nuit = g.releveEtapes(g.RELEVE_NUIT);
-  assert.deepEqual([...new Set(nuit.map(e => e.page))], ['supplies', 'shipyard', 'movement']);
-  assert.ok(nuit.length * 2 < g.releveEtapes().length,
+  // ENH-430 : la page Empire donne le sol et la soute, la Vue d'ensemble le chantier
+  assert.deepEqual([...new Set(nuit.map(e => e.page))], ['empire', 'overview', 'movement']);
+  // ENH-430 : le relevé complet s'est raccourci lui aussi ; celui du coucher reste plus court
+  assert.ok(nuit.length < g.releveEtapes().length,
     `${nuit.length} arrêts contre ${g.releveEtapes().length} : le relevé du coucher doit être court`);
 });
 
 t('chaque page porte son domaine, et une seule fois par planète', () => {
   const g = app(RELEVE);
   const e = g.releveEtapes();
-  for (const page of ['supplies', 'resourcesettings', 'shipyard', 'defenses', 'facilities']) {
+  // ENH-430 : ressources, chantier, défense et installations viennent de la page Empire
+  for (const page of ['overview', 'resourcesettings']) {
     assert.equal(e.filter(x => x.page === page).length, 2, page);
   }
-  assert.ok(e[0].url.includes('component=supplies') && e[0].url.includes('cp=101'), e[0].url);
+  assert.equal(e.filter(x => x.page === 'empire').length, 1);
+  assert.ok(e[1].url.includes('component=overview') && e[1].url.includes('cp=101'), e[1].url);
 });
 
 t('le relevé passe par le paramétrage de la production de chaque planète', () => {
@@ -283,11 +288,13 @@ t("une forme de vie déjà vue ramène ses deux pages par planète", () => {
   assert.equal(e.filter(x => x.page === 'lfresearch').length, 2);
 });
 
-t('recherche et mouvements ferment le relevé, une fois chacun', () => {
+t('les mouvements ferment le relevé, une fois', () => {
+  // ENH-430 : la recherche vient de la page Empire, sa file de la Vue d'ensemble
   const g = app(RELEVE);
   const e = g.releveEtapes();
-  assert.deepEqual(e.slice(-2).map(x => x.page), ['research', 'movement']);
-  assert.equal(e.filter(x => x.page === 'research').length, 1);
+  assert.equal(e[e.length - 1].page, 'movement');
+  assert.equal(e.filter(x => x.page === 'movement').length, 1);
+  assert.equal(e.filter(x => x.page === 'research').length, 0);
 });
 
 t('le bouton du haut lance le relevé', () => {
@@ -323,7 +330,7 @@ t("l'écran du relevé prend la place du contenu, et montre ce qui reste", () =>
   const h = g.html().view;
   assert.ok(/Relevé en cours/.test(h), h.slice(0, 200));
   assert.ok(/0 \/ \d+/.test(h), 'le compteur est là');
-  assert.ok(/ressources/.test(h) && /production/.test(h), 'les pages sont nommées');
+  assert.ok(/page Empire/.test(h) && /files/.test(h) && /production/.test(h), 'les pages sont nommées');
 });
 
 t("un arrêt qui va chercher une case a plus de temps qu'une page simple", () => {
@@ -6754,6 +6761,7 @@ require('./livraisons-page.test')({ t, assert, loadApp, fixtureState, runPage, S
 require('./combats-page.test')({ t, assert, runPage });
 require('./empire-page.test')({ t, assert, runPage });
 require('./releve-verifie.test')({ t, ta, assert, loadApp, fixtureState, SOIR });
+require('./releve-empire.test')({ t, ta, assert, loadApp, fixtureState, SOIR, runPage });
 require('./en-tete.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./navigation.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./maintenant-filtres.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
