@@ -174,10 +174,33 @@ function fondLune(game, s) {
 }
 
 /**
+ * Une lune de la vue Empire des lunes (ENH-432) : ses installations, son stock
+ * et sa flotte, rangés comme si sa page venait d'être ouverte. Les recherches
+ * qu'elle répète se lisent sur la vue des planètes.
+ * @param {object} game l'état gardé, modifié sur place
+ * @param {object} p entrée de type 3 lue par ogEmpire
+ * @param {number} at heure du chargement de la page
+ */
+function fondLuneEmpire(game, p, at) {
+  game.moons = game.moons || {};
+  const lu = game.moons[p.id] = game.moons[p.id] || { b: {} };
+  lu.b = lu.b || {};
+  const lv = p.levels || {};
+  let vus = 0;
+  for (const [id, n] of Object.entries(lv)) if (OG_LUNE[id]) { lu.b[OG_LUNE[id]] = n; vus++; }
+  if (vus) lu.bAt = at;
+  const st = p.stock || {};
+  if (st.m != null && st.c != null && st.d != null) lu.stock = { m: st.m, c: st.c, d: st.d, at };
+  const ships = {};
+  for (const [id, n] of Object.entries(lv)) if (OG_SHIPS[id]) ships[OG_SHIPS[id]] = n;
+  if (Object.keys(ships).length) { lu.ships = ships; lu.shipsAt = at; }
+}
+
+/**
  * La page Empire du jeu (ENH-412) : toutes les planètes lues d'un coup, comme
  * si chacune venait d'être relevée page par page. Le stock surtout : daté du
  * chargement de la page, il fait taire « Actualiser » sur toute la liste.
- * Les lunes (type 3) ne sont pas encore lues : leur page n'a pas été vue.
+ * Les lunes (type 3) viennent de la vue Empire des lunes (ENH-432).
  * @param {object} game l'état gardé, modifié sur place
  * @param {object} s l'instantané de content.js
  */
@@ -186,6 +209,7 @@ function fondEmpire(game, s) {
   if (!e || !Array.isArray(e.planets)) return;
   let tech = null;
   for (const p of e.planets) {
+    if (p.type === 3 && /^\d+$/.test(p.id)) { fondLuneEmpire(game, p, s.at); continue; }
     if (p.type !== 1 || !/^\d+$/.test(p.id)) continue;
     const cur = game.planets[p.id] = game.planets[p.id] || { b: {} };
     cur.b = cur.b || {};
@@ -224,8 +248,23 @@ function fondEmpire(game, s) {
  */
 function pageLue(s) {
   if (!s.planetId || !s.page) return false;
-  if (s.page !== 'empire') return true;
-  return !!(s.empire && Array.isArray(s.empire.planets) && s.empire.planets.some(p => p.type === 1));
+  const type = { empire: 1, empirelunes: 3 }[s.page];
+  if (!type) return true;
+  return !!(s.empire && Array.isArray(s.empire.planets) && s.empire.planets.some(p => p.type === type));
+}
+
+/**
+ * Le nom sous lequel la page se note lue (ENH-432). La vue Empire des lunes a
+ * la même adresse que celle des planètes, à `planetType` près : notée sous le
+ * même nom, l'une ferait passer l'autre pour relue.
+ * @param {object} s relevé de content.js
+ * @returns {string}
+ */
+function pageDe(s) {
+  const e = s.empire;
+  const lunes = s.page === 'empire' && e && Array.isArray(e.planets) && e.planets.length
+    && e.planets.every(p => p.type === 3);
+  return lunes ? 'empirelunes' : s.page;
 }
 
 /**
@@ -269,6 +308,7 @@ async function merge(s) {
      d'erreur opposées. */
   s = { ...s, meta: s.meta || {}, planets: s.planets || [], levels: s.levels || {},
     stock: s.stock || {}, timers: s.timers || [], moves: s.moves || [] };
+  s = { ...s, page: pageDe(s) };
   const { game = {} } = await chrome.storage.local.get('game');
   game.meta = { ...(game.meta || {}), ...Object.fromEntries(Object.entries(s.meta).filter(([, v]) => v != null)) };
   game.planets = game.planets || {};
