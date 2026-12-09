@@ -165,6 +165,10 @@ export function fondReleve(g){
   if(g.lfMenu != null) S.lfMenu = g.lfMenu;
   if(g.cur) S.cur = g.cur;
   S.page = g.page || null;
+  /* L'heure de lecture de chaque page, planète par planète (ENH-428) : c'est
+     elle qui juge un arrêt du relevé, pas la dernière page vue. */
+  if(g.lus && typeof g.lus === 'object')
+    S.lus = Object.fromEntries(Object.entries(g.lus).filter(([k, v]) => /^\d+\|[a-z]+$/i.test(k) && Number.isFinite(+v)).map(([k, v]) => [k, +v]));
   S.sample = false;
   S.syncAt = g.at || Date.now();
   lfNomsRetiens(g.lfNoms); // les noms lus sur une planète servent à toutes

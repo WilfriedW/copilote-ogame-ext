@@ -6753,6 +6753,7 @@ require('./livraisons-en-route.test')({ t, assert, loadApp, fixtureState, SOIR, 
 require('./livraisons-page.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });
 require('./combats-page.test')({ t, assert, runPage });
 require('./empire-page.test')({ t, assert, runPage });
+require('./releve-verifie.test')({ t, ta, assert, loadApp, fixtureState, SOIR });
 require('./en-tete.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./navigation.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./maintenant-filtres.test')({ t, assert, loadApp, fixtureState, SOIR, lu });

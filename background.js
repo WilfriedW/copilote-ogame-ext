@@ -264,6 +264,16 @@ async function merge(s) {
   // et y revient à la fin.
   if (s.planetId) game.cur = s.planetId;
   game.page = s.page || null;
+  /* Quand chaque page a été lue, planète par planète (ENH-428). `cur` et
+     `page` ne disent que la dernière lecture, de n'importe quel onglet :
+     l'onglet du joueur, qui parle aussi toutes les cinq secondes, faisait
+     échouer un arrêt du relevé pourtant lu. */
+  if (s.planetId && s.page) {
+    const lus = { ...(game.lus || {}), [s.planetId + '|' + s.page]: s.at || Date.now() };
+    const cles = Object.keys(lus);
+    if (cles.length > 400) cles.sort((a, b) => lus[a] - lus[b]).slice(0, cles.length - 400).forEach(k => delete lus[k]);
+    game.lus = lus;
+  }
 
   if (s.planetType === 'planet') {
     const cur = game.planets[s.planetId] = game.planets[s.planetId] || { b: {} };
