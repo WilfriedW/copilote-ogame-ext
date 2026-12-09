@@ -59,16 +59,38 @@ function cibleHtml(c){
   return lignePlanete({p, cle:`prevu-${c.kind}-${c.k}`, resume:`${nomCible(c)} · ${c.fin == null ? 'plus tard' : formatTime(c.fin)}`, corps:pastille + corps});
 }
 
-/** « Ensuite » : ce que le plan monte hors de tout chemin, par jour. */
+/** Le nom court d'un chantier, sans son niveau : « Solaire », « Ordinateur ». */
+function nomCourt(i){
+  if(i.kind === 'b') return B_SHORT[i.k] || String(i.quoi).replace(/\s*\d+$/, '');
+  if(i.kind === 't') return ((T[i.k] || {}).n || String(i.k)).replace(/^Technologie /, '');
+  return String(i.quoi).replace(/\s*\d+$/, '');
+}
+/**
+ * « Ensuite » : ce que le plan monte hors de tout chemin. Une ligne par
+ * planète, et un chantier une fois, en plage de niveaux : une ligne par
+ * niveau et par jour noyait la lecture (une colonie neuve montait ses
+ * centrales niveau par niveau sur quarante entrées).
+ */
 function ensuiteHtml(jours){
-  if(!jours.length) return '';
-  const lignes = jours.map(j => {
-    const jour = formatTime(j.items[0].at).replace(/\s*\d{1,2}[:h]\d{2}$/, '') || 'aujourd\'hui';
-    /* Le nom de la planète se colore tout seul (`colorie`, ENH-339). */
-    const items = j.items.map(i => { const p = S.planets[i.p]; return `${esc(i.quoi)}${p && i.kind !== 't' ? ` (${esc(p.name)})` : ''}`; }).join(' · ');
-    return `<div><span class="j">${esc(jour)}</span><span>${items}</span></div>`;
+  const tous = jours.flatMap(j => j.items);
+  if(!tous.length) return '';
+  const groupes = new Map();
+  for(const i of tous){
+    const g = i.kind === 't' ? 'recherche' : i.p;
+    if(!groupes.has(g)) groupes.set(g, new Map());
+    const m = groupes.get(g), cle = `${i.kind}:${i.k}`, x = m.get(cle);
+    if(x){ x.de = Math.min(x.de, i.lvl); x.a = Math.max(x.a, i.lvl); }
+    else m.set(cle, {nom:nomCourt(i), de:i.lvl, a:i.lvl});
+  }
+  /* Les planètes dans l'ordre du jeu (ENH-288), la recherche à la fin. */
+  const ordre = [...S.planets.keys()].filter(k => groupes.has(k)).concat(groupes.has('recherche') ? ['recherche'] : []);
+  const lignes = ordre.map(g => {
+    const nom = g === 'recherche' ? 'Recherche' : S.planets[g].name;
+    const items = [...groupes.get(g).values()].map(x => `${esc(x.nom)} ${x.de === x.a ? x.a : `${x.de}→${x.a}`}`).join(' · ');
+    return `<div><span class="j">${esc(nom)}</span><span>${items}</span></div>`;
   }).join('');
-  return `<details class="card ligne"${fold('prevu-ensuite', false)}><summary data-fold="prevu-ensuite" class="plsum"><b>Ensuite, le plan prévoit</b> <span class="note">sans cible posée</span></summary><div class="ensuite">${lignes}</div></details>`;
+  const fin = formatTime(tous[tous.length - 1].at).replace(/\s*\d{1,2}[:h]\d{2}$/, '');
+  return `<details class="card ligne"${fold('prevu-ensuite', false)}><summary data-fold="prevu-ensuite" class="plsum"><b>Ensuite, le plan prévoit</b> <span class="note">sans cible posée${fin ? `, d'ici ${esc(fin)}` : ''}</span></summary><div class="ensuite">${lignes}</div></details>`;
 }
 
 /**
