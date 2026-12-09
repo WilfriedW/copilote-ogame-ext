@@ -6770,6 +6770,7 @@ require('./fins-de-file.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./menu-plus.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./lunes.test')({ t, assert, loadApp, fixtureState, runPage, lu, SOIR });
 require('./ordre-planetes.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });
+require('./groupe-planete.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 
 /* ---------- une carte en attente dit ce qui la retient ---------- */
 

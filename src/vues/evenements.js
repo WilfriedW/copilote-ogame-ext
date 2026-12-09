@@ -204,6 +204,11 @@ export function bind(){
     if(k==='skin') header();
     if(k==='lean' || k==='noshop' || k==='large' || k==='peau' || k==='clair' || k==='skin' || k==='ordrePl' || k==='carrePl' || k==='iciPl') pushLook();
   }));
+  view.querySelectorAll('[data-grp-pl]').forEach(el=>el.addEventListener('change',()=>{
+    const g = Object.assign({}, S.settings.grpPl);
+    if(el.value) g[el.dataset.grpPl] = el.value; else delete g[el.dataset.grpPl];
+    S.settings.grpPl = g; changed(); pushLook();
+  }));
   view.querySelectorAll('[data-masque]').forEach(el=>el.addEventListener('change',()=>{
     setMasque(Object.assign({}, masque, {[el.dataset.masque]: el.checked}));
   }));

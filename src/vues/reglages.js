@@ -34,6 +34,7 @@ import { fold, cardLayout, affichageCard, HABILLAGES, habillage } from './naviga
 import { VERSIONS, MAJ, plusRecente } from './version.js';
 import { APP_VERSION } from '../../app.js';
 import { ORDRES_PLANETES, ordrePlanetesChoisi, planetesEnOrdre } from './ordre-planetes.js';
+import { specialites, VOC_KEYS, VOC_NOM } from '../plan/vocations.js';
 /** Réglages › Formes de vie : la race de chaque planète, d'où elle vient, et de quoi la corriger. */
 function raceRows(){
   const ps = (S.planets || []).filter(p => lfIds(p).length || p.race);
@@ -136,6 +137,15 @@ function lfSettingsHtml(){
     ? `<span class="pill good choix"><input type="checkbox" checked disabled class="w-auto mr-2">${l.n} · lue sur tes planètes</span>`
     : `<label class="pill ${S.lf.found.includes(k)?'good':'info'} choix"><input type="checkbox" data-lf="${k}" ${S.lf.found.includes(k)?'checked':''} class="w-auto mr-2">${l.n}</label>`).join('');
 }
+/* ENH-436 : le groupe de chaque planète, Auto par défaut. Auto montre ce que
+   la position donne : le joueur voit d'un coup d'œil ce qu'il corrige. */
+function groupesPlanetesHtml(){
+  if(!S.planets.length) return '';
+  const auto = specialites(), choix = S.settings.grpPl || {};
+  return `<h3 class="mt-2">Groupe de chaque planète ${infoBulle('Le carré et le rangement « Ressource » suivent ce choix. Auto suit la position : 1 à 3 cristal, 4 à 10 métal, 11 à 15 deutérium. Le plan, lui, ne lit pas ce choix.')}</h3>
+      <div class="grid large">${S.planets.map(p => `<label class="f">${esc(p.name)}<select data-grp-pl="${esc(p.id)}"><option value="">Auto${auto[p.id] ? ` (${VOC_NOM[auto[p.id]]})` : ''}</option>${VOC_KEYS.map(k => `<option value="${k}"${choix[p.id] === k ? ' selected' : ''}>${VOC_NOM[k]}</option>`).join('')}</select></label>`).join('')}</div>`;
+}
+
 export const VIEWS_REGLAGES = {
 settings(){
   const s=S.settings, d=S.day;
@@ -237,8 +247,9 @@ settings(){
       </div>
       <div class="bascules">
         ${bascule('sIciPl','data-set="iciPl"','Surligner la planète ouverte', s.iciPl !== false, 'Dans la liste des planètes du jeu, la planète où tu es porte un fond vert, une barre à gauche et un contour.')}
-        ${bascule('sCarrePl','data-set="carrePl"','Carré de ressource', s.carrePl, 'Devant chaque nom de la liste du jeu, un carré à la couleur de la ressource que le sol de la planète produit le mieux, comparé au reste de l\'empire.')}
+        ${bascule('sCarrePl','data-set="carrePl"','Carré de ressource', s.carrePl, 'Devant chaque nom de la liste du jeu, un carré à la couleur du groupe de la planète, choisi plus bas.')}
       </div>
+      ${groupesPlanetesHtml()}
       <p class="note">Allure seulement : rien ne change dans les calculs.</p>
     </div>`,
     moteur: `

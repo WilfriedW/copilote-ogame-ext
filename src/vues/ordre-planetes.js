@@ -8,7 +8,7 @@
    (l'ordre du jeu partout) tient. */
 import { S } from '../core/etat.js';
 import { distance, parseC } from '../flotte/vaisseaux.js';
-import { specialites, VOC_KEYS } from '../plan/vocations.js';
+import { specialites, VOC_KEYS, VOC_NOM } from '../plan/vocations.js';
 
 /** Les ordres proposés dans Réglages › Affichage, la clé vers son libellé. */
 export const ORDRES_PLANETES = {jeu: 'Ordre du jeu', eloignement: 'Éloignement', ressource: 'Ressource puis éloignement'};
@@ -17,6 +17,19 @@ export const ORDRES_PLANETES = {jeu: 'Ordre du jeu', eloignement: 'Éloignement'
 export function ordrePlanetesChoisi(){
   const v = S.settings && S.settings.ordrePl;
   return Object.prototype.hasOwnProperty.call(ORDRES_PLANETES, v) ? v : 'jeu';
+}
+
+/**
+ * Le groupe de ressource de chaque planète, à l'affichage (ENH-436) : celui
+ * que le joueur a choisi dans Réglages, sinon celui de sa position. Un joueur
+ * peut tenir une planète pour autre chose que ce que dit sa position : il
+ * garde le dernier mot. Les vocations du plan, elles, ne lisent pas ce choix.
+ * @returns {Object<string,string>} id local de planète → 'metal' | 'crystal' | 'deut'
+ */
+export function groupesPlanetes(){
+  const out = specialites(), choix = (S.settings && S.settings.grpPl) || {};
+  for(const p of S.planets) if(VOC_NOM[choix[p.id]]) out[p.id] = choix[p.id];
+  return out;
 }
 
 /* La planète mère : celle que le jeu désigne dans sa liste, lue par la page
@@ -38,7 +51,7 @@ export function planetesEnOrdre(ps = S.planets){
   const mode = ordrePlanetesChoisi(), l = (ps || []).slice();
   if(mode === 'jeu') return l;
   const mere = planeteMere(), m = parseC((mere || {}).coords);
-  const spe = mode === 'ressource' ? specialites() : {};
+  const spe = mode === 'ressource' ? groupesPlanetes() : {};
   const cle = new Map(l.map((p, i) => {
     const c = parseC(p.coords);
     const g = mode === 'ressource' ? (VOC_KEYS.indexOf(spe[p.id]) + 1 || VOC_KEYS.length + 1) : 0;
@@ -62,7 +75,7 @@ export function ordreListeJeu(){
   const mode = ordrePlanetesChoisi(), carre = !!(S.settings && S.settings.carrePl);
   if(mode === 'jeu' && !carre) return null;
   let rang = null, res = null, grp = null;
-  const spe = (carre || mode === 'ressource') ? specialites() : {};
+  const spe = (carre || mode === 'ressource') ? groupesPlanetes() : {};
   if(mode !== 'jeu'){
     rang = {};
     planetesEnOrdre().forEach((p, i) => { if(p.gid) rang[p.gid] = i; });
