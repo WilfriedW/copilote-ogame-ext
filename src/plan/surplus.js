@@ -23,7 +23,7 @@ import { expoRes, expoFleet } from '../flotte/expeditions.js';
 import { parseC, distance, shipStats, flight, shipList } from '../flotte/vaisseaux.js';
 import {
   rechercheEnCours, depensesPayables, nextResearch, livraisons,
-  projectResources, cardKey, refused, chantierFlou
+  projectResources, cardKey, refused, chantierFlou, defSurplus
 } from './journee.js';
 import { flotteLibre, soutePour, surplusMin, convoiVaut } from './palier.js';
 import { EVAL, regleActive, regleParam, HANGARS, constatsVus } from '../regles/moteur.js';
@@ -150,7 +150,17 @@ function utilesSurPlace(p, plan, dispo, k){
   const props = defsOf(p) && !chantier ? defPropositions(p) : null;
   for(const l of (props && props.ordre) || []){
     const u = DEF[l.k].c, n = Math.min(l.manque, ...u.map((x, j) => x > 0 ? Math.floor(Math.max(0, dispo[j]) / x) : Infinity));
-    if(n >= 1 && !refused(cardKey('def', p.id, l.k))) out.push({kind:'def', k:l.k, ships:{[l.k]:n}, what:`Construire ${shipList({[l.k]:n})}`, cost:u.map(x => x * n)});
+    if(n < 1 || refused(cardKey('def', p.id, l.k))) continue;
+    /* ENH-439 : le lot qui termine le palier prend avec lui les packs que
+       l'excédent paie, comme dans le plan : seul, il proposait « 3 lasers
+       lourds » à une planète qui perdait 166 k de métal à l'heure. */
+    let ships = {[l.k]:n};
+    if(props.vise.lignes.every(x => x.k === l.k ? n >= x.manque : !(x.manque > 0))){
+      const st0 = stockNow(p), st = st0.map((x, j) => x - u[j] * n);
+      const sp = defSurplus(p, {st, res:st0.map((x, j) => x - dispo[j]), enFile:ships});
+      if(sp){ ships = Object.assign({}, ships); for(const [x, m] of Object.entries(sp.ships)) ships[x] = (ships[x] || 0) + m; }
+    }
+    out.push({kind:'def', k:l.k, ships, what:`Construire ${shipList(ships)}`, cost:[0, 1, 2].map(i => Object.entries(ships).reduce((a, [x, m]) => a + DEF[x].c[i] * m, 0))});
   }
   return out;
 }

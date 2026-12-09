@@ -297,6 +297,32 @@ module.exports = ({ t, assert, app, relie, lu, SOIR }) => {
       'le métal au plafond part quelque part : ' + sessions.map(a => a.map(x => x.what).join(', ')).join(' || '));
   });
 
+  t('ENH-439 : le lot qui termine le palier, métal au plafond, prend les packs avec lui', () => {
+    // Le cas de Wilfried sur M 79 8 : 1,56 M de métal au-dessus du hangar et
+    // « Construire 3 lasers lourds » pour toute dépense.
+    const { g } = auPalier([0.99, 0.9, 0.9], s => { s.planets[0].defs.hl = 197; });
+    const a = sessionsDef(g)[0].find(x => x.kind === 'def' && x.p === 0);
+    assert.ok(a, 'une carte Défense');
+    assert.equal(a.ships.hl, 3 + 10 * (a.ships.pt || 0), 'les 3 lasers lourds du palier, plus ceux des packs : ' + JSON.stringify(a.ships));
+    assert.ok(a.ships.rl >= 40, 'des packs du modèle avec eux : ' + a.what);
+    assert.ok(a.cost[0] >= 0.05 * g.production(g.S.planets[0]).cap[0], 'le lot vide le métal en trop : ' + a.cost);
+    assert.match(a.why, /du modèle pour ne pas perdre la production/);
+  });
+
+  t('ENH-439 : la dépense proposée au plafond est le même lot en packs', () => {
+    const { g } = auPalier([0.99, 0.9, 0.9], s => { s.planets[0].defs.hl = 197; });
+    const c = g.constats().find(x => x.regle === 'RES_STORAGE_FULL' && x.pid === g.S.planets[0].id);
+    assert.ok(c, 'le métal au plafond');
+    assert.match(c.vars.quoi, /^Construire \d+ lasers lourds, \d+ lanceurs de missiles/, c.vars.quoi);
+  });
+
+  t('ENH-439 : sans plafond, le lot qui termine le palier reste ce qui manque', () => {
+    const { g } = auPalier([0.3, 0.3, 0.3], s => { s.planets[0].defs.hl = 197; });
+    const a = sessionsDef(g)[0].find(x => x.kind === 'def' && x.p === 0);
+    assert.ok(a, 'une carte Défense');
+    assert.deepEqual(a.ships, { hl: 3 });
+  });
+
   t('« Non » sur les packs : la carte ne revient pas', () => {
     const { g, p } = auPalier([0.99, 0.9, 0.9]);
     g.S.daily.no[g.cardKey('def', p.id, 'pack')] = 1;

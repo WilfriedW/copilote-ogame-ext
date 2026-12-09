@@ -2194,9 +2194,27 @@ function journeeSimulee(){
             if(DEF[k] ? n < Math.min(w.n, Math.ceil(plein/2)) : (n < w.n && mse(...cost) < tournee(p))) continue;
             // La foreuse se compte à part, comme le fait la lecture du jeu :
             // production() et rankUpgrades() lisent p.crawlers, jamais la flotte.
-            pay(p,cost); const fin = Tm+d*1000; p.sq = fin; sim.ev.push({at:fin, fn:()=>addBuilt(p, {[k]:n})});
             const estDef = !!DEF[k];
-            acts.push({q:(estDef?'Défense · ':'Chantier spatial · ')+planetRef(p), what:'Construire '+shipList({[k]:n}), why:w.why, cost, dur:d, end:fin, kind:estDef?'def':'shipbuild', ships:{[k]:n}, p:p.i});
+            /* ENH-439 : le lot qui termine le palier, sur une planète dont une
+               ressource déborde, prend aussi les packs que defSurplus aurait
+               proposés juste après. Seul, il faisait « 3 lasers lourds » avec
+               1,5 M de métal au-dessus du hangar : un clic toutes les deux
+               minutes pour ne rien vider. */
+            let ships = {[k]:n}, cout = cost, duree = d, why = w.why;
+            if(estDef && props && props.vise.lignes.every(l=>l.k===k ? n>=l.manque : !(l.manque>0))){
+              /* Le stock passé est celui d'après les dépenses de la session :
+                 une centrale à 20 k de métal ne vide pas 1,5 M en trop, et
+                 l'excédent qui reste se compte tel quel, sans `servies`. */
+              const s = defSurplus(p, {st:p.st.map((x,j)=>x-cost[j]), res, enFile:{[k]:n}});
+              if(s){
+                ships = Object.assign({}, ships); for(const [x,m] of Object.entries(s.ships)) ships[x] = (ships[x]||0)+m;
+                cout = [0,1,2].map(i=>Object.entries(ships).reduce((a,[x,m])=>a+DEF[x].c[i]*m, 0));
+                duree = Object.entries(ships).reduce((a,[x,m])=>a+shipTime(x,m,p), 0);
+                why = `${w.why} ${s.why}`;
+              }
+            }
+            pay(p,cout); const fin = Tm+duree*1000; p.sq = fin; sim.ev.push({at:fin, fn:()=>addBuilt(p, ships)});
+            acts.push({q:(estDef?'Défense · ':'Chantier spatial · ')+planetRef(p), what:'Construire '+shipList(ships), why, cost:cout, dur:duree, end:fin, kind:estDef?'def':'shipbuild', ships, p:p.i});
             break;
           }
           if(p.sq<=Tm && props && !props.vise.lignes.some(l=>l.manque>0)) surplusApres.push(p);
@@ -2487,14 +2505,15 @@ export function casesBasses(p){
  * Lecture seule : la fonction propose, l'appelant décide.
  *
  * @param {object} p planète (réelle ou simulée)
- * @param {{st?:number[], res?:number[], servies?:boolean[]}} [o] le stock,
+ * @param {{st?:number[], res?:number[], servies?:boolean[], enFile?:object}} [o] le stock,
  *   les réserves du plan, et les ressources qu'un chantier ou une recherche de
  *   la session consomme déjà (celles-là ne déclenchent rien)
  * @returns {{k:string, ships:object, n:number, pack:boolean, j:number,
  *   plein:boolean, why:string}|null}
  */
 export function defSurplus(p, o = {}){
-  const g = computeDefenseGap(p);
+  /* `enFile` : un lot que l'appelant vient de poser et que le sol ne compte pas encore (ENH-439). */
+  const g = computeDefenseGap(p, o.enFile ? {enFile:o.enFile} : {});
   /* Sous le palier, c'est le manque qui parle, pas le surplus. */
   if(!g || g.lignes.some(l=>l.manque > 0)) return null;
   const r = defRatio(g.modele) || {};
