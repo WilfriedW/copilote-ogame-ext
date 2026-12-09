@@ -620,13 +620,15 @@ function prioAvant(p, k, depth){
  *   est le niveau visé, celui qui se dit sur la carte
  * @param {number[]} [cost] coût du pas à payer, quand ce n'est pas celui du
  *   niveau suivant du bâtiment visé
+ * @param {number} [enChantier] 1 quand le niveau suivant du bâtiment visé est
+ *   déjà dans la file : le pas part du niveau d'après (ISS-443)
  * @returns {{k:string, lvl:number, why:string}|null} null pour une recherche
  *   qui tient dans les hangars : elle suit alors son propre chemin, la feuille
  *   de route, et n'a rien à construire ici.
  */
-function prioStep(p, pr, cost){
+function prioStep(p, pr, cost, enChantier){
   const cap = production(p).cap, sk = ['smetal','scrystal','sdeut'], bat = pr.kind === 'b';
-  const suivant = (p.b[pr.k]||0)+1, c = bat ? levelCost(B[pr.k], suivant) : cost;
+  const suivant = (p.b[pr.k]||0)+1+(enChantier||0), c = bat ? levelCost(B[pr.k], suivant) : cost;
   /* `pr.vise` : la phrase toute faite d'un pas qui n'est pas la cible elle-même
      — un prérequis. Sans elle, la carte annonçait « Tu as mis Robots 10 en
      priorité » sur une priorité que le joueur avait posée sur les Nanites. */
@@ -1368,7 +1370,16 @@ function journeeSimulee(){
           prioEtat.push({id, etat:avant ? `${but.vise} ${bloque}` : bloque});
           continue;
         }
-        const pas = prioStep(pp, but, R ? levelCost(T[R.k], R.lvl) : null);
+        /* ISS-443 : le niveau qui monte est payé. Sans ce test, `prioStep`
+           repartait du niveau construit et rouvrait un objectif pour celui
+           qui est dans la file : la planète épargnait, et l'empire lui
+           rapatriait, une seconde fois le prix d'un chantier lancé. */
+        const enChantier = but.kind === 'b' && pp.bq > Tm && pp.bqKey === but.k ? 1 : 0;
+        if(enChantier && (pp.b[but.k]||0) + 1 >= but.lvl){
+          prioEtat.push({id, etat:`${avant ? but.vise + ' ' : ''}Elle avance : ${B[but.k].n} ${(pp.b[but.k]||0) + 1} en construction, fin à ${formatTime(pp.bq)}.`});
+          continue;
+        }
+        const pas = prioStep(pp, but, R ? levelCost(T[R.k], R.lvl) : null, enChantier);
         if(!pas){
           /* Une recherche qui tient dans les hangars n'a rien à construire ici :
              c'est `tryResearch` qui posera son objectif, sous la clé de la
