@@ -9,6 +9,7 @@
   "abri": {"minimum": 10000, "heuresProduction": 3, "margeDepartMin": 2, "depensesAttaque": 3},
   "rapatriement": {"convoiMin": 500000, "carburantMax": 0.05, "placeMax": 0.95},
   "gardeSource": {"chantiers": 3, "heures": 12},
+  "previsionnel": {"heures": 72, "tenuMinutes": 5},
   "lotDefense": {"heures": 12},
   "decouverte": {"rayon": 6, "joursSansLecture": 7},
   "secours": {"energieMax": 0.7},
