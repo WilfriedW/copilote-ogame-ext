@@ -60,4 +60,18 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, lu }) => {
     g.VIEWS.today(); g.REFRESH.today();
     assert.match(lu(g.html().tdPrevu || ''), /Robots 4/);
   });
+
+  t('Ensuite : une ligne par planète, un chantier une fois en plage de niveaux', () => {
+    const g = scene();
+    const h = lu(g.prevuHtml());
+    const e = h.slice(h.indexOf('class="ensuite"'));
+    assert.ok(e.length > 20, 'Ensuite a du contenu');
+    const lignes = e.split('<div><span class="j">').slice(1).map(l => l.slice(0, l.indexOf('</span>')));
+    assert.equal(new Set(lignes).size, lignes.length, 'une planète n\'a qu\'une ligne : ' + lignes.join(', '));
+    for (const l of e.split('<div><span class="j">').slice(1)) {
+      const noms = (l.split('</span><span>')[1] || '').split(' · ').map(x => x.replace(/\s+\d+(→\d+)?(<.*)?$/s, ''));
+      assert.equal(new Set(noms).size, noms.length, 'un chantier n\'apparaît qu\'une fois par planète : ' + noms.join(', '));
+    }
+    assert.ok(!/Centrale électrique solaire \d/.test(e), 'les noms courts');
+  });
 };

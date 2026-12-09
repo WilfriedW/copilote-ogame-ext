@@ -733,4 +733,4 @@ ol.chemin .tag{font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.0
 ol.chemin small{display:block;color:var(--muted);font-size:var(--fs-xs)}
 .ensuite{line-height:1.5}
 .ensuite>div{display:flex;gap:var(--sp-2);margin:var(--sp-1) 0}
-.ensuite .j{color:var(--muted);flex:none;width:5.5em}
+.ensuite .j{color:var(--muted);flex:none;width:6.5em}
