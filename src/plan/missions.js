@@ -39,7 +39,7 @@ import { remplacementSats, satsReglages, satsTiennent } from './satellites.js';
 import { goulot, goulotDeut, besoinPriorites } from './goulot.js';
 import { mineurReglages } from '../flotte/surplus.js';
 import { moonDf } from '../flotte/lune.js';
-import { poseHeure, heureTxt, isNight, nightLen, absenceJour, wakeTime } from './nuit.js';
+import { poseHeure, heureTxt, isNight, nightLen, absenceJour, wakeTime, nuitCoupee } from './nuit.js';
 import { poidsCat, catMission } from './profil.js';
 import {
   pickCargo, FS_MISSION, FS_MISSION_N, partAbri, fleetsavePlan,
@@ -443,7 +443,10 @@ export function dailyMissions(plan){
      lendemain — et jamais après le début de la nuit. Il suit les heures du
      profil : le coucher moins l'allumage du mode nuit (ENH-295). */
   const rappelAt = Math.min(prochaineHeure(secu().rappel, nd.getTime() - 12*3600e3), nd.getTime());
-  for(const g of cargoGaps()){
+  /* Le joueur a éteint le mode nuit pour continuer à jouer (ISS-434) : ni la
+     soute à ramener pour ce soir, ni la mise à l'abri, jusqu'à ce qu'il le rallume. */
+  const coupee = nuitCoupee(now);
+  for(const g of coupee ? [] : cargoGaps()){
     if(reeqVers.has(g.p.id)) continue;
     const don = g.ailleurs[0]; if(!don) continue;
     const {ships, cargo} = pickCargo(don.p, Math.min(g.manque, don.dispo));
@@ -471,7 +474,7 @@ export function dailyMissions(plan){
         `Il te restera ${fmt(cargo)} de soute à demeure sur ${esc(planetRef(g.p))} : garde-la là, c'est elle qui part chaque soir.`]
         .concat(flotteAjout(fcR, don.p, g.p) ? [esc(flotteAjout(fcR, don.p, g.p))] : [])});
   }
-  if(S.day.night || (!isNight(now) && nightAt - now <= (+S.day.horizon||24)*3600e3)){
+  if(S.day.night || (!coupee && !isNight(now) && nightAt - now <= (+S.day.horizon||24)*3600e3)){
     const fs = fleetsavePlan(now);
     /* « Avant la nuit (23 h) » à dix heures du matin ne veut rien dire : le
        mode nuit lancé en pleine journée est une absence, et la carte doit
