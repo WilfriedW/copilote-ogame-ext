@@ -5,7 +5,7 @@
    pour s'en rapprocher.
 
    L'ordre de calcul est celui de la demande, et il arbitre tous les manques :
-   1. le kit noyau (sonde, Éclaireur, gros vaisseau) sur toutes les planètes,
+   1. le kit noyau (Éclaireur, gros vaisseau) sur toutes les planètes,
       les plus productives servies d'abord ;
    2. autant de kits complets que d'emplacements d'expédition, composés par
       `expoFleet` — jamais par une copie de ses règles ;
@@ -31,6 +31,7 @@ import {
 } from './vaisseaux.js';
 import { goUrl } from '../jeu/liens.js';
 import { projectResources } from '../plan/journee.js';
+import { convoiSeuils } from '../regles/moteur.js';
 import { secu, prochaineHeure, attaquesEntrantes, transportSuggere } from '../securite/securite.js';
 import { tab, fold } from '../vues/navigation.js';
 import { infoBulle } from '../vues/commun.js';
@@ -39,8 +40,11 @@ import { planetesEnOrdre } from '../vues/ordre-planetes.js';
 
 /** Les transporteurs : ce qui compte dans la soute du soir. */
 const FC_SOUTE = ['lc', 'sc'];
-/** Ce qui ne se répartit pas : un recycleur ou un vaisseau de colonisation sert là où il est. */
-const FC_GARDE = ['rec', 'col'];
+/** Ce qui ne se répartit pas : un recycleur ou un vaisseau de colonisation sert là où il est.
+ *  Une sonde aussi (ISS-441) : sans espionnage (ENH-393), elle ne sert qu'à une
+ *  expédition, que `expoFleet` compose avec les sondes de sa planète de départ,
+ *  et un vol pour une sonde coûte un clic et un emplacement pour 1 000 de cristal. */
+const FC_GARDE = ['rec', 'col', 'pr'];
 /** Seuil par défaut d'une carte Rééquilibrer : soute sous 80 % de sa cible. */
 const FC_SEUIL = 80;
 
@@ -104,15 +108,15 @@ function fleetTarget(empire){
   for(const p of P) par[p.id] = {noyau:{ships:{}, manque:[]}, kits:[], kitComplet:false, soute:{}, combat:{}, cible:{}, autres:{}, surplus:{}};
 
   /* 1. Kit noyau. Le gros vaisseau est le plus avancé que l'empire possède,
-     dans l'ordre de expoFleet : un seul type pour toutes les planètes. */
+     dans l'ordre de expoFleet : un seul type pour toutes les planètes. Plus de
+     sonde (ISS-441) : elle se construit sur place, et ne vaut pas un vol. */
   const gros = EXPO_GROS.find(k => (total[k] || 0) > 0) || null;
   const pfImpossible = empire.cls !== 'explorer';
   for(const i of rangs){
     const t = par[P[i].id];
-    for(const k of ['pr', 'pf', gros || 'gros']){
+    for(const k of ['pf', gros || 'gros']){
       if(k !== 'gros' && (pool[k] || 0) > 0){ t.noyau.ships[k] = 1; pool[k]--; continue; }
-      if(k === 'pr') t.noyau.manque.push('1 Sonde');
-      else if(k === 'pf'){ t.noyau.manque.push('1 Éclaireur'); t.noyau.pfImpossible = pfImpossible; }
+      if(k === 'pf'){ t.noyau.manque.push('1 Éclaireur'); t.noyau.pfImpossible = pfImpossible; }
       else t.noyau.manque.push(gros ? `1 ${SHIPS[gros].n}` : '1 gros vaisseau');
     }
   }
@@ -217,7 +221,7 @@ function fcLaisse(P, par, k, n, rang){
  */
 function fcMineur(P, par, pool, rang, M){
   pool = Object.assign({}, pool);
-  for(const k of ['pr', ...FC_GARDE]){
+  for(const k of FC_GARDE){
     if(!pool[k]) continue;
     fcLaisse(P, par, k, pool[k], rang).forEach((x, i) => { if(x) par[P[i].id].autres[k] = (par[P[i].id].autres[k] || 0) + x; });
     delete pool[k];
@@ -393,7 +397,7 @@ export function flotteCibleHtml(now){
     const carbTitre = c.coffre ? 'Coffre-fort : la flotte y reste.' : c.sansDest ? 'Aucune destination : il faut une autre planète.'
       : !c.vers ? 'Rien à mettre à l\'abri ce soir.'
       : `Vers ${c.vers.name} à ${c.pct} % : ${fmtLigne(c.fuel)} deutérium, ${fmtLigne(c.dispo)} prévus à ${formatTime(r.fen.heure)}`;
-    return `<tr><td>${esc(p.name)}</td><td title="${esc(fcDetail(t.cible, a, ['pr', 'pf', r.gros].filter(Boolean)))}">${noyau}</td><td title="${esc(kitTitre)}">${kit}</td><td class="n" title="${esc(souteTitre)}">${soute}</td><td title="${esc(fcDetail(t.cible, a, combatTypes))}">${esc(ecart)}</td><td title="${esc(carbTitre)}">${carb}</td></tr>`;
+    return `<tr><td>${esc(p.name)}</td><td title="${esc(fcDetail(t.cible, a, ['pf', r.gros].filter(Boolean)))}">${noyau}</td><td title="${esc(kitTitre)}">${kit}</td><td class="n" title="${esc(souteTitre)}">${soute}</td><td title="${esc(fcDetail(t.cible, a, combatTypes))}">${esc(ecart)}</td><td title="${esc(carbTitre)}">${carb}</td></tr>`;
   }).join('');
   const notes = [];
   if(r.manqueGT) notes.push(`<p class="note"><span class="pill bad">Soute</span> Il manque <b>${fmtLigne(r.manqueGT)} GT</b> pour couvrir le stock du soir : les transporteurs sont répartis au prorata des besoins.</p>`);
@@ -510,10 +514,10 @@ export function reequilibreCartes(now, r){
   now = now || Date.now();
   r = r || flotteCible(now);
   if(r.fen.dedans || attaquesEntrantes(now).length) return [];
-  const seuil = fcSeuil() / 100, parId = id => S.planets.find(p => p.id === id);
+  const seuil = fcSeuil() / 100, parId = id => S.planets.find(p => p.id === id), NOYAU = ['pf', r.gros].filter(Boolean);
   const loin = S.planets.filter(p => {
     const t = r.par[p.id];
-    const noyauManque = ['pr', 'pf', r.gros].some(k => k && (t.cible[k] || 0) > ((t.actuel || {})[k] || 0) && (t.noyau.ships[k] || 0) > 0);
+    const noyauManque = NOYAU.some(k => (t.cible[k] || 0) > ((t.actuel || {})[k] || 0) && (t.noyau.ships[k] || 0) > 0);
     return noyauManque || (t.soute.cible > 0 && t.soute.actuelle < t.soute.cible * seuil);
   });
   if(!loin.length) return [];
@@ -526,7 +530,7 @@ export function reequilibreCartes(now, r){
   const utile = p => {
     const t = r.par[p.id], a = t.actuel || {}, o = {};
     if(!loin.includes(p)) return o;
-    for(const k of ['pr', 'pf', r.gros]) if(k && t.noyau.ships[k]) o[k] = Math.min(t.gap.plus[k] || 0, Math.max(0, t.noyau.ships[k] - (a[k] || 0)));
+    for(const k of NOYAU) if(t.noyau.ships[k]) o[k] = Math.min(t.gap.plus[k] || 0, Math.max(0, t.noyau.ships[k] - (a[k] || 0)));
     if(t.soute.cible > 0 && t.soute.actuelle < t.soute.cible * seuil) for(const k of FC_SOUTE) o[k] = t.gap.plus[k] || 0;
     return fcNet(o);
   };
@@ -550,8 +554,16 @@ export function reequilibreCartes(now, r){
     const moins = quai ? fcNet(Object.fromEntries(Object.entries(t.gap.moins).map(([k, n]) => [k, Math.min(n, aq[k] || 0)]))) : t.gap.moins;
     return {id: p.id, plus: utile(p), moins: souteCedable(t, moins)};
   });
-  const moves = suggestMoves(gaps(true));
-  const sansQuai = new Map(suggestMoves(gaps(false)).map(mv => [mv.de + '>' + mv.vers, mv.ships]));
+  /* ISS-441 : des transporteurs ne volent que pour une soute qui vaut un
+     convoi ; le petit reste d'un rééquilibrage prenait un emplacement et un
+     clic pour une poignée de vaisseaux. Le kit noyau, lui, vole seul. */
+  const plancher = convoiSeuils().min;
+  const vautLeVol = ships => {
+    if(fcSouteDe(ships) >= plancher) return ships;
+    return fcNet(Object.fromEntries(Object.entries(ships).filter(([k]) => !FC_SOUTE.includes(k))));
+  };
+  const moves = suggestMoves(gaps(true)).map(mv => Object.assign(mv, {ships: vautLeVol(mv.ships)})).filter(mv => Object.keys(mv.ships).length);
+  const sansQuai = new Map(suggestMoves(gaps(false)).map(mv => [mv.de + '>' + mv.vers, vautLeVol(mv.ships)]));
   const out = [];
   for(const mv of moves){
     const enVol = fcMoins(sansQuai.get(mv.de + '>' + mv.vers) || {}, mv.ships);
@@ -567,10 +579,13 @@ export function reequilibreCartes(now, r){
     const t = r.par[dst.id];
     const raison = [];
     if(t.soute.actuelle < t.soute.cible * seuil) raison.push(`soute ${fmtCourt(t.soute.actuelle)} pour ${fmtCourt(t.soute.cible)} visés`);
-    if(t.noyau.ships && ['pr', 'pf', r.gros].some(k => k && t.noyau.ships[k] && !(t.actuel[k] > 0))) raison.push('kit noyau incomplet');
+    if(t.noyau.ships && NOYAU.some(k => t.noyau.ships[k] && !(t.actuel[k] > 0))) raison.push('kit noyau incomplet');
     /* Le même itinéraire que les cartes du plan (ENH-83) : Stationner, donc pas de retour. */
     const iti = routeHtml({src, dest: dst.coords, ships: mv.ships, res: charge, dur: fl.secs, end: now + fl.secs*1000});
-    out.push({id: 'reequilibre:' + src.id + '>' + dst.id, q: 'Flotte', every: 12, sev: 'warn', tags: [planetRef(dst)],
+    /* Un kit noyau à compléter n'a pas d'heure : seule une soute qui manque
+       pour ce soir est Important (ISS-441). */
+    const pourSoute = FC_SOUTE.some(k => mv.ships[k]);
+    out.push({id: 'reequilibre:' + src.id + '>' + dst.id, q: 'Flotte', every: 12, sev: pourSoute ? 'warn' : 'info', tags: [planetRef(dst)],
       what: `Rééquilibrer : ${shipList(mv.ships)} de ${planetRef(src)} vers ${planetRef(dst)}`,
       whatHtml: `Rééquilibrer · Stationner${iti}`,
       ships: mv.ships, dest: dst.coords, mission: 4, p: S.planets.indexOf(src), res: charge, dstId: dst.id,
