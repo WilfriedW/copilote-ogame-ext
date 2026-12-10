@@ -334,10 +334,13 @@ export function dailyMissions(plan){
       const garde = enVol && libres != null ? Math.min(libres, Math.max(0, expoCap() - enVol.n)) : 0;
       const ou = cible.dist === 0 ? `le système de ${planetRef(cible.de)}` : `à ${cible.dist} système${cible.dist>1?'s':''} de ${planetRef(cible.de)}`;
       const pos = `${cible.left} position${cible.left>1?'s':''}`;
-      out.push({id:'discovery', fait:fait(cible), q:'Exploration', every:24, sev:'info', coords:`${cible.sys}:1`,
+      /* La découverte part de la planète ouverte dans le jeu : le lien ouvre
+         donc la Galaxie depuis la planète la plus proche du système (vol plus
+         court, emplacement rendu plus vite), et non depuis la planète mère. */
+      out.push({id:'discovery', fait:fait(cible), q:'Exploration', every:24, sev:'info', coords:`${cible.sys}:1`, tags:[planetRef(cible.de)],
         what:`Découverte : système ${cible.sys}`,
         why:`${cible.lu ? `${pos} à explorer, lue${cible.left>1?'s':''} dans la Galaxie` : `Jamais ouvert dans la Galaxie : jusqu'à ${pos} à explorer`}, ${ou}. ${toutes ? 'Tu as les quatre races : les découvertes ne rapportent plus que des artefacts.' : 'Les découvertes rapportent des artefacts et de nouvelles races.'} Chacune occupe un emplacement de flotte jusqu'à son retour.${fs?` Il t'en reste ${libres} sur ${fs[1]}.`:''}${toutes?'':` Trouvées : ${trouvees.map(k=>LIFEFORMS[k].n).join(', ')}.`}${S.artefacts!=null?` Artefacts : ${fmt(S.artefacts)}.`:''}`,
-        how:[`Ouvrir mène la Galaxie sur ${cible.sys} : clique sur <b>Découverte</b> en haut, il envoie une exploration sur chaque position libre.`,
+        how:[`Ouvrir mène la Galaxie sur ${cible.sys}, depuis ${planetRef(cible.de)} : clique sur <b>Découverte</b> en haut, il envoie une exploration sur chaque position libre, payée par cette planète.`,
           'Galaxie relue, la carte passe au système suivant.']
           .concat(garde ? [`Garde ${garde} emplacement${garde>1?'s':''} pour tes expéditions : elles rapportent plus.`] : [])
           .concat(toutes ? [] : ['Une race trouvée qui n\'est pas encore lue sur tes planètes ? Coche-la dans Réglages › Formes de vie pour que Copilote en tienne compte.'])
