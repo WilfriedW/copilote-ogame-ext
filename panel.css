@@ -750,5 +750,5 @@ ol.chemin small{display:block;color:var(--muted);font-size:var(--fs-xs)}
 .ensuite .j{color:var(--muted);flex:none;width:6.5em}
 
 /* 2026-12-10 : le bandeau qui remplace les cartes d'Aujourd'hui quand le relevé est trop vieux. */
-.actu-requise{padding:12px 8px;text-align:center}
-.actu-requise .btn{margin-top:6px}
+.actu-requise{padding:var(--sp-3) var(--sp-2);text-align:center}
+.actu-requise .btn{margin-top:var(--sp-2)}
