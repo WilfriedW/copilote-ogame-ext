@@ -39,7 +39,7 @@ import { REGLES_PAR_ID, reglePose, ignores } from '../regles/moteur.js';
 import { aSoi } from '../regles/fichier.js';
 import { secu, fsRappelVu, armeRappel } from '../securite/securite.js';
 import { save } from '../synchro/synchro.js';
-import { defPersoLive, poseDefChoix } from './defense.js';
+import { defPersoLive } from './defense.js';
 import {
   RELEVE_NUIT, poseScanEcran, faitLeReleve, boutonMaj, header, setTimeMode,
   modeNuit, finDeNuit, nuitAuto, masque, masqueBascule, setMasque
@@ -47,7 +47,7 @@ import {
 import {
   view, tab, poseOnglet, uiNote, uiReset, plierLesLignes, cardMode, cardTabs, cardForce,
   CARTES, cartesSync, carteDetails, carteChoisie, carteRetiens, setCardMode,
-  garderVue, TOOLS
+  garderVue, TOOLS, poseChoixPlanete
 } from './navigation.js';
 import { pushLook } from './page-du-jeu.js';
 import { poseFiltreMaint } from './aujourdhui.js';
@@ -470,9 +470,9 @@ export function brancheEcoutes(){
       if(bloc){ bloc.querySelectorAll('[data-mfiltre]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mfiltre === f)));
         bloc.querySelectorAll('[data-mvue]').forEach(v => { v.hidden = v.dataset.mvue !== f; }); }
       return; }
-    /* ENH-475 : ‹ ›, la liste ▾ et les points choisissent la planète de l'onglet Défense. */
+    /* ENH-475, ENH-483 : ‹ ›, la liste ▾ et les points choisissent la planète, pour tout le panneau. */
     const dpl = e.target.closest('[data-defpl]');
-    if(dpl){ poseDefChoix(dpl.dataset.defpl); render(); return; }
+    if(dpl){ poseChoixPlanete(dpl.dataset.defpl); render(); return; }
     const ctb = e.target.closest('[data-carte-tab]'); if(ctb){ carteChoisie(ctb.dataset.carteTab); return; }
     /* Tout ouvrir / Tout fermer : sur place, sans redessiner ; chaque ligne
        note le choix comme un clic sur son titre. */

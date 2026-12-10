@@ -751,6 +751,9 @@ details.card.ligne[style*="--pc"][open]{border-left:3px solid var(--pc)}
 .defnav-pts button{--pc:var(--muted);width:10px;height:10px;padding:0;border:0;border-radius:50%;background:var(--pc);opacity:.35;cursor:pointer}
 .defnav-pts button.on{opacity:1;box-shadow:0 0 0 2px color-mix(in srgb,var(--pc) 40%,transparent)}
 .defnav-pts button.ko{outline:2px solid var(--warn);outline-offset:1px}
+.defnav-pts button.nb{width:auto;min-width:18px;height:18px;padding:0 var(--sp-1);border-radius:999px;border:1.5px solid var(--pc);background:color-mix(in srgb,var(--pc) 30%,transparent);color:var(--fg);font:700 var(--fs-xs)/1 var(--f-body);opacity:.75}
+.defnav-pts button.nb.on{opacity:1}
+.defnav-pts button.crit{outline:2px solid var(--bad);outline-offset:1px}
 .cote-pied{justify-content:space-between;flex-wrap:nowrap;margin-top:var(--sp-2)}
 
 /* ---------- l'onglet Prévu (ENH-445) : le chemin daté de chaque cible ---------- */
