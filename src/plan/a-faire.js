@@ -14,6 +14,7 @@ import { surplusListe, SURPLUS_REGLES } from './surplus.js';
 import { luneEnCarte } from './missions.js';
 import { poidsCat } from './profil.js';
 import { declasse } from './declasse.js';
+import { emplacementsPleins } from '../flotte/vaisseaux.js';
 
 /* Les lignes du bloc des conseils vivent ici depuis ENH-279 : la vue les
    dessine, mais le compte de ce qui se fait les lit aussi, et la vue lit ce
@@ -120,6 +121,23 @@ export function sansDoublon(x, acts){
   });
   return x;
 }
+/**
+ * ISS-481 : emplacements de flotte pleins, un envoi ne part pas. Les
+ * transferts d'une ressource au plafond quittent ses remèdes et attendent
+ * dans `volsEnAttente`, avec l'heure du premier retour : Maintenant les range
+ * en attente, et ils reviennent quand une place se libère.
+ * @param {Object} x une ligne de surplusListe
+ * @param {Object|null} plein emplacementsPleins()
+ * @returns {Object} la ligne
+ */
+export function enAttenteDeVol(x, plein){
+  if(!plein || !x || !Array.isArray(x.solutions)) return x;
+  const vols = x.solutions.filter(s => s.type === 'transfert');
+  if(!vols.length) return x;
+  x.volsEnAttente = vols; x.libreA = plein.libre; x.emplacements = [plein.pris, plein.max];
+  x.solutions = x.solutions.filter(s => s.type !== 'transfert');
+  return x;
+}
 /** Une ligne de Ressources en trop compte-t-elle ? */
 export function surplusAFaire(x){ return !!(x && x.solutions && x.solutions.length) && niveauCompte(x.c.niveau); }
 
@@ -151,7 +169,8 @@ export function aFaireConnu(){ return _sansAction !== null; }
 export function aFaire(plan){
   const alertes = conseilLignes(plan).map(l => Object.assign(l, {aFaire:conseilAFaire(l)}));
   const s0 = plan && plan.sessions && plan.sessions[0], acts = s0 ? s0.acts : null;
-  const surplus = surplusListe(plan).map(x => sansDoublon(x, acts)).map(x => Object.assign(x, {aFaire:surplusAFaire(x)}));
+  const plein = emplacementsPleins(plan && plan.now);
+  const surplus = surplusListe(plan).map(x => sansDoublon(x, acts)).map(x => enAttenteDeVol(x, plein)).map(x => Object.assign(x, {aFaire:surplusAFaire(x)}));
   /* Un constat que le plan sert a sa carte dans Maintenant : il se fait. Les
      autres se font si leur ligne le dit. */
   const sans = new Set(), avec = new Set();

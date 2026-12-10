@@ -316,8 +316,52 @@ export function fleetSlots(){
     const rangs = (S.moves||[]).filter(m => m && !m.hostile && m.arrival*1000 > now
       && (m.camp === 'own' || (m.camp === 'neutral' && miennes.has(m.origin)))).length;
     n = Math.min(n, rangs + lancees(vue));
+    /* ISS-481 : la liste borne aussi par en dessous. Le compteur ne monte qu'à
+       la page Flotte ; des découvertes envoyées depuis la Galaxie le laissaient
+       à 4/15 pendant que le jeu refusait la seizième flotte. Chaque flotte que
+       la liste montre prend un emplacement. */
+    n = Math.max(n, flottesListees(now).length + lancees(vue));
   }
   return [Math.min(max, n), max];
+}
+/* Les vols à moi qui tiennent encore un emplacement, un par flotte : son
+   retour, ou l'aller d'une flotte qui ne revient pas (Stationner,
+   Coloniser). Une expédition s'étale sur trois rangées, un transport sur
+   deux : compter les rangées comptait deux fois la même flotte. Rend, pour
+   chacune, l'heure où sa place se libère. */
+function flottesListees(now){
+  const miennes = new Set((S.planets||[]).map(p => p && p.coords).filter(Boolean));
+  const vols = (S.moves||[]).filter(m => m && !m.hostile && m.arrival*1000 > now
+    && (m.camp === 'own' || (m.camp === 'neutral' && miennes.has(m.origin))));
+  const cle = m => `${m.origin}>${m.dest}>${+m.mission}`, avecRetour = new Set(vols.filter(m => m.ret).map(cle));
+  return vols.filter(m => m.ret || !avecRetour.has(cle(m))).map(m => m.arrival*1000);
+}
+/**
+ * ISS-481 : tous les emplacements de flotte pris ? Un envoi proposé alors
+ * serait refusé par le jeu (« Nombre maximal de flottes atteint ») : la carte
+ * attend, et revient d'elle-même quand le compte redescend.
+ * @param {number} [now]
+ * @returns {{pris:number, max:number, libre:number}|null} null quand une
+ *   flotte peut partir ou que le compteur est inconnu ; `libre` : l'heure du
+ *   premier retour connu, 0 sans retour connu
+ */
+export function emplacementsPleins(now){
+  now = now || Date.now();
+  const fs = fleetSlots();
+  if(!fs || fs[0] < fs[1]) return null;
+  const fins = flottesListees(now)
+    .concat((S.timers||[]).filter(t => t.kind==='x' && (t.k==='fleet' || t.k==='expo') && t.manual && !t.done && t.end > now).map(t => t.end));
+  return {pris: fs[0], max: fs[1], libre: fins.length ? Math.min(...fins) : 0};
+}
+/**
+ * Une carte (mission du jour, acte du plan) envoie-t-elle une flotte ? Elle
+ * prend alors un emplacement : une destination et une mission, ou une
+ * découverte, qui part de la Galaxie.
+ * @param {Object} x
+ * @returns {boolean}
+ */
+export function prendUnEmplacement(x){
+  return !!x && (!!(x.dest && x.mission) || x.id === 'discovery');
 }
 
 /* Une carte de flotte dit d'envoyer des vaisseaux quelque part. Quand le
