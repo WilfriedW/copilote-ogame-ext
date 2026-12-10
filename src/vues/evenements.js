@@ -194,6 +194,7 @@ export function bind(){
     else if(['geo','eng','colCargo','lean','noshop','large','peau','clair','crawlerOverload','muet','sats','carrePl','iciPl'].includes(k)) s[k]=el.checked;
     else if(k==='skin') s.skin=el.value;
     else if(k==='ordrePl') s.ordrePl=el.value;
+    else if(k==='sons'){ s.sons=el.value; unlockAudio(); chime(); }
     else s[k]=Math.max(k==='top1'||k==='expoRes'?0:1, parseFloat(el.value)||0);
     changed();
     /* Le worker sonne panneau fermé : il ne lit pas les réglages, on lui pose
@@ -547,7 +548,7 @@ export function brancheEcoutes(){
       : `Absence jusqu'à ${S.day.backHour} h`);
   });
   view.addEventListener('click', e=>{
-    if(e.target.id==='tmSound'){ unlockAudio(); chime(); }
+    if(e.target.id==='tmSound' || e.target.id==='sonsEcoute'){ unlockAudio(); chime(); }
     if(e.target.id==='tmAdd'){
       unlockAudio();
       const sec = parseLeft(document.getElementById('tmLeft').value);
