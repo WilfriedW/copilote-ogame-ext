@@ -2,7 +2,7 @@
    celui par défaut. Le son se vérifie sur un WebAudio factice qui retient
    chaque oscillateur : sa forme, ses fréquences, son départ.
    Lancé par test/run.js. */
-module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
+module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR, lu }) => {
   /** Un AudioContext qui ne joue rien et retient ce qu'on lui fait jouer. */
   function audioFactice() {
     const joues = [];
@@ -59,7 +59,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
       assert.ok(p.nom, k + ' a un nom');
       for (const n of p.notes) {
         assert.ok(n.vol > 0 && n.vol <= .3, `${k} : volume ${n.vol}`);
-        for (const f of [n.f, ...(n.glisse || []).map(x => x[0])]) assert.ok(f >= 100 && f <= 5000, `${k} : ${f} Hz`);
+        if (!n.ech) for (const f of [n.f, ...(n.glisse || []).map(x => x[0])]) assert.ok(f >= 100 && f <= 5000, `${k} : ${f} Hz`);
         assert.ok((n.glisse || []).every(x => x[1] > 0 && x[1] <= n.dur), `${k} : glissando dans la note`);
       }
       assert.ok(Math.max(...p.notes.map(n => n.t + n.dur)) <= 2.5, k + ' : court');
@@ -81,5 +81,53 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.match(h, /<option value="classique" >Classique<\/option>/);
     assert.match(h, /<option value="uwu" selected>UwU<\/option>/);
     assert.match(h, /id="sonsEcoute"/);
+  });
+
+  /* ENH-498 : le pack Kawaii joue de vrais sons, fichiers de l'extension. */
+  const fs = require('fs'), path = require('path');
+  const DOSSIER = path.join(__dirname, '..', 'src', 'minuteurs', 'sons-kenney');
+  /** sons.js seul, avec un fetch factice qui note les chemins demandés. */
+  const module_ = () => {
+    const demandes = [];
+    const fetch = async url => { demandes.push(url); return { arrayBuffer: async () => fs.readFileSync(path.join(__dirname, '..', url)) }; };
+    const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'minuteurs', 'sons.js'), 'utf8').replace(/^export /gm, '');
+    const m = new Function('fetch', src + '\nreturn { SONS, notesDuPack, prepareNotes, joueNotes };')(fetch);
+    m.demandes = demandes;
+    return m;
+  };
+  /** Un contexte qui « décode » un fichier en sa taille et retient les lectures. */
+  const ctxEch = () => {
+    const lus = [], noeud = x => Object.assign({ connect(n) { return n; } }, x);
+    return { lus, currentTime: 10, destination: noeud({}), decodeAudioData: async b => ({ octets: b.length }),
+      createGain: () => noeud({ gain: { value: 0 } }),
+      createBufferSource: () => { const s = noeud({ start(at) { lus.push([s.buffer, at]); } }); return s; } };
+  };
+
+  t('ENH-498 : chaque son du pack Kawaii est livré avec la licence CC0 de Kenney', () => {
+    const m = module_();
+    const noms = m.notesDuPack('kawaii').map(n => n.ech);
+    assert.ok(noms.length >= 4 && noms.every(Boolean), 'un pack d\'échantillons');
+    for (const n of noms) assert.ok(fs.existsSync(path.join(DOSSIER, n + '.ogg')), n + '.ogg');
+    const lic = fs.readFileSync(path.join(DOSSIER, 'License.txt'), 'utf8');
+    assert.match(lic, /Creative Commons Zero, CC0/);
+    assert.match(lic, /Kenney/);
+  });
+
+  ta('ENH-498 : Kawaii décode ses sons une seule fois, puis les joue à leur heure', async () => {
+    const m = module_(), ctx = ctxEch(), notes = m.notesDuPack('kawaii');
+    const attente = m.prepareNotes(ctx, notes);
+    assert.ok(attente, 'le premier son attend le décodage');
+    await attente;
+    assert.equal(m.demandes.length, new Set(notes.map(n => n.ech)).size, 'un fichier lu une fois');
+    assert.ok(m.demandes.every(u => /^src\/minuteurs\/sons-kenney\/\w+\.ogg$/.test(u)), 'fichiers de l\'extension, jamais un serveur');
+    assert.equal(m.prepareNotes(ctx, notes), null, 'ensuite, rien à attendre');
+    m.joueNotes(ctx, notes);
+    assert.deepEqual(ctx.lus.map(l => l[1]), notes.map(n => 10 + n.t));
+    assert.ok(ctx.lus.every(l => l[0] && l[0].octets > 0), 'chaque lecture a son son décodé');
+  });
+
+  t('ENH-498 : Réglages propose Kawaii', () => {
+    const h = lu(charge(s => { s.sons = 'kawaii'; }).VIEWS.settings());
+    assert.match(h, /<option value="kawaii" selected>Kawaii<\/option>/);
   });
 };

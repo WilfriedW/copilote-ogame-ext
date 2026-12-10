@@ -186,7 +186,7 @@ settings(){
       <div class="bascules">
         ${bascule('sMuet','data-set="muet"','Couper le son', s.muet, 'Plus de carillon à la fin d\'un minuteur, et les notifications du navigateur arrivent sans bruit.')}
       </div>
-      <div class="row"><label class="f">Sons ${infoBulle('Ce que joue le panneau quand une fin demande un geste de ta part. UwU : petits bips aigus et « nya~ » kawaii. Panneau fermé, la notification du navigateur garde le son de ton système.')}<select id="sSons" data-set="sons">${Object.entries(SONS).map(([k,p])=>`<option value="${k}" ${(SONS[s.sons]?s.sons:'classique')===k?'selected':''}>${p.nom}</option>`).join('')}</select></label>
+      <div class="row"><label class="f">Sons ${infoBulle('Ce que joue le panneau quand une fin demande un geste de ta part. UwU : petits bips aigus et « nya~ », synthétisés. Kawaii : bulles, montée et clochette, de vrais sons de Kenney (licence CC0). Panneau fermé, la notification du navigateur garde le son de ton système.')}<select id="sSons" data-set="sons">${Object.entries(SONS).map(([k,p])=>`<option value="${k}" ${(SONS[s.sons]?s.sons:'classique')===k?'selected':''}>${p.nom}</option>`).join('')}</select></label>
         <button class="btn sm ghost" type="button" id="sonsEcoute">Écouter</button></div>
       <div class="row"><button class="btn ghost" id="uiReset">Réinitialiser l'affichage des cartes</button></div>`)}
     ${affichageCard()}

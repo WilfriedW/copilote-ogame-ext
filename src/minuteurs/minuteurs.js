@@ -16,7 +16,7 @@ import { planetById } from '../core/planetes.js';
 import { dur, formatTime } from '../core/temps.js';
 import { addBuilt } from '../economie/chantiers.js';
 import { save } from '../synchro/synchro.js';
-import { joueNotes, notesDuPack } from './sons.js';
+import { joueNotes, notesDuPack, prepareNotes } from './sons.js';
 /** Parses an OGame countdown like "1j 2h 13m 5s", "2h13m", "01:13:05" into seconds. */
 export function parseLeft(txt){
   const t = norm(txt).replace(/,/g,' ');
@@ -37,7 +37,11 @@ export function unlockAudio(){ try{ audioCtx = audioCtx || new (window.AudioCont
 /** Joue le pack de sons choisi dans Réglages (ENH-495), sauf son coupé. */
 export function chime(){
   if(!audioCtx || S.settings.muet) return;
-  try{ joueNotes(audioCtx, notesDuPack(S.settings.sons)); }catch(e){}
+  /* Un pack à échantillons se décode à son premier son : on attend ce
+     décodage plutôt que de jouer à moitié ; ensuite, il joue tout de suite. */
+  try{ const notes = notesDuPack(S.settings.sons), ctx = audioCtx, attente = prepareNotes(ctx, notes);
+    const joue = ()=>{ try{ joueNotes(ctx, notes); }catch(e){} };
+    if(attente) attente.then(joue); else joue(); }catch(e){}
 }
 const baseTitle = document.title;
 let flashT = null;

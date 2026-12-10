@@ -6795,7 +6795,7 @@ require('./menu-plus.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./lunes.test')({ t, assert, loadApp, fixtureState, runPage, lu, SOIR });
 require('./ordre-planetes.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });
 require('./groupe-planete.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
-require('./sons.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
+require('./sons.test')({ t, ta, assert, loadApp, fixtureState, SOIR, lu });
 require('./mine-du-groupe.test')({ t, assert, loadApp, fixtureState, SOIR });
 
 /* ---------- une carte en attente dit ce qui la retient ---------- */
