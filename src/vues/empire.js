@@ -34,6 +34,7 @@ import { gauge, infoBulle } from './commun.js';
 import { fold, foldPlanete, plierTout, cardLayout, carteHtml, lignePlanete } from './navigation.js';
 import { VIEWS, REFRESH } from '../../app.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
+import { donneesPerimees } from './entete.js';
 
 /* Les règles qu'on coupe pour une planète seulement — « pas de Terraformeur
    sur mon coffre-fort ». Sur la planète, donc sur ce poste : un id local ne
@@ -208,6 +209,7 @@ niveaux(){
 },
 planets(){
   return `<section class="panel">
+    <div id="empAge"></div>
     ${S.sample ? `<div class="example">Données d'exemple : remplace-les par tes niveaux réels (planète mère, mine de métal 1). Les cases se sauvegardent dans ce navigateur.</div>` : ''}
     ${carteHtml('empireProd', 'Empire · production / heure', `<div class="row"><span id="empireFactor"></span>${infoBulle('<span class="note" id="empireMix"></span>', 'Pourquoi ce classement')}</div><div class="res" id="empireRes"></div>`, {ouvert:true})}
     ${plierTout('pl', S.planets.filter(p => meteoVoit(p.id)).length)}
@@ -357,6 +359,11 @@ export const REFRESH_EMPIRE = {
 empire(){ REFRESH.planets(); },
 niveaux(){ REFRESH.research(); },
 planets(){
+  /* Les stocks se recalculent par la production, mais un relevé trop vieux
+     ignore ce qui s'est passé depuis : on le dit en tête (2026-12-10). */
+  const ea = document.getElementById('empAge');
+  if(ea){ const d = donneesPerimees(), h = Math.floor(d.age / 3600e3), m = Math.floor(d.age / 60e3) % 60;
+    ea.innerHTML = d.perime ? `<div class="example">Stocks ${isFinite(d.age) ? `relevés il y a ${h ? `${h} h` : `${m} min`}` : 'jamais relevés en entier'} : clique <button class="btn sm" data-maj>Actualiser</button> pour les relire.</div>` : ''; }
   let tm=0,tc=0,td=0, worst=1;
   const voc = vocations(), ci = centreIndex();
   S.planets.forEach((p,i)=>{
