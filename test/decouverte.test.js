@@ -135,4 +135,27 @@ module.exports = ({ t, assert }) => {
     assert.ok(carte(h) && !h.missionDone(carte(h)), 'le système suivant reste proposé');
     assert.notEqual(carte(h).what, 'Découverte : système 1:142');
   });
+
+  t('ENH-470 : la Galaxie s\'ouvre depuis la planète la plus proche du système visé', () => {
+    /* Demande de Wilfried (2026-12-09) : le lien partait toujours de la planète
+       mère, qui envoyait la découverte de loin, parfois sans les ressources. */
+    const g = charge(s => {
+      s.planets[0].gid = '101'; s.planets[1].gid = '102'; s.planets[1].coords = '1:160:6';
+      s.decouvertes = {};
+      for (let k = 136; k <= 148; k++) s.decouvertes['1:' + k] = plein();
+    });
+    const c = carte(g);
+    assert.equal(c.what, 'Découverte : système 1:160');
+    assert.ok(/cp=102/.test(g.missionGo(c)), 'depuis la colonie : ' + g.missionGo(c));
+    assert.ok(/galaxy=1&system=160/.test(g.missionGo(c)), g.missionGo(c));
+  });
+
+  t('ENH-470 : à distance égale, la planète la mieux pourvue envoie', () => {
+    const g = charge(s => {
+      s.planets[0].gid = '101'; s.planets[1].gid = '102';
+      s.planets[0].stock = { m: 100, c: 100, d: 100, at: SOIR };
+      s.planets[1].stock = { m: 90000, c: 50000, d: 20000, at: SOIR };
+    });
+    assert.ok(/cp=102/.test(g.missionGo(carte(g))), g.missionGo(carte(g)));
+  });
 };
