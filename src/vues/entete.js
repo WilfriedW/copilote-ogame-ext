@@ -334,8 +334,12 @@ function releveEtapes(filtre, secours){
       if(url) out.push({gid:p.gid, page, url, tuile});
     });
   }
-  /* Les pages globales seules ne font pas un relevé : sans aucune page de
-     planète à lire, il n'y a rien à faire (serveur inconnu). */
+  /* Sans filtre, des pages globales seules ne font pas un relevé : sans
+     aucune page de planète, il n'y a rien à faire (serveur inconnu). Un
+     relevé ciblé, lui, peut ne viser qu'elles : le bilan qui ne garde que
+     les vols ou les lunes faisait sortir le bouton, et le clic ne relisait
+     rien (Wilfried, 2026-12-10). */
+  if(filtre) return out;
   return out.some(e => !e.global) || out.some(e => e.page === 'empire') ? out : [];
 }
 /**
