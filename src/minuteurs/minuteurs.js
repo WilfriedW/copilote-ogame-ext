@@ -16,6 +16,7 @@ import { planetById } from '../core/planetes.js';
 import { dur, formatTime } from '../core/temps.js';
 import { addBuilt } from '../economie/chantiers.js';
 import { save } from '../synchro/synchro.js';
+import { joueNotes, notesDuPack } from './sons.js';
 /** Parses an OGame countdown like "1j 2h 13m 5s", "2h13m", "01:13:05" into seconds. */
 export function parseLeft(txt){
   const t = norm(txt).replace(/,/g,' ');
@@ -33,9 +34,10 @@ export function timerLabel(tm){
 }
 let audioCtx = null;
 export function unlockAudio(){ try{ audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)(); if(audioCtx.state==='suspended') audioCtx.resume(); }catch(e){} }
+/** Joue le pack de sons choisi dans Réglages (ENH-495), sauf son coupé. */
 export function chime(){
   if(!audioCtx || S.settings.muet) return;
-  try{ const t0=audioCtx.currentTime; [0,.22,.44,.9,1.12,1.34].forEach((d,i)=>{ const o=audioCtx.createOscillator(), g=audioCtx.createGain(); o.type='sine'; o.frequency.value=[660,880,1100][i%3]; g.gain.setValueAtTime(.0001,t0+d); g.gain.exponentialRampToValueAtTime(.25,t0+d+.02); g.gain.exponentialRampToValueAtTime(.0001,t0+d+.2); o.connect(g).connect(audioCtx.destination); o.start(t0+d); o.stop(t0+d+.22); }); }catch(e){}
+  try{ joueNotes(audioCtx, notesDuPack(S.settings.sons)); }catch(e){}
 }
 const baseTitle = document.title;
 let flashT = null;
