@@ -34,7 +34,7 @@ import { commandeUrl } from '../jeu/liens.js';
 import { debordeTexte, horizonPlein } from '../economie/debordements.js';
 import { constatsDe, regleParam } from '../regles/moteur.js';
 import { raidPlan } from '../pillage/pillage.js';
-import { astroForPlanet, nextResearch, satsOk, cardKey, simulateDay } from './journee.js';
+import { astroForPlanet, nextResearch, satsOk, cardKey, simulateDay, fileBatimentsTourne } from './journee.js';
 import { remplacementSats, satsReglages, satsTiennent } from './satellites.js';
 import { goulot, goulotDeut, besoinPriorites } from './goulot.js';
 import { mineurReglages } from '../flotte/surplus.js';
@@ -184,7 +184,8 @@ export function satsRemplaceCartes(now){
   const soir = a !== +S.day.nightEnd && !isNight(now) && nd.getTime() - now <= satsReglages().soirH * 3600e3;
   const plafond = regleParam('RES_STORAGE_FULL', 'seuil', .98);
   S.planets.forEach((p, i) => {
-    if(!(p && p.sats > 0 && p.stock) || satsOk(p) || !satsTiennent(p)) return;
+    /* File des bâtiments prise : le jeu refuse la centrale, la carte attend (ISS-500). */
+    if(!(p && p.sats > 0 && p.stock) || satsOk(p) || !satsTiennent(p) || fileBatimentsTourne(p, now)) return;
     const rs = remplacementSats(p);
     if(!rs) return;
     const pas = levelCost(B[rs.k], rs.lvl), st = stockNow(p), pr = production(p), rates = [pr.m, pr.c, pr.d];

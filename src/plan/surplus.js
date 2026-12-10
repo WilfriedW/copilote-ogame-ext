@@ -23,7 +23,7 @@ import { expoRes, expoFleet } from '../flotte/expeditions.js';
 import { parseC, distance, shipStats, flight, shipList } from '../flotte/vaisseaux.js';
 import {
   rechercheEnCours, depensesPayables, nextResearch, livraisons,
-  projectResources, cardKey, refused, chantierFlou, defSurplus
+  projectResources, cardKey, refused, chantierFlou, defSurplus, chantierBloqueLu, fileBatimentsTourne
 } from './journee.js';
 import { flotteLibre, soutePour, surplusMin, convoiVaut } from './palier.js';
 import { EVAL, regleActive, regleParam, HANGARS, constatsVus } from '../regles/moteur.js';
@@ -128,8 +128,10 @@ function utilesSurPlace(p, plan, dispo, k){
   /* Le plan ne propose rien au chantier tant qu'il tourne, mais ses sessions
      suivantes, chantier libéré, reprennent la même défense : la lire ici
      reproposait ce que le joueur venait de lancer depuis Maintenant (ISS-198). */
-  /* Même chose pour la file des bâtiments (ISS-229). */
-  const chantier = chantierTourne(p), file = fileBatimentsTourne(p);
+  /* Même chose pour la file des bâtiments (ISS-229). Et pendant la montée
+     des Nanites ou du Chantier spatial, le jeu refuse défense et vaisseaux :
+     le métal en trop part ailleurs (ISS-500). */
+  const chantier = chantierTourne(p) || chantierBloqueLu(p), file = fileBatimentsTourne(p);
   const libre = kind => !(chantier && ['def', 'shipbuild', 'ship', 'sats'].includes(kind)) && !(file && kind === 'b');
   const out = [], pi = S.planets.indexOf(p), lab = labPlanet(), rech = rechercheEnCours();
   const ici = lab && lab.id === p.id, ailleurs = !ici && regleActive('RECH_FUND_ELSEWHERE');
@@ -163,11 +165,6 @@ function utilesSurPlace(p, plan, dispo, k){
     out.push({kind:'def', k:l.k, ships, what:`Construire ${shipList(ships)}`, cost:[0, 1, 2].map(i => Object.entries(ships).reduce((a, [x, m]) => a + DEF[x].c[i] * m, 0))});
   }
   return out;
-}
-/** La file des bâtiments de `p` tourne : un bâtiment lancé (« Lancé » ou file lue dans le jeu). */
-function fileBatimentsTourne(p){
-  const now = Date.now();
-  return (S.timers || []).some(t => t && !t.done && t.end > now && t.pid === p.id && t.kind === 'b');
 }
 /**
  * Le hangar de la ressource `k` déjà en construction sur `p` (ENH-335) : la

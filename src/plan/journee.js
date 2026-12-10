@@ -109,6 +109,28 @@ export function chantierBloque(p, T){
   return p.bq > T && (p.bqKey === 'nanite' || p.bqKey === 'shipyard');
 }
 /**
+ * `chantierBloque` lu hors de la simulation, dans les minuteurs : une carte
+ * qui se pose maintenant (dépense d'une ressource en trop) lisait les sessions
+ * suivantes du plan, Nanites finies, et proposait une défense que le jeu
+ * refuse (ISS-500).
+ * @param {object} p planète de l'état (`id`)
+ * @param {number} [now] instant de lecture
+ * @returns {boolean}
+ */
+export function chantierBloqueLu(p, now = Date.now()){
+  return (S.timers || []).some(t => t && !t.done && t.end > now && t.pid === p.id && t.kind === 'b' && (t.k === 'nanite' || t.k === 'shipyard'));
+}
+/**
+ * La file des bâtiments de `p` tourne : un bâtiment lancé (« Lancé » ou file
+ * lue dans le jeu). Le jeu n'en prend pas un second (ISS-229, ISS-500).
+ * @param {object} p planète de l'état (`id`)
+ * @param {number} [now] instant de lecture
+ * @returns {boolean}
+ */
+export function fileBatimentsTourne(p, now = Date.now()){
+  return (S.timers || []).some(t => t && !t.done && t.end > now && t.pid === p.id && t.kind === 'b');
+}
+/**
  * L'Usine de nanites en chantier bloque aussi les bâtiments de forme de vie de
  * sa planète : le jeu les refuse jusqu'à la fin de la montée (ISS-309).
  * @param {object} p planète de la simulation (`bq`, `bqKey`)
