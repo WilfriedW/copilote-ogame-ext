@@ -14,6 +14,8 @@
    lu au chargement. */
 import { KEY, S } from '../core/etat.js';
 import { esc, planetRef, planetHue } from '../core/format.js';
+import { production, stockNow } from '../economie/production.js';
+import { regleParam } from '../regles/moteur.js';
 import { syncFailed } from '../synchro/synchro.js';
 import { bascule, infoBulle } from './commun.js';
 import { render, on } from '../../app.js';
@@ -418,6 +420,27 @@ export function plierLesLignes(racine, cle, ouvert){
  *   la ligne reste fermée quoi qu'en dise l'état retenu ; `tete` : la ligne
  *   qui s'ouvre à l'arrivée (voir `teteDe`), la planète du jeu par défaut
  */
+/**
+ * Les ressources presque pleines d'une planète, pour l'en-tête de sa ligne
+ * (ENH-488) : « D 97 % », aux couleurs et aux seuils
+ * du résumé d'Empire (règle RES_STORAGE_FULL). Rien tant que tout a de la
+ * place, ni pour un stock pas encore relevé.
+ * @param {Object} p la planète
+ * @returns {string}
+ */
+export function pleinResume(p){
+  if(!p || p.bNeuve || !p.stock || !p.stock.at) return '';
+  let prod, stk;
+  try{ prod = production(p); stk = stockNow(p); }catch(e){ return ''; }
+  const seuilPlein = regleParam('RES_STORAGE_FULL', 'seuil', 0.98), seuilAvertir = regleParam('RES_STORAGE_FULL', 'avertir', 0.9);
+  const pleins = [0, 1, 2].map(j => {
+    const taux = prod.cap[j] > 0 ? stk[j] / prod.cap[j] : 0;
+    if(taux < seuilAvertir) return '';
+    const pc = Math.min(100, Math.floor(taux * 100));
+    return `<span class="pl-plein ${taux >= seuilPlein ? 'st-bad' : 'st-warn'}" title="${esc(`${['Métal', 'Cristal', 'Deutérium'][j]} à ${pc} % de la capacité`)}">${'MCD'[j]} ${pc} %</span>`;
+  }).filter(Boolean);
+  return pleins.length ? `<span class="pl-pleins">${pleins.join('')}</span>` : '';
+}
 export function lignePlanete(o){
   const p = o.p, hue = planetHue(planetRef(p));
   const cpt = o.n ? `<span class="pl-afaire${o.crit ? ' crit' : ''}" title="${esc(`${o.n} à faire maintenant sur ${p.name}`)}">${o.n}</span>` : '';
@@ -426,7 +449,7 @@ export function lignePlanete(o){
      dès qu'elle a quelque chose à montrer, si elle est en tête. */
   remiseALArrivee(k, o.tete != null ? !!o.tete : p === planeteDuJeu());
   return `<details class="card ligne pl-onglet${o.classe ? ' ' + o.classe : ''}"${hue == null ? '' : ` style="--pc:var(--p${hue})"`}${o.ferme ? '' : fold(k, o.n > 0, !!o.crit)}>
-      <summary data-fold="${esc(k)}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords || '')}</span><span class="mono">${esc(o.resume)}</span>${cpt}</summary>
+      <summary data-fold="${esc(k)}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords || '')}</span>${pleinResume(p)}<span class="mono">${esc(o.resume)}</span>${cpt}</summary>
       ${o.corps || ''}
     </details>`;
 }

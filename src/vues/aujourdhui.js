@@ -313,6 +313,28 @@ export function surplusCarte(x, non){
       x.hangarPlusTard ? gabLigne({nom:`<span class="pill info">Plus tard</span> ${esc(x.hangarPlusTard.what)} <span class="note">il manque</span> ${gabPuces(x.hangarPlusTard.manque)}`}) : '']}) + `</li>`;
 }
 
+/**
+ * Une ressource au plafond qui se règle en dépensant, dans Maintenant
+ * (ENH-490) : l'en-tête de la planète dit déjà « D 97 % » (ENH-488), la
+ * carte ne garde que la dépense. Le constat reste au survol. Sans dépense
+ * (envoi, hangar), la carte entière reste : elle porte l'itinéraire.
+ * @param {Object} x une ligne de surplusListe, `aFaire` posé
+ * @param {Array<Object>} [autres] les autres ressources pleines que la même dépense sert
+ * @returns {string|null} null si la ressource ne se règle pas en dépensant
+ */
+export function depenseCarte(x, autres = []){
+  const dep = x.solutions.filter(s => s.type === 'depense');
+  if(!dep.length) return null;
+  const sev = NIVEAU_SEV[niveauSurplus(x)] || 'warn', s = dep[0];
+  const res = [x, ...autres].map(y => NOM_RES[y.k]);
+  const pourquoi = [x, ...autres].map(y => `${majus(NOM_RES[y.k])} : ${y.st[y.k] > y.cap ? `${fmt(y.st[y.k] - y.cap)} au-dessus de la capacité` : `${Math.floor(y.st[y.k] / y.cap * 100)} % de la capacité`} (${fmt(y.cap)}), ${fmtK(y.pertes.res)}/h ${y.plein ? 'perdus' : 'en jeu'}`).join('. ') + '.';
+  const url = s.kind === 't' ? goUrl('research', s.p) : commandeUrl(s);
+  const ouvrir = url ? `<button class="btn sm" data-prep="${esc(url)}" title="Ouvre la page du jeu où le lancer">Ouvrir</button>` : '';
+  return `<li${gabNiv(sev)}>` + gabCarte({sev, sur:`<span title="${esc(pourquoi)}">Dépenser · ${esc(res.join(', '))}</span>`, titre:esc(s.what), faits:gabPuces(s.cost),
+    boutons:ouvrir + ignBouton(ignKey(x.c), true).replace('<button ', autres.length ? `<button data-ign-plus="${esc(JSON.stringify(autres.map(y => ignKey(y.c))))}" ` : '<button '),
+    remedes:[...dep.slice(1), ...x.solutions.filter(t => t.type !== 'depense')].map(t => solHtml(t, x))}) + `</li>`;
+}
+
 /* ---------- la sécurité : le bloc ---------- */
 /** L'itinéraire d'un transport (le même que sur les cartes du plan, ENH-83), sa vitesse, son carburant et « Préparer ». */
 function transportHtml(t){
@@ -771,14 +793,25 @@ today(){
   const alertesIci = night ? [] : af.alertes.filter(l => l.aFaire && meteoVoit(l));
   const plafondsIci = night ? [] : af.surplus.filter(x => x.aFaire && meteoVoit({pid:x.p.id}));
   const alerteCarte = l => { const p = iDe(l.pid); return {html: conseilHtml(l, !S.planets[p], {non:true}), crit: l.sev === 'bad', p, sev: l.sev, key: l.what}; };
-  const plafondCarte = x => { const sev = NIVEAU_SEV[niveauSurplus(x)] || 'warn'; return {html: surplusCarte(x, true), crit: sev === 'bad', p: S.planets.indexOf(x.p), sev, key: x.c.what}; };
+  /* ENH-490 : une ressource qui se règle en dépensant n'est plus qu'une carte
+     « Dépenser » ; deux ressources de la même planète servies par la même
+     dépense n'en font qu'une. */
+  const servies = new Set();
+  const plafondCarte = x => {
+    const sev = NIVEAU_SEV[niveauSurplus(x)] || 'warn', d = x.solutions.find(s => s.type === 'depense');
+    const cle = d && `${x.p.id}|${d.what}`;
+    if(cle && servies.has(cle)) return null;
+    const memes = cle ? plafondsIci.filter(y => y !== x && y.p === x.p && y.solutions.some(s => s.type === 'depense' && s.what === d.what)) : [];
+    if(cle) servies.add(cle);
+    return {html: depenseCarte(x, memes) || surplusCarte(x, true), crit: sev === 'bad', p: S.planets.indexOf(x.p), sev, key: x.c.what};
+  };
   const critiques = alertesIci.filter(l => l.sev === 'bad'), autres = alertesIci.filter(l => l.sev !== 'bad');
   /* Dans une planète : le critique d'abord, puis le plan dans son ordre, puis
      les plafonds, puis les autres alertes. */
   const cartesNow = critiques.map(alerteCarte)
     .concat(a0.filter(a => !attendVol(a)).map(a=>({html: actHtml(a, true, {sousPlanete: !!S.planets[a.p]}), crit: false, p: a.p, sev: 'info'})))
     .concat(nowMs.map(m => Object.assign(tache(m), {p: m.p, sev: m.sev, key: 'm:'+m.id})))
-    .concat(plafondsIci.map(plafondCarte), autres.map(alerteCarte));
+    .concat(plafondsIci.map(plafondCarte).filter(Boolean), autres.map(alerteCarte));
   /* Le compteur dit tout ce que la liste porte, cartes masquées comprises. */
   const nN = document.getElementById('tdNowN'); if(nN) nN.textContent = cartesNow.length ? `(${cartesNow.length})` : '';
   /* ENH-311 : en tête de leur planète, pour qu'aucune limite d'affichage ne

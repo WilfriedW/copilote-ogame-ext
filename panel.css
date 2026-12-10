@@ -289,6 +289,9 @@ details.card.ligne:not([open]){gap:0;padding:0;border:0;background:transparent}
 details.card.ligne>summary.plsum{font-size:var(--fs-base);gap:var(--sp-2);text-transform:none;letter-spacing:0}
 summary.plsum .mono{margin-left:auto;color:var(--muted);font-size:var(--fs-sm)}
 summary.plsum .st-warn{color:var(--warn)} summary.plsum .st-bad{color:var(--bad);font-weight:600}
+/* ENH-488 : ressources presque pleines dans l'en-tête d'une ligne de planète (pleinResume). */
+summary.plsum .pl-pleins{display:inline-flex;gap:var(--sp-1);flex:none}
+summary.plsum .pl-plein{font:600 var(--fs-xs) var(--f-body);white-space:nowrap;padding:0 var(--sp-1);border:1px solid currentColor;border-radius:999px}
 /* Le chiffre de ce qui se fait sur la planète (ENH-279) : petit, à la couleur des chiffres d'onglet. */
 summary.plsum .pl-afaire{margin-left:var(--sp-1);min-width:1.6em;padding:0 var(--sp-1);border:1px solid var(--warn);border-radius:999px;color:var(--warn);font:700 var(--fs-xs) var(--f-mono);text-align:center}
 summary.plsum .pl-afaire.crit{border-color:var(--bad);color:var(--bad)}
