@@ -21,7 +21,7 @@ import {
   labLevel, researchTime, reqOk
 } from '../economie/centre.js';
 import {
-  addBuilt, mineEnRetard, signe, naniteRetard, naniteRentable, robotsOuNanites, laboEnRetard, robotsEnRetard,
+  addBuilt, mineEnRetard, mineDuGroupeEnRetard, signe, naniteRetard, naniteRentable, robotsOuNanites, laboEnRetard, robotsEnRetard,
   labOkPour, reglesRecherche
 } from '../economie/chantiers.js';
 import {
@@ -912,6 +912,19 @@ function pickBuildings(p, ctx){
   const lr = regleActive('INST_LAB_NETWORK') && !ctx.researchRunning && laboEnRetard(p);
   if(lr && borne(levelCost(B.lab, lr.niveau + 1), regleParam('INST_LAB_NETWORK', 'facteurCout', 3)))
     add('lab', regleTexte('INST_LAB_NETWORK', 'plan', 'Laboratoire {niveau} pour {centre} au centre : avec le Réseau, ce labo compte dans la vitesse de tes recherches', lr));
+  /* ENH-464 : la mine du groupe de la planète passe devant le classement et
+     devant l'équilibre métal − cristal, sans borne de prix : la rentabilité
+     pure la laisse toujours en arrière, c'est tout l'objet de la règle. Si
+     elle demande de l'énergie, la centrale passe d'abord, comme pour une
+     mine du classement. */
+  const mg = regleActive('RES_MINE_GROUPE') && mineDuGroupeEnRetard(p);
+  if(mg){
+    const u = ranked.find(x => x.key === mg.k);
+    const pourquoi = regleTexte('RES_MINE_GROUPE', 'plan', "Planète du groupe {groupe} : sa mine monte jusqu'à la plus haute de la planète (niveau {max}){pourquoi}",
+      {groupe:VOC_NOM[mg.k].toLowerCase(), max:mg.max, niveau:mg.niveau, mine:B[mg.k].n, pourquoi:mineWhy(p, mg.k)});
+    if(u && u.extraSolar && !satsSoon) add('solar', `${regleTexte('RES_ENERGY_NEXT_MINE', 'raison', 'Énergie pour {mine}', {mine:`${B_SHORT[mg.k]} ${mg.niveau + 1}`})}. ${pourquoi}`, false, 'mine');
+    else add(mg.k, pourquoi, false, 'mine');
+  }
   const eq = regleActive('RES_MINE_BALANCE') && mineEnRetard(p);
   if(eq && !(ranked.find(u => u.key === eq.k) || {}).extraSolar && borne(levelCost(B[eq.k], p.b[eq.k] + 1), regleParam('RES_MINE_BALANCE', 'facteurCout', 2)))
     add(eq.k, regleTexte('RES_MINE_BALANCE', 'plan', 'Cible métal − cristal : {cible}, actuel : {actuel}{pourquoi}', {cible:signe(eq.cible), actuel:signe(eq.actuel), pourquoi:mineWhy(p, eq.k)}), false, 'mine');

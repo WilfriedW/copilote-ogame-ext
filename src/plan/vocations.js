@@ -171,6 +171,18 @@ export function specialites(){
   return out;
 }
 /**
+ * Le groupe de ressource de chaque planète (ENH-436) : celui que le joueur a
+ * choisi dans Réglages, sinon celui de sa position. Un joueur peut tenir une
+ * planète pour autre chose que ce que dit sa position : il garde le dernier
+ * mot, à l'affichage comme dans le plan (ENH-464).
+ * @returns {Object<string,string>} id local de planète → 'metal' | 'crystal' | 'deut'
+ */
+export function groupesPlanetes(){
+  const out = specialites(), choix = (S.settings && S.settings.grpPl) || {};
+  for(const p of S.planets) if(VOC_NOM[choix[p.id]]) out[p.id] = choix[p.id];
+  return out;
+}
+/**
  * Les réglages des foreuses, lus dans `foreuses` de rules.json (ENH-301).
  * `reserveMinesN` : combien de prochains niveaux de mine gardent leur énergie
  * avant que les foreuses y puisent. `energieSure` : les foreuses ne comptent

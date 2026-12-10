@@ -206,6 +206,23 @@
       "actif_par_defaut": true
     },
     {
+      "id": "RES_MINE_GROUPE",
+      "nom": "Mine du groupe de la planète",
+      "domaine": "ressources",
+      "cat": "mines",
+      "niveau": "conseil",
+      "condition": "mineGroupeEnRetard",
+      "effet": "pousser",
+      "parametres": { "ecart": 0 },
+      "message": "{mine} {niveau} sous la plus haute mine ({max}) sur ta planète à {groupe}",
+      "raison": "Cette planète est dans le groupe {groupe} (sa position, ou ton choix dans Réglages) : sa mine monte d'abord tant qu'elle reste sous la plus haute de la planète. En rentabilité pure, elle resterait deux ou trois niveaux dessous.",
+      "plan": "Planète du groupe {groupe} : sa mine monte jusqu'à la plus haute de la planète (niveau {max}){pourquoi}",
+      "action": "{mine} {niveau+1}",
+      "source": "https://ogame.fandom.com/wiki/Buildings",
+      "statut": "heuristique",
+      "actif_par_defaut": true
+    },
+    {
       "id": "INST_FIELDS_LOW",
       "nom": "Peu de cases libres",
       "domaine": "installations",
