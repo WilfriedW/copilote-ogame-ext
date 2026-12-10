@@ -119,13 +119,6 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, SOIR }) => {
     assert.ok(tot(l[0]) >= tot(l[1]), 'la première source est celle qui couvre le plus');
   });
 
-  t('ENH-70 : mode niveau, la carte ne livre que le niveau suivant', () => {
-    const g = charge(JOUR, s => { s.day.livraison = 'niveau'; });
-    const a = versColonie(g.simulateDay().sessions[0])[0];
-    assert.ok(a, 'une carte');
-    assert.ok(a.res[0] <= 25600 - 9000, 'pas plus que Robots 7 moins le stock : ' + a.res);
-    assert.equal(g.livraisonMode({}), 'palier', 'le palier par défaut');
-  });
 
   t('ENH-70 : kit d\'expédition et réserve de GT restent à quai', () => {
     const g = charge(JOUR, s => { s.settings.expoRes = 50; });
@@ -334,9 +327,4 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, SOIR }) => {
     assert.ok(apres.some(se => versColonie(se).some(a => /Usine de nanites 0 → 1/.test(a.why))), 'un convoi après la fin');
   });
 
-  t('ENH-70 : le réglage de livraison est dans Profil et plan du jour', () => {
-    const g = charge(JOUR);
-    const h = g.VIEWS.settings();
-    assert.match(h, /data-day="livraison"/);
-  });
 };

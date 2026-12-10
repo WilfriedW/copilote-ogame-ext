@@ -34,7 +34,7 @@ import {
   prioLvl, prioPose, posePartout, poseRetireTout, poseCoche, poseChamp,
   prioDevant, prioRetire
 } from '../plan/priorites.js';
-import { profilConnu, poseProfilEtape } from '../plan/profil.js';
+import { profilConnu, poseProfilEtape, poseNiveau } from '../plan/profil.js';
 import { REGLES_PAR_ID, reglePose, ignores } from '../regles/moteur.js';
 import { aSoi } from '../regles/fichier.js';
 import { secu, fsRappelVu, armeRappel } from '../securite/securite.js';
@@ -98,18 +98,11 @@ export function bind(){
     if(!S.profil.style) return;
     S.profil.set = true; poseProfilEtape(0); save(); render();
   }));
-  /* Un focus se coche là où le joueur lit ses cartes : l'ordre change à
-     l'instant, c'est ce qu'il vient vérifier. */
-  view.querySelectorAll('[data-pfocus]').forEach(el=>el.addEventListener('change',()=>{
-    const k = profilConnu(PROFILS.focus, el.dataset.pfocus); if(!k) return;
-    const f = new Set(S.profil.focus); el.checked ? f.add(k) : f.delete(k);
-    S.profil.focus = [...f]; save(); render();
-  }));
-  /* ENH-454 : les points d'une case cochée. */
-  view.querySelectorAll('[data-ppoints]').forEach(el=>el.addEventListener('click',()=>{
-    const [k, n] = el.dataset.ppoints.split('|');
-    if(!profilConnu(PROFILS.focus, k) || ![1, 2, 3].includes(+n)) return;
-    S.profil.points = Object.assign({}, S.profil.points, {[k]: +n}); save(); render();
+  /* ENH-459 : une case du profil se règle d'un clic sur son niveau, là où le
+     joueur lit ses cartes : l'ordre change à l'instant. */
+  view.querySelectorAll('[data-pniv]').forEach(el=>el.addEventListener('click',()=>{
+    const [k, n] = el.dataset.pniv.split('|');
+    if(poseNiveau(k, +n)){ save(); render(); }
   }));
   /* ENH-239 : le mode mineur change la flotte cible et ses cartes : la vue
      se redessine. */

@@ -38,12 +38,17 @@ export function profilSain(){
   S.profil.flotteExpo = S.profil.flotteExpo === true;
   // Répondu sans style : le questionnaire n'a pas abouti, il se repose.
   S.profil.set = !!S.profil.set && !!S.profil.style;
-  /* ENH-454 : les points d'une case cochée, 1 à 3. Une valeur hors de là
-     retombe sur le défaut de la case (`pointsDe`). */
+  /* ENH-454 : les points d'une case cochée, 1 à 3 ; ENH-459 : 0 aussi, quand
+     le joueur dit « Non » à une catégorie que son style pousse. Une valeur
+     hors de là retombe sur le défaut de la case (`pointsDe`). */
   const pts = S.profil.points && typeof S.profil.points === 'object' ? S.profil.points : null;
   if(pts) S.profil.points = Object.fromEntries(Object.entries(pts)
-    .filter(([k, v]) => profilConnu(PROFILS.focus, k) && [1, 2, 3].includes(+v)).map(([k, v]) => [k, +v]));
+    .filter(([k, v]) => profilConnu(PROFILS.focus, k) && [0, 1, 2, 3].includes(+v)).map(([k, v]) => [k, +v]));
   else if(S.profil.set) repriseDesPlaces();
+  /* ENH-461 : ce que le plan vise suit le style, plus aucun menu ne le règle.
+     Sans profil, la valeur d'usine reste. */
+  const st = PROFILS.styles[S.profil.style];
+  if(S.profil.set && st && st.plan && S.day) S.day.focus = st.plan;
 }
 /* Les menus « Place de la recherche » et « Place des formes de vie » se
    traduisent une fois en points, pour que rien ne bouge le jour de la mise à
@@ -67,7 +72,7 @@ function repriseDesPlaces(){
  */
 export function pointsDe(k){
   const v = (S.profil.points || {})[k];
-  if([1, 2, 3].includes(v)) return v;
+  if([0, 1, 2, 3].includes(v)) return v;
   const base = (PROFILS.poids[S.profil.style] || {}), cats = (PROFILS.focus[k] || {cats:[]}).cats;
   return Math.max(1, Math.min(3, Math.max(0, ...cats.map(c => base[c] == null ? PROFILS.neutre : base[c])) + 2));
 }
@@ -119,6 +124,7 @@ export function poidsCat(cat, focus){
   if(cat === 'abri') return PROFILS.abri[pr.activite] || 3;
   let w = (PROFILS.poids[pr.style] || {})[cat];
   if(w == null) return PROFILS.neutre;
+  if(cat === 'expo' && PROFILS.expo != null) return PROFILS.expo;
   /* Un focus coché donne ses points (ENH-454), +2 par défaut : une fois, pas
      une fois par focus qui le réclame. Le plus fort l'emporte. */
   const lesSiens = mis.filter(f => (PROFILS.focus[f] || {cats:[]}).cats.indexOf(cat) >= 0);
@@ -154,7 +160,7 @@ export function profilLigne(){
   const p = S.profil, st = PROFILS.styles[p.style];
   if(!st) return '';
   // Le nom court quand il existe : la ligne doit rester une ligne.
-  const f = p.focus.map(k => PROFILS.focus[k].court || PROFILS.focus[k].n);
+  const f = p.focus.filter(k => pointsDe(k) > 0).map(k => PROFILS.focus[k].court || PROFILS.focus[k].n);
   return [st.n, PROFILS.classes[classeVoulue()], PROFILS.activites[p.activite].n]
     .concat(f.length ? '+ ' + f.join(', ') : []).join(' · ');
 }
@@ -189,17 +195,35 @@ export function profilAideHtml(){
     + `<span class="pp-t">Ce qui passe devant</span><span class="pp-g">${cats}${ligne('Mise à l\'abri', Math.min(3, poidsCat('abri')), poidsCat('abri') > 3 ? 'avant tout' : '')}</span>`
     + `<span class="pp-d">0 : la carte ne sort pas ; 3 : prioritaire. Un focus ajoute 2 à ses catégories, jusqu'à 3, sans remplacer ton style${pousses.size ? '' : ' ; tu n\'en as coché aucun'}. Les poids sont dans <code>profils.js</code>.</span>`;
 }
-/** Les six focus ponctuels en cases à cocher. */
+/* ENH-459 : une ligne par case, une seule commande de quatre positions, sans
+   case à cocher : choisir une position, c'est cocher. La position du style
+   (ce que la case donne quand on n'y touche pas) est soulignée ; un second
+   clic sur la position allumée rend la case au style. */
+export const NIVEAUX_PROFIL = ['Non', 'Un peu', 'Oui', 'À fond'];
+/** Le poids que le style seul donne à une case, 0 à 3. */
+export function niveauDuStyle(k){
+  const f = PROFILS.focus[k]; if(!f) return 0;
+  const sans = S.profil.focus.filter(x => x !== k);
+  return Math.min(3, Math.max(...f.cats.map(c => poidsCat(c, sans))));
+}
+/** Le niveau posé par le joueur, null quand la case suit le style. */
+export function niveauPose(k){ return S.profil.focus.includes(k) ? pointsDe(k) : null; }
+/** Pose le niveau d'une case ; le même niveau une seconde fois la rend au style. */
+export function poseNiveau(k, n){
+  if(!profilConnu(PROFILS.focus, k) || ![0, 1, 2, 3].includes(n)) return false;
+  const f = new Set(S.profil.focus), pts = Object.assign({}, S.profil.points);
+  if(niveauPose(k) === n){ f.delete(k); delete pts[k]; }
+  else { f.add(k); pts[k] = n; }
+  S.profil.focus = [...f]; S.profil.points = pts;
+  return true;
+}
+/** Les cases du profil, une ligne chacune. */
 export function profilFocusHtml(){
-  return Object.entries(PROFILS.focus).map(([k,f]) => {
-    const mis = S.profil.focus.indexOf(k) >= 0, inerte = focusInerte(k);
-    /* ENH-454 : une case cochée porte ses points, de 1 à 3, réglés d'un clic
-       sur un point. Ils rangent les cartes, et pour la recherche et les
-       formes de vie, ils décident de leur place dans le plan. */
-    const n = mis ? pointsDe(k) : 0;
-    const points = mis ? `<span class="points" role="group" aria-label="${esc(f.n)} : ${n} point${n > 1 ? 's' : ''} sur 3">${[1, 2, 3].map(i => `<button type="button" class="pt${i <= n ? ' on' : ''}" data-ppoints="${k}|${i}" title="${i} point${i > 1 ? 's' : ''}">${i <= n ? '●' : '○'}</button>`).join('')}</span>` : '';
-    return `<span class="pill ${mis?'good':'info'} choix"><label title="${inerte && !mis?'Ton style met déjà cette catégorie au maximum : la cocher ne changerait rien.':''}"><input type="checkbox" data-pfocus="${k}" ${mis?'checked':''} class="w-auto mr-2">${esc(f.n)}${inerte && !mis?' <span class="note">· déjà au max</span>':''}</label>${points}</span>`;
-  }).join('');
+  return `<div class="niveaux">${Object.entries(PROFILS.focus).map(([k, f]) => {
+    const n = niveauPose(k), st = niveauDuStyle(k);
+    return `<div class="niv-l${n == null ? '' : ' pose'}"><span class="niv-n">${esc(f.n)}</span>`
+      + `<span class="niv-seg" role="radiogroup" aria-label="${esc(f.n)}">${NIVEAUX_PROFIL.map((t, i) => `<button type="button" role="radio" aria-checked="${i === n}" data-pniv="${k}|${i}"${i === st ? ' class="style" title="Ce que ton style donne sans réglage"' : ''}>${t}</button>`).join('')}</span></div>`;
+  }).join('')}</div>`;
 }
 /* Trois questions, une par écran : la deuxième dépend de la première, puisque
    la classe conseillée n'existe qu'une fois le style choisi. L'assistant

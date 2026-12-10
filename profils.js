@@ -90,8 +90,6 @@ var PROFILS = {
     mines:     {n:'Mines',            cats:['mines']},
     stock:     {n:'Stockage',         cats:['stock']},
     infra:     {n:'Installations',    cats:['infra']},
-    def:       {n:'Défense',          cats:['def']},
-    expo:      {n:'Expéditions',      cats:['expo']},
     raids:     {n:'Raids',            cats:['cargo','espio']},
     combat:    {n:'Flotte de combat', cats:['combat']},
     /* `court` sert la ligne du profil, qui doit tenir sur une ligne ; `n` sert
@@ -116,6 +114,11 @@ var PROFILS = {
   /* La mise à l'abri n'est pas une préférence de style : elle ne se pondère
      pas, elle se place. Chez qui passe peu, elle passe devant tout. */
   abri: {peu:4, regulier:3, actif:3},
+
+  /* ENH-460 : les expéditions ne se pondèrent pas non plus. Une flotte qui
+     revient repart, quel que soit le style : la case du profil est partie, ce
+     poids la remplace. La défense, elle, suit le style seul. */
+  expo: 3,
 
   /* De quoi relève une carte du plan, d'après ce qu'elle construit.
      `kinds` pour les cartes qui ne portent pas de clé ; `bat` et `tech` pour
