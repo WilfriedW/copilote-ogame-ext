@@ -19,7 +19,8 @@ import { cleCible, ciblesEnRetard } from '../plan/derive.js';
 import { save } from '../synchro/synchro.js';
 import { previsionnelReglages } from '../regles/moteur.js';
 import { chargeTexte } from './itineraire.js';
-import { lignePlanete, RESUMES, fold } from './navigation.js';
+import { lignePlanete, RESUMES, fold, choixPlanete } from './navigation.js';
+import { planetesEnOrdre } from './ordre-planetes.js';
 
 /** Le nom court d'une cible : « Nanites 2 », « Technologie Ordinateur 14 ». */
 function nomCible(c){
@@ -104,7 +105,7 @@ function nomCourt(i){
  * niveau et par jour noyait la lecture (une colonie neuve montait ses
  * centrales niveau par niveau sur quarante entrées).
  */
-function ensuiteHtml(jours){
+function ensuiteHtml(jours, choisie){
   const tous = jours.flatMap(j => j.items);
   if(!tous.length) return '';
   const groupes = new Map();
@@ -116,7 +117,7 @@ function ensuiteHtml(jours){
     else m.set(cle, {nom:nomCourt(i), de:i.lvl, a:i.lvl});
   }
   /* Les planètes dans l'ordre du jeu (ENH-288), la recherche à la fin. */
-  const ordre = [...S.planets.keys()].filter(k => groupes.has(k)).concat(groupes.has('recherche') ? ['recherche'] : []);
+  const ordre = [...S.planets.keys()].filter(k => groupes.has(k) && (!choisie || S.planets[k] === choisie)).concat(groupes.has('recherche') ? ['recherche'] : []);
   const lignes = ordre.map(g => {
     const nom = g === 'recherche' ? 'Recherche' : S.planets[g].name;
     const items = [...groupes.get(g).values()].map(x => `${esc(x.nom)} ${x.de === x.a ? x.a : `${x.de}→${x.a}`}`).join(' · ');
@@ -147,6 +148,14 @@ export function prevuHtml(){
   if(change) save();
   if(!chemins.length) return `<p class="note">Aucune cible pour l'instant. Dans le jeu, fais un <b>clic droit</b> sur la case d'un bâtiment, d'une recherche ou d'une forme de vie : elle devient une cible, et son chemin s'affiche ici.</p>`;
   const avecFin = chemins.filter(c => c.fin != null).length;
+  /* ENH-484 : une planète à la fois, celle choisie pour tout le panneau ; les
+     cibles gardent l'ordre du plan, celles des autres planètes restent
+     écrites, masquées. */
+  const ps = planetesEnOrdre().filter(p => chemins.some(c => S.planets[c.p] === p));
+  const de = p => chemins.filter(c => S.planets[c.p] === p);
+  const {p:choisie, barre} = choixPlanete(ps, p => { const l = de(p), r = l.filter(c => (suivi || {})[cleCible(c)] && suivi[cleCible(c)].etat === 'retard').length;
+    return {n:l.length, ok:!r, txt:`${l.length} cible${l.length > 1 ? 's' : ''}${r ? ` · ${r} en retard` : ''}`}; }, {tous:`${chemins.length} cibles`});
+  const cache = h => h.replace(/^(\s*<details\b[^>]*?)>/, '$1 hidden>');
   return `<p class="note prev-tete">${chemins.length} cible${chemins.length > 1 ? 's' : ''}, dont ${avecFin} atteinte${avecFin > 1 ? 's' : ''} dans les ${previsionnelReglages().heures} h du prévisionnel. Les heures sont des estimations : les expéditions n'y comptent pas.</p>`
-    + chemins.map(c => cibleHtml(c, suivi)).join('') + ensuiteHtml(ensuite);
+    + barre + chemins.map(c => !choisie || S.planets[c.p] === choisie ? cibleHtml(c, suivi) : cache(cibleHtml(c, suivi))).join('') + ensuiteHtml(ensuite, choisie);
 }

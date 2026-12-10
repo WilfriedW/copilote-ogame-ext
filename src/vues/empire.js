@@ -22,16 +22,16 @@ import { production, mse, NOM_RES, stockNow } from '../economie/production.js';
 import { shipList } from '../flotte/vaisseaux.js';
 import { lfNom, poseLfCles, lfIds } from '../formes-de-vie/cases.js';
 import { LF_PALIER, lfPopNourriture } from '../formes-de-vie/formes-de-vie.js';
-import { meteoVoit } from '../meteo.js';
+import { meteoVoit, meteoFiltre } from '../meteo.js';
 import {
-  lvLu, prioCount, prioLvl, poseK, poseVise, poseLignes, poseRien, FOCUS,
+  lvLu, prioCount, prioLvl, prios, priosLf, poseK, poseVise, poseLignes, poseRien, FOCUS,
   poseNom
 } from '../plan/priorites.js';
 import { besoinEmpire, VOC_NOM, vocations } from '../plan/vocations.js';
 import { LUNE_B, luneCases, luneEnCours, luneNomDe } from '../lunes/lunes.js';
 import { REGLES_PAR_ID, regleParam } from '../regles/moteur.js';
 import { gauge, infoBulle } from './commun.js';
-import { fold, foldPlanete, plierTout, cardLayout, carteHtml, lignePlanete } from './navigation.js';
+import { fold, foldPlanete, plierTout, cardLayout, carteHtml, lignePlanete, unePlanete } from './navigation.js';
 import { VIEWS, REFRESH } from '../../app.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
 import { donneesPerimees } from './entete.js';
@@ -187,7 +187,7 @@ function ciblesParPlanete(){
   /* À la couleur de la planète, comme les autres listes (demande de
      Wilfried, 2026-12-02). La ligne reste fermée par défaut : n ne compte
      pas des choses à faire, seulement des niveaux visés. */
-  const corps = planetesEnOrdre().map(p => {
+  const lignes = new Map(planetesEnOrdre().map(p => {
     const n = prioCount(p.id);
     const ligne = lignePlanete({p, cle:'cib', resume: n ? `${n} priorité${n > 1 ? 's' : ''}` : '', classe:'cibles', corps:`
       <div class="grid tight mt-2">
@@ -195,9 +195,14 @@ function ciblesParPlanete(){
       </div>
       ${lfBloc(p)}
       ${luneCibles(p)}`});
-    return meteoVoit(p.id) ? ligne : ligne.replace('<details ', '<details hidden ');
-  }).join('');
-  return carteHtml('ciblesPl', `Cibles par planète ${infoBulle('Le niveau relevé à gauche, celui que tu vises à droite : le plan épargne pour l\'atteindre. Le clic droit dans le jeu pose les mêmes.')}`, `${plierTout('cib', S.planets.filter(p => meteoVoit(p.id)).length)}${corps}`, {pliable:true});
+    return [p, meteoVoit(p.id) ? ligne : ligne.replace('<details ', '<details hidden ')];
+  }));
+  /* ENH-485 : une planète à la fois, celle choisie pour tout le panneau ;
+     sous le filtre de la météo, la liste filtrée comme avant. */
+  const ps = planetesEnOrdre();
+  const corps = meteoFiltre() ? plierTout('cib', S.planets.filter(p => meteoVoit(p.id)).length) + ps.map(p => lignes.get(p)).join('')
+    : unePlanete('cib', ps, p => lignes.get(p), p => { const n = prioCount(p.id); return {n, txt:n ? `${n} priorité${n > 1 ? 's' : ''}` : 'aucune cible'}; }, {tous:`${prios().length + priosLf().length} cibles`});
+  return carteHtml('ciblesPl', `Cibles par planète ${infoBulle('Le niveau relevé à gauche, celui que tu vises à droite : le plan épargne pour l\'atteindre. Le clic droit dans le jeu pose les mêmes.')}`, corps, {pliable:true});
 }
 export const VIEWS_EMPIRE = {
 empire(){ return cardLayout('empire', {planetes: VIEWS.planets()}); },
@@ -212,8 +217,7 @@ planets(){
     <div id="empAge"></div>
     ${S.sample ? `<div class="example">Données d'exemple : remplace-les par tes niveaux réels (planète mère, mine de métal 1). Les cases se sauvegardent dans ce navigateur.</div>` : ''}
     ${carteHtml('empireProd', 'Empire · production / heure', `<div class="row"><span id="empireFactor"></span>${infoBulle('<span class="note" id="empireMix"></span>', 'Pourquoi ce classement')}</div><div class="res" id="empireRes"></div>`, {ouvert:true})}
-    ${plierTout('pl', S.planets.filter(p => meteoVoit(p.id)).length)}
-    ${(()=>{ const voc = vocations(), ci = centreIndex(), auto = centreIndex(true); return planetesEnOrdre().map(p => [p, S.planets.indexOf(p)]).map(([p,i])=>`
+    ${(()=>{ const voc = vocations(), ci = centreIndex(), auto = centreIndex(true); const ligne = ([p,i])=>`
     <details class="card ligne" data-pi="${i}" style="--pc:var(--p${i % PLANET_COLORS})"${foldPlanete('pl:' + p.id, p, false)}${meteoVoit(p.id) ? '' : ' hidden'}>
       <summary data-fold="pl:${p.id}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords)}</span><span class="mono" id="psum-${i}"></span></summary>
       <div class="planet-head">
@@ -256,7 +260,12 @@ planets(){
           <label class="f">Deutérium<input id="sd-${p.id}" type="number" data-s="d" value="${Math.round(stockNow(p)[2])}"></label>
       </div>
       </details>
-    </details>`).join(''); })()}
+    </details>`;
+      /* ENH-485 : une planète à la fois, celle choisie pour tout le panneau ;
+         sous le filtre de la météo, la liste filtrée comme avant (ISS-132). */
+      const ps = planetesEnOrdre(), html = p => ligne([p, S.planets.indexOf(p)]);
+      return meteoFiltre() ? plierTout('pl', S.planets.filter(p => meteoVoit(p.id)).length) + ps.map(html).join('')
+        : unePlanete('pl', ps, html, p => ({txt:p.coords || ''}), {tous:`${ps.length} planètes`}); })()}
     ${totalLigne()}
     <div class="row"><button class="btn" id="addPlanet">Ajouter une colonie</button>
     <span class="note" id="colonyNote"></span></div>
