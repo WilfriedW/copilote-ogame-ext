@@ -2,7 +2,7 @@
    tête de chaque liste de planètes, et la ligne ouverte à l'arrivée sur une
    planète se referme quand on en part. Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
-  const W = ['S', 'UI', 'VIEWS', 'REFRESH', 'lignePlanete', 'teteDe', 'foldPlanete', 'plierTout', 'plierLesLignes', 'uiNote'];
+  const W = ['S', 'UI', 'VIEWS', 'REFRESH', 'lignePlanete', 'teteDe', 'foldPlanete', 'plierTout', 'plierLesLignes', 'uiNote', 'poseDefChoix'];
   const charge = (modifier, ui) => {
     const s = fixtureState();
     s.planets.forEach((p, i) => { p.stock.at = SOIR; p.gid = 100 + i; });
@@ -100,6 +100,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
   t('la barre et l\'ouverture à l\'arrivée, dans chaque liste de planètes', () => {
     const g = charge(s => { s.tech.astro = Math.max(1, s.tech.astro || 0); });
     g.S.cur = g.S.planets[1].gid;
+    /* ENH-475 (accord de Wilfried) : la Défense montre une planète à la fois ;
+       la barre ne revient qu'avec « Toutes les planètes ». */
+    g.poseDefChoix('');
     const h = [g.VIEWS.planets(), g.VIEWS.niveaux(), g.VIEWS.defense()].join('');
     for (const cle of ['pl', 'cib', 'def']) assert.ok(h.includes(`data-plier="${cle}"`), cle + ' : la barre');
     const colo = g.S.planets[1].id;
