@@ -1716,12 +1716,22 @@ function journeeSimulee(o = {}){
          production locale. Ce qui part est leur surplus — `keep` leur garde
          leur propre réserve. Le secours d'une planète bridée, lui, garde sa
          précédence : elle perd de la production à chaque heure. */
+      /* Une priorité dont la file est occupée ne peut rien lancer avant que
+         le chantier en cours finisse : Nanites 3 qui monte pour 3 h 30 tient
+         Nanites 4, comme tout autre bâtiment de la planète. Lui livrer tout
+         de suite laissait 7,5 M de métal à quai, exposés, pendant que
+         d'autres cibles attendaient ce métal (Wilfried, 2026-12-10). On rend
+         l'heure où la file se libère, 0 si elle l'est. */
+      const finFile = g => !g.key.startsWith('prio:') ? 0 : g.lf ? +((g.p.lfq||{})[lfQueue(g.lf)]||0) : +(g.p.bq||0);
+      /* Elle dort tant qu'un convoi parti à la session suivante arriverait
+         encore avant la fin : l'intervalle des connexions sert de marge. */
+      const dort = (g, heures) => finFile(g) > Tm + ((heures||0) + iv)*3600e3;
       const rangDe = p => Math.min(Infinity, ...goals.filter(g=>g.p===p).map(g=>g.rang));
       const croise = (q, d) => isFinite(rangDe(q)) && rangDe(d) > rangDe(q);
       const destOf = q => {
         const secours = bridees.find(d=>d!==q);
         if(secours) return secours;
-        const g = goals.filter(x=>x.p!==q && !croise(q, x.p)).sort((a,b)=>a.rang-b.rang)[0];
+        const g = goals.filter(x=>x.p!==q && !croise(q, x.p) && !dort(x)).sort((a,b)=>a.rang-b.rang)[0];
         return g ? g.p : (croise(q, hubP) ? null : hubP);
       };
       /* Un rapatriement occupe un emplacement de flotte, exactement comme une
@@ -1785,6 +1795,12 @@ function journeeSimulee(o = {}){
           }
           const avecSoute = cands.filter(c=>c.soute>0);
           const heures = avecSoute.length ? Math.min(...avecSoute.map(c=>c.secs))/3600 : 0;
+          if(dort(g, heures)){
+            const fin = finFile(g), k = dst.bqKey;
+            const quoi = g.lf ? 'la file de forme de vie' : B[k] ? `${B[k].n} ${(dst.b[k]||0)+1}` : 'le chantier en cours';
+            pal.etat.convoi = `Pas de convoi tout de suite : rien ne se lance sur ${planetRef(dst)} avant la fin de ${quoi}, à ${formatTime(fin)}. Le transport partira vers ${formatTime(fin - heures*3600e3)} pour arriver à la fin ; d'ici là, les ressources servent tes autres cibles.`;
+            continue;
+          }
           const prD = production(dst), capD = prD.cap.slice();
           if(pal.hangar) capD[pal.hangar.j] = Math.max(capD[pal.hangar.j], pal.hangar.cap);
           // Au-dessus du hangar, voulu : le convoi n'est pas plafonné (choix de Wilfried).
@@ -1948,7 +1964,7 @@ function journeeSimulee(o = {}){
            l'univers vers une planète qui n'en manquait pas, sous le motif de
            l'objectif. */
         const pr = production(q), besoin = [0,0,0], pourRes = [[],[],[]], pourCle = [[],[],[]];
-        for(const g of goals) if(g.p===dst){
+        for(const g of goals) if(g.p===dst && !dort(g)){
           g.cost.forEach((x,j)=>{ const d = x-dst.st[j]; if(d>0){ besoin[j]=Math.max(besoin[j], d); pourRes[j].push(g.label); pourCle[j].push(g.key); } });
         }
         /* Le manque d'une planète bridée est un besoin comme un objectif : sans
