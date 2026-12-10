@@ -16,11 +16,10 @@ import {
 import { raceDe, LIFEFORMS, lfIds } from '../formes-de-vie/cases.js';
 import { RACE_SRC, nomRace, readLifeforms } from '../formes-de-vie/formes-de-vie.js';
 import { simulateDay } from '../plan/journee.js';
-import { LIVRAISON, livraisonMode } from '../plan/palier.js';
 import { hhmmDe, heureTxt, nightLen } from '../plan/nuit.js';
 import { timeMode, srvOffSec, LOCAL_TZ, formatTime } from '../core/temps.js';
 import { FOCUS } from '../plan/priorites.js';
-import { planPoseParLeStyle, classeEcart, profilLigne, profilFocusHtml, profilFlotteHtml, profilAideHtml } from '../plan/profil.js';
+import { classeEcart, profilLigne, profilFocusHtml, profilFlotteHtml, profilAideHtml } from '../plan/profil.js';
 import { REGLES_PAR_ID, NIVEAU_SEV, DOMAINES, regle, ignorerHeures, convoiSeuils, abriReglages, statutPill } from '../regles/moteur.js';
 import { REGLES_ERR } from '../regles/fichier.js';
 import { secu } from '../securite/securite.js';
@@ -85,7 +84,7 @@ function reglesCard(){
    ce que le choix en place fait vraiment — c'est la phrase, pas l'étiquette,
    qui répond à « c'est quoi ce réglage ». */
 const AIDE_JOUR = {
-  focus: {t:'Ce que le plan vise', v:{
+  focus: {t:'Ce que ton style vise', v:{
     equi: 'Les paliers qui servent l\'économie et la flotte à la fois, et d\'abord les plafonds que tu touches tous les jours : expéditions, emplacements de flotte.',
     ecocol: 'Des mines, et une planète de plus dès qu\'Astrophysique l\'autorise : une colonie rapporte alors plus qu\'un niveau de recherche.',
     eco: 'Des mines, rien d\'autre : le plan ne colonise pas, et la recherche vise la production — Énergie, Laser, Ion, Plasma.',
@@ -148,13 +147,11 @@ settings(){
     ${profilCard()}
     <div class="card"><h2>Profil et plan du jour</h2>${infoBulle('<p class="note" id="aideJour"></p>')}
       <div class="note">${S.profil.set ? `Ton profil : <b>${esc(profilLigne())}</b>.` : 'Pas encore renseigné : réponds aux trois questions juste au-dessus.'}${S.profil.set ? ' ' + infoBulle(profilAideHtml(), 'Ton profil en détail') : ''}</div>
-      ${S.profil.set ? `<div class="chips mt-2">${profilFocusHtml()}</div>` : ''}
+      ${S.profil.set ? `<div class="mt-2">${profilFocusHtml()}</div>` : ''}
       ${ecart ? `<p class="note">${esc(ecart)}</p>` : ''}
       <div class="mt-2">${profilFlotteHtml()}</div>
       <div class="row mb-3"><button class="btn sm ghost" data-refaire="1">Refaire le questionnaire</button></div>
       <div class="grid">
-        <label class="f"><span>Ce que le plan vise${planPoseParLeStyle() ? ' ' + infoBulle(`Posé par ton style (${esc(PROFILS.styles[S.profil.style].n)}).`) : ''}</span><select id="dFocus" data-day="focus">${Object.entries(FOCUS).map(([k,l])=>`<option value="${k}" ${d.focus===k?'selected':''}>${l}</option>`).join('')}</select></label>
-        <label class="f"><span>Livraison d'une cible de bâtiment ${infoBulle(`Le palier part en un convoi ; à la dernière connexion avant la nuit, seul le niveau suivant part.`)}</span><select id="dLiv" data-day="livraison">${Object.entries(LIVRAISON).map(([k,l])=>`<option value="${k}" ${livraisonMode(d)===k?'selected':''}>${l}</option>`).join('')}</select></label>
         <label class="f">Je me connecte toutes les<select id="dInt" data-day="interval">${[30,60,90,120,180].map(v=>`<option value="${v}" ${+d.interval===v?'selected':''}>${v} min</option>`).join('')}</select></label>
         <label class="f">Horizon<select id="dHz" data-day="horizon">${[12,24,48].map(v=>`<option value="${v}" ${+d.horizon===v?'selected':''}>${v} h</option>`).join('')}</select></label>
         <label class="f">Nuit : de (heure) — coucher<input id="dNs" type="time" data-day="nightStart" value="${hhmmDe(d.nightStart)}"></label>

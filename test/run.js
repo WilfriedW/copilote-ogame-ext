@@ -574,7 +574,9 @@ t('chaque menu du plan dit ce que le choix en place fait', () => {
   /* Le nom du menu et le choix en place, puisque l'aide a quitté la case du
      menu : sans eux, trois phrases se suivent sans qu'on sache laquelle répond
      à quoi. */
-  assert.ok(/Ce que le plan vise/.test(eco) && /Économie pure/.test(eco), 'le menu et le choix sont nommés : ' + eco);
+  /* ENH-461 (accord de Wilfried) : le menu est parti, l'aide dit ce que le
+     style vise. */
+  assert.ok(/Ce que ton style vise/.test(eco) && /Économie pure/.test(eco), 'le choix est nommé : ' + eco);
   /* ENH-454 (accord de Wilfried) : « Place de la recherche » et « Place des
      formes de vie » ne sont plus des menus, leur aide s'en va avec eux. */
   assert.ok(!/Place de la recherche|Place des formes de vie/.test(eco), 'plus de menus de place : ' + eco);
@@ -6757,6 +6759,7 @@ require('./tout-dans-maintenant.test')({ t, assert, loadApp, fixtureState, SOIR,
 require('./prevu.test')({ t, assert, loadApp, fixtureState, JOUR, lu });
 require('./cible-avant.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./profil-points.test')({ t, assert, loadApp, fixtureState, SOIR });
+require('./profil-niveaux.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./derive.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./declasse.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./plier-tout.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
@@ -10035,19 +10038,20 @@ t('« Pas de préférence » vaut la classe que le style conseille', () => {
 });
 
 t('une fois les trois réponses données, l\'assistant s\'efface', () => {
-  const g = app(PROFIL('turtle', {focus: ['expo']}));
+  const g = app(PROFIL('turtle', {focus: ['stock']}));
   assert.equal(g.profilCard(), '', 'plus d\'assistant');
   const h = lu(g.VIEWS.settings()); // ENH-75 : le profil vit dans Réglages
   assert.ok(!/Tu joues comment/.test(h), 'la question ne revient pas');
   assert.ok(/Ton profil/.test(h), 'la ligne du profil prend sa place');
-  assert.ok(h.includes('Turtle · Collecteur · Régulier · + Expéditions'), 'profil en une ligne');
+  assert.ok(h.includes('Turtle · Collecteur · Régulier · + Stockage'), 'profil en une ligne');
 });
 
 t('les focus se cochent depuis le panneau principal', () => {
-  const h = lu(app(PROFIL('turtle', {focus: ['expo']})).VIEWS.settings());
-  for (const k of ['mines', 'def', 'expo', 'raids', 'combat', 'recherche'])
-    assert.ok(h.includes(`data-pfocus="${k}"`), `le focus ${k} est proposé`);
-  assert.ok(/data-pfocus="expo" checked/.test(h), 'et celui qui est posé est coché');
+  // ENH-459/460 (accord de Wilfried) : un niveau par case, plus d'Expéditions ni de Défense.
+  const h = lu(app(PROFIL('turtle', {focus: ['stock'], points: {stock: 1}})).VIEWS.settings());
+  for (const k of ['mines', 'raids', 'combat', 'recherche'])
+    assert.ok(h.includes(`data-pniv="${k}|`), `le focus ${k} est proposé`);
+  assert.ok(/aria-checked="true" data-pniv="stock\|1"/.test(h), 'et celui qui est posé est allumé');
 });
 
 /* Le profil et le plan du jour ne faisaient qu'un sujet dans deux cartes, et
@@ -10062,8 +10066,7 @@ t('le profil et le plan du jour tiennent dans une seule carte', () => {
   // Les deux contenus sont bien dans la même carte, entre son titre et le suivant.
   const debut = h.indexOf('<h2>Profil et plan du jour</h2>');
   const carte = h.slice(debut, h.indexOf('<h2>', debut + 10));
-  assert.ok(carte.includes('data-pfocus='), 'les focus y sont');
-  assert.ok(carte.includes('data-day="focus"'), 'le menu du plan aussi');
+  assert.ok(carte.includes('data-pniv='), 'les focus y sont');
   assert.ok(carte.includes('data-day="interval"'), 'et le rythme');
   assert.ok(carte.includes('data-refaire="1"'), 'avec le bouton qui relance l\'assistant');
   assert.ok(carte.includes('Turtle · Collecteur · Régulier'), 'et le profil en place');
@@ -10071,35 +10074,20 @@ t('le profil et le plan du jour tiennent dans une seule carte', () => {
 
 /* Ce que le plan vise est posé par le style, puis le joueur peut en changer.
    Le dire sur le menu lui-même remplace le paragraphe qui renvoyait ailleurs. */
-t('le menu du plan dit quand c\'est le style qui l\'a posé', () => {
-  const suit = app(s => {
-    s.day.focus = 'ecocol';
-    s.profil = {style: 'turtle', classe: '', activite: 'regulier', focus: [], set: true};
-  });
-  assert.ok(suit.planPoseParLeStyle(), 'le plan en place est celui du turtle');
-  assert.ok(/Posé par ton style \(Turtle\)/.test(lu(suit.VIEWS.settings())), 'et le menu le dit');
-
-  const choisi = app(s => {
-    s.day.focus = 'eco';
-    s.profil = {style: 'turtle', classe: '', activite: 'regulier', focus: [], set: true};
-  });
-  assert.ok(!choisi.planPoseParLeStyle(), 'un plan choisi à la main ne vient plus du style');
-  assert.ok(!/Posé par ton style/.test(lu(choisi.VIEWS.settings())), 'et le menu se tait');
-});
 
 t('le profil survit à la fermeture du panneau', () => {
   // ENH-454 : `points` posé, la reprise des anciens menus ne coche rien de plus.
-  const g = app(PROFIL('turtle', {activite: 'peu', focus: ['def'], points: {}}));
+  const g = app(PROFIL('turtle', {activite: 'peu', focus: ['infra'], points: {}}));
   assert.equal(g.S.profil.style, 'turtle', 'relu du stockage au démarrage');
   assert.equal(g.S.profil.activite, 'peu', 'l\'activité aussi');
-  assert.deepEqual(g.S.profil.focus, ['def'], 'et les focus posés');
+  assert.deepEqual(g.S.profil.focus, ['infra'], 'et les focus posés');
 });
 
 t('le profil part sur l\'autre poste entier', () => {
-  const g = app(PROFIL('turtle', {focus: ['expo'], points: {}}));
+  const g = app(PROFIL('turtle', {focus: ['stock'], points: {}}));
   const envoye = g.syncOut()['sy:profil'];
   assert.equal(envoye.style, 'turtle', 'le style voyage');
-  assert.deepEqual(envoye.focus, ['expo'], 'les focus avec lui');
+  assert.deepEqual(envoye.focus, ['stock'], 'les focus avec lui');
 });
 
 /* Une sauvegarde ou une synchro peut porter n'importe quoi, `__proto__`
@@ -10107,12 +10095,12 @@ t('le profil part sur l\'autre poste entier', () => {
    et ferait écrire « undefined » dans la ligne du profil. */
 t('un profil truqué ne survit pas à sainEtat', () => {
   const g = app(s => {
-    s.profil = {style: '__proto__', classe: '<b>oui', activite: 'jamais', focus: ['expo', 'pirate', 2], set: true};
+    s.profil = {style: '__proto__', classe: '<b>oui', activite: 'jamais', focus: ['stock', 'pirate', 2], set: true};
   });
   assert.equal(g.S.profil.style, '', 'un style inconnu ne passe pas, même par le prototype');
   assert.equal(g.S.profil.classe, '', 'ni une classe inconnue');
   assert.equal(g.S.profil.activite, 'regulier', 'l\'activité retombe sur le défaut');
-  assert.deepEqual(g.S.profil.focus, ['expo'], 'seuls les focus connus restent');
+  assert.deepEqual(g.S.profil.focus, ['stock'], 'seuls les focus connus restent');
   assert.strictEqual(g.S.profil.set, false, 'et sans style, la question se repose');
 });
 
@@ -10184,12 +10172,6 @@ t('le profil écarte les cartes de poids nul et classe le reste', () => {
     assert.ok(w[i] <= w[i - 1], `la liste descend en poids : ${w.join(' ')}`);
 });
 
-t('cocher Expéditions remonte les cartes d\'exploration', () => {
-  const rang = g => g.dailyMissions().findIndex(m => m.q === 'Exploration');
-  const sans = rang(app(PROFIL('turtle'))), avec = rang(app(PROFIL('turtle', {focus: ['expo']})));
-  assert.ok(sans > 0, 'un turtle ne les a pas en tête');
-  assert.ok(avec < sans, `le focus les fait remonter : ${avec} contre ${sans}`);
-});
 
 t('à ressources égales, le plan montre d\'abord ce que le profil pousse', () => {
   const g = app(PROFIL('turtle'));
@@ -10230,16 +10212,6 @@ t('le style pose le plan et le modèle de défense, sans écraser un choix du jo
 /* « Économie pure » et « Équilibré » ne sont visés par aucun style : refaire le
    questionnaire est le seul moment où l'assistant pourrait les effacer, et il
    ne saurait pas les rendre. */
-t('refaire le questionnaire ne reprend pas un plan que le joueur a posé', () => {
-  const g = app(s => {
-    s.day.focus = 'eco';
-    s.profil = {style: 'mineur', classe: '', activite: 'regulier', focus: [], set: true};
-  });
-  g.styleRepose('mineur', 'mineur');
-  assert.equal(g.S.day.focus, 'eco', 'le plan du joueur survit à une réponse identique');
-  g.styleRepose('mineur', 'turtle');
-  assert.equal(g.S.day.focus, 'eco', 'et à un changement de style');
-});
 
 t('les Réglages disent quand le modèle de défense vient du profil', () => {
   const h = lu(app(s => {
@@ -10313,8 +10285,8 @@ t('aucun vaisseau constructible n\'échappe aux catégories', () => {
 
 t('les huit focus se cochent depuis le panneau', () => {
   const h = lu(app(PROFIL('turtle')).VIEWS.settings());
-  for (const k of ['mines', 'stock', 'infra', 'def', 'expo', 'raids', 'combat', 'recherche'])
-    assert.ok(h.includes(`data-pfocus="${k}"`), `le focus ${k} est proposé`);
+  for (const k of ['mines', 'stock', 'infra', 'raids', 'combat', 'recherche', 'lf'])
+    assert.ok(h.includes(`data-pniv="${k}|`), `le focus ${k} est proposé`);
   assert.ok(h.includes('Installations'), 'les installations ont leur case');
   assert.ok(h.includes('Stockage'), 'le stockage aussi');
 });
@@ -10328,9 +10300,9 @@ t('le focus Recherche dit qu\'il ne porte pas les formes de vie', () => {
     'et son libellé le dit : ' + g.PROFILS.focus.recherche.n);
   /* La case a la place de le dire, la ligne du profil non : elle doit tenir
      sur une ligne, et c'est là que le joueur lit son profil d'un coup d'œil. */
-  const ligne = app(PROFIL('turtle', {focus: ['recherche', 'expo'], points: {}})).profilLigne();
+  const ligne = app(PROFIL('turtle', {focus: ['recherche', 'stock'], points: {}})).profilLigne();
   assert.ok(!/armes et économie/.test(ligne), 'la ligne garde le nom court : ' + ligne);
-  assert.ok(ligne.endsWith('+ Recherche, Expéditions'), ligne);
+  assert.ok(ligne.endsWith('+ Recherche, Stockage'), ligne);
 });
 
 t('cocher Installations remonte le labo et le chantier', () => {
@@ -10343,17 +10315,6 @@ t('cocher Installations remonte le labo et le chantier', () => {
    avait raison : ce style met déjà la catégorie à 3, et le +2 du focus est
    plafonné là — la case ne pouvait rien faire. Une case qui ne peut pas agir
    et qui n'en dit rien laisse croire que le panneau ne répond pas. */
-t('un focus que le style met déjà au maximum le dit', () => {
-  const ex = app(PROFIL('explorateur'));
-  assert.equal(ex.poidsCat('expo'), 3, 'un explorateur est déjà au plafond côté expéditions');
-  assert.ok(ex.focusInerte('expo'), 'donc le focus Expéditions ne peut rien ajouter');
-  assert.ok(/Expéditions[^<]*<span class="note">· déjà au max/.test(ex.profilFocusHtml()),
-    'et la case l\'annonce');
-
-  const mi = app(PROFIL('mineur'));
-  assert.ok(!mi.focusInerte('expo'), 'chez un mineur, le même focus agit');
-  assert.ok(!/Expéditions[^<]*déjà au max/.test(mi.profilFocusHtml()), 'et sa case ne dit rien');
-});
 
 /* Un plafond d'activité retient la catégorie plus bas que le focus ne la
    pousserait : le focus est alors inerte lui aussi, pour une autre raison. */
@@ -10377,12 +10338,11 @@ t('les focus qui n\'ont rien à déplacer sont nommés sous les cases', () => {
   g.REFRESH.today();
   const dit = g.el('pfMuets').textContent;
   assert.ok(/Rien à déplacer pour l'instant/.test(dit), 'la ligne est là : ' + dit);
-  /* Aucune carte de ce plan ne relève de la défense ni de la flotte de
-     combat : ce sont celles-là qu'on doit lire. */
-  assert.ok(/Défense/.test(dit), 'la défense en fait partie : ' + dit);
-  assert.ok(/Flotte de combat/.test(dit), 'la flotte de combat aussi : ' + dit);
-  assert.ok(!/Expéditions/.test(dit),
-    'mais pas les expéditions, dont des cartes relèvent : ' + dit);
+  /* Aucune carte de ce plan ne relève de la flotte de combat : c'est celle-là
+     qu'on doit lire. ENH-460 (accord de Wilfried) : Défense et Expéditions
+     ne sont plus des cases. */
+  assert.ok(/Flotte de combat/.test(dit), 'la flotte de combat en fait partie : ' + dit);
+  assert.ok(!/Expéditions|Défense/.test(dit), 'plus de case Défense ni Expéditions : ' + dit);
 });
 
 /* Les poids sont des réglages : les relire et les corriger ne doit pas obliger
@@ -11827,7 +11787,9 @@ t('sans le style visé, la règle ne pousse rien', () => {
 
 t('un explorateur pousse l\'Hyperespace, et dit le gain du serveur', () => {
   const g = app(s => { s.profil = { style: 'explorateur', classe: '', activite: 'regulier', focus: [], set: true };
-    s.planets[0].b.lab = 7; s.tech.energy = 5; s.tech.shielding = 5; });
+    s.planets[0].b.lab = 7; s.tech.energy = 5; s.tech.shielding = 5;
+    // ENH-461 (accord de Wilfried) : la feuille de route suit le style (flotte) ; ses premiers paliers sont faits.
+    Object.assign(s.tech, {combustion: 6, impulse: 4, astro: 4, computer: 6}); });
   const r = g.nextResearch().list[0];
   assert.equal(r.k, 'hyper');
   assert.match(r.why, /ajoute 5 % de soute/);

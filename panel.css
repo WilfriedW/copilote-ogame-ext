@@ -590,9 +590,20 @@ input.court{width:6em}
 /* Une pastille qu'on coche : plus grande qu'une étiquette, elle se clique. */
 .pill.choix{padding:var(--sp-1) var(--sp-3)}
 label.pill.choix,.pill.choix>label{cursor:pointer}
-/* ENH-454 : les points d'une case cochée du profil, un clic par point. */
-.pill.choix .points{margin-left:var(--sp-2);display:inline-flex;gap:var(--sp-1)}
-.pill.choix .points .pt{background:none;border:0;padding:0;color:inherit;cursor:pointer;font:inherit;line-height:1}
+/* ENH-459 : une case du profil, une rangée de quatre niveaux. Le niveau posé
+   est plein ; celui du style, quand la case le suit, est souligné. */
+.niveaux{display:flex;flex-direction:column;gap:var(--sp-1)}
+.niv-l{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);padding:var(--sp-1) 0;border-bottom:1px solid var(--line)}
+.niv-l:last-child{border-bottom:0}
+.niv-n{font-size:var(--fs-md);flex:1;min-width:0}
+.niv-seg{flex:none}
+.niv-l.pose .niv-n{color:var(--fg);font-weight:600}
+.niv-seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.niv-seg button{background:transparent;border:0;border-left:1px solid var(--line);padding:var(--sp-1) var(--sp-2);font:600 var(--fs-sm) var(--f-body);color:var(--muted);cursor:pointer;min-width:4.2em}
+.niv-seg button:first-child{border-left:0}
+.niv-seg button.style{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;color:var(--fg)}
+.niv-seg button[aria-checked=true]{background:var(--accent);color:var(--accent-ink);text-decoration:none}
+.niv-l:not(.pose) .niv-seg button.style{background:var(--surface-2)}
 /* Les choix exclusifs d'une rangée de boutons : même largeur pour tous. */
 .btn.choix{min-width:152px}
 

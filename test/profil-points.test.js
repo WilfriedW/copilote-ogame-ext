@@ -15,8 +15,8 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
     const g = charge({ focus: ['recherche'], points: { recherche: 1 } });
     assert.equal(g.poidsCat('techeco'), 1, 'un point');
     assert.equal(g.poidsCat('techdef'), 1, 'les deux catégories de la case');
-    const d = charge({ focus: ['expo'], points: {} });
-    assert.equal(d.poidsCat('expo'), 3, 'sans points réglés : le poids du style + 2, comme avant');
+    const d = charge({ focus: ['stock'], points: {} });
+    assert.equal(d.poidsCat('stock'), 3, 'sans points réglés : le poids du style + 2, comme avant');
   });
 
   t('ENH-454 : la case Formes de vie décide de leur place dans le plan', () => {
@@ -47,17 +47,10 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
     assert.equal(c.researchMode(), 'first');
   });
 
-  t('ENH-454 : une case cochée montre ses trois points', () => {
-    const h = charge({ focus: ['recherche'], points: { recherche: 2 } }).profilFocusHtml();
-    assert.equal((h.match(/data-ppoints="recherche\|\d"/g) || []).length, 3, h);
-    assert.match(h, /aria-label="Recherche \(armes et économie\) : 2 points sur 3"/);
-    assert.doesNotMatch(h, /data-ppoints="expo/, 'une case décochée n\'en a pas');
-    assert.match(h, /data-pfocus="lf"/, 'la case Formes de vie existe');
-  });
 
   t('ENH-454 : des points abîmés retombent sur le défaut', () => {
-    const g = charge({ focus: ['expo'], points: { expo: 9, pirate: 2, __proto__x: 1 } });
+    const g = charge({ focus: ['stock'], points: { stock: 9, pirate: 2, __proto__x: 1 } });
     assert.deepEqual(g.S.profil.points, {});
-    assert.equal(g.pointsDe('expo'), 3);
+    assert.equal(g.pointsDe('stock'), 3);
   });
 };
