@@ -197,7 +197,9 @@ export function repondA(c, a, i){
  * mêmes critères que `repondA`, lus sur ce qui tourne déjà : un minuteur sans
  * nom de bâtiment ne répond à aucun constat qui en attend un précis. Une file
  * vide qui se remplit (`remplit`) ne se pose pas la question : le constat
- * tombe de lui-même dès que la file tourne.
+ * tombe de lui-même dès que la file tourne. Une case de forme de vie précise
+ * (`ids`) n'est servie que par ce chantier-là : la ferme qui monte nourrit les
+ * affamés, une autre case de la même file non.
  * @param {object} c le constat
  * @param {object[]} busy les chantiers en cours du plan ({kind, k, queue, p, what, end})
  * @param {number} i l'indice de la planète du constat
@@ -207,7 +209,7 @@ export function enCoursPour(c, busy, i){
   if(!r || r.remplit) return undefined;
   return (busy || []).find(b => b.kind && r.kinds.includes(b.kind) && (r.partout || b.p === i)
     && (!r.ks || b.kind !== 'b' || r.ks.includes(b.k)) && (!r.tk || b.k === r.tk)
-    && (!r.lfq || b.queue === r.lfq) && !r.ids);
+    && (!r.lfq || b.queue === r.lfq) && (!r.ids || b.id != null && r.ids.includes(b.id)));
 }
 
 /**
