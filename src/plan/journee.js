@@ -29,7 +29,7 @@ import {
 } from '../economie/production.js';
 import { LF_MODE, lfMode } from './place-formes-de-vie.js';
 import { remplacementSats, satsReglages, satsTiennent } from './satellites.js';
-import { goulotDeut, goulot } from './goulot.js';
+import { goulotDeut, goulot, sousTenue } from './goulot.js';
 import { rankUpgrades, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
   HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, enCoursPour, convoiSeuils, secoursEnergieMax,
@@ -745,7 +745,8 @@ export function pasAvantDe(p){
   const vise = prios().some(x => x.kind === 'b' && x.pid === p.id && (p.b[x.k]||0) < x.lvl);
   return vise ? new Set(l) : new Set();
 }
-function pickBuildings(p, ctx){
+function pickBuildings(p, ctx){ return sousTenue(() => pickBuildingsTenu(p, ctx)); }
+function pickBuildingsTenu(p, ctx){
   /* Planète pleine : le jeu refuse tout, y compris la montée d'une mine — un
      niveau de plus est un emplacement de plus. Proposer quand même serait la
      même faute que la case de forme de vie que la population bloque. Sans

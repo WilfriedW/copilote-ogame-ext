@@ -6779,6 +6779,7 @@ require('./releve-empire.test')({ t, ta, assert, loadApp, fixtureState, SOIR, ru
 require('./lunes-empire.test')({ t, ta, assert, loadApp, fixtureState, SOIR });
 require('./cartes-perimees.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./reactivite-vocations.test')({ t, assert, loadApp, fixtureState, SOIR });
+require('./reactivite-moteur.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./en-tete.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./navigation.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./maintenant-filtres.test')({ t, assert, loadApp, fixtureState, SOIR, lu });

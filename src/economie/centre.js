@@ -123,12 +123,16 @@ export function centreIndex(auto){
      centreIndex() se rappelle des milliers de fois par journée simulée. */
   const vals = [];
   const valeur = p => { const i = P.indexOf(p); if(vals[i] === undefined){ const r = production(p); vals[i] = mse(r.m, r.c, r.d); } return vals[i]; };
+  /* À note égale la production départage ; à production égale, l'index le
+     plus grand l'emporte, c'est-à-dire une colonie plutôt que la mère. Seules
+     les planètes à la note la plus haute se départagent : comparer d'abord
+     les autres entre elles, comme le faisait un seul passage, calculait la
+     production de planètes qui ne pouvaient pas gagner (ENH-479). */
+  const notes = P.map(note);
   let best = 0;
-  for(let i = 1; i < P.length; i++){
-    const a = note(P[i]), b = note(P[best]);
-    /* À note égale la production départage ; à production égale, l'index le
-       plus grand l'emporte, c'est-à-dire une colonie plutôt que la mère. */
-    if(a > b || (a === b && valeur(P[i]) >= valeur(P[best]))) best = i;
+  for(let i = 1; i < P.length; i++) if(notes[i] > notes[best]) best = i;
+  for(let i = best + 1; i < P.length; i++){
+    if(notes[i] === notes[best] && valeur(P[i]) >= valeur(P[best])) best = i;
   }
   return best;
 }

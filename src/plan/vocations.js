@@ -17,7 +17,7 @@ import { shipReqOk, shipTime } from '../flotte/coques.js';
 import { S } from '../core/etat.js';
 import { planetRef } from '../core/format.js';
 import { parseC } from '../flotte/vaisseaux.js';
-import { goulot } from './goulot.js';
+import { goulot, tenueEnCours } from './goulot.js';
 /**
  * Ce que vaut une ressource à la marge, pour cet empire-là, par rapport à son cours.
  *
@@ -39,6 +39,14 @@ import { goulot } from './goulot.js';
  * panneau devient lent.
  */
 export function besoinEmpire(){
+  const t = tenueEnCours();
+  if(t){
+    if(!t.w) t.w = besoinCalcule();
+    return t.w.slice();
+  }
+  return besoinCalcule();
+}
+function besoinCalcule(){
   const r = S.settings.ratio, som = r[0]+r[1]+r[2], P = [0,0,0];
   for(const p of S.planets){ const pr = production(p); P[0]+=pr.m; P[1]+=pr.c; P[2]+=pr.d; }
   /* Un deutérium net négatif — la fusion en brûle plus que le synthétiseur n'en
