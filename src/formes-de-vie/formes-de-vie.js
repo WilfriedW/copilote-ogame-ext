@@ -289,7 +289,7 @@ export function lfCandidates(p, queue){
     const tetes = pz.ids.map(id => liste.find(c => c.id === id)).filter(Boolean);
     if(!tetes.length) continue;
     const pourquoi = regleTexte(pz.regle, 'raison', '', {bloquees:casesPop(p).map(id => lfNom(p, id)).join(', '),
-      base:tetes.map(c => `${c.nom} ${c.next - 1}`).join(' et '), ...(pz.regle === 'FDV_POP_LIMIT' ? popTextes(p, baseDe(p)) : {})});
+      base:tetes.map(c => `${c.nom} ${c.next - 1}`).join(' et '), ...(pz.regle === 'FDV_POP_LIMIT' ? popTextes(p, baseDe(p)) : pz.regle === 'FDV_FAMINE' ? faimTextes(p, baseDe(p)) : {})});
     for(const c of tetes) c.why = pourquoi + reste;
     liste.splice(0, liste.length, ...tetes, ...liste.filter(c => !tetes.includes(c)));
     break;
@@ -424,6 +424,23 @@ EVAL.lifeformPop = p => {
   return [{valeur:pop.join(','), ...(ids.length ? {repond:{kinds:['lf'], ids}} : {}), ...(prix ? {cost:prix.cost} : {}),
     vars:{bloquees:pop.map(id => lfNom(p, id)).join(', '), nourriture:lfNom(p, b.nourriture), habitat:lfNom(p, b.habitat), ...tx}}];
 };
+/* ENH-468 : des affamés sur une planète, même sans case refusée. Ils font
+   baisser la population (constat de Wilfried) : la ferme de la planète passe
+   en tête de sa file. Quand une case est refusée faute de population,
+   FDV_POP_LIMIT le dit déjà : pas de seconde carte pour le même manque. */
+const enFamine = p => { const f = popFrein(p); return !!(f && f.nourriture) && !(regleActive('FDV_POP_LIMIT') && casesPop(p).length); };
+function faimTextes(p, b){
+  const v = p.vie;
+  return {affames:fmt(v.affames), nourriture:lfNom(p, b.nourriture),
+    chiffres:`${fmt(v.pop)} habitants, dont ${fmt(v.affames)} affamés.`};
+}
+EVAL.lifeformFaim = p => {
+  const b = baseDe(p);
+  if(!b || lfManques(p).length || !enFamine(p)) return [];
+  const v = (p.lf || {})[b.nourriture], prix = v ? lfCost(v, (+v.lvl || 0) + 1) : null;
+  return [{valeur:Math.round(p.vie.affames), repond:{kinds:['lf'], ids:[b.nourriture]}, ...(prix ? {cost:prix.cost} : {}),
+    vars:faimTextes(p, b)}];
+};
 /* La base sous son palier alors qu'une case avancée (rang 6 et plus) attend. */
 function baseEnRetard(p){
   const b = baseDe(p); if(!b) return null;
@@ -468,6 +485,7 @@ function lfPousses(p, queue){
   /* ISS-377 : une population qui monte d'elle-même ne pousse rien, et ne
      laisse pas non plus la base sous son palier passer devant. */
   if(regleActive('FDV_POP_LIMIT') && casesPop(p).length){ const ids = popPousse(p, b); return ids.length ? [{ids, regle:'FDV_POP_LIMIT'}] : []; }
+  if(regleActive('FDV_FAMINE') && enFamine(p)) return [{ids:[b.nourriture], regle:'FDV_FAMINE'}];
   const sous = regleActive('FDV_BASE_FIRST') && baseEnRetard(p);
   return sous ? [{ids:sous, regle:'FDV_BASE_FIRST'}] : [];
 }

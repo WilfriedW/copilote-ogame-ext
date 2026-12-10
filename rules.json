@@ -503,6 +503,21 @@
       "actif_par_defaut": true
     },
     {
+      "id": "FDV_FAMINE",
+      "nom": "Population affamée",
+      "domaine": "formes_de_vie",
+      "niveau": "important",
+      "condition": "lifeformFaim",
+      "effet": "pousser",
+      "parametres": {},
+      "message": "{affames} affamés{sur}",
+      "raison": "La nourriture ne suffit plus : les affamés font baisser la population. {chiffres}",
+      "action": "Monter {nourriture}",
+      "source": "https://ogame.fandom.com/wiki/Lifeforms",
+      "statut": "valide",
+      "actif_par_defaut": true
+    },
+    {
       "id": "FDV_BASE_FIRST",
       "nom": "La base avant les bâtiments avancés",
       "domaine": "formes_de_vie",
