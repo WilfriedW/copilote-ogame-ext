@@ -89,6 +89,28 @@ export function newPlanet(name, coords, tmax, b){
 export let S;
 try{ S = JSON.parse(LS.getItem(KEY)) || sample(); }catch(e){ S = sample(); }
 S = Object.assign(sample(), S);
+/* L'historique des expéditions (près de la moitié de l'état chez Wilfried,
+   ENH-503) vit sous sa propre clé : il ne change qu'au retour d'une flotte,
+   alors que l'état se réécrit à chaque battement du jeu, et chaque écriture
+   part vers tous les contextes de l'extension. Une sauvegarde d'avant le
+   porte encore dans l'état : elle le garde jusqu'à la première écriture. */
+export const KEY_EXPO = KEY + '-expo';
+try{ const e = JSON.parse(LS.getItem(KEY_EXPO)); if(Array.isArray(e)) S.expoLog = e; }catch(e){}
+let expoEcrit = null, etatEcrit = null;
+/**
+ * Écrit l'état dans le stockage, l'historique des expéditions à part, et
+ * seulement ce qui a changé depuis la dernière écriture. Une écriture qui
+ * lève n'est pas retenue : la suivante réessaie.
+ */
+export function ecritEtat(){
+  const {expoLog, ...reste} = S;
+  const e = JSON.stringify(expoLog === undefined ? null : expoLog);
+  if(e !== expoEcrit){ LS.setItem(KEY_EXPO, e); expoEcrit = e; }
+  const t = JSON.stringify(reste);
+  if(t !== etatEcrit){ LS.setItem(KEY, t); etatEcrit = t; }
+}
+/** Une écriture perdue après coup (quota, extension rechargée) : tout se réécrira. */
+export function oublieEcrit(){ expoEcrit = null; etatEcrit = null; }
 /* Les réglages se fusionnent comme `tech` et `day` juste en dessous :
    `Object.assign` ne descend pas d'un niveau, et une sauvegarde d'avant un
    réglage ne porte pas sa clé — le menu se serait affiché vide et le calcul

@@ -29,7 +29,8 @@ import {
 } from '../economie/production.js';
 import { LF_MODE, lfMode } from './place-formes-de-vie.js';
 import { remplacementSats, satsReglages, satsTiennent } from './satellites.js';
-import { goulotDeut, goulot, sousTenue } from './goulot.js';
+import { goulotDeut, goulot } from './goulot.js';
+import { sousTenue } from '../core/tenue.js';
 import { rankUpgrades, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
   HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, enCoursPour, convoiSeuils, secoursEnergieMax,

@@ -9,7 +9,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
   const charge = (modif) => {
     const s = fixtureState();
     if(modif) modif(s);
-    return loadApp(s, SOIR, ['S', 'centreIndex', 'besoinPriorites', 'prios', 'goulot', 'besoinEmpire', 'sousTenue', 'production'], null, true);
+    return loadApp(s, SOIR, ['S', 'centreIndex', 'besoinPriorites', 'prios', 'goulot', 'besoinEmpire', 'sousTenue', 'production', 'vocations'], null, true);
   };
 
   t('ENH-479 : à labos égaux, le centre reste la planète qui produit le plus', () => {
@@ -48,5 +48,20 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
     });
     assert.equal(dedans, avant, 'dans un classement, la lecture est gardée et protégée');
     assert.notEqual(JSON.stringify(g.besoinEmpire()), avant, 'hors du classement, l\'empire changé se relit');
+  });
+  t('ENH-503 : pendant un classement, le centre ne se cherche qu\'une fois', () => {
+    const g = charge(s => { s.centre = null; s.planets.forEach(p => { p.b.lab = 10; }); });
+    const attendu = g.centreIndex();
+    let lus = 0;
+    const lit = () => { g.S.planets.forEach(p => { const b = p.b; Object.defineProperty(p, 'b', {get(){ lus++; return b; }, configurable:true}); }); };
+    const vus = g.sousTenue(() => {
+      const a = g.centreIndex();
+      lit(); lus = 0;
+      const b = g.centreIndex();
+      return [a, b, lus];
+    });
+    assert.deepEqual(vus, [attendu, attendu, 0], 'le second appel ne relit aucune planète');
+    lus = 0; g.centreIndex();
+    assert.ok(lus > 0, 'hors du classement, le centre se recalcule');
   });
 };

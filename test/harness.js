@@ -62,6 +62,9 @@ function loadApp(state, nowMs, want, api, ext, prioAsk, rules) {
   const minuteries = state.__minuteries || null; delete state.__minuteries;
   const store = { 'ogame-copilot-v1': JSON.stringify(state) };
   if (tab) store['ogame-copilot-v1-tab'] = tab;
+  // d'autres clés du stockage de page, telles qu'une session d'avant les a laissées (ENH-503)
+  const autres = state.__store || null; delete state.__store;
+  if (autres) { Object.assign(store, autres); store['ogame-copilot-v1'] = JSON.stringify(state); }
   const LS = {
     getItem: k => (k in store ? store[k] : null),
     setItem: (k, v) => { store[k] = v; }
@@ -140,6 +143,8 @@ function loadApp(state, nowMs, want, api, ext, prioAsk, rules) {
   out.alarmes = () => alarmes;
   /** L'état tel que le panneau l'a sauvegardé. */
   out.saved = () => JSON.parse(store['ogame-copilot-v1']);
+  out.stockage = () => Object.assign({}, store);
+  out.poseStockage = (k, v) => { store[k] = v; };
   /** Les clés que le panneau a effacées du stockage. */
   out.removed = () => removed;
   /** Rejoue un changement de stockage, comme le navigateur le livre aux écouteurs. */

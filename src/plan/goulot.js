@@ -12,6 +12,7 @@ import { planetById } from '../core/planetes.js';
 import { production } from '../economie/production.js';
 import { REGLES } from '../regles/fichier.js';
 import { priosSansCentre } from './priorites.js';
+import { tenueEnCours } from '../core/tenue.js';
 
 /**
  * Les réglages, lus dans `goulot` de rules.json : `heuresMin`, l'attente sous
@@ -51,23 +52,13 @@ export function besoinPriorites(){
  *   l'appelant l'a déjà sommée : `besoinEmpire` tourne à chaque classement.
  * @returns {{k:number, heures:number, manque:number}|null} null sans goulot
  */
-/* Le classement d'une planète (`pickBuildings`) relisait le goulot et le
-   besoin de l'empire jusqu'à huit fois, sur un empire qui ne bouge pas
-   pendant ce temps : 18 productions à chaque fois, 40 000 par journée
-   simulée chez Wilfried (ENH-479). `sousTenue` garde ces deux lectures le
-   temps d'un appel ; hors d'elle, rien n'est gardé. */
-let tenueClassement = null;
-export function sousTenue(fn){
-  const avant = tenueClassement;
-  tenueClassement = {};
-  try{ return fn(); } finally { tenueClassement = avant; }
-}
-/** Ce que `sousTenue` garde, ou null hors d'elle. */
-export function tenueEnCours(){ return tenueClassement; }
 export function goulot(prodEmpire){
-  if(!prodEmpire && tenueClassement){
-    if(!('g' in tenueClassement)) tenueClassement.g = goulotCalcule();
-    return tenueClassement.g && Object.assign({}, tenueClassement.g);
+  /* Sous `sousTenue` (src/core/tenue.js), le goulot sans argument se lit une
+     fois par classement de planète. */
+  const tenue = tenueEnCours();
+  if(!prodEmpire && tenue){
+    if(!('g' in tenue)) tenue.g = goulotCalcule();
+    return tenue.g && Object.assign({}, tenue.g);
   }
   return goulotCalcule(prodEmpire);
 }

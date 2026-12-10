@@ -17,7 +17,8 @@ import { shipReqOk, shipTime } from '../flotte/coques.js';
 import { S } from '../core/etat.js';
 import { planetRef } from '../core/format.js';
 import { parseC } from '../flotte/vaisseaux.js';
-import { goulot, tenueEnCours } from './goulot.js';
+import { goulot } from './goulot.js';
+import { tenueEnCours } from '../core/tenue.js';
 /**
  * Ce que vaut une ressource à la marge, pour cet empire-là, par rapport à son cours.
  *
@@ -144,6 +145,15 @@ function vocCle(){
   return JSON.stringify([S.planets.map(p => [p.id, p.coords, p.tmax, p.name]), S.settings, S.tech]);
 }
 export function vocations(){
+  /* Sous `sousTenue`, même la clé (un JSON du sol) ne se refait pas. */
+  const tenue = tenueEnCours();
+  if(tenue){
+    if(!tenue.voc) tenue.voc = vocTenue();
+    return vocCopie(tenue.voc);
+  }
+  return vocTenue();
+}
+function vocTenue(){
   let cle = null;
   try{ cle = vocCle(); }catch(e){}
   if(cle !== null && vocTenu && vocTenu.cle === cle) return vocCopie(vocTenu.out);
