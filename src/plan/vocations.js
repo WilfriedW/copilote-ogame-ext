@@ -123,7 +123,29 @@ function vocWhy(p, k, tenants){
  * empire d'une seule planète comparable n'a rien à comparer.
  * @returns {object} par id de planète : {keys:string[], why:string}
  */
+/* Le dernier classement et ce dont il dépend (2026-12-10). Une journée
+   simulée le redemandait plus de deux mille fois — neuf planètes, chacune
+   une boucle de `production` —, soit le dixième de chaque clic sur la
+   sauvegarde de Wilfried. Le résultat ne dépend que du sol : les niveaux qui
+   montent pendant la simulation n'y entrent pas (mines fixées à
+   TERRAIN_LVL, fusion, foreuses et satellites à zéro, centrales ajoutées
+   jusqu'au plein régime). La clé garde le reste de ce que `production` lit
+   au niveau de l'empire. */
+let vocTenu = null;
+function vocCle(){
+  return JSON.stringify([S.planets.map(p => [p.id, p.coords, p.tmax, p.name]), S.settings, S.tech]);
+}
 export function vocations(){
+  let cle = null;
+  try{ cle = vocCle(); }catch(e){}
+  if(cle !== null && vocTenu && vocTenu.cle === cle) return vocCopie(vocTenu.out);
+  const out = vocCalcule();
+  if(cle !== null) vocTenu = {cle, out: vocCopie(out)};
+  return out;
+}
+/* Une copie : un appelant qui toucherait au résultat ne doit pas fausser le suivant. */
+const vocCopie = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, {keys:[...v.keys], why:v.why}]));
+function vocCalcule(){
   const out = {}, lus = [];
   for(const p of S.planets){
     const r = terrainRates(p);
