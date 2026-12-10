@@ -6773,6 +6773,7 @@ require('./declasse.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./plier-tout.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./maintenant-volets.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./gabarits.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
+require('./carte-cliquable.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./maintenant-hauteur.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./cartes-compactes.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./livraisons-en-route.test')({ t, assert, loadApp, fixtureState, SOIR, lu });

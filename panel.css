@@ -338,6 +338,10 @@ details.vitesses tr.choisie td{color:var(--fg);font-weight:600}
 .acts .w .go:hover{color:var(--accent);text-decoration-style:solid}
 .acts li[data-go]:hover,.advice li[data-go]:hover{outline:1px solid var(--accent)}
 .acts li[data-go] button{cursor:pointer}
+/* ENH-491 : une carte dont l'action est un bouton se clique aussi en entier ;
+   une ligne de remède joue son propre bouton. */
+:is(.acts,.advice)>li:has([data-prep]):not([data-go]),.c-rem:has(>[data-prep]){cursor:pointer}
+:is(.acts,.advice)>li:has([data-prep]):not([data-go]):hover{outline:1px solid var(--accent)}
 /* Pastille de planète : couleur stable par rang, pour repérer d'un coup d'œil
    où agir. --pc est posé en ligne par planetTag(). */
 .ptag{display:inline-block;vertical-align:1px;padding:var(--sp-05) var(--sp-2);border-radius:999px;font:700 var(--fs-xs)/1.6 var(--f-body);letter-spacing:.03em;text-transform:none;white-space:nowrap;color:var(--pc);background:color-mix(in srgb,var(--pc) 16%,transparent);border:1px solid color-mix(in srgb,var(--pc) 40%,transparent)}

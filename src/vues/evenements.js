@@ -40,6 +40,7 @@ import { aSoi } from '../regles/fichier.js';
 import { secu, fsRappelVu, armeRappel } from '../securite/securite.js';
 import { save } from '../synchro/synchro.js';
 import { defPersoLive } from './defense.js';
+import { boutonDeCarte } from './carte.js';
 import {
   RELEVE_NUIT, poseScanEcran, faitLeReleve, boutonMaj, header, setTimeMode,
   modeNuit, finDeNuit, nuitAuto, masque, masqueBascule, setMasque
@@ -315,6 +316,11 @@ export function brancheEcoutes(){
   view.addEventListener('click', e=>{
     // Le texte du ⓘ (pourquoi, « Comment faire ») se lit sans partir : seul le corps de la carte navigue.
     if(e.target.closest('button, a, summary, input, select, .why')) return;
+    /* ENH-491 : une carte sans lien propre joue son bouton principal. Le clic
+       passe par le bouton lui-même : ses effets (envoi, expédition préparés)
+       restent à un seul endroit. Un texte qu'on sélectionne n'est pas un clic. */
+    const bt = boutonDeCarte(e.target);
+    if(bt){ const sel = window.getSelection && window.getSelection(); if(!(sel && String(sel).trim())) bt.click(); return; }
     // `closest` rend le plus proche : une coordonnée liée l'emporte sur la carte.
     const li = e.target.closest('[data-go]'); if(!li) return;
     const url = li.dataset.go;

@@ -70,3 +70,28 @@ export function gabRemede(r){
 export function gabLigne(o){
   return `<div class="c-ligne"><span class="c-nom">${o.nom}${o.wi || ''}</span>${o.echeance ? `<span class="c-ech">${o.echeance}</span>` : ''}${o.boutons ? `<span class="c-bt">${o.boutons}</span>` : ''}</div>${o.wb || ''}`;
 }
+/* ENH-491 : viser un bouton de 40 pixels dans une carte qui en fait 300
+   ratait souvent ; Wilfried veut que toute la carte agisse. Ce qui ne doit pas
+   faire agir la carte : un bouton ou un lien (Non, Fait, Lancé, ⓘ, pastilles
+   à recopier gardent leur rôle seul), un champ, un volet, et le texte du ⓘ,
+   qu'on ouvre pour le lire. */
+const PAS_LA_CARTE = 'button, a, summary, input, select, label, .why, .infob';
+/**
+ * Le bouton qu'un clic sur le corps d'une carte doit faire jouer : celui de
+ * la ligne de remède cliquée, sinon le premier de la carte (le principal est
+ * en premier, en haut à droite). Seuls les boutons `data-prep` comptent : ils
+ * ouvrent une page du jeu, ce que le joueur attend d'un clic sur la carte ;
+ * « Lancé » ou « Non » changent l'état et ne se déclenchent jamais par surprise.
+ * Une carte qui porte son propre lien (`data-go`) le garde.
+ * @param {Element} cible l'élément cliqué
+ * @returns {Element|null}
+ */
+export function boutonDeCarte(cible){
+  if(!cible || !cible.closest || cible.closest(PAS_LA_CARTE)) return null;
+  const rem = cible.closest('.c-rem'), dansRem = rem && rem.querySelector('[data-prep]');
+  if(dansRem) return dansRem;
+  if(cible.closest('[data-go]')) return null;
+  const li = cible.closest('li[data-niv], .acts > li, .advice > li');
+  if(!li) return null;
+  return [...li.querySelectorAll('[data-prep]')].find(b => !b.closest('.why')) || null;
+}
