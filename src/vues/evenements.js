@@ -100,9 +100,8 @@ export function bind(){
   }));
   /* ENH-459 : une case du profil se règle d'un clic sur son niveau, là où le
      joueur lit ses cartes : l'ordre change à l'instant. */
-  view.querySelectorAll('[data-pniv]').forEach(el=>el.addEventListener('click',()=>{
-    const [k, n] = el.dataset.pniv.split('|');
-    if(poseNiveau(k, +n)){ save(); render(); }
+  view.querySelectorAll('[data-pniv]').forEach(el=>el.addEventListener('change',()=>{
+    if(poseNiveau(el.dataset.pniv, +el.value)){ save(); render(); }
   }));
   /* ENH-239 : le mode mineur change la flotte cible et ses cartes : la vue
      se redessine. */

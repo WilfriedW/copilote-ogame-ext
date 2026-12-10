@@ -195,10 +195,9 @@ export function profilAideHtml(){
     + `<span class="pp-t">Ce qui passe devant</span><span class="pp-g">${cats}${ligne('Mise à l\'abri', Math.min(3, poidsCat('abri')), poidsCat('abri') > 3 ? 'avant tout' : '')}</span>`
     + `<span class="pp-d">0 : la carte ne sort pas ; 3 : prioritaire. Un focus ajoute 2 à ses catégories, jusqu'à 3, sans remplacer ton style${pousses.size ? '' : ' ; tu n\'en as coché aucun'}. Les poids sont dans <code>profils.js</code>.</span>`;
 }
-/* ENH-459 : une ligne par case, une seule commande de quatre positions, sans
-   case à cocher : choisir une position, c'est cocher. La position du style
-   (ce que la case donne quand on n'y touche pas) est soulignée ; un second
-   clic sur la position allumée rend la case au style. */
+/* ENH-459 : une ligne par case, un curseur à quatre crans, sans case à
+   cocher : déplacer le curseur, c'est cocher. Le cran du style (ce que la case
+   donne quand on n'y touche pas) est souligné. */
 export const NIVEAUX_PROFIL = ['Non', 'Un peu', 'Oui', 'À fond'];
 /** Le poids que le style seul donne à une case, 0 à 3. */
 export function niveauDuStyle(k){
@@ -208,21 +207,28 @@ export function niveauDuStyle(k){
 }
 /** Le niveau posé par le joueur, null quand la case suit le style. */
 export function niveauPose(k){ return S.profil.focus.includes(k) ? pointsDe(k) : null; }
-/** Pose le niveau d'une case ; le même niveau une seconde fois la rend au style. */
+/* Les cases qui décident d'une place dans le plan (recherche, formes de vie,
+   `placeProfil`) se posent toujours : « comme le style » n'y veut pas dire la
+   même chose qu'un niveau choisi. Les autres reviennent au style sur son cran,
+   où le poids est le même. */
+const PLACE = new Set(['recherche', 'lf']);
+/** Pose le niveau d'une case depuis le curseur. */
 export function poseNiveau(k, n){
   if(!profilConnu(PROFILS.focus, k) || ![0, 1, 2, 3].includes(n)) return false;
   const f = new Set(S.profil.focus), pts = Object.assign({}, S.profil.points);
-  if(niveauPose(k) === n){ f.delete(k); delete pts[k]; }
+  if(!PLACE.has(k) && n === niveauDuStyle(k)){ f.delete(k); delete pts[k]; }
   else { f.add(k); pts[k] = n; }
   S.profil.focus = [...f]; S.profil.points = pts;
   return true;
 }
-/** Les cases du profil, une ligne chacune. */
+/** Les cases du profil, une ligne chacune, un curseur par ligne. */
 export function profilFocusHtml(){
   return `<div class="niveaux">${Object.entries(PROFILS.focus).map(([k, f]) => {
-    const n = niveauPose(k), st = niveauDuStyle(k);
-    return `<div class="niv-l${n == null ? '' : ' pose'}"><span class="niv-n">${esc(f.n)}</span>`
-      + `<span class="niv-seg" role="radiogroup" aria-label="${esc(f.n)}">${NIVEAUX_PROFIL.map((t, i) => `<button type="button" role="radio" aria-checked="${i === n}" data-pniv="${k}|${i}"${i === st ? ' class="style" title="Ce que ton style donne sans réglage"' : ''}>${t}</button>`).join('')}</span></div>`;
+    const pose = niveauPose(k), st = niveauDuStyle(k);
+    const n = pose == null ? (k === 'lf' ? 0 : st) : pose;
+    return `<div class="niv-l${pose == null ? '' : ' pose'}"><span class="niv-n">${esc(f.n)} <b class="niv-v">${NIVEAUX_PROFIL[n]}</b></span>`
+      + `<span class="niv-c"><input type="range" min="0" max="3" step="1" value="${n}" data-pniv="${k}" aria-label="${esc(f.n)}" aria-valuetext="${NIVEAUX_PROFIL[n]}">`
+      + `<span class="niv-crans">${NIVEAUX_PROFIL.map((t, i) => `<span${i === st ? ' class="style" title="Ce que ton style donne sans réglage"' : ''}${i === n ? ' aria-current="true"' : ''}>${t}</span>`).join('')}</span></span></div>`;
   }).join('')}</div>`;
 }
 /* Trois questions, une par écran : la deuxième dépend de la première, puisque

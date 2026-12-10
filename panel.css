@@ -590,20 +590,25 @@ input.court{width:6em}
 /* Une pastille qu'on coche : plus grande qu'une étiquette, elle se clique. */
 .pill.choix{padding:var(--sp-1) var(--sp-3)}
 label.pill.choix,.pill.choix>label{cursor:pointer}
-/* ENH-459 : une case du profil, une rangée de quatre niveaux. Le niveau posé
-   est plein ; celui du style, quand la case le suit, est souligné. */
-.niveaux{display:flex;flex-direction:column;gap:var(--sp-1)}
-.niv-l{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);padding:var(--sp-1) 0;border-bottom:1px solid var(--line)}
+/* ENH-459 : une case du profil, un curseur à quatre crans. Le cran posé se
+   lit à côté du nom ; celui du style est souligné sous le curseur. */
+.niveaux{display:flex;flex-direction:column}
+.niv-l{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);padding:var(--sp-2) 0;border-bottom:1px solid var(--line)}
 .niv-l:last-child{border-bottom:0}
 .niv-n{font-size:var(--fs-md);flex:1;min-width:0}
-.niv-seg{flex:none}
-.niv-l.pose .niv-n{color:var(--fg);font-weight:600}
-.niv-seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
-.niv-seg button{background:transparent;border:0;border-left:1px solid var(--line);padding:var(--sp-1) var(--sp-2);font:600 var(--fs-sm) var(--f-body);color:var(--muted);cursor:pointer;min-width:4.2em}
-.niv-seg button:first-child{border-left:0}
-.niv-seg button.style{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;color:var(--fg)}
-.niv-seg button[aria-checked=true]{background:var(--accent);color:var(--accent-ink);text-decoration:none}
-.niv-l:not(.pose) .niv-seg button.style{background:var(--surface-2)}
+.niv-v{display:block;font:600 var(--fs-sm) var(--f-body);color:var(--muted)}
+.niv-l.pose .niv-v{color:var(--accent)}
+.niv-c{flex:none;width:13.5em;display:flex;flex-direction:column;gap:var(--sp-05)}
+.niv-c input[type=range]{width:100%;margin:0;accent-color:var(--accent);cursor:pointer}
+/* Chaque libellé sous son cran : à 0, 1/3, 2/3 et au bout de la piste. */
+.niv-crans{position:relative;height:1.4em;font-size:var(--fs-xs);color:var(--muted)}
+.niv-crans span{position:absolute;top:0;white-space:nowrap}
+.niv-crans span:nth-child(1){left:0}
+.niv-crans span:nth-child(2){left:33.3%;transform:translateX(-50%)}
+.niv-crans span:nth-child(3){left:66.6%;transform:translateX(-50%)}
+.niv-crans span:nth-child(4){right:0}
+.niv-crans .style{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.niv-crans [aria-current]{color:var(--fg);font-weight:600}
 /* Les choix exclusifs d'une rangée de boutons : même largeur pour tous. */
 .btn.choix{min-width:152px}
 

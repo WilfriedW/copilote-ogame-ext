@@ -447,6 +447,8 @@ export function nextResearch(){
        priorité sautée serait muette. */
     if(!mien && k==='astro' && S.tech.astro >= 1 && S.day.focus !== 'eco' && S.planets.length < maxPlanets()) return;
     const r = resolveTech(k, l, 0); if(!r) return;
+    // ENH-467 : une recherche dont le profil dit « Non » ne sort plus, sauf la priorité posée.
+    if(!mien && poidsCat(catActe({kind:'t', k:r.k})) === 0) return;
     /* `prioLab` : le labo manque pour la priorité du joueur, et elle n'entre
        alors dans aucune liste. Sans ce chiffre rendu, la seule carte du jour
        est « Laboratoire 6 · Débloque la recherche suivante », que rien ne relie
@@ -491,6 +493,7 @@ export function nextResearch(){
   const garde = (list[0] || {}).prio ? 1 : 0;
   for(const [k, why, tete] of plafonds){
     const r = resolveTech(k, S.tech[k]+1, 0); if(!r) continue;
+    if(poidsCat(catActe({kind:'t', k:r.k})) === 0) continue;
     if(r.lab){ labNeed = Math.max(labNeed, r.lab); continue; }
     const w = r.k === k ? why : `Prérequis pour ${T[k].n}.`;
     const deja = list.find(x=>x.k===r.k);
@@ -769,7 +772,11 @@ function pickBuildings(p, ctx){
      le secours d'énergie : une planète bridée paie sa cible plus tard. */
   const ordre = ordreChantiers(), apres = pasAvantDe(p);
   const rangDe = fam => CAT_FAMILLE[fam] ? (3 - poidsCat(CAT_FAMILLE[fam])) * 100 + ordre.indexOf(fam) : ordre.indexOf(fam) - 100;
+  /* ENH-467 : une catégorie que le profil met à « Non » ne sort plus. Le
+     secours d'énergie, le stock au plafond, la cible et ses besoins restent. */
+  const coupe = fam => CAT_FAMILLE[fam] && fam !== 'energie' && fam !== 'plafond' && poidsCat(CAT_FAMILLE[fam]) === 0;
   const add = (k, why, libre, fam)=>{
+    if(coupe(fam || 'installation')) return;
     const r = rangDe(fam || 'installation'), deja = out.find(o=>o.k===k);
     if(deja){ deja.rang = Math.min(deja.rang, r); return; }
     if(apres.has(k) && !(fam === 'energie' && libre)) return;
@@ -2330,6 +2337,8 @@ function journeeSimulee(o = {}){
           const res = reserveOf(p,Tm).map((x,j)=>x+softRes(p)[j]);
           for(const w of wants){
             if(refused(cardKey(DEF[w.k] ? 'def' : 'shipbuild', p.id, w.k))) continue;
+            // ENH-467 : défense ou flotte que le profil dit « Non » : aucune carte.
+            if(poidsCat(DEF[w.k] ? 'def' : catActe({kind:'shipbuild', ships:{[w.k]:1}})) === 0) continue;
             const c = SHIP_COST[w.k], afford = Math.min(...c.map((x,j)=>x>0 ? Math.floor((p.st[j]-res[j])/x) : Infinity));
             const n = Math.min(w.n, afford, w.nMax || Infinity); if(n<1) continue;
             const cost = c.map(x=>x*n), d = shipTime(w.k,n,p), k=w.k;
@@ -2378,7 +2387,7 @@ function journeeSimulee(o = {}){
          recherche, ni forme de vie — part en packs du modèle. En dernier, pour
          ne jamais passer devant ce qui fait grandir l'empire. */
       for(const p of surplusApres){
-        if(p.sq>Tm || chantierBloque(p, Tm)) continue;
+        if(p.sq>Tm || chantierBloque(p, Tm) || poidsCat('def') === 0) continue;
         const servies = [0,1,2].map(j=>acts.some(a=>a.p===p.i && a.kind!=='def' && a.kind!=='shipbuild' && a.cost && a.cost[j]>0));
         const s = defSurplus(p, {st:p.st, res:reserveOf(p,Tm).map((x,j)=>x+softRes(p)[j]), servies});
         if(!s) continue;

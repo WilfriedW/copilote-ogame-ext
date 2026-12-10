@@ -11,24 +11,26 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
     return loadApp(s, SOIR, W);
   };
 
-  t('ENH-459 : une ligne par case, quatre niveaux, aucune case à cocher', () => {
+  t('ENH-459 : une ligne par case, un curseur à quatre crans, aucune case à cocher', () => {
     const h = charge({ focus: ['recherche'], points: { recherche: 2 } }).profilFocusHtml();
     assert.doesNotMatch(h, /type="checkbox"|●|○/, 'ni case ni rond');
     for (const k of ['mines', 'recherche', 'lf'])
-      assert.equal((h.match(new RegExp(`data-pniv="${k}\\|\\d"`, 'g')) || []).length, 4, k);
-    assert.match(h, /data-pniv="recherche\|2"[^>]*>Oui</, 'le niveau posé est nommé');
-    assert.match(h, /aria-checked="true" data-pniv="recherche\|2"/, 'et allumé');
-    assert.match(h, /data-pniv="mines\|3" class="style"/, 'le niveau du style est marqué');
+      assert.match(h, new RegExp(`type="range" min="0" max="3" step="1" value="\\d" data-pniv="${k}"`), k);
+    assert.match(h, /value="2" data-pniv="recherche"/, 'le niveau posé est sur le curseur');
+    assert.match(h, /Recherche \(armes et économie\) <b class="niv-v">Oui<\/b>/, 'et nommé');
+    assert.match(h, /value="3" data-pniv="mines"/, 'sans réglage, le curseur est sur le cran du style');
   });
 
-  t('ENH-459 : choisir un niveau le pose, le rechoisir rend la case au style', () => {
+  t('ENH-459 : poser un niveau, revenir au cran du style rend la case au style', () => {
     const g = charge();
     assert.ok(g.poseNiveau('combat', 2));
     assert.equal(g.poidsCat('combat'), 2, 'posé : la flotte de combat d\'un mineur monte à 2');
     assert.equal(g.niveauPose('combat'), 2);
-    g.poseNiveau('combat', 2);
-    assert.equal(g.niveauPose('combat'), null, 'second clic : la case suit le style');
+    g.poseNiveau('combat', 0);
+    assert.equal(g.niveauPose('combat'), null, 'sur le cran du style : la case suit le style');
     assert.equal(g.poidsCat('combat'), 0, 'et le poids du style revient');
+    g.poseNiveau('recherche', 3);
+    assert.equal(g.niveauPose('recherche'), 3, 'la recherche se pose toujours, elle décide d\'une place');
   });
 
   t('ENH-459 : « Non » sur une catégorie que le style pousse la coupe', () => {

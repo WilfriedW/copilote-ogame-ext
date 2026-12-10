@@ -126,7 +126,8 @@ module.exports = ({ t, assert, app, appRegles, loadApp, fixtureState, lu, SOIR, 
     const g = app(s => { CRISTAL_PLEIN(s); s.profil = { style: 'raideur', classe: '', activite: 'regulier', focus: [], set: true }; });
     g.PROFILS.poids.raideur.stock = 0;
     try {
-      assert.ok(!g.constats().some(x => x.cat === 'stock'));
+      // ENH-467 (accord de Wilfried) : le stock plein n'est jamais retiré, même à 0.
+      assert.ok(!g.constats().some(x => x.cat === 'stock' && !['RES_STORAGE_FULL', 'RES_STORAGE_SOON'].includes(x.regle)));
       assert.ok(!g.simulateDay().sessions[0].acts.some(a => /plafond/.test(a.why || '')));
     } finally { g.PROFILS.poids.raideur.stock = 1; }
   });

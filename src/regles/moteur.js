@@ -83,7 +83,7 @@ export function regle(id){
    avec la valeur d'avant. Le moteur ne s'éteint pas faute de réglage. */
 export function regleActive(id){
   const r = regle(id);
-  return !r || (r.on && !(r.cat && poidsCat(r.cat) === 0));
+  return !r || (r.on && !(r.cat && poidsCat(r.cat) === 0 && !jamaisDeclasses().has(id)));
 }
 export function regleParam(id, k, defaut){
   const r = regle(id);
@@ -148,7 +148,8 @@ function regleTue(id, quoi, e){
 export function constatsDe(p, id){
   const r = regle(id);
   if(!r || !r.on || !p) return [];
-  if(r.cat && poidsCat(r.cat) === 0) return [];
+  // ENH-467 : ce qui n'est jamais déclassé (énergie, stock plein…) ne se tait pas non plus à 0.
+  if(r.cat && poidsCat(r.cat) === 0 && !jamaisDeclasses().has(id)) return [];
   if(p.regOff && p.regOff[id] === true) return [];
   /* Les formes de vie suivent leur propre réglage : « Ne pas s'en occuper »
      les fait taire. Sauf ce qui dit un manque — il ne conseille rien. */

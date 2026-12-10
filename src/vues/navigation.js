@@ -374,7 +374,8 @@ export const CARTES = {
     {cardId:'securite', titre:'Sécurité', fixe:true, getSummary:()=>RESUMES.securite},
     {cardId:'expeditions', titre:'Expéditions', court:'Expé.', fixe:true, getSummary:()=>RESUMES.expeditions},
   ],
-  /* Réglages (ENH-54) : cinq onglets, chacun un groupe de cartes. Toujours en
+  /* Réglages (ENH-54) : quatre onglets depuis ENH-462 (la défense se règle
+     dans son onglet), chacun un groupe de cartes. Toujours en
      onglets, quel que soit le choix d'Aujourd'hui (voir VUES_ONGLETS). */
   /* Empire : l'état des planètes, rien d'autre. La recherche et les niveaux
      visés ont leur onglet, Recherche / Cibles (ENH-75). */
@@ -383,7 +384,6 @@ export const CARTES = {
   ],
   settings: [
     {cardId:'jeu', titre:'Mon jeu', fixe:true},
-    {cardId:'defense', titre:'Défense et sécurité', fixe:true},
     {cardId:'affichage', titre:'Affichage', fixe:true},
     {cardId:'moteur', titre:'Moteur', fixe:true},
     {cardId:'donnees', titre:'Données', fixe:true},
@@ -548,7 +548,7 @@ export var cardLue = {};
    joueur devait trouver l'onglet, puis le sous-onglet. Ces renvois deviennent
    des liens, posés sur le texte déjà affiché : une phrase écrite demain avec
    un renvoi sera cliquable sans qu'on y pense. */
-const RENVOI_RE = /(Réglages|Outils) › (Plan du jour|Formes de vie|Page du jeu|[A-ZÀ-Ý][a-zà-ÿ]+)/g;
+const RENVOI_RE = /(Réglages|Outils) › (Plan du jour|Ma journée|Formes de vie|Page du jeu|[A-ZÀ-Ý][a-zà-ÿ]+)/g;
 /**
  * La cible d'un renvoi, ou null s'il ne mène nulle part de connu.
  * @param {string} zone « Réglages » ou « Outils »
@@ -561,8 +561,10 @@ function renvoiCible(zone, nom){
   const ancien = {'Défense':'defense', 'Cibles':'tools:explore'};
   if(zone === 'Outils'){ const t = TOOLS.find(([, l])=>l === nom); return t ? 'tools:' + t[0] : ancien[nom] || null; }
   const g = {'Profil':'jeu', 'Plan du jour':'jeu', 'Formes de vie':'jeu', 'Bonus':'jeu', 'Énergie':'jeu',
-    'Sécurité':'defense', 'Défense':'defense', 'Affichage':'affichage', 'Page du jeu':'affichage',
+    'Sécurité':'defense', 'Ma journée':'jeu', 'Défense':'defense', 'Affichage':'affichage', 'Page du jeu':'affichage',
     'Règles':'moteur', 'Sauvegarde':'donnees', 'Version':'donnees'}[nom];
+  // ENH-462 : la défense se règle dans son onglet, plus dans les Réglages.
+  if(zone === 'Réglages' && g === 'defense') return 'defense';
   return zone === 'Réglages' && g ? 'settings:' + g : null;
 }
 /** Pose les liens de renvoi dans le texte affiché sous `root`. */
@@ -637,11 +639,10 @@ export function listeCartes(cartes, cls){
 }
 /** Réglages › Affichage : la disposition des cartes d'Aujourd'hui. */
 export function affichageCard(){
-  return `<div class="card"><h2>Affichage</h2>
+  return carteHtml('reg:affichage', 'Affichage', `
       <div class="bascules">
         ${bascule('sEmpile','data-empile="1"','Empiler les sections', cardMode !== 'tabs', 'Les cartes d\'Aujourd\'hui s\'affichent les unes sous les autres. Décoché, elles se rangent en onglets, une seule affichée à la fois.')}
-      </div>
-    </div>`;
+      </div>`, {pliable:true});
 }
 /* ---------- la vue ne saute pas ----------
    Le rendu remplace les nœuds : l'ancrage de défilement du navigateur
