@@ -10,7 +10,7 @@ const path = require('path');
 
 module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR, runPage }) => {
   const W = ['S', 'header', 'render', 'releveEtapes', 'releveManques', 'applyGame', 'faitLeReleve',
-    'releveEnCours', 'RELEVE_NUIT', 'releveARelire'];
+    'releveEnCours', 'RELEVE_NUIT', 'releveARelire', 'releveDemande'];
   const MIN = 60e3;
   const horloge = () => {
     const liste = [];
@@ -193,5 +193,20 @@ module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR, runPage }) => {
     assert.equal(ogTechAnnulee(null), null);
     const src = fs.readFileSync(path.join(__dirname, '..', 'content.js'), 'utf8');
     assert.match(src, /querySelector\('\[onclick\*="cancel"\]'\)/, 'content.js s\'en sert pour les minuteurs');
+  });
+
+  t('ISS-477 : un manque sur une page globale seule (vols, lunes) se relit au clic', () => {
+    /* Wilfried, 2026-12-10 : après un relevé, le bouton restait rouge et le
+       clic ne faisait rien. Le bilan ne gardait qu'une page globale ; sans
+       page de planète, le relevé ciblé se croyait vide. */
+    for (const page of ['movement', 'empirelunes', 'empire']) {
+      const g = charge(s => {
+        s.planets[1].lune = { gid: '201', nom: 'Lune', b: {}, bLu: 0 };
+        s.releveBilan = { at: SOIR - 60e3, manque: [{ gid: '101', page, global: true }] };
+      });
+      assert.equal(g.releveARelire().sort, true, page + ' : le bouton sort');
+      const e = g.releveEtapes(g.releveDemande());
+      assert.deepEqual(e.map(x => x.page), [page], page + ' : le clic relit cette page');
+    }
   });
 };
