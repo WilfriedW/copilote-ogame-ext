@@ -746,4 +746,35 @@ module.exports = ({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_O
     const g = app(POP_BLOQUEE(null));
     assert.deepEqual(g.lfCandidates(g.S.planets[0], 'lfbuilding').slice(0, 2).map(c => c.id), [11102, 11101]);
   });
+
+  /* ---------- ENH-468 : population affamée ---------- */
+  /** Humains, la ferme chiffrée, aucune case refusée. */
+  const FAIM = vie => s => { HUMAINS(s);
+    // la base au-dessus de son palier : FDV_BASE_FIRST ne pousse rien
+    Object.assign(s.planets[0].lf[11101], { lvl: 25 }); Object.assign(s.planets[0].lf[11102], { lvl: 25, next: 26 });
+    s.planets[0].lf[11106] = { lvl: 1, nom: 'Fusion à haute énergie', cost: [1, 0, 0], next: 2, secs: 30, eff: 0 };
+    if (vie) s.planets[0].vie = vie; };
+  const faim = g => g.constats().find(x => x.regle === 'FDV_FAMINE');
+
+  t('ENH-468 : des affamés : alerte et ferme en tête', () => {
+    const g = app(FAIM({ ...VIE_M798, affames: 50000 }));
+    const c = faim(g);
+    assert.ok(c, 'l\'alerte sort');
+    assert.match(c.what, /50\s000 affamés sur Planète mère/);
+    assert.equal(c.action, 'Monter Ferme biosphérique');
+    assert.deepEqual(c.repond.ids, [11102]);
+    assert.equal(g.lfCandidates(g.S.planets[0], 'lfbuilding')[0].id, 11102, 'la ferme passe devant la case qui produit');
+  });
+
+  t('ENH-468 : personne d\'affamé : rien', () => {
+    const g = app(FAIM(VIE_M798));
+    assert.ok(!faim(g));
+    assert.equal(g.lfCandidates(g.S.planets[0], 'lfbuilding')[0].id, 11106);
+  });
+
+  t('ENH-468 : une case refusée faute de population : une seule alerte', () => {
+    const g = app(POP_BLOQUEE({ ...VIE_M798, affames: 50000 }));
+    assert.ok(!faim(g), 'FDV_POP_LIMIT le dit déjà');
+    assert.ok(popConstat(g));
+  });
 };
