@@ -23,7 +23,7 @@ import { surplusNote, surplusCompte } from '../economie/debordements.js';
 import { NOM_RES } from '../economie/production.js';
 import { flotteCible, flotteAjout } from '../flotte/cible.js';
 import { EXPO_LABELS, top1Tier, expoPts, expoRes, expoPropose, expoEtat, expoVitesses } from '../flotte/expeditions.js';
-import { SHIPS, SHIP_COURT, shipList, shipCourt, mcd, mouvements, aQuai, volsSelonVitesse } from '../flotte/vaisseaux.js';
+import { SHIPS, SHIP_COURT, shipList, shipCourt, mcd, mouvements, aQuai, volsSelonVitesse, emplacementsPleins, prendUnEmplacement } from '../flotte/vaisseaux.js';
 import { envoiEnAttente } from '../flotte/envois.js';
 import { finisHtml } from '../minuteurs/minuteurs.js';
 import { LF_NAMES } from '../formes-de-vie/cases.js';
@@ -50,7 +50,7 @@ import {
   copyChips, whyParts, actHtml, rebours, noBtn, noListe, coteN, rubrique
 } from './carte-action.js';
 import { conseilsHtml, conseilHtml, ignBouton, cleLigne } from './conseils.js';
-import { aFaire, niveauSurplus } from '../plan/a-faire.js';
+import { aFaire, niveauSurplus, niveauCompte } from '../plan/a-faire.js';
 import {
   uiVu, fold, foldPlanete, teteDe, plierTout, RESUMES, resumeDe, resumeAFaire, lignePlanete, cardLayout, listeCartes, carteHtml, AU_CHOIX, carteVue
 } from './navigation.js';
@@ -153,7 +153,7 @@ function prioHtml(plan){
    ressemblaient et ajoutaient un niveau qu'on n'ouvrait presque jamais. Ce
    sont désormais quatre vues de la même liste, choisies par une pastille. Le
    choix reste sur ce poste, comme l'onglet ouvert. */
-const FILTRES = [['afaire', 'À faire', 'À faire maintenant'], ['attente', 'En attente', 'En attente de ressources'], ['encours', 'En cours', 'Déjà en cours'], ['cote', 'De côté', 'Cartes mises de côté']];
+const FILTRES = [['afaire', 'À faire', 'À faire maintenant'], ['attente', 'En attente', 'En attente de ressources ou d\'un emplacement de flotte'], ['encours', 'En cours', 'Déjà en cours'], ['cote', 'De côté', 'Cartes mises de côté']];
 let filtreMaint = 'afaire';
 try{ filtreMaint = LS.getItem(KEY + '-maint') || 'afaire'; }catch(e){}
 /**
@@ -294,11 +294,14 @@ export function surplusCarte(x, non){
   const partis = mouvements().filter(v => v.sens === 'aller' && !v.hostile && v.origine.coords === x.p.coords && [3, 4].includes(v.mission)
     && v.arrivee > now && v.cargaison && v.cargaison[x.k] > 0)
     .map(v => `<p class="note sol-etat"><span class="pill good">En route</span> ${fmt(v.cargaison[x.k])} ${NOM_RES[x.k]} vers ${esc(v.cible.nom || v.cible.coords)}, arrivée ${formatTime(v.arrivee)}.</p>`).join('');
-  const remedes = x.solutions.length ? x.solutions.map(s => solHtml(s, x)) : x.enCours || x.hangarPlusTard ? []
+  /* ISS-481 : l'envoi existe, seule la place manque : le dire, plutôt que « rien à faire ». */
+  const vols = (x.volsEnAttente || []).map(s => gabLigne({nom:`<span class="pill info">Plus tard</span> ${esc(s.what)}`,
+    echeance:x.libreA ? `place libre à ${formatTime(x.libreA)}` : 'au prochain retour de flotte'}));
+  const remedes = x.solutions.length ? x.solutions.map(s => solHtml(s, x)) : x.enCours || x.hangarPlusTard || vols.length ? []
     : [`<p class="note sol-etat" title="${esc(`Rien d'utile à financer ici, et aucune planète qui en manque n'a la place. Le hangar ne se propose qu'après ${recur} débordements en 7 jours (${n} pour l'instant) : un plafond ponctuel redescend avec la prochaine dépense.`)}">Rien à faire maintenant : la prochaine dépense le fera redescendre.</p>`];
   return `<li${gabNiv(sev)}>` + gabCarte({sev, sur:`Stock · ${esc(x.p.name)}`, titre:esc(titre), faits:`${c.vars.cause ? esc(c.vars.cause) : ''}${esc(detail)}`,
     boutons:ignBouton(ignKey(c), non),
-    remedes:[partis, ...remedes, x.enCours ? gabLigne({nom:`<span class="pill good">En cours</span> ${esc(x.enCours.what)}`, echeance:`fin ${formatTime(x.enCours.end)}`}) : '',
+    remedes:[partis, ...remedes, ...vols, x.enCours ? gabLigne({nom:`<span class="pill good">En cours</span> ${esc(x.enCours.what)}`, echeance:`fin ${formatTime(x.enCours.end)}`}) : '',
       /* Le hangar justifié mais pas payable : dit, sans bouton, avec ce qui manque. */
       x.hangarPlusTard ? gabLigne({nom:`<span class="pill info">Plus tard</span> ${esc(x.hangarPlusTard.what)} <span class="note">il manque</span> ${gabPuces(x.hangarPlusTard.manque)}`}) : '']}) + `</li>`;
 }
@@ -703,7 +706,14 @@ today(){
       const dst = S.planets.find(p => p.coords === a.dest), aj = flotteAjout(fcR, S.planets[a.p], dst);
       if(aj) a0[i] = Object.assign({}, a, {why: [a.why, aj].filter(Boolean).join(' ')}); });
   }
-  const missions = dailyMissions(night ? undefined : plan).filter(m=>!missionDone(m) && !refused('m:'+m.id));
+  const lesMissions = dailyMissions(night ? undefined : plan).filter(m=>!missionDone(m) && !refused('m:'+m.id));
+  /* ISS-481 : tous les emplacements de flotte pris, un envoi proposé serait
+     refusé par le jeu. Il attend, et revient au premier retour : le plan est
+     recalculé à chaque relevé. La bande de la page du jeu ne le montre pas
+     non plus. */
+  const plein = emplacementsPleins(plan.now);
+  const attendVol = x => !!plein && !x.info && prendUnEmplacement(x);
+  const missions = lesMissions.filter(m => !attendVol(m)), missionsVol = lesMissions.filter(attendVol).filter(meteoVoit);
   /* La page du jeu surligne ce que le plan recommande et pose la bande du bas.
      Elle n'en fait rien d'autre : aucun clic, aucun envoi, ce sont des repères.
      Publié ici, après les missions, parce que la bande les porte. */
@@ -766,7 +776,7 @@ today(){
   /* Dans une planète : le critique d'abord, puis le plan dans son ordre, puis
      les plafonds, puis les autres alertes. */
   const cartesNow = critiques.map(alerteCarte)
-    .concat(a0.map(a=>({html: actHtml(a, true, {sousPlanete: !!S.planets[a.p]}), crit: false, p: a.p, sev: 'info'})))
+    .concat(a0.filter(a => !attendVol(a)).map(a=>({html: actHtml(a, true, {sousPlanete: !!S.planets[a.p]}), crit: false, p: a.p, sev: 'info'})))
     .concat(nowMs.map(m => Object.assign(tache(m), {p: m.p, sev: m.sev, key: 'm:'+m.id})))
     .concat(plafondsIci.map(plafondCarte), autres.map(alerteCarte));
   /* Le compteur dit tout ce que la liste porte, cartes masquées comprises. */
@@ -798,7 +808,19 @@ today(){
     const [wi, wb] = whyParts([detail.join(' ')], 'attente:' + (w.k || '') + ':' + w.p + ':' + (w.lvl || ''), {complet:true});
     return `<li class="wait"${gabNiv(jamais ? 'bad' : '')}>` + gabLigne({nom:(S.planets[w.p] ? '' : `<span class="note">${qHtml(w.q)}</span> `) + esc(nom), echeance:ech, wi, wb}) + `</li>`;
   };
-  vues.attente = {n: waits0.length, html: waits0.length ? rangeParPlanete('attente', waits0.map(w=>({crit:false, p:w.p, html:attente(w)})), 'en attente') : ''};
+  /* ISS-481 : un envoi qui attend une place se lit comme une attente : ce
+     qu'il ferait, et l'heure où la première flotte rentre. */
+  const volAttente = (p, nom, cle) => {
+    const quand = plein.libre ? formatTime(plein.libre) : '';
+    const [wi, wb] = whyParts([`Les ${plein.pris}/${plein.max} emplacements de flotte sont pris : le jeu refuserait l'envoi. La carte revient dans À faire dès qu'une flotte rentre${quand ? `, la première à ${quand}` : ''}.`], 'vol:' + cle, {complet:true});
+    return {crit:false, p, html:`<li class="wait">` + gabLigne({nom:`<span class="note">Emplacement de flotte</span> ${esc(nom)}`, echeance:quand ? `libre à ${quand}` : 'au prochain retour', wi, wb}) + `</li>`};
+  };
+  const vols = !plein ? [] : missionsVol.map(m => volAttente(m.p, m.what, 'm:' + m.id))
+    .concat(a0.filter(attendVol).map(a => volAttente(a.p, a.what, 'a:' + a.p + ':' + a.dest)))
+    .concat(night ? [] : [].concat(...af.surplus.filter(x => x.volsEnAttente && niveauCompte(x.c.niveau) && meteoVoit({pid:x.p.id}))
+      .map(x => x.volsEnAttente.map(v => volAttente(S.planets.indexOf(x.p), v.what, 's:' + x.p.id + ':' + x.k)))));
+  const lignesAttente = waits0.map(w=>({crit:false, p:w.p, html:attente(w)})).concat(vols);
+  vues.attente = {n: lignesAttente.length, html: lignesAttente.length ? rangeParPlanete('attente', lignesAttente, 'en attente') : ''};
   const ligneEnCours = b => `<li class="busy">` + gabLigne({nom:`<span class="note">${rubrique(b.q, !!S.planets[b.p])}</span> ${esc(b.what)}`, echeance:`fin ${formatTime(b.end)}`}) + `</li>`;
   /* Une info sans planète parle de l'empire : un constat (gabarit B). */
   const info = m => { const sur = !!S.planets[m.p], [wi, wb, lead] = whyParts([m.why], 'info:' + m.id, {complet:sur});
