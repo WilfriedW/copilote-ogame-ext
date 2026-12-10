@@ -17,6 +17,7 @@ import { planetById, planetIndexById } from '../core/planetes.js';
 import { ecoSpeed, researchDiv } from '../core/serveur.js';
 import { parseC } from '../flotte/vaisseaux.js';
 import { production, mse } from './production.js';
+import { tenueEnCours } from '../core/tenue.js';
 /* Les plans qui vivent de leurs vaisseaux. Ils partagent deux conséquences :
    pas de centre, parce que les planètes doivent rester dispersées — le wiki le
    dit du joueur de flotte, et un pilleur est une cible pour la même raison —
@@ -99,6 +100,16 @@ export function hubIndex(){ let best=0; S.planets.forEach((p,i)=>{ if(p.b.lab+p.
    règle se nourrissant d'elle-même. */
 /** L'index du centre dans S.planets, ou -1 quand l'empire n'en a pas. */
 export function centreIndex(auto){
+  /* Sous `sousTenue`, l'empire ne bouge pas : le classement d'une planète
+     demandait le centre jusqu'à mille fois par journée simulée (ENH-503). */
+  const tenue = tenueEnCours(), cle = auto ? 'centreAuto' : 'centre';
+  if(tenue){
+    if(!(cle in tenue)) tenue[cle] = centreCalcule(auto);
+    return tenue[cle];
+  }
+  return centreCalcule(auto);
+}
+function centreCalcule(auto){
   const P = S.planets;
   /* Une planète seule n'est le centre de rien, et le joueur de flotte n'en
      veut pas : dans les deux cas tout le reste retombe sur l'ancien

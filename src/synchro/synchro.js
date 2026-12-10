@@ -14,7 +14,7 @@
    l'enregistrement qui précède l'envoi (`save`, `saveFailed`). Les
    écoutes du stockage partagé restent dans app.js, à leur place dans l'ordre
    du démarrage. */
-import { KEY, S } from '../core/etat.js';
+import { S, ecritEtat, oublieEcrit } from '../core/etat.js';
 import { gidDe } from '../core/planetes.js';
 import { render, sainEtat, publieLePlan, toast } from '../../app.js';
 export const SYNC_KEYS = ['settings','day','expo','lf','raids','daily','profil'];
@@ -112,7 +112,7 @@ export function syncApply(d){
   if(!chg) return;
   /* On enregistre sans repasser par save() : renvoyer ce qu'on vient de recevoir
      n'apprendrait rien à personne. */
-  try{ LS.setItem(KEY, JSON.stringify(S)); }catch(e){ saveFailed(e); }
+  try{ ecritEtat(); }catch(e){ saveFailed(e); }
   render();
   publieLePlan();
 }
@@ -126,7 +126,7 @@ export function syncNettoie(d){
 }
 /* Une sauvegarde perdue en silence est pire qu'une erreur : l'écran montre la
    case cochée, et le rechargement suivant l'a oubliée. */
-export function saveFailed(e){ console.error('Copilote : sauvegarde impossible', e); try{ toast('Sauvegarde impossible : recharge le panneau'); }catch(err){} }
+export function saveFailed(e){ oublieEcrit(); console.error('Copilote : sauvegarde impossible', e); try{ toast('Sauvegarde impossible : recharge le panneau'); }catch(err){} }
 /* Écrire sur ce poste, puis pousser ce qui voyage : les deux vont ensemble,
    sinon un réglage changé ici n'arriverait jamais sur l'autre poste. */
-export function save(){ try{ LS.setItem(KEY, JSON.stringify(S)); }catch(e){ saveFailed(e); } syncPush(); }
+export function save(){ try{ ecritEtat(); }catch(e){ saveFailed(e); } syncPush(); }
