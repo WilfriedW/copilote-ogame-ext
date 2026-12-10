@@ -52,7 +52,7 @@ import {
 import { conseilsHtml, conseilHtml, ignBouton, cleLigne } from './conseils.js';
 import { aFaire, niveauSurplus, niveauCompte } from '../plan/a-faire.js';
 import {
-  uiVu, fold, foldPlanete, teteDe, plierTout, RESUMES, resumeDe, resumeAFaire, lignePlanete, cardLayout, listeCartes, carteHtml, AU_CHOIX, carteVue
+  uiVu, fold, foldPlanete, teteDe, plierTout, RESUMES, resumeDe, resumeAFaire, lignePlanete, unePlanete, cardLayout, listeCartes, carteHtml, AU_CHOIX, carteVue
 } from './navigation.js';
 import { prevuHtml, prevuResume } from './prevu.js';
 import { gameSkin } from './page-du-jeu.js';
@@ -203,9 +203,14 @@ function maintenantParPlanete(cartes){
   const resume = l => { const n = l.filter(c => !c.info).length, liv = l.filter(c => c.info);
     return [n ? `${n} à faire` : '', ...liv.map(c => `livraison ${formatTime(c.arrivee)}`)].filter(Boolean).join(' · '); };
   const ps = planetesEnOrdre().filter(p => groupes.has(p)), tete = teteDe(ps);
-  const lignes = ps.map(p => [p, groupes.get(p)]).map(([p, l]) => lignePlanete({p, cle:'maintenant', resume:resume(l), tete:p === tete,
-    n:l.filter(c => !c.info).length, crit:l.some(c => c.crit), corps:listeCartes(l, 'advice cartes')}));
-  return plierTout('maintenant', lignes.length) + lignes.join('') + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes(empire, 'advice cartes')}` : '');
+  const n = l => l.filter(c => !c.info).length, total = ps.reduce((a, p) => a + n(groupes.get(p)), 0);
+  /* ENH-483 : une planète à la fois ; les points disent combien ailleurs, un
+     critique cercle le sien de rouge. */
+  const lignes = unePlanete('maintenant', ps, p => { const l = groupes.get(p);
+    return lignePlanete({p, cle:'maintenant', resume:resume(l), tete:p === tete, n:n(l), crit:l.some(c => c.crit), corps:listeCartes(l, 'advice cartes')}); },
+    p => { const l = groupes.get(p); return {n:n(l), crit:l.some(c => c.crit), txt:resume(l) || 'rien à faire'}; },
+    {tous: total ? `${total} à faire` : ''});
+  return lignes + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes(empire, 'advice cartes')}` : '');
 }
 /**
  * « En attente de ressources » et « Déjà en cours », rangés comme Maintenant
@@ -225,9 +230,11 @@ function rangeParPlanete(cle, cartes, mot){
     if(!groupes.has(p)) groupes.set(p, []);
     groupes.get(p).push(c);
   }
-  const lignes = planetesEnOrdre().filter(p => groupes.has(p)).map(p => { const l = groupes.get(p);
-    return lignePlanete({p, cle, resume:`${l.length} ${mot}`, n:0, corps:listeCartes(l, 'advice cartes')}); });
-  return plierTout(cle, lignes.length) + lignes.join('')
+  const ps = planetesEnOrdre().filter(p => groupes.has(p));
+  const lignes = unePlanete(cle, ps, p => { const l = groupes.get(p);
+    return lignePlanete({p, cle, resume:`${l.length} ${mot}`, n:0, corps:listeCartes(l, 'advice cartes')}); },
+    p => ({n:groupes.get(p).length, txt:`${groupes.get(p).length} ${mot}`}), {tous:`${cartes.length - empire.length} ${mot}`});
+  return lignes
     + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes(empire, 'advice cartes')}` : '');
 }
 /**
@@ -573,30 +580,20 @@ function expoHtml(){
       x.pourquoi.length ? x.pourquoi.join(' · ') + '.' : '', alts ? `Sinon ${alts}` : ''], 'expo:' + x.p.id, {complet:true});
     if(wb && v.length) wb = wb.replace(/<\/div>$/, vitessesHtml(v) + '</div>');
     const boutons = `${url ? `<button class="btn sm primary" data-prep="${esc(url)}" data-expoprep="${esc(JSON.stringify({de:x.p.coords, dest:x.tgt, ships:x.f.ships}))}">Préparer</button>` : ''}<button class="btn sm" data-launch='${esc(JSON.stringify(lance))}'>Lancé</button>`;
-    return `<li data-niv="info" data-ck="expo:${esc(x.p.id)}">${gabCarte({sev:'info', sur:`Expédition · exploration visée ${x.heures} h`, wi, boutons,
+    return `<li data-niv="info" data-ck="expo:${esc(x.p.id)}">${gabCarte({sev:'info', sur:`Expédition depuis ${planetTag(planetRef(x.p))} · exploration visée ${x.heures} h`, wi, boutons,
       titre:`${esc(titre)} <span class="fl">→</span> ${coordLink(x.tgt)}`, faits,
       remedes:[ennuis.length ? `<p class="note c-alerte">⚠ ${esc(ennuis.join(' · '))}</p>` : ''], wb})}</li>`;
   };
-  /* Une expédition n'est jamais une urgence : elle se range à la limite comme
-     un conseil. */
-  /* Une ligne par planète, comme les autres onglets d'Aujourd'hui (ENH-279) :
-     celle qui a une expédition à lancer s'ouvre et la compte. */
-  const psExpo = planetesEnOrdre().filter(p => typeof meteoVoit !== 'function' || meteoVoit({pid:p.id}));
   /* La durée, le fret et la réserve se règlent juste dessous (ENH-384) : le
      ⓘ rappelle que ces chiffres sont des réglages, pas des lois du jeu. */
   const [ai, ab] = whyParts(aide.concat([`L'envoi reste à toi : Préparer ouvre le formulaire du jeu avec la planète, les vaisseaux, la destination et la mission, et la durée d'exploration est à choisir dans le jeu : la durée visée y est posée, vérifie-la avant d'envoyer.`,
     `Plafond de points calé sur le n°1 de l'univers (${EXPO_LABELS[top1Tier()]}) : ${fmt(expoPts())}. Facteur de fret ${fmt(num(S.settings.expoFret, EXPO_FRET))} ressources par point, réserve de ${fmt(expoRes(null))} grands transporteurs par planète, durée par défaut ${Math.max(1, Math.round(num(S.settings.expoHold,1)))} h.`]),
     'expo.aide', {complet:true});
-  /* Wilfried (2026-12-02) : une planète sans rien à lancer reste fermée,
-     même la planète ouverte dans le jeu : il n'y a rien dessous. */
-  /* ENH-410 : une seule ligne ouverte, la planète du jeu ou à défaut la
-     première qui a une expédition. */
-  const teteExpo = teteDe(psExpo.filter(p => props.some(y => y.p === p)));
-  if(S.tech.astro) parts.push(plierTout('expo', psExpo.length, `<span class="note devant">Réglages plus bas${ai}</span>`) + ab + psExpo.map(p => {
-    const x = props.find(y => y.p === p);
-    const resume = x ? `${fmt(x.f.pts)} pts · retour ${formatTime(x.retour)}` : 'rien à lancer';
-    return lignePlanete({p, cle:'expo', resume, n:x ? 1 : 0, ferme:!x, tete:p === teteExpo, corps:x ? `<ul class="advice cartes">${ligne(x)}</ul>` : ''});
-  }).join(''));
+  /* ENH-483, demande de Wilfried (2026-12-10) : plus de ligne par planète,
+     seulement les expéditions à envoyer, une par emplacement libre, chacune
+     avec sa planète de départ. */
+  if(S.tech.astro) parts.push(`<div class="row plier-tout"><span class="note devant">Réglages plus bas${ai}</span></div>` + ab
+    + (props.length ? `<ul class="advice cartes">${props.map(ligne).join('')}</ul>` : ''));
   /* L'en-tête porte le compte, à la couleur de l'état : vert quand une
      expédition part, jaune quand la flotte bloque, bleu quand on attend. */
   const sum = `<span class="pill ${bon ? 'good' : e.flotteBloquee ? 'warn' : 'info'}">${e.pris}/${e.max} · ${esc(etat)}</span>${bon && quand ? ` ${esc(quand)}` : ''}`;

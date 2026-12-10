@@ -7,7 +7,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     const s = fixtureState();
     s.planets.forEach(p => { p.stock.at = SOIR; });
     if (modifier) modifier(s);
-    return loadApp(s, SOIR, ['S', 'VIEWS', 'REFRESH', 'plierTout']);
+    return loadApp(s, SOIR, ['S', 'VIEWS', 'REFRESH', 'plierTout', 'poseChoixPlanete']);
   };
 
   /* En onglets, le premier volet d'un bloc a un titre inerte (ISS-266) : Tes
@@ -29,6 +29,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     const g = charge();
     const v = g.VIEWS.today();
     assert.ok(!/data-cartes=/.test(v), 'plus de ligne à part au-dessus de la liste');
+    g.poseChoixPlanete(''); // ENH-483 (accord de Wilfried) : la barre vient avec « Toutes les planètes »
     g.REFRESH.today();
     const h = lu(g.html().tdNow || '');
     const barre = (h.match(/<div class="row plier-tout">[\s\S]*?<\/div>/) || [''])[0];

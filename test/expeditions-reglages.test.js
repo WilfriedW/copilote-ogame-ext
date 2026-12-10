@@ -40,17 +40,20 @@ module.exports = ({ t, assert, app, lu, JOUR, flotteDExpedition }) => {
   const ouvertes = h => [...h.matchAll(/<details[^>]*?( open)?>\s*<summary data-fold="([^"]+)"/g)].filter(m => m[1]).map(m => m[2]);
   const avecGid = s => { flotteDExpedition(s); s.tech.astro = 7; s.planets.forEach((p, i) => { p.gid = 100 + i; }); };
 
+  /* ENH-483 (accord de Wilfried) : Expéditions n'a plus de lignes par planète ;
+     les envois se montrent tous, quelle que soit la planète du jeu. */
   t('ENH-410 : Expéditions n\'ouvre que la ligne de la planète du jeu', () => {
     const g = app(s => { avecGid(s); s.cur = 100; s.__ui = { etats: { 'expo:colo': 'open' } }; }, JOUR);
     const h = g.expoHtml().html;
-    assert.match(h, /class="mono">[^<]*pts/, 'préalable : une expédition à lancer');
-    assert.deepEqual(ouvertes(h), ['expo:mere']);
+    assert.match(h, /data-ck="expo:mere"/, 'préalable : une expédition à lancer');
+    assert.deepEqual(ouvertes(h).filter(k => k.startsWith('expo:')), [], 'plus de ligne à ouvrir');
   });
 
   t('ENH-410 : sans expédition sur la planète du jeu, la première qui en a une s\'ouvre, seule', () => {
     const g = app(s => { avecGid(s); s.cur = 101; }, JOUR);
-    assert.deepEqual(ouvertes(g.expoHtml().html), ['expo:mere']);
-    assert.equal(g.UI.etats['expo:colo'], 'closed', 'la planète du jeu, sans rien dessous, reste fermée');
+    const h = g.expoHtml().html;
+    assert.match(h, /data-ck="expo:mere"/, 'l\'expédition de la mère se voit depuis la colonie');
+    assert.ok(!/data-fold="expo:/.test(h), 'sans ligne par planète');
   });
 
   t('ENH-410 : les réglages d\'expédition sont fermés à l\'arrivée, même ouverts avant', () => {

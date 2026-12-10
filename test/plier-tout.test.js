@@ -110,7 +110,10 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
     const src = f => require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'vues', f), 'utf8');
     const auj = src('aujourdhui.js');
     /* ENH-419 : plus de liste Ressources en trop, ses cartes vivent dans Maintenant et Conseils. */
-    for (const cle of ['maintenant', 'expo', 'nuit']) assert.ok(auj.includes(`plierTout('${cle}'`), cle + ' : la barre');
+    /* ENH-483 (accord de Wilfried) : Maintenant passe par unePlanete, qui pose
+       la barre avec « Toutes les planètes » ; Expéditions n'a plus de lignes. */
+    assert.ok(auj.includes("unePlanete('maintenant'"), 'maintenant : la barre');
+    for (const cle of ['nuit']) assert.ok(auj.includes(`plierTout('${cle}'`), cle + ' : la barre');
     assert.match(auj, /foldPlanete\('nuit:' \+ x\.p\.id, x\.p,/, 'nuit : la planète du jeu s\'ouvre');
     assert.ok(src('conseils.js').includes("plierTout('conseils'"), 'conseils : la barre');
   });

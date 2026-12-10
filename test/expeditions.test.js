@@ -1056,16 +1056,17 @@ module.exports = ({ t, assert, app, lu, JOUR, SOIR, flotteDExpedition }) => {
     assert.ok(/lu dans le jeu à \d/.test(c.why), 'elle porte l\'heure de la lecture : ' + c.why);
   });
 
-  /* ENH-279 : Expéditions se lit comme les autres onglets d'Aujourd'hui, une
-     ligne par planète ; celle qui a une expédition à lancer la compte. */
+  /* ENH-279, puis ENH-483 (demande et accord de Wilfried, 2026-12-10) : plus
+     de ligne par planète, seulement les expéditions à envoyer, chacune avec sa
+     planète de départ. */
   t('ENH-279 : une ligne par planète, l\'expédition sous la planète qui la lance', () => {
     const g = app(FLOTTE, JOUR);
-    const l = lu(g.expoHtml().html).split('<details class="card ligne pl-onglet"').slice(1);
-    assert.equal(l.length, g.S.planets.length);
-    const mere = l.find(x => /<b>Planète mère<\/b>/.test(x)), colo = l.find(x => /<b>Colonie<\/b>/.test(x));
-    assert.match(mere.split('</summary>')[0], /class="pl-afaire"[^>]*>1<\/span>/);
-    assert.match(mere, /data-expoprep=/, 'Préparer sous la mère');
-    assert.ok(/rien à lancer/.test(colo) && !/data-expoprep=/.test(colo), 'la colonie, sans vaisseau, n\'a rien');
+    const h = lu(g.expoHtml().html);
+    assert.ok(!h.includes('<details class="card ligne pl-onglet"'), 'plus de ligne par planète');
+    const cartes = h.split('<li data-niv="info" data-ck="expo:').slice(1);
+    assert.ok(cartes.length >= 1, 'les expéditions à envoyer');
+    for (const c of cartes) assert.match(c, /^mere"[\s\S]*Expédition depuis <span class="ptag"[^>]*>Planète mère<\/span>[\s\S]*data-expoprep=/, 'depuis la mère, avec Préparer');
+    assert.ok(!/Colonie/.test(h), 'la colonie, sans vaisseau, n\'apparaît pas');
   });
 
   /* ENH-328 (revue des cartes, demandes de Wilfried du 2026-12-02) : la carte
@@ -1077,7 +1078,7 @@ module.exports = ({ t, assert, app, lu, JOUR, SOIR, flotteDExpedition }) => {
     const h = lu(g.expoHtml().html);
     const li = h.slice(h.indexOf('<li data-niv="info" data-ck="expo:'), h.indexOf('</li>', h.indexOf('data-ck="expo:')));
     assert.ok(li, 'la carte : ' + h.slice(0, 400));
-    assert.match(li, /<span class="c-sur"><span class="pill info">[^<]+<\/span> Expédition · exploration visée \d+ h<button class="i"/, 'sur-titre et ⓘ : ' + li.slice(0, 300));
+    assert.match(li, /<span class="c-sur"><span class="pill info">[^<]+<\/span> Expédition depuis <span class="ptag"[^>]*>[^<]+<\/span> · exploration visée \d+ h<button class="i"/, 'sur-titre et ⓘ : ' + li.slice(0, 300)); // ENH-483 : la planète de départ
     assert.match(li, /<span class="c-bt"><button class="btn sm primary" data-prep=[^>]+>Préparer<\/button><button class="btn sm" data-launch=[^>]+>Lancé<\/button><\/span>/, 'Préparer et Lancé en haut à droite');
     const titre = li.match(/<div class="c-titre">([^]*?)<\/div>/)[1];
     assert.match(titre, /^\d+ GT \+ \d+ autres types <span class="fl">→<\/span> /, 'les porteurs, puis le compte des autres : ' + titre);
@@ -1103,14 +1104,14 @@ module.exports = ({ t, assert, app, lu, JOUR, SOIR, flotteDExpedition }) => {
     assert.match(lu(app(s => { FLOTTE(s); s.slots = { fleet: [9, 9], expo: [0, 3], at: JOUR }; }, JOUR).expoHtml().sum), /^<span class="pill warn">/, 'jaune quand la flotte bloque');
   });
 
+  /* ENH-483 (accord de Wilfried) : plus de lignes à ouvrir ; ce qui n'a rien
+     à lancer, même la planète du jeu, ne se montre pas. */
   t('ENH-328 : une planète sans rien à lancer reste fermée, même ouverte dans le jeu', () => {
     const g = app(FLOTTE, JOUR);
     g.S.cur = g.S.planets[1].gid;
-    g.UI.etats['expo:' + g.S.planets[1].id] = 'open';
-    const l = lu(g.expoHtml().html).split('<details class="card ligne pl-onglet"').slice(1);
-    const colo = l.find(x => /<b>Colonie<\/b>/.test(x)), mere = l.find(x => /<b>Planète mère<\/b>/.test(x));
-    assert.ok(!/^[^>]* open>/.test(colo), 'la colonie, rien à lancer : fermée');
-    assert.match(mere, /^[^>]* open>/, 'la mère, une expédition à lancer : ouverte');
+    const h = lu(g.expoHtml().html);
+    assert.ok(!/Colonie/.test(h), 'la colonie, rien à lancer : absente');
+    assert.match(h, /data-ck="expo:mere"/, 'la mère, une expédition à lancer : visible');
   });
 
   /* ---------- ISS-388 : emplacements de flotte périmés ---------- */
