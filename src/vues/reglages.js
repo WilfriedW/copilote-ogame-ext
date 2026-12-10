@@ -131,7 +131,7 @@ function lfSettingsHtml(){
 function groupesPlanetesHtml(){
   if(!S.planets.length) return '';
   const auto = specialites(), choix = S.settings.grpPl || {};
-  return `<h3 class="mt-2">Groupe de chaque planète ${infoBulle('Le carré et le rangement « Ressource » suivent ce choix. Auto suit la position : 1 à 3 cristal, 4 à 10 métal, 11 à 15 deutérium. Le plan, lui, ne lit pas ce choix.')}</h3>
+  return `<h3 class="mt-2">Groupe de chaque planète ${infoBulle('Le carré et le rangement « Ressource » suivent ce choix. Auto suit la position : 1 à 3 cristal, 4 à 10 métal, 11 à 15 deutérium. Le plan fait monter la mine du groupe jusqu\'à la plus haute mine de la planète.')}</h3>
       <div class="grid large">${S.planets.map(p => `<label class="f">${esc(p.name)}<select data-grp-pl="${esc(p.id)}"><option value="">Auto${auto[p.id] ? ` (${VOC_NOM[auto[p.id]]})` : ''}</option>${VOC_KEYS.map(k => `<option value="${k}"${choix[p.id] === k ? ' selected' : ''}>${VOC_NOM[k]}</option>`).join('')}</select></label>`).join('')}</div>`;
 }
 

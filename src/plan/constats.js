@@ -15,7 +15,7 @@ import { S } from '../core/etat.js';
 import { B, B_SHORT, T, levelCost } from '../core/formules.js';
 import { hyperCargoPct, buildTime } from '../core/serveur.js';
 import {
-  fileDe, enCours, fileBat, mineEnRetard, signe, naniteRetard, naniteRentable,
+  fileDe, enCours, fileBat, mineEnRetard, mineDuGroupeEnRetard, signe, naniteRetard, naniteRentable,
   robotsOuNanites, laboEnRetard, labOkPour, profilVise, robotsEnRetard
 } from '../economie/chantiers.js';
 import { production, stockNow, upLabel, bridage, waitFor } from '../economie/production.js';
@@ -27,7 +27,7 @@ import { energyOptions, energyLine } from './missions.js';
 import { satsTemporaires } from './satellites.js';
 import { goulotDeut } from './goulot.js';
 import { prios } from './priorites.js';
-import { rankUpgrades } from './vocations.js';
+import { rankUpgrades, VOC_NOM } from './vocations.js';
 import { EVAL, HANGARS, regleActive } from '../regles/moteur.js';
 import { aSoi } from '../regles/fichier.js';
 import { LUNE_B, luneCases, luneEnCours, luneNomDe, luneOrdre, luneProchain, lunePage, luneUrl } from '../lunes/lunes.js';
@@ -153,6 +153,11 @@ EVAL.mineBalanceTarget = p => {
   return [{valeur:`${r.k}:${r.cible}:${r.actuel}`, cost:levelCost(B[r.k], p.b[r.k] + 1), repond:{kinds:['b'], ks:[r.k]},
     vars:{cible:signe(r.cible), actuel:signe(r.actuel), mine:B[r.k].n, niveau:p.b[r.k], position:r.position,
       style:(PROFILS.styles[S.profil.style] || {}).n || ''}}];
+};
+EVAL.mineGroupeEnRetard = p => {
+  const r = mineDuGroupeEnRetard(p); if(!r) return [];
+  return [{valeur:`${r.k}:${r.niveau}:${r.max}`, cost:levelCost(B[r.k], r.niveau + 1), repond:{kinds:['b'], ks:[r.k]},
+    vars:{mine:B[r.k].n, niveau:r.niveau, max:r.max, groupe:VOC_NOM[r.k].toLowerCase()}}];
 };
 EVAL.nanitesLagging = p => {
   const r = naniteRetard(p); if(!r) return [];

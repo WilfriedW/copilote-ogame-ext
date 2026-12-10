@@ -13,7 +13,7 @@ import { DEF, defsOf } from '../defense/defense.js';
 import { S } from '../core/etat.js';
 import { B, T } from '../core/formules.js';
 import { buildTime } from '../core/serveur.js';
-import { rankUpgrades, besoinEmpire } from '../plan/vocations.js';
+import { rankUpgrades, besoinEmpire, groupesPlanetes } from '../plan/vocations.js';
 import { labPlanet, reqOk } from './centre.js';
 import { parseC } from '../flotte/vaisseaux.js';
 import { REGLES_PAR_ID, regle, regleActive, regleParam } from '../regles/moteur.js';
@@ -57,6 +57,22 @@ export function mineEnRetard(p){
   const tol = regleParam('RES_MINE_BALANCE', 'tolerance', 1);
   const k = r.actuel < r.cible - tol ? 'metal' : r.actuel > r.cible + tol ? 'crystal' : null;
   return k ? Object.assign({k}, r) : null;
+}
+/**
+ * La mine du groupe de la planète (ENH-464), quand elle reste sous la plus
+ * haute de ses trois mines de plus de `ecart` niveaux. Le classement par
+ * rentabilité la laisse en arrière pour de bon : une mine de deutérium coûte
+ * environ quatre fois une mine de métal du même niveau et le froid ne lui
+ * rend que 10 à 20 %. Choix de Wilfried : sur une planète à deut, le deut
+ * monte au moins aussi haut que le reste.
+ * @param {object} p planète (réelle ou simulée, même `id`)
+ * @returns {{k:string, niveau:number, max:number}|null}
+ */
+export function mineDuGroupeEnRetard(p){
+  const k = groupesPlanetes()[p && p.id];
+  if(!k || !p.b) return null;
+  const niveau = p.b[k] || 0, max = Math.max(p.b.metal || 0, p.b.crystal || 0, p.b.deut || 0);
+  return niveau < max - Math.max(0, regleParam('RES_MINE_GROUPE', 'ecart', 0)) ? {k, niveau, max} : null;
 }
 export const signe = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
 /* Ce qu'une règle d'installation pousse dans pickBuildings, calculé au même
