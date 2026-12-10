@@ -7,10 +7,11 @@
    partir des morceaux de chaque onglet. Les morceaux que les Réglages
    réemploient (`defModeleCarte`, `defPicker`, `defPersoLive`) vivent ici aussi. */
 import { S } from '../core/etat.js';
-import { meteoVoit } from '../meteo.js';
-import { carteHtml, lignePlanete, plierTout } from './navigation.js';
+import { meteoVoit, meteoFiltre } from '../meteo.js';
+import { carteHtml, lignePlanete, plierTout, planeteDuJeu } from './navigation.js';
 import { infoBulle } from './commun.js';
-import { fmt, esc, costHtml, nf, nf1, fmtCourt, num } from '../core/format.js';
+import { fmt, esc, costHtml, nf, nf1, fmtCourt, num, planetRef, planetHue } from '../core/format.js';
+import { KEY } from '../core/etat.js';
 import {
   DEF, DEF_MODELES, defModele, defRatio, defAncre, defPalierDe,
   defBloqueTexte, defPlan, defPalierOpts, DEF_SOURCE, DEF_ABR, defAncreRecette,
@@ -22,6 +23,63 @@ import { abriReglages } from '../regles/moteur.js';
 /** Une planète dans l'onglet Défense : son modèle, ses pièces, son manque.
     Les deux menus portent `data-dp` : c'est lui qui distingue la surcharge
     d'une planète du réglage global, qui n'en a pas. */
+/* ---------- une planète à la fois (ENH-475) ----------
+   Huit lignes empilées obligeaient à descendre pour trouver une planète. Une
+   seule ligne la choisit : ‹ et › passent à la voisine, ▾ ouvre la liste, et
+   une rangée de points à la couleur de chaque planète dit laquelle manque de
+   défense. La taille ne dépend pas du nom : un nom long finit en « … ».
+   Choix de Wilfried (2026-12-10) parmi quatre maquettes. Le choix reste sur
+   ce poste ; jamais posé, c'est la planète ouverte dans le jeu. */
+let defChoix = null, defIci;
+try{ defChoix = localStorage.getItem(KEY + '-defpl'); }catch(e){}
+/**
+ * Retient la planète montrée dans l'onglet Défense.
+ * @param {string} id l'id local de la planète, '' pour toutes
+ */
+export function poseDefChoix(id){
+  defChoix = id || '';
+  try{ localStorage.setItem(KEY + '-defpl', defChoix); }catch(e){}
+}
+/** La planète choisie ('' : toutes) ; à l'arrivée sur une autre planète du jeu, le choix la suit. */
+function defChoisie(ps){
+  const ici = planeteDuJeu(), idIci = ici && ps.some(p => p.id === ici.id) ? ici.id : null;
+  if(defIci !== undefined && idIci && idIci !== defIci && defChoix) poseDefChoix(idIci);
+  defIci = idIci;
+  if(defChoix === '') return '';
+  if(ps.some(p => p.id === defChoix)) return defChoix;
+  return idIci || (ps[0] || {}).id || '';
+}
+/** La ligne ‹ planète ▾ ›, les points, puis la planète choisie (ou toutes). */
+function defPlanetes(){
+  const ps = planetesEnOrdre(), choix = defChoisie(ps);
+  const etats = ps.map(p => defEtat(defPlan(p)));
+  if(ps.length < 2) return ps.map(p => defCarte(p)).join('');
+  const n = etats.filter(e => !e.ok && e.connu).length, i = ps.findIndex(p => p.id === choix);
+  const pc = p => { const h = planetHue(planetRef(p)); return h == null ? '' : ` style="--pc:var(--p${h})"`; };
+  const etat = e => `<span class="et ${e.ok ? 'ok' : 'ko'}">${esc(e.ok ? '✓ tenu' : e.long.replace(', payable', ''))}</span>`;
+  const tous = `${n ? `${n} à compléter` : 'modèle tenu partout'}`;
+  const cur = i < 0
+    ? `<span class="nm">Toutes les planètes</span><span class="et ${n ? 'ko' : 'ok'}">${tous}</span>`
+    : `<span class="nm">${esc(ps[i].name)}</span><span class="co">${esc(ps[i].coords || '')}</span>${etat(etats[i])}`;
+  const prev = i < 0 ? ps[ps.length - 1] : ps[(i - 1 + ps.length) % ps.length];
+  const next = i < 0 ? ps[0] : ps[(i + 1) % ps.length];
+  const liste = `<button type="button" class="defnav-opt" data-defpl="" aria-pressed="${i < 0}"><span class="nm">Toutes les planètes</span><span class="et ${n ? 'ko' : 'ok'}">${tous}</span></button>`
+    + ps.map((p, k) => `<button type="button" class="defnav-opt" data-defpl="${esc(p.id)}" aria-pressed="${k === i}"${pc(p)}><span class="pt"></span><span class="nm">${esc(p.name)}</span><span class="co">${esc(p.coords || '')}</span>${etat(etats[k])}</button>`).join('');
+  const barre = `<div class="defnav">
+      <button type="button" class="defnav-ar" data-defpl="${esc(prev.id)}" title="${esc(prev.name)}" aria-label="Planète précédente : ${esc(prev.name)}">‹</button>
+      <details class="defnav-cur"${i < 0 ? '' : pc(ps[i])}><summary>${cur}<span class="dd">▾</span></summary><div class="defnav-liste" role="listbox" aria-label="Quelle planète">${liste}</div></details>
+      <button type="button" class="defnav-ar" data-defpl="${esc(next.id)}" title="${esc(next.name)}" aria-label="Planète suivante : ${esc(next.name)}">›</button>
+    </div>
+    <div class="defnav-pts">${ps.map((p, k) => `<button type="button" data-defpl="${esc(p.id)}" class="${k === i ? 'on' : ''}${etats[k].ok ? '' : ' ko'}"${pc(p)} title="${esc(`${p.name} ${p.coords || ''} · ${etats[k].long}`)}" aria-label="${esc(p.name)}"></button>`).join('')}</div>`;
+  if(i < 0) return barre + plierTout('def', ps.length) + ps.map(p => defCarte(p)).join('');
+  return barre + defCarte(ps[i]).replace(/^(\s*<details\b[^>]*?)(\s+open)?>/, '$1 open>');
+}
+/** L'état d'une planète en deux mots pour sa pastille. */
+function defEtat(d){
+  if(!d) return { ok:false, connu:false, court:'?', long:'défense jamais relevée' };
+  const total = d.cout.reduce((a, x) => a + (x || 0), 0);
+  return total > 0 ? { ok:false, connu:true, court:'−' + fmtCourt(total), long:`manque ${fmtCourt(total)}${d.payable ? ', payable' : ''}` } : { ok:true, connu:true, court:'✓', long:'modèle tenu' };
+}
 function defCarte(p){
   /* Une ligne par planète, au format d'Empire et des onglets d'Aujourd'hui
      (ENH-279) : repliée, elle dit si le modèle tient et ce qui manque ; le
@@ -76,7 +134,7 @@ defense(){
         ? `<p class="note">Posé par ton profil (<b>${esc(PROFILS.styles[S.profil.style].n)}</b>). En choisir un autre ici le détache du profil : refaire le questionnaire ne le remettra plus.</p>` : ''}
 `, {pliable:true, note:` <span class="note">${esc(DEF_MODELES[s.defModele].n)} · ${s.defPalier === 'fill' ? 'compléter l\'existant' : `${s.defPalier} ${esc(DEF[anc].p)}`}</span>`})}
     ${secuCard()}
-    ${(ps => plierTout('def', ps.length) + ps.map(defCarte).join(''))(planetesEnOrdre().filter(p=>meteoVoit(p.id)))}
+    ${meteoFiltre() ? planetesEnOrdre().filter(p=>meteoVoit(p.id)).map(p=>defCarte(p)).join('') : defPlanetes()}
   </section>`;
 },
 };

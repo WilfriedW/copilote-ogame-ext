@@ -6762,6 +6762,7 @@ require('./profil-points.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./profil-niveaux.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./reglages-onglets.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./profil-impact.test')({ t, assert, loadApp, fixtureState, SOIR });
+require('./defense-planete.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./derive.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./declasse.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./plier-tout.test')({ t, assert, loadApp, fixtureState, SOIR, lu });

@@ -733,6 +733,24 @@ details.card.ligne[style*="--pc"][open]{border-left:3px solid var(--pc)}
 .filtres-maint button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .filtres-maint button[aria-pressed="true"] b{color:var(--accent-ink)}
 .filtres-maint button.cote{border-style:dashed}
+.defnav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--sp-1);align-items:start;margin-top:var(--sp-2)}
+.defnav-ar{width:2.4em;height:2.4em;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);color:var(--fg);font:700 var(--fs-md) var(--f-body);cursor:pointer}
+.defnav-cur{--pc:var(--fg);position:relative;min-width:0}
+.defnav-cur>summary{list-style:none;display:flex;align-items:center;gap:var(--sp-2);min-width:0;height:2.4em;padding:0 var(--sp-3);border-radius:var(--r-sm);border:1px solid var(--pc);background:color-mix(in srgb,var(--pc) 14%,var(--surface));cursor:pointer}
+.defnav-cur>summary::-webkit-details-marker,.defnav-cur>summary::after,.defnav-cur[open]>summary::after{display:none;content:none}
+.defnav .nm{font-weight:700;color:var(--pc);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.defnav .co{flex:none;color:var(--muted);font-size:var(--fs-xs)}
+.defnav .et{flex:none;margin-left:auto;font-size:var(--fs-xs)}
+.defnav .et.ok{color:var(--good)}.defnav .et.ko{color:var(--warn)}
+.defnav .dd{flex:none;color:var(--muted)}
+.defnav-liste{position:absolute;z-index:5;inset-inline:0;top:calc(100% + var(--sp-1));display:flex;flex-direction:column;padding:var(--sp-1);border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);box-shadow:0 8px 24px rgb(0 0 0 / .35)}
+.defnav-opt{--pc:var(--fg);display:flex;align-items:center;gap:var(--sp-2);min-width:0;padding:var(--sp-1) var(--sp-2);border:0;border-radius:var(--r-sm);background:none;color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.defnav-opt:hover,.defnav-opt[aria-pressed="true"]{background:color-mix(in srgb,var(--pc) 16%,transparent)}
+.defnav-opt .pt{width:8px;height:8px;border-radius:50%;background:var(--pc);flex:none}
+.defnav-pts{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--sp-1);margin:var(--sp-1) 0 var(--sp-2)}
+.defnav-pts button{--pc:var(--muted);width:10px;height:10px;padding:0;border:0;border-radius:50%;background:var(--pc);opacity:.35;cursor:pointer}
+.defnav-pts button.on{opacity:1;box-shadow:0 0 0 2px color-mix(in srgb,var(--pc) 40%,transparent)}
+.defnav-pts button.ko{outline:2px solid var(--warn);outline-offset:1px}
 .cote-pied{justify-content:space-between;flex-wrap:nowrap;margin-top:var(--sp-2)}
 
 /* ---------- l'onglet Prévu (ENH-445) : le chemin daté de chaque cible ---------- */
