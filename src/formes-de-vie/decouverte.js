@@ -14,6 +14,9 @@ import { parseC } from '../flotte/vaisseaux.js';
 import { REGLES } from '../regles/fichier.js';
 import { wrapSys } from '../univers/univers.js';
 
+/** Ce que la planète avait au dernier relevé, toutes ressources confondues. */
+const stockTotal = p => { const st = (p && p.stock) || {}; return (+st.m || 0) + (+st.c || 0) + (+st.d || 0); };
+
 /** Systèmes gardés au plus : de quoi couvrir le voisinage de toutes les planètes. */
 const DECOUVERTES_MAX = 300;
 
@@ -87,7 +90,9 @@ export function decouverteSystemes(now = Date.now()){
     const c = parseC(p && p.coords); if(!c) continue;
     for(let d=0; d<=rayon; d++) for(const sgn of d ? [-1, 1] : [1]){
       const sys = `${c[0]}:${wrapSys(c[1] + sgn*d)}`, deja = vus.get(sys);
-      if(!deja || deja.dist > d) vus.set(sys, {sys, dist:d, de:p});
+      /* À distance égale, la planète la mieux pourvue : c'est elle qui paie
+         les découvertes, et la plus démunie faisait échouer l'envoi. */
+      if(!deja || deja.dist > d || (deja.dist === d && stockTotal(p) > stockTotal(deja.de))) vus.set(sys, {sys, dist:d, de:p});
     }
   }
   return [...vus.values()].map(x => { const l = positionsLibres(x.sys, now); return Object.assign(x, {left:l.n, lu:l.lu}); })
