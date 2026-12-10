@@ -32,6 +32,7 @@ import { routeHtml, vitessesHtml, vaisseauxTexte } from './itineraire.js';
 import { gabCarte, gabRemede, gabPuces, gabNiv, gabLigne, SEV_LABEL } from './carte.js';
 import { fleetUrl, missionGo, coordLink, goAttr, actGo, goUrl, commandeUrl, prioUrl } from '../jeu/liens.js';
 import { meteoVoit } from '../meteo.js';
+import { donneesPerimees } from './entete.js';
 import { simulateDay, statutFinancement, refused } from '../plan/journee.js';
 import { dailyMissions, missionKey, missionDone } from '../plan/missions.js';
 import {
@@ -645,6 +646,7 @@ function profilBloc(){
 function dessinePrevu(){
   const el = document.getElementById('tdPrevu');
   if(!el || !carteVue('today', 'prevu')) return;
+  if(donneesPerimees().perime){ el.innerHTML = ''; return; }
   try{ el.innerHTML = prevuHtml(); }catch(e){ console.error('Copilote : prévisionnel', e); }
 }
 AU_CHOIX.prevu = dessinePrevu;
@@ -850,7 +852,28 @@ today(){
     .concat(plafonds.filter(x => meteoVoit({pid:x.p.id})).map(x => ({sev:NIVEAU_SEV[niveauSurplus(x)] || 'warn', key:x.c.what, aFaire:!!x.aFaire}))), 'alertes');
   document.getElementById('tdAlerts').innerHTML = conseilsHtml(plan, {dansMaint, surplus:plafonds, surplusHtml:x => surplusCarte(x)});
   publieCritiques(plan.constats);
+  masqueSiPerime();
 },
 };
+/**
+ * Au-delà de la durée de confiance, Aujourd'hui ne montre plus de cartes
+ * (demande de Wilfried, 2026-12-10) : une carte bâtie sur un relevé d'il y a
+ * des heures promet ce que le jeu ne permet peut-être plus. Le bandeau dit
+ * depuis quand et porte le bouton. L'alerte d'attaque et les fins de file
+ * restent : elles ne proposent rien à faire sur la foi du relevé.
+ */
+function masqueSiPerime(){
+  const d = donneesPerimees();
+  if(!d.perime) return;
+  const h = Math.floor(d.age / 3600e3), m = Math.floor(d.age / 60e3) % 60;
+  const age = !isFinite(d.age) ? 'jamais relevé en entier' : `relevé d'il y a ${h ? `${h} h` : `${m} min`}`;
+  const tn = document.getElementById('tdNow');
+  if(tn) tn.innerHTML = `<div class="actu-requise"><b>Actualisation nécessaire</b>
+    <p class="note">Données ${age} : les cartes reviennent après le relevé.</p>
+    <button class="btn" data-maj>Actualiser</button></div>`;
+  const nN = document.getElementById('tdNowN'); if(nN) nN.textContent = '';
+  for(const id of ['tdPrios', 'tdAlerts', 'expoBloc', 'tdPrevu']){ const el = document.getElementById(id); if(el) el.innerHTML = ''; }
+  const es = document.getElementById('expoSum'); if(es) es.innerHTML = '';
+}
 /* Sous le filtre de la météo, seules les cartes de la planète choisie restent. */
 export function actsVus(x){ return x.acts.filter(a=>a.kind !== 'expo' && meteoVoit(a)); }

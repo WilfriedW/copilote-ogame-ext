@@ -12,6 +12,10 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     s.host = 's1-fr.ogame.gameforge.com';
     /* Défense lue (ISS-268) : jamais lue, elle fait sortir Actualiser à elle seule. */
     s.planets.forEach((p, i) => { p.stock.at = SOIR; p.gid = String(101 + i); p.def = 0; });
+    /* Ces vérifications jugent les faits et le plafond, pas la durée de
+       confiance (2026-12-10, test/cartes-perimees.test.js) : réglée à 24 h,
+       elle ne les masque pas. */
+    s.settings.confiance = 1440;
     if (mod) mod(s);
     return loadApp(s, now == null ? SOIR : now, W, null, null, null, rules);
   };

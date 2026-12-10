@@ -27,7 +27,7 @@ import { actsVus, profilCard } from './aujourdhui.js';
 import { SEV_LABEL } from './carte.js';
 import { bascule, infoBulle } from './commun.js';
 import { defModeleCarte, defPicker } from './defense.js';
-import { MASQUE_CLES, masque, toutMasque, RELEVE_PLAFONDS } from './entete.js';
+import { MASQUE_CLES, masque, toutMasque, RELEVE_CONFIANCE } from './entete.js';
 import { fold, cardLayout, carteHtml, affichageCard, HABILLAGES, habillage } from './navigation.js';
 import { VERSIONS, MAJ, plusRecente } from './version.js';
 import { APP_VERSION } from '../../app.js';
@@ -210,7 +210,7 @@ settings(){
     ${pli('releve', 'Relevé du jeu', `
       <p class="note">${S.syncAt ? `Dernière synchro : ${esc(formatTime(S.syncAt))}.` : 'Pas encore de synchro : ouvre une page du jeu.'}</p>
       <div class="grid">
-        <label class="f"><span>Relevé complet au plus tard après ${infoBulle(`Le stock se recalcule par la production : « Actualiser » sort quand un fait le rend faux (attaque, butin ou livraison inconnus, chantier à recompter). Ce délai rattrape ce qui ne laisse pas de trace, comme le marchand.`)}</span><select id="sFrais" data-set="releveFrais">${RELEVE_PLAFONDS.map(v=>`<option value="${v}" ${(RELEVE_PLAFONDS.includes(+s.releveFrais) ? +s.releveFrais : 1440)===v?'selected':''}>${v/60} h</option>`).join('')}</select></label>
+        <label class="f"><span>Données sûres pendant ${infoBulle(`Au-delà, « Actualiser » sort et Aujourd'hui remplace ses cartes par « Actualisation nécessaire » : une carte bâtie sur un vieux relevé peut proposer ce que le jeu ne permet plus. Rien ne se relit tout seul : c'est ton clic qui relance le relevé.`)}</span><select id="sConfiance" data-set="confiance">${RELEVE_CONFIANCE.map(v=>`<option value="${v}" ${(RELEVE_CONFIANCE.includes(+s.confiance) ? +s.confiance : 30)===v?'selected':''}>${v < 60 ? v + ' min' : v/60 + ' h'}</option>`).join('')}</select></label>
       </div>`)}
     ${pli('sauvegarde', `Sauvegarde ${infoBulle('<p class="note">« Enregistrer » écrit un fichier <code>save.json</code> : mets-le dans le dossier du dépôt et pousse-le, puis « Charger » le relit sur l\'autre poste.</p>')}`, `
       <p class="note">Tes données restent dans ce navigateur.</p>
