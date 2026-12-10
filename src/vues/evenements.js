@@ -422,7 +422,7 @@ export function brancheEcoutes(){
     /* « Ignorer » ne vit que jusqu'à ce que la situation change, ou 24 h : ce
        n'est pas « Non », qui oublie une carte du plan pour toujours. */
     const rs = e.target.closest('[data-rescan]'); if(rs){ rescanner(); save(); render(); toast('Noms oubliés : ouvre les pages Formes de vie pour les relire'); return; }
-    const ig = e.target.closest('[data-ign]'); if(ig){ S.daily.ign = Object.assign({}, ignores(), {[ig.dataset.ign]: Date.now()}); save(); refresh(); toast('Masqué jusqu\'à ce que ça change'); return; }
+    const ig = e.target.closest('[data-ign]'); if(ig){ const t = Date.now(), cles = [ig.dataset.ign, ...JSON.parse(ig.dataset.ignPlus || '[]')]; /* ENH-490 : une dépense qui sert deux ressources se refuse pour les deux. */ S.daily.ign = Object.assign({}, ignores(), Object.fromEntries(cles.map(k => [k, t]))); save(); refresh(); toast('Masqué jusqu\'à ce que ça change'); return; }
     const pu = e.target.closest('[data-prio-up]'); if(pu){ prioDevant(pu.dataset.prioUp); save(); render(); publieLePlan(); return; }
     const pd = e.target.closest('[data-prio-del]'); if(pd){ prioRetire(pd.dataset.prioDel); save(); render(); return; }
     /* « Pas avant ma cible » et « Remettre » (onglet Prévu) : la liste vit par
