@@ -52,7 +52,7 @@ import {
 import { conseilsHtml, conseilHtml, ignBouton, cleLigne } from './conseils.js';
 import { aFaire, niveauSurplus, niveauCompte } from '../plan/a-faire.js';
 import {
-  uiVu, fold, foldPlanete, teteDe, plierTout, RESUMES, resumeDe, resumeAFaire, lignePlanete, unePlanete, cardLayout, listeCartes, carteHtml, AU_CHOIX, carteVue
+  uiVu, fold, foldPlanete, teteDe, plierTout, RESUMES, resumeDe, resumeAFaire, lignePlanete, unePlanete, choixPlanete, ligneOuverte, cardLayout, listeCartes, carteHtml, AU_CHOIX, carteVue
 } from './navigation.js';
 import { prevuHtml, prevuResume } from './prevu.js';
 import { gameSkin } from './page-du-jeu.js';
@@ -497,8 +497,11 @@ function securiteHtml(acts){
      rappel et le réveil, qui ne dépendent pas de l'ordre. */
   const rangs = new Map(planetesEnOrdre().map((p, i) => [p, i]));
   const enOrdre = l => l.slice().sort((x, y) => (rangs.get(x.p) ?? 0) - (rangs.get(y.p) ?? 0));
+  let nuitChoisie = null;
   const routine = `<details class="card${on ? ' secu-on' : ''}"${on ? ' open' : fold('secu', false)}><summary data-fold="secu" data-fsvu="1">Plan de la nuit ${on ? '<span class="pill warn">Rappel</span>' : ''}<span class="note">${w ? `réveil ${formatTime(w)}` : ''}</span></summary>
-    ${plierTout('nuit', r.length, `<span class="note grow" title="${esc(`Réglés en heure locale du navigateur : rappel ${secu().rappel}, réveil ${secu().reveil}.`)}">Rappel ${r[0] ? formatTime(r[0].rappel) : esc(secu().rappel)} · réveil ${w ? formatTime(w) : esc(secu().reveil)} · ${secu().vaults.length ? 'coffres-forts : ' + secu().vaults.map(id => esc((planetById(id)||{}).name || '')).join(', ') : 'aucun coffre-fort déclaré'}</span><button class="btn sm ghost" data-goto="defense">Modifier</button>`)}${enOrdre(r).map(ligne).join('')}</details>`;
+    ${(() => { const {p:pn, barre} = choixPlanete(enOrdre(r).map(x => x.p), p => { const x = r.find(y => y.p === p);
+      return {ok:!x.transport, txt:x.transport ? `à mettre à l'abri` : x.coffre ? 'coffre-fort' : 'rien à abriter', long:x.transport ? `à mettre à l'abri vers ${planetRef(x.transport.dest)}` : ''}; });
+      nuitChoisie = pn; return barre; })()}${plierTout('nuit', nuitChoisie ? 1 : r.length, `<span class="note grow" title="${esc(`Réglés en heure locale du navigateur : rappel ${secu().rappel}, réveil ${secu().reveil}.`)}">Rappel ${r[0] ? formatTime(r[0].rappel) : esc(secu().rappel)} · réveil ${w ? formatTime(w) : esc(secu().reveil)} · ${secu().vaults.length ? 'coffres-forts : ' + secu().vaults.map(id => esc((planetById(id)||{}).name || '')).join(', ') : 'aucun coffre-fort déclaré'}</span><button class="btn sm ghost" data-goto="defense">Modifier</button>`)}${enOrdre(r).map(x => !nuitChoisie ? ligne(x) : x.p === nuitChoisie ? ligneOuverte(ligne(x)) : ligne(x).replace(/^(\s*<details\b[^>]*?)>/, '$1 hidden>')).join('')}</details>`;
   const mv = mouvements().filter(v => v.arrivee > now);
   const vol = `<details class="card"${fold('vols', false)}><summary data-fold="vols">Flottes en vol <span class="note">${mv.length}</span></summary>${mv.length ? `<ul class="advice cartes">${mv.map(volEnCours).join('')}</ul>` : '<p class="note">Aucune flotte en vol vue. Ouvre l\'encart des événements ou la page Mouvements de flotte : le copilote ne lit que ce que le jeu affiche.</p>'}</details>`;
   /* Pour l'onglet : chaque attaque est critique, chaque espionnage important. */

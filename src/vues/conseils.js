@@ -17,7 +17,7 @@ import {
 import { goAttr, conseilUrl } from '../jeu/liens.js';
 import { whyParts } from './carte-action.js';
 import { gabCarte, gabRemede, gabLigne, gabPuces, gabNiv, gabNiveau, SEV_LABEL } from './carte.js';
-import { fold, lignePlanete, plierTout } from './navigation.js';
+import { fold, lignePlanete, plierTout, unePlanete } from './navigation.js';
 import { conseilLignes, conseilPayable, conseilAFaire } from '../plan/a-faire.js';
 import { retardTexte, cleQuandMeme } from '../plan/declasse.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
@@ -129,7 +129,8 @@ export function conseilsHtml(plan, o){
      partout le même. La planète ouverte ne passe plus en tête : sa ligne
      s'ouvre au relevé, c'est assez pour la trouver. */
   const ps = planetesEnOrdre().filter(p => typeof meteoVoit !== 'function' || meteoVoit({pid:p.id}));
-  const lignes = ps.map(p => {
+  const infos = new Map();
+  const ligneDe = p => {
     const siennes = tri.filter(x => x.pid === p.id), faire = siennes.filter(conseilAFaire), cours = siennes.filter(x => x.enCours),
       info = siennes.filter(x => !faire.includes(x) && !cours.includes(x)), sp = plaf.filter(x => x.p === p), spFaire = sp.filter(x => x.aFaire),
       spInfo = sp.filter(x => !x.aFaire), nInfo = info.length + spInfo.length;
@@ -139,15 +140,21 @@ export function conseilsHtml(plan, o){
       + (nInfo ? `<p class="note pour-info mt-2" title="Un conseil, ou rien de faisable maintenant : ces lignes ne comptent ni dans le chiffre de l'onglet ni dans la météo.">Pour info · rien à faire maintenant (${nInfo})</p>`
         + `<ul class="advice cartes">${spInfo.map(carte).join('')}${info.map(x => conseilHtml(x, false)).join('')}</ul>` : '');
     const n = faire.length + spFaire.length;
+    infos.set(p, {n, crit:faire.some(x => x.sev === 'bad'), txt:resume, vide:!siennes.length && !sp.length});
     return lignePlanete({p, cle:'conseils', resume, n, crit:faire.some(x => x.sev === 'bad'), corps});
-  });
+  };
+  const html = new Map(ps.map(p => [p, ligneDe(p)]));
+  /* ENH-484 : une planète à la fois, parmi celles qui ont quelque chose ; la
+     planète choisie l'est pour tout le panneau. */
+  const avec = ps.filter(p => !infos.get(p).vide);
   /* Une ligne qui ne dit pas sa planète parle de l'empire entier. */
   const empire = tri.filter(x => !ps.some(p => p.id === x.pid) && !(S.planets || []).some(p => p.id === x.pid));
-  if(empire.length) lignes.push(`<ul class="advice cartes mt-2">${empire.map(x => conseilHtml(x, true)).join('')}</ul>`);
+  const empireHtml = empire.length ? `<ul class="advice cartes mt-2">${empire.map(x => conseilHtml(x, true)).join('')}</ul>` : '';
   const n = toutes.filter(conseilAFaire).length + plafonds.filter(x => x.aFaire).length;
   const rien = !tri.length && !plaf.length;
   /* Repliable comme toute carte titrée (ENH-75) ; un critique la garde ouverte. */
   return `<details class="card pliable"${fold('alertes', true, toutes.some(x => x.sev === 'bad' && conseilAFaire(x)))}><summary data-fold="alertes">Conseils${n ? ` <span class="note">(${n})</span>` : ''}</summary>`
-    + plierTout('conseils', rien ? 0 : ps.length, filtres) + (rien ? '<p class="note">Aucun conseil pour ces filtres.</p>' : lignes.join(''))
+    + (rien ? plierTout('conseils', 0, filtres) + '<p class="note">Aucun conseil pour ces filtres.</p>'
+      : unePlanete('conseils', avec.length ? avec : ps, p => html.get(p), p => infos.get(p), {menu:filtres, tous:n ? `${n} à faire` : ''}) + empireHtml)
     + `</details>`;
 }
