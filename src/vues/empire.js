@@ -265,7 +265,7 @@ planets(){
          sous le filtre de la météo, la liste filtrée comme avant (ISS-132). */
       const ps = planetesEnOrdre(), html = p => ligne([p, S.planets.indexOf(p)]);
       return meteoFiltre() ? plierTout('pl', S.planets.filter(p => meteoVoit(p.id)).length) + ps.map(html).join('')
-        : unePlanete('pl', ps, html, p => ({txt:p.coords || ''}), {tous:`${ps.length} planètes`}); })()}
+        : unePlanete('pl', ps, html, () => ({txt:''}), {tous:`${ps.length} planètes`}); })()}
     ${totalLigne()}
     <div class="row"><button class="btn" id="addPlanet">Ajouter une colonie</button>
     <span class="note" id="colonyNote"></span></div>
