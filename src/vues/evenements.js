@@ -458,6 +458,8 @@ export function brancheEcoutes(){
     if(lp){ const p = planetById(lp.dataset.lfpaliers);
       if(p && lfPosePaliers(p)){ save(); render(); publieLePlan(); toast('Paliers de population posés'); }
       return; }
+    /* Le bouton du bandeau « Actualisation nécessaire » : le même que celui de l'en-tête. */
+    if(e.target.closest('[data-maj]')){ boutonMaj(); return; }
     const n1 = e.target.closest('[data-noone]'); if(n1){ delete S.daily.no[n1.dataset.noone]; save(); render(); toast('Carte remise'); return; }
     /* ENH-419 : un constat écarté se remet de De côté, comme une carte du plan. */
     const i1 = e.target.closest('[data-ignone]'); if(i1){ const ign = Object.assign({}, S.daily.ign || {}); delete ign[i1.dataset.ignone]; S.daily.ign = ign; save(); render(); toast('Carte remise'); return; }

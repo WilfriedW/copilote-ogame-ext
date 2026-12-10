@@ -46,6 +46,28 @@ const FRAIS_MS = 24*3600e3;
 export const RELEVE_PLAFONDS = [360, 720, 1440, 2880];
 /** Le plafond choisi, en ms. */
 function releveFraisMs(){ const m = +S.settings.releveFrais; return RELEVE_PLAFONDS.includes(m) ? m * 60e3 : FRAIS_MS; }
+/* La durée de confiance, en minutes (demande de Wilfried, 2026-12-10) : au-
+   delà, les données ne sont plus sûres. Le bouton sort et Aujourd'hui retire
+   ses cartes : en revenant après des heures, il voyait des cartes dont il
+   ignorait la date, cliquait, et le jeu disait autre chose. Le relevé reste
+   un clic du joueur : rien ne se relit tout seul (règles Gameforge). */
+export const RELEVE_CONFIANCE = [30, 60, 120, 240, 360, 720, 1440];
+const CONFIANCE_DEFAUT = 30;
+function confianceMs(){
+  const m = +S.settings.confiance;
+  return (RELEVE_CONFIANCE.includes(m) ? m : CONFIANCE_DEFAUT) * 60e3;
+}
+/**
+ * Les données sont-elles trop vieilles pour qu'on s'y fie ?
+ * L'âge est celui de la planète lue le moins récemment : une planète relue en
+ * passant ne rajeunit pas les autres. Pendant un relevé, la réponse attend sa
+ * fin.
+ * @returns {{perime:boolean, age:number}}
+ */
+export function donneesPerimees(){
+  const age = releveAge();
+  return {perime: !releveEnCours && age > confianceMs(), age};
+}
 /**
  * Doit-on proposer de relire le jeu ?
  * Une planète jamais relevée compte comme infiniment vieille.
@@ -68,7 +90,7 @@ function releveARelire(){
   const arrivees = [];
   for(const p of lues) for(const a of arriveesInconnues(p, now)) arrivees.push({p: planetRef(p), quoi: a.quoi, at: a.at});
   const ages = lues.map(p => p.bNeuve || !(p.stock && p.stock.at) ? Infinity : now - p.stock.at);
-  const tropVieux = ages.filter(a => a > frais);
+  const tropVieux = ages.filter(a => a > Math.min(frais, confianceMs()));
   if(tropVieux.length) return {sort:true, age:Math.max(...tropVieux), chantier, defense, arrivees, manque: bilanManque()};
   /* Un chantier seul se recompte sur ses pages (ISS-268). Un fait de stock,
      lui, demande tout le relevé : borné à Ressources, il laissait les vols,
@@ -244,6 +266,8 @@ function prodAJour(p){
 function lfAVoir(p, page){
   if(lfAOuvrir(p, LF_FILE[page])) return true;
   const at = (S.lus || {})[p.gid + '|' + page] || 0;
+  /* Le plafond, pas la durée de confiance : relire ces pages à chaque heure
+     doublerait le relevé pour l'état de cases qui bouge peu. */
   return Date.now() - at > releveFraisMs();
 }
 /**
