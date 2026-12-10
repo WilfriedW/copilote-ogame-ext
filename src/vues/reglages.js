@@ -28,11 +28,14 @@ import { SEV_LABEL } from './carte.js';
 import { bascule, infoBulle } from './commun.js';
 import { defModeleCarte, defPicker } from './defense.js';
 import { MASQUE_CLES, masque, toutMasque, RELEVE_PLAFONDS } from './entete.js';
-import { fold, cardLayout, affichageCard, HABILLAGES, habillage } from './navigation.js';
+import { fold, cardLayout, carteHtml, affichageCard, HABILLAGES, habillage } from './navigation.js';
 import { VERSIONS, MAJ, plusRecente } from './version.js';
 import { APP_VERSION } from '../../app.js';
 import { ORDRES_PLANETES, ordrePlanetesChoisi, planetesEnOrdre } from './ordre-planetes.js';
 import { specialites, VOC_KEYS, VOC_NOM } from '../plan/vocations.js';
+/* ENH-462 : chaque carte des Réglages se plie comme le reste du panneau, et
+   garde son état d'une session à l'autre (`carteHtml`). */
+const pli = (cle, titre, corps, ouvert = false) => carteHtml('reg:' + cle, titre, corps, {pliable:true, ouvert});
 /** Réglages › Formes de vie : la race de chaque planète, d'où elle vient, et de quoi la corriger. */
 function raceRows(){
   const ps = (S.planets || []).filter(p => lfIds(p).length || p.race);
@@ -103,17 +106,6 @@ function masqueCases(prefixe){
   return MASQUE_CLES.map(k=>bascule(prefixe + k, `data-masque="${k}"`, MASQUE_NOMS[k], masque[k], MASQUE_NOTES[k])).join('');
 }
 
-/* ---------- la sécurité : réglages ---------- */
-/** Réglages › Sécurité : coffres-forts, rappel de mise à l'abri, mission. */
-function secuCard(){
-  const c = secu(), J = ['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'];
-  return `<div class="card"><h2>Sécurité et mise à l'abri</h2>${infoBulle('<p class="note">Les jours cochés, à l\'allumage du mode nuit (le coucher moins « Allumage avant le coucher », Réglages › Plan du jour), l\'icône du Copilote affiche « FS » jusqu\'à ce que tu ouvres le plan de la nuit. Aucune notification. Le réveil est la fin de nuit du profil.</p>')}
-    <p class="note">Coffres-forts : les planètes où mettre ta flotte à l'abri. Le plan choisit le plus proche, même galaxie d'abord, jamais un coffre-fort attaqué.</p>
-    <div class="chips">${planetesEnOrdre().map(p=>`<label class="chip"><input type="checkbox" data-secu-vault="${esc(p.id)}" ${c.vaults.includes(p.id)?'checked':''}> ${esc(p.name)} <span class="note">${esc(p.coords||'')}</span></label>`).join('')}</div>
-    <div class="chips mt-2">${[1,2,3,4,5,6,0].map(j=>`<label class="chip"><input type="checkbox" data-secu-jour="${j}" ${c.jours.includes(j)?'checked':''}> ${J[j]}</label>`).join('')}</div>
-    <label class="note row gap-1 mt-2">Le soir, une planète ne se met à l'abri que si sa soute emporte au moins <input type="number" step="1" min="0" max="168" data-abri-heures value="${esc(abriReglages().heures)}" class="court"> h de sa production${infoBulle(`<p class="note">En dessous, le vol immobilise la flotte et brûle du deutérium pour presque rien. Jamais moins de ${esc(fmt(abriReglages().minimum))} ressources. Face à une attaque, tout compte : pas de minimum. Vide : la valeur du fichier des règles.</p>`)}</label>
-  </div>`;
-}
 /* ---------- daily missions ---------- */
 /**
  * Pastilles des réglages : une espèce lue sur une planète s'affiche sans case,
@@ -145,12 +137,13 @@ settings(){
   return cardLayout('settings', {
     jeu: `
     ${profilCard()}
-    <div class="card"><h2>Profil et plan du jour</h2>${infoBulle('<p class="note" id="aideJour"></p>')}
+    ${pli('profil', `Profil ${infoBulle('<p class="note" id="aideJour"></p>')}`, `
       <div class="note">${S.profil.set ? `Ton profil : <b>${esc(profilLigne())}</b>.` : 'Pas encore renseigné : réponds aux trois questions juste au-dessus.'}${S.profil.set ? ' ' + infoBulle(profilAideHtml(), 'Ton profil en détail') : ''}</div>
       ${S.profil.set ? `<div class="mt-2">${profilFocusHtml()}</div>` : ''}
       ${ecart ? `<p class="note">${esc(ecart)}</p>` : ''}
       <div class="mt-2">${profilFlotteHtml()}</div>
-      <div class="row mb-3"><button class="btn sm ghost" data-refaire="1">Refaire le questionnaire</button></div>
+      <div class="row"><button class="btn sm ghost" data-refaire="1">Refaire le questionnaire</button></div>`, true)}
+    ${pli('journee', 'Ma journée', `
       <div class="grid">
         <label class="f">Je me connecte toutes les<select id="dInt" data-day="interval">${[30,60,90,120,180].map(v=>`<option value="${v}" ${+d.interval===v?'selected':''}>${v} min</option>`).join('')}</select></label>
         <label class="f">Horizon<select id="dHz" data-day="horizon">${[12,24,48].map(v=>`<option value="${v}" ${+d.horizon===v?'selected':''}>${v} h</option>`).join('')}</select></label>
@@ -158,23 +151,18 @@ settings(){
         <label class="f">à (heure) — réveil<input id="dNe" type="time" data-day="nightEnd" value="${hhmmDe(d.nightEnd)}"></label>
       </div>
       <div class="bascules">
-        ${bascule('dNight', 'data-day="night"', 'Mise à l\'abri (nuit, absence)', d.night)}
-        ${bascule('dNuitAuto', 'data-day="nuitAuto"', 'Mode nuit automatique', d.nuitAuto !== false, 'Il s\'allume seul avant le coucher, une fois par nuit ; éteint à la main, il attend la nuit suivante.')}
+        ${bascule('dNuitAuto', 'data-day="nuitAuto"', 'Mode nuit automatique', d.nuitAuto !== false, 'Il s\'allume seul avant le coucher, une fois par nuit ; éteint à la main (bouton 🌙 en haut), il attend la nuit suivante.')}
       </div>
       <div class="grid">
         <label class="f">Allumage avant le coucher<select id="dNuitAv" data-day="nuitAvance">${[0.5,1,2,3].map(v=>`<option value="${v}" ${+d.nuitAvance===v?'selected':''}>${v < 1 ? '30 min' : v + ' h'}</option>`).join('')}</select></label>
-      </div>
-      <div class="grid">
         <label class="f"><span>Retour vers (heure) ${infoBulle(`Vide : retour dans ${nightLen()} h, la durée de la nuit.`)}</span><input id="dBack" type="time" step="3600" data-day="backHour" value="${d.backHour==null?'':hhmmDe(d.backHour)}"></label>
       </div>
-      <p class="note" id="daySum"></p>
-    </div>
-    <div class="card"><h2>Formes de vie découvertes</h2>
+      <p class="note" id="daySum"></p>`)}
+    ${pli('fdv', 'Formes de vie découvertes', `
       <div class="chips">${lfSettingsHtml()}</div>
       <p class="note">Copilote s'en sert pour te conseiller la forme de vie de tes colonies.</p>
-      ${raceRows()}
-    </div>
-    <div class="card"><h2>Bonus</h2>
+      ${raceRows()}`)}
+    ${pli('bonus', 'Bonus', `
       <div class="bascules">
         ${bascule('sGeo','data-set="geo"','Géologue (+10 % production)', s.geo)}
         ${bascule('sEng','data-set="eng"','Ingénieur (+10 % énergie)', s.eng)}
@@ -183,32 +171,13 @@ settings(){
       </div>
       <div class="grid">
         <label class="f">Ratio d'échange M:C:D<input id="sRatio" data-set="ratio" value="${s.ratio.join(':')}"></label>
-      </div>
-    </div>
-    <div class="card"><h2>Énergie</h2>${infoBulle('<p class="note">Sans cette case, le copilote ne propose que la centrale solaire et la centrale de fusion. Planète par planète, le réglage se surcharge dans l\'onglet Planètes.</p>')}
+      </div>`)}
+    ${pli('energie', `Énergie ${infoBulle('<p class="note">Sans cette case, le copilote ne propose que la centrale solaire et la centrale de fusion. Planète par planète, le réglage se surcharge dans l\'onglet Planètes.</p>')}`, `
       <div class="bascules">
         ${bascule('sSats','data-set="sats"','Autoriser les satellites solaires dans les recommandations', s.sats, 'Moins chers que la centrale sur une planète chaude, mais un satellite part en débris au premier raid, grossit le butin de l\'attaquant, et l\'énergie retombe avec lui. Ceux que tu as déjà posés comptent dans ta production, réglage ou non.')}
-      </div>
-    </div>`,
-    defense: `
-    <div class="card"><h2>Modèle de défense</h2>${infoBulle('<p class="note">Les cartes Défense du plan ne proposent que les pièces de ce modèle, dans ses proportions. L\'onglet Défense dit, planète par planète, ce qui manque et ce que ça coûte ; une planète peut y prendre un autre modèle que celui-ci.</p>')}
-      <div class="grid">
-        <div class="f"><span>Modèle</span>${defPicker(s.defModele)}</div>
-        <label class="f"><span>Palier visé ${infoBulle(`En ${esc(DEF[defAncre(defRatio(s.defModele) || {})].p)}. « Compléter » part de ce que la planète a déjà.`)}</span><select id="sDefP" data-def="palier">${defPalierOpts(s.defPalier)}</select></label>
-        ${(()=>{ const st = S.profil.set ? PROFILS.styles[S.profil.style] : null; if(!st || st.plancher == null) return '';
-          const v = s.defPlancher == null ? '' : String(s.defPlancher);
-          return `<label class="f"><span>Plancher ${infoBulle(`En packs du modèle. Profil ${esc(st.n)} : tant que le palier n'est pas atteint, ses cartes passent d'abord.`)}</span><select id="sDefF" data-def="plancher"><option value="" ${v===''?'selected':''}>Comme le profil (${st.plancher})</option>${DEF_PLANCHERS.map(x=>`<option value="${x}" ${v===String(x)?'selected':''}>${x === 0 ? 'Aucun' : x}</option>`).join('')}</select></label>`; })()}
-        <label class="f"><span>Durée max d'une carte ${infoBulle(`Au-delà, le reste sort sur la carte suivante.`)}</span><select id="sDefD" data-def="duree">${DEF_DUREES.map(x=>`<option value="${x}" ${num(s.defDuree,4)===x?'selected':''}>${x} h de chantier</option>`).join('')}</select></label>
-      </div>
-      ${defModeleCarte(s.defModele)}
-      ${s.defModele === 'perso' ? `<div class="grid tight">${DEF_RATIO.map(k=>`<label class="f">${esc(DEF[k].n)}<input id="sDefR-${k}" type="number" min="0" step="1" data-def="${k}" value="${num(S.settings.defPerso[k])}"></label>`).join('')}</div>
-      <p class="note">Combien de pièces par lanceur de plasma. Les deux boucliers restent hors modèle.</p>` : ''}
-      ${S.profil.set && s.defModele === (PROFILS.styles[S.profil.style] || {}).defense
-        ? `<p class="note">Posé par ton profil (<b>${esc(PROFILS.styles[S.profil.style].n)}</b>). En choisir un autre ici le détache du profil : refaire le questionnaire ne le remettra plus.</p>` : ''}
-    </div>
-    ${secuCard()}`,
+      </div>`)}`,
     affichage: `
-    <div class="card"><h2>Allure du panneau</h2>${infoBulle('<p class="note">Relief suit le clair ou le sombre de ton système ; les trois autres sont sombres. Le changement se voit tout de suite, sur toutes les pages.</p><p class="note mt-2">Les cartes et les sections que tu as ouvertes ou fermées le restent, sur ce poste, d\'une page et d\'une session à l\'autre. « Réinitialiser l\'affichage des cartes » les remet comme au premier jour : alertes ouvertes, le reste fermé.</p>')}
+    ${pli('allure', `Allure du panneau ${infoBulle('<p class="note">Relief suit le clair ou le sombre de ton système ; les trois autres sont sombres. Le changement se voit tout de suite, sur toutes les pages.</p><p class="note mt-2">Les cartes et les sections que tu as ouvertes ou fermées le restent, sur ce poste, d\'une page et d\'une session à l\'autre. « Réinitialiser l\'affichage des cartes » les remet comme au premier jour : alertes ouvertes, le reste fermé.</p>')}`, `
       <div class="grid large">
         <label class="f">Thème<select id="sSkin" data-set="skin">${Object.entries(HABILLAGES).map(([k,l])=>`<option value="${k}" ${habillage()===k?'selected':''}>${l}</option>`).join('')}</select></label>
         <label class="f"><span>Heures affichées${LOCAL_TZ ? ' ' + infoBulle(`Fuseau local : ${esc(LOCAL_TZ)}`) : ''}</span><select id="sTz">${[['local','Heure locale'],['server','Heure du serveur']].map(([k,l])=>`<option value="${k}" ${timeMode===k?'selected':''}>${l}</option>`).join('')}</select>${timeMode === 'server' && srvOffSec() == null ? '<span class="note">Heure du serveur pas encore lue : les heures restent en heure locale jusqu\'à la prochaine page du jeu.</span>' : S.srvTz && S.srvTz.ok === false ? '<span class="note">Décalage du serveur non vérifié sur la dernière page : le dernier connu sert.</span>' : ''}</label>
@@ -216,10 +185,9 @@ settings(){
       <div class="bascules">
         ${bascule('sMuet','data-set="muet"','Couper le son', s.muet, 'Plus de carillon à la fin d\'un minuteur, et les notifications du navigateur arrivent sans bruit.')}
       </div>
-      <div class="row"><button class="btn ghost" id="uiReset">Réinitialiser l'affichage des cartes</button></div>
-    </div>
+      <div class="row"><button class="btn ghost" id="uiReset">Réinitialiser l'affichage des cartes</button></div>`)}
     ${affichageCard()}
-    <div class="card"><h2>Page du jeu</h2>${infoBulle('<p class="note">Masqué, pas supprimé : les éléments restent dans la page et le jeu marche comme avant. La barre de ressources, les planètes, le menu et les alertes du jeu ne se masquent jamais. Chaque choix s\'applique tout de suite, dans tous les onglets ouverts, et se retrouve au prochain lancement.</p>')}
+    ${pli('page', `Page du jeu ${infoBulle('<p class="note">Masqué, pas supprimé : les éléments restent dans la page et le jeu marche comme avant. La barre de ressources, les planètes, le menu et les alertes du jeu ne se masquent jamais. Chaque choix s\'applique tout de suite, dans tous les onglets ouverts, et se retrouve au prochain lancement.</p>')}`, `
       <div class="bascules">
         ${masqueCases('sMq')}
         ${bascule('sLean','data-set="lean"','Épurer la page du jeu', s.lean, 'En-tête et pied de page en moins ; fond sombre, menu plus grand.')}
@@ -235,23 +203,20 @@ settings(){
         ${bascule('sCarrePl','data-set="carrePl"','Carré de ressource', s.carrePl, 'Devant chaque nom de la liste du jeu, un carré à la couleur du groupe de la planète, choisi plus bas.')}
       </div>
       ${groupesPlanetesHtml()}
-      <p class="note">Allure seulement : rien ne change dans les calculs.</p>
-    </div>`,
+      <p class="note">Allure seulement : rien ne change dans les calculs.</p>`)}`,
     moteur: `
     ${reglesCard()}`,
     donnees: `
-    <div class="card"><h2>Relevé du jeu</h2>
+    ${pli('releve', 'Relevé du jeu', `
       <p class="note">${S.syncAt ? `Dernière synchro : ${esc(formatTime(S.syncAt))}.` : 'Pas encore de synchro : ouvre une page du jeu.'}</p>
       <div class="grid">
         <label class="f"><span>Relevé complet au plus tard après ${infoBulle(`Le stock se recalcule par la production : « Actualiser » sort quand un fait le rend faux (attaque, butin ou livraison inconnus, chantier à recompter). Ce délai rattrape ce qui ne laisse pas de trace, comme le marchand.`)}</span><select id="sFrais" data-set="releveFrais">${RELEVE_PLAFONDS.map(v=>`<option value="${v}" ${(RELEVE_PLAFONDS.includes(+s.releveFrais) ? +s.releveFrais : 1440)===v?'selected':''}>${v/60} h</option>`).join('')}</select></label>
-      </div>
-    </div>
-    <div class="card"><h2>Sauvegarde</h2>${infoBulle('<p class="note">« Enregistrer » écrit un fichier <code>save.json</code> : mets-le dans le dossier du dépôt et pousse-le, puis « Charger » le relit sur l\'autre poste.</p>')}
+      </div>`)}
+    ${pli('sauvegarde', `Sauvegarde ${infoBulle('<p class="note">« Enregistrer » écrit un fichier <code>save.json</code> : mets-le dans le dossier du dépôt et pousse-le, puis « Charger » le relit sur l\'autre poste.</p>')}`, `
       <p class="note">Tes données restent dans ce navigateur.</p>
       <div class="row"><button class="btn" id="ioSave">Enregistrer dans un fichier</button><button class="btn" id="ioLoad">Charger un fichier…</button><input type="file" id="ioFile" accept="application/json,.json" hidden><button class="btn ghost" id="ioReset">Réinitialiser…</button><span class="note" id="ioMsg"></span></div>
       <textarea id="ioText" aria-label="Données JSON" placeholder="Ou colle ici une sauvegarde pour l'importer"></textarea>
-      <div class="row"><button class="btn" id="ioImport">Importer le texte collé</button></div>
-    </div>
+      <div class="row"><button class="btn" id="ioImport">Importer le texte collé</button></div>`)}
     ${versionCard()}`,
   });
 },
@@ -300,12 +265,11 @@ function versionCard(maj = MAJ, vers = VERSIONS){
   const etat = retard ? `Le dépôt est en <b>v${esc(maj)}</b>.`
     : maj ? 'C\'est la dernière du dépôt.'
     : 'La version du dépôt n\'a pas pu être lue.';
-  return `<div class="card"><h2>Version</h2>
+  return pli('version', 'Version', `
     <p class="note">Ce panneau tourne en <b>v${esc(APP_VERSION)}</b>. ${etat}</p>
     ${retard ? `<p class="pill warn">v${esc(maj)} disponible</p>
     <p class="note">Depuis le dépôt : <code>git pull &amp;&amp; ./pack.sh</code>. Depuis le zip : retélécharge-le et remplace le dossier. Puis « Recharger » sur <code>chrome://extensions</code>.</p>` : ''}
     ${vers.length ? `<details class="volet"${fold('vers', false)}><summary class="note" data-fold="vers">Historique des versions (${vers.length})</summary>
       <ul class="list mt-2">${vers.map(([v,d,h,s])=>`<li><div><b>v${esc(v)}</b> <span class="note">${esc(d)}</span><br><span class="note">${esc(s)}</span></div><code>${esc(h)}</code></li>`).join('')}</ul>
-      <p class="note mt-2">Revenir à l'une d'elles : <code>git checkout <i>empreinte</i> &amp;&amp; ./pack.sh</code>, puis « Recharger ». Une version plus ancienne relit un stockage écrit par la nouvelle : garde un <code>save.json</code> d'avant sous la main.</p>` : `<p class="note">L'historique arrive au prochain <code>./pack.sh</code>.</p>`}
-  </div>`;
+      <p class="note mt-2">Revenir à l'une d'elles : <code>git checkout <i>empreinte</i> &amp;&amp; ./pack.sh</code>, puis « Recharger ». Une version plus ancienne relit un stockage écrit par la nouvelle : garde un <code>save.json</code> d'avant sous la main.</p>` : `<p class="note">L'historique arrive au prochain <code>./pack.sh</code>.</p>`}`);
 }

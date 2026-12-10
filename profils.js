@@ -62,6 +62,7 @@ var PROFILS = {
     combat:  'Flotte de combat',
     expo:    'Expéditions',
     espio:   'Espionnage, vitesse, emplacements',
+    raid:    'Pillage',
     lf:      'Formes de vie',
   },
 
@@ -73,11 +74,11 @@ var PROFILS = {
      de sa flotte. Ce qui donne au joueur une vraie prise, c'est le focus :
      +2 par-dessus, donc 3 pour tout le monde quand il le coche. */
   poids: {
-    mineur:      {mines:3, stock:2, infra:2, def:2, techdef:1, techeco:3, cargo:2, combat:0, expo:1, espio:1, lf:0},
-    turtle:      {mines:3, stock:2, infra:2, def:3, techdef:3, techeco:2, cargo:2, combat:0, expo:1, espio:1, lf:0},
-    raideur:     {mines:1, stock:1, infra:2, def:0, techdef:2, techeco:1, cargo:3, combat:2, expo:1, espio:3, lf:0},
-    fleeter:     {mines:1, stock:1, infra:3, def:1, techdef:3, techeco:1, cargo:1, combat:3, expo:1, espio:3, lf:0},
-    explorateur: {mines:2, stock:2, infra:2, def:1, techdef:1, techeco:2, cargo:3, combat:1, expo:3, espio:2, lf:0},
+    mineur:      {mines:3, stock:2, infra:2, def:2, techdef:1, techeco:3, cargo:2, combat:0, expo:1, espio:1, lf:0, raid:0},
+    turtle:      {mines:3, stock:2, infra:2, def:3, techdef:3, techeco:2, cargo:2, combat:0, expo:1, espio:1, lf:0, raid:0},
+    raideur:     {mines:1, stock:1, infra:2, def:0, techdef:2, techeco:1, cargo:3, combat:2, expo:1, espio:3, lf:0, raid:3},
+    fleeter:     {mines:1, stock:1, infra:3, def:1, techdef:3, techeco:1, cargo:1, combat:3, expo:1, espio:3, lf:0, raid:2},
+    explorateur: {mines:2, stock:2, infra:2, def:1, techdef:1, techeco:2, cargo:3, combat:1, expo:3, espio:2, lf:0, raid:0},
   },
 
   /* Un focus ponctuel ne remplace pas le style : il ajoute +2 à ses
@@ -90,7 +91,10 @@ var PROFILS = {
     mines:     {n:'Mines',            cats:['mines']},
     stock:     {n:'Stockage',         cats:['stock']},
     infra:     {n:'Installations',    cats:['infra']},
-    raids:     {n:'Raids',            cats:['cargo','espio']},
+    /* ENH-467 : Raids ne porte que le pillage. Les transporteurs (`cargo`)
+       servent aussi les convois d'un mineur, et les techs de vitesse et
+       d'emplacements (`espio`) ses expéditions : ils suivent le style. */
+    raids:     {n:'Raids',            cats:['raid']},
     combat:    {n:'Flotte de combat', cats:['combat']},
     /* `court` sert la ligne du profil, qui doit tenir sur une ligne ; `n` sert
        la case à cocher, où il y a la place de dire ce qu'on pousse. Sans les
@@ -109,7 +113,7 @@ var PROFILS = {
   /* Peu présent : ce qui demande d'être en ligne au bon moment est plafonné à
      1. La soute n'en fait pas partie, c'est elle qui met les ressources à
      l'abri — la plafonner reviendrait à écarter ce qu'on veut mettre devant. */
-  plafonds: {peu:{combat:1, espio:1}, regulier:{}, actif:{}},
+  plafonds: {peu:{combat:1, espio:1, raid:1}, regulier:{}, actif:{}},
 
   /* La mise à l'abri n'est pas une préférence de style : elle ne se pondère
      pas, elle se place. Chez qui passe peu, elle passe devant tout. */
@@ -126,7 +130,7 @@ var PROFILS = {
      listé nulle part garde son rang : un chantier spatial ou un laboratoire
      sert tous les styles. */
   actes: {
-    kinds: {sats:'mines', expo:'expo', transfer:'cargo', raid:'espio', fleet:'abri', def:'def', lf:'lf'},
+    kinds: {sats:'mines', expo:'expo', transfer:'cargo', raid:'raid', fleet:'abri', def:'def', lf:'lf'},
     /* Un chantier se juge sur ce qu'il sort : un lot de grands transporteurs et
        un lot de chasseurs ne servent pas le même joueur. Sans cette table, la
        catégorie `combat` n'était attribuée nulle part et le 0 du mineur comme
@@ -160,7 +164,7 @@ var PROFILS = {
      la page Défense et du Chantier spatial sont parties dans le bouton
      Actualiser (ISS-268), qu'aucun style ne masque. */
   missions: {
-    q: {'Sécurité':'abri', 'Lune':'abri', 'Exploration':'expo', 'Pillage':'espio',
+    q: {'Sécurité':'abri', 'Lune':'abri', 'Exploration':'expo', 'Pillage':'raid',
       'Flotte':'espio', 'Colonie':'techeco', 'Chantier':'cargo'},
     id: {expocargo:'cargo'},
   },

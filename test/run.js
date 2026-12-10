@@ -6760,6 +6760,8 @@ require('./prevu.test')({ t, assert, loadApp, fixtureState, JOUR, lu });
 require('./cible-avant.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./profil-points.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./profil-niveaux.test')({ t, assert, loadApp, fixtureState, SOIR });
+require('./reglages-onglets.test')({ t, assert, loadApp, fixtureState, SOIR });
+require('./profil-impact.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./derive.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./declasse.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./plier-tout.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
@@ -9991,7 +9993,8 @@ t('l\'assistant s\'ouvre au premier lancement, en tête de Réglages › Mon jeu
   assert.ok(/Étape 1 sur 3/.test(h), 'et elle se dit première sur trois');
   for (const k of ['mineur', 'turtle', 'raideur', 'fleeter', 'explorateur'])
     assert.ok(h.includes(`data-pstyle="${k}"`), `le style ${k} est proposé`);
-  assert.ok(h.indexOf('Tu joues comment') < h.indexOf('Profil et plan du jour'),
+  // ENH-462 (accord de Wilfried) : la carte s'appelle Profil, et se plie.
+  assert.ok(h.indexOf('Tu joues comment') < h.indexOf('data-fold="reg:profil"'),
     'en tête de Mon jeu');
 });
 
@@ -10050,9 +10053,10 @@ t('une fois les trois réponses données, l\'assistant s\'efface', () => {
 t('les focus se cochent depuis le panneau principal', () => {
   // ENH-459/460 (accord de Wilfried) : un niveau par case, plus d'Expéditions ni de Défense.
   const h = lu(app(PROFIL('turtle', {focus: ['stock'], points: {stock: 1}})).VIEWS.settings());
+  // ENH-462 (accord de Wilfried) : un curseur par case.
   for (const k of ['mines', 'raids', 'combat', 'recherche'])
-    assert.ok(h.includes(`data-pniv="${k}|`), `le focus ${k} est proposé`);
-  assert.ok(/aria-checked="true" data-pniv="stock\|1"/.test(h), 'et celui qui est posé est allumé');
+    assert.ok(h.includes(`data-pniv="${k}"`), `le focus ${k} est proposé`);
+  assert.ok(/value="1" data-pniv="stock"/.test(h), 'et celui qui est posé est sur son cran');
 });
 
 /* Le profil et le plan du jour ne faisaient qu'un sujet dans deux cartes, et
@@ -10060,15 +10064,17 @@ t('les focus se cochent depuis le panneau principal', () => {
    dessous ». Une seule carte, et l'adjacence dit ce que la prose disait. */
 t('le profil et le plan du jour tiennent dans une seule carte', () => {
   const h = lu(app(PROFIL('turtle')).VIEWS.settings());
-  assert.ok(/<h2>Profil et plan du jour<\/h2>/.test(h), 'la carte est là');
-  assert.ok(!/<h2>Plan du jour<\/h2>/.test(h), 'et il n\'y a plus de seconde carte');
+  /* ENH-462 (accord de Wilfried) : le profil a sa carte, Profil, et les
+     heures de connexion la leur, Ma journée. */
+  assert.ok(/data-fold="reg:profil">Profil /.test(h), 'la carte est là');
+  assert.ok(!/<h2>Plan du jour<\/h2>/.test(h), 'et il n\'y a plus de carte Plan du jour');
   assert.ok(!/ci-dessous/.test(h), 'donc plus de renvoi d\'une carte à l\'autre');
 
-  // Les deux contenus sont bien dans la même carte, entre son titre et le suivant.
-  const debut = h.indexOf('<h2>Profil et plan du jour</h2>');
-  const carte = h.slice(debut, h.indexOf('<h2>', debut + 10));
+  const debut = h.indexOf('data-fold="reg:profil"');
+  const carte = h.slice(debut, h.indexOf('</details>', debut));
   assert.ok(carte.includes('data-pniv='), 'les focus y sont');
-  assert.ok(carte.includes('data-day="interval"'), 'et le rythme');
+  assert.ok(!carte.includes('data-day="interval"'), 'le rythme est dans Ma journée');
+  assert.ok(h.includes('data-day="interval"'));
   assert.ok(carte.includes('data-refaire="1"'), 'avec le bouton qui relance l\'assistant');
   assert.ok(carte.includes('Turtle · Collecteur · Régulier'), 'et le profil en place');
 });
@@ -10123,9 +10129,10 @@ t('le poids d\'une catégorie suit le style', () => {
 t('un focus ajoute +2, plafonné à 3', () => {
   assert.equal(app(PROFIL('turtle', {focus: ['expo']})).poidsCat('expo'), 3, '1 + 2 = 3');
   assert.equal(app(PROFIL('turtle', {focus: ['def']})).poidsCat('def'), 3, 'déjà à 3, il n\'y a pas de 5');
-  const d = app(PROFIL('mineur', {focus: ['raids']}));
-  assert.equal(d.poidsCat('cargo'), 3, 'un focus porte sur chacune de ses catégories');
-  assert.equal(d.poidsCat('espio'), 3, 'les deux, pas la première');
+  // ENH-467 (accord de Wilfried) : Raids ne porte plus que le pillage ; Recherche a deux catégories.
+  const d = app(PROFIL('mineur', {focus: ['recherche'], points: {}}));
+  assert.equal(d.poidsCat('techdef'), 3, 'un focus porte sur chacune de ses catégories');
+  assert.equal(d.poidsCat('techeco'), 3, 'les deux, pas la première');
   assert.equal(d.poidsCat('mines'), 3, 'et il n\'efface pas le style : les mines restent');
 });
 
@@ -10218,12 +10225,12 @@ t('les Réglages disent quand le modèle de défense vient du profil', () => {
   const h = lu(app(s => {
     s.settings.defModele = 'turtle';
     s.profil = {style: 'turtle', classe: '', activite: 'regulier', focus: [], set: true};
-  }).VIEWS.settings());
+  }).VIEWS.defense()); // ENH-462 (accord de Wilfried) : le modèle se règle dans l'onglet Défense
   assert.ok(/Posé par ton profil \(<b>Turtle<\/b>\)/.test(h), 'la note nomme le style');
   const autre = lu(app(s => {
     s.settings.defModele = 'vetter';
     s.profil = {style: 'turtle', classe: '', activite: 'regulier', focus: [], set: true};
-  }).VIEWS.settings());
+  }).VIEWS.defense());
   assert.ok(!/Posé par ton profil/.test(autre), 'et se tait dès que le joueur en a choisi un autre');
 });
 
@@ -10286,8 +10293,9 @@ t('aucun vaisseau constructible n\'échappe aux catégories', () => {
 
 t('les huit focus se cochent depuis le panneau', () => {
   const h = lu(app(PROFIL('turtle')).VIEWS.settings());
+  // ENH-462 (accord de Wilfried) : un curseur par case.
   for (const k of ['mines', 'stock', 'infra', 'raids', 'combat', 'recherche', 'lf'])
-    assert.ok(h.includes(`data-pniv="${k}|`), `le focus ${k} est proposé`);
+    assert.ok(h.includes(`data-pniv="${k}"`), `le focus ${k} est proposé`);
   assert.ok(h.includes('Installations'), 'les installations ont leur case');
   assert.ok(h.includes('Stockage'), 'le stockage aussi');
 });
@@ -10602,19 +10610,21 @@ t('l\'onglet Défense se dessine sans toucher au jeu', () => {
 });
 
 t('les Réglages proposent le modèle, et le ratio perso quand il est choisi', () => {
-  const sans = lu(app(DEFENSE).VIEWS.settings());
+  // ENH-462 (accord de Wilfried) : le modèle se règle dans l'onglet Défense.
+  const sans = lu(app(DEFENSE).VIEWS.defense());
   assert.ok(/Palier visé/.test(sans));
   assert.ok(!/sDefR-rl/.test(sans), 'pas de cases de ratio hors modèle perso');
-  const avec = lu(app(s => { DEFENSE(s); s.settings.defModele = 'perso'; }).VIEWS.settings());
+  const avec = lu(app(s => { DEFENSE(s); s.settings.defModele = 'perso'; }).VIEWS.defense());
   assert.ok(/sDefR-rl/.test(avec), 'une case par pièce du ratio');
   assert.ok(!/sDefR-sd/.test(avec), 'sauf les boucliers, hors ratio');
 });
 
 t('les Réglages proposent le plancher au Mineur, et la durée max à tous', () => {
-  const mineur = lu(app(s => { DEFENSE(s); s.profil = {style: 'mineur', classe: '', activite: 'regulier', focus: [], set: true}; }).VIEWS.settings());
+  // ENH-462 (accord de Wilfried) : le modèle se règle dans l'onglet Défense.
+  const mineur = lu(app(s => { DEFENSE(s); s.profil = {style: 'mineur', classe: '', activite: 'regulier', focus: [], set: true}; }).VIEWS.defense());
   assert.ok(/id="sDefF"/.test(mineur) && /Comme le profil \(2\)/.test(mineur), 'le plancher du Mineur');
   assert.ok(/id="sDefD"/.test(mineur), 'la durée max');
-  const raideur = lu(app(s => { DEFENSE(s); s.profil = {style: 'raideur', classe: '', activite: 'regulier', focus: [], set: true}; }).VIEWS.settings());
+  const raideur = lu(app(s => { DEFENSE(s); s.profil = {style: 'raideur', classe: '', activite: 'regulier', focus: [], set: true}; }).VIEWS.defense());
   assert.ok(!/id="sDefF"/.test(raideur), 'pas de plancher sans profil qui en porte');
   const g = app(s => { DEFENSE(s); s.settings.defPlancher = 7; s.settings.defDuree = 99; });
   g.sainEtat();
@@ -10676,11 +10686,12 @@ t('une abréviation dit son nom complet et son prix', () => {
 });
 t('le sélecteur écrit sous chaque nom sa recette et son pack', () => {
   const g = app(DEFENSE);
-  const h = esp(lu(g.VIEWS.settings()));
+  // ENH-462 (accord de Wilfried) : le sélecteur de l'empire est en tête de l'onglet Défense.
+  const h = esp(lu(g.VIEWS.defense()));
   for (const k of Object.keys(RECETTES)) assert.ok(h.includes(RECETTES[k][0] + ' · ' + RECETTES[k][2]), k + ' dans le menu');
   assert.ok(/data-defpick="perso"/.test(h), 'le perso y est aussi');
   const d = lu(g.VIEWS.defense());
-  assert.ok(/data-defpick="" data-dp=/.test(d), 'et chaque planète garde « Comme les réglages »');
+  assert.ok(/data-defpick="" data-dp=/.test(d), 'et chaque planète garde « Comme l\'empire »');
   assert.ok(!/data-launch|data-sent/.test(d), 'toujours en lecture seule');
 });
 
@@ -10755,7 +10766,7 @@ t('les Réglages portent les trois cases, dans la carte « Page du jeu »', () =
   assert.ok(/id="sMqbandeau" data-masque="bandeau" checked/.test(h), 'la case suit le choix');
   assert.ok(!/id="sMqpub" data-masque="pub" checked/.test(h));
   assert.ok(/data-masque-tout>Tout masquer/.test(h));
-  const i = h.indexOf('<h2>Page du jeu</h2>');
+  const i = h.indexOf('data-fold="reg:page"'); // ENH-462 : carte pliable
   assert.ok(i >= 0 && h.indexOf('data-masque="pub"') > i, 'dans la carte Page du jeu');
   for (const n of ['Masquer la pub', 'Masquer la bannière', 'Masquer le chat']) assert.ok(h.includes(n), n);
 });
@@ -11574,7 +11585,7 @@ t('cartes : sur une installation neuve, les sections sont en onglets, et la basc
   const s = fixtureState(); s.planets.forEach(p => { p.stock.at = SOIR; });
   const g = loadApp(s, SOIR, ['VIEWS', 'cardMode']);
   assert.equal(g.cardMode, 'tabs');
-  const h = g.VIEWS.settings(), i = h.indexOf('<h2>Affichage</h2>');
+  const h = g.VIEWS.settings(), i = h.indexOf('data-fold="reg:affichage"'); // ENH-462 : carte pliable
   assert.ok(i >= 0 && h.indexOf('id="sEmpile" data-empile="1"') > i, '« Empiler les sections » est dans Affichage');
   assert.ok(!/id="sEmpile" data-empile="1" checked/.test(h), 'et décochée');
 });
@@ -12617,24 +12628,26 @@ const appReglages = (mode, modifier) => {
 /** Les titres de carte (h2 ou résumé) d'un groupe de Réglages, dans l'ordre. */
 const titresDuGroupe = (h, id) => {
   const bloc = h.split(`data-carte="${id}">`)[1].split('<div class="carte"')[0];
-  return [...bloc.matchAll(/<div class="card"><h2>([^<]+)<\/h2>|<summary data-fold="[^"]+">([^<]+?)\s*<span/g)].map(m => (m[1] || m[2]).trim());
+  // ENH-462 : une carte pliable sans ⓘ ferme son résumé juste après le titre.
+  return [...bloc.matchAll(/<div class="card"><h2>([^<]+)<\/h2>|<summary data-fold="[^"]+">([^<]+?)\s*(?:<span|<\/summary>)/g)].map(m => (m[1] || m[2]).trim());
 };
 
-t('ENH-54 : Réglages se range en cinq onglets, même quand Aujourd\'hui est empilé', () => {
+t('ENH-54 : Réglages se range en quatre onglets, même quand Aujourd\'hui est empilé', () => {
   const g = appReglages('stacked');
   assert.equal(g.cardMode, 'stacked', 'Aujourd\'hui empilé, par choix du joueur');
   const h = g.VIEWS.settings();
   assert.match(h, /<section class="panel en-onglets" data-disposition="settings"><div class="seg" role="tablist" id="carteTabs"/);
-  assert.deepEqual(ordreCartes(h), ['jeu', 'defense', 'affichage', 'moteur', 'donnees']);
-  assert.deepEqual(g.CARTES.settings.map(c => c.titre), ['Mon jeu', 'Défense et sécurité', 'Affichage', 'Moteur', 'Données']);
+  // ENH-462 (accord de Wilfried) : la défense se règle dans son onglet.
+  assert.deepEqual(ordreCartes(h), ['jeu', 'affichage', 'moteur', 'donnees']);
+  assert.deepEqual(g.CARTES.settings.map(c => c.titre), ['Mon jeu', 'Affichage', 'Moteur', 'Données']);
   // ENH-75 : Empire n'a plus qu'une carte, donc plus de barre
   assert.ok(g.enOnglets('settings') && !g.enOnglets('empire') && !g.enOnglets('today'));
 });
 
 t('ENH-54 : chaque carte de Réglages est dans son groupe, aucune ne manque', () => {
   const h = appReglages().VIEWS.settings();
-  assert.deepEqual(titresDuGroupe(h, 'jeu'), ['Profil et plan du jour', 'Formes de vie découvertes', 'Bonus', 'Énergie']);
-  assert.deepEqual(titresDuGroupe(h, 'defense'), ['Modèle de défense', 'Sécurité et mise à l\'abri']);
+  // ENH-462 (accord de Wilfried) : profil et journée séparés, la sécurité dans Ma journée.
+  assert.deepEqual(titresDuGroupe(h, 'jeu'), ['Profil', 'Ma journée', 'Formes de vie découvertes', 'Bonus', 'Énergie']);
   assert.deepEqual(titresDuGroupe(h, 'affichage'), ['Allure du panneau', 'Affichage', 'Page du jeu']);
   assert.deepEqual(titresDuGroupe(h, 'moteur'), ['Règles du moteur']);
   assert.deepEqual(titresDuGroupe(h, 'donnees'), ['Relevé du jeu', 'Sauvegarde', 'Version']);
@@ -12660,7 +12673,7 @@ t('ENH-54 : un renvoi mène au bon onglet et au bon sous-onglet', () => {
   const g = appReglages();
   assert.equal(g.renvoiCible('Réglages', 'Affichage'), 'settings:affichage');
   assert.equal(g.renvoiCible('Réglages', 'Plan du jour'), 'settings:jeu');
-  assert.equal(g.renvoiCible('Réglages', 'Sécurité'), 'settings:defense');
+  assert.equal(g.renvoiCible('Réglages', 'Sécurité'), 'defense'); // ENH-462 : dans l'onglet Défense
   assert.equal(g.renvoiCible('Réglages', 'Version'), 'settings:donnees');
   assert.equal(g.renvoiCible('Outils', 'Défense'), 'defense', 'ENH-75 : la Défense est un onglet principal');
   assert.equal(g.renvoiCible('Outils', 'Colonie'), 'tools:colony');
@@ -12689,7 +12702,8 @@ t('ENH-54 : « Modifier » et les renvois ouvrent le sous-onglet, retenu comme u
   const src = ['app.js', 'src/vues/aujourdhui.js', 'src/vues/defense.js'].map(f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8')).join('\n');
   const gotos = [...src.matchAll(/data-goto="([^"]+)"/g)].map(m => m[1]);
   // ENH-75 : Maintenant renvoie vers le profil tant qu'il n'est pas posé
-  assert.deepEqual(gotos, ['settings:defense', 'settings:jeu', 'settings:defense']);
+  // ENH-462 : le plan de la nuit renvoie vers l'onglet Défense, qui porte la mise à l'abri.
+  assert.deepEqual(gotos, ['defense', 'settings:jeu']);
 });
 
 /* ENH-54, étape 3 : Empire en sous-onglets, Aujourd'hui en onglets par défaut. */
@@ -12720,7 +12734,9 @@ const PROFIL_POSE = s => { s.profil = { set: true, style: 'mineur', classe: 'col
 t('ENH-54 : la mise à l\'abri est une bascule, le retour un champ heure', () => {
   const g = app();
   const h = g.VIEWS.settings();
-  assert.match(h, /<label class="f bascule"><span>Mise à l'abri \(nuit, absence\)<\/span><input type="checkbox" id="dNight" data-day="night"/);
+  // ISS-463 (accord de Wilfried) : le mode nuit manuel n'est plus que le bouton 🌙.
+  assert.doesNotMatch(h, /id="dNight"/);
+  assert.match(h, /<label class="f bascule"><span>Mode nuit automatique/);
   assert.match(h, /<input id="dBack" type="time" step="3600" data-day="backHour" value="">/);
   assert.doesNotMatch(h, />non<\/option><option value="1"[^>]*>oui</, 'plus de menu non/oui');
   assert.equal(g.dayValue('backHour', '07:00', null), 7, 'la valeur d\'un champ heure');
@@ -12733,20 +12749,25 @@ t('ENH-54 : les explications longues de Réglages attendent derrière « En savo
   const h = app(PROFIL_POSE).VIEWS.settings();
   // Demande de Wilfried (2026-12-01) : plus de « ? En savoir plus », un ⓘ dont la bulle porte le texte.
   assert.ok(!h.includes('<details class="aide">'), 'plus de volet « En savoir plus » dans Réglages');
-  for (const titre of ['Profil et plan du jour', 'Énergie', 'Modèle de défense', 'Allure du panneau', 'Page du jeu', 'Sauvegarde', 'Sécurité et mise à l\'abri'])
-    assert.ok(h.includes(`<h2>${titre}</h2><span class="infob"`), titre);
+  // ENH-462 (accord de Wilfried) : cartes pliables, le ⓘ suit le titre dans le résumé.
+  for (const titre of ['Profil', 'Énergie', 'Allure du panneau', 'Page du jeu', 'Sauvegarde'])
+    assert.ok(new RegExp(`${titre} <span class="infob"`).test(h), titre);
+  // ENH-462 : la mise à l'abri a rejoint l'onglet Défense, son ⓘ avec elle.
+  const d = app(PROFIL_POSE).VIEWS.defense();
+  assert.match(d, /Sécurité et mise à l'abri <span class="infob"/);
+  assert.ok(d.includes('l\'icône du Copilote affiche « FS »'), 'le texte du rappel FS');
   assert.match(h, /data-fold="regles">Règles du moteur <span class="note">[^<]*<\/span> <span class="infob"/, 'le ⓘ des règles suit leur compteur');
   assert.match(h, /<span class="bulle" role="tooltip"><p class="note" id="aideJour">/, 'l\'aide du plan du jour, que REFRESH remplit');
   assert.ok(h.includes('Ton profil en détail') && h.includes('Ce qui passe devant'), 'le ⓘ du profil détaille ce qu\'il pousse');
   // Rien n'est perdu : les textes sont toujours là, repliés.
-  for (const bout of ['Masqué, pas supprimé', 'Décocher une règle l\'éteint', 'l\'icône du Copilote affiche « FS »'])
+  for (const bout of ['Masqué, pas supprimé', 'Décocher une règle l\'éteint'])
     assert.ok(h.includes(bout), bout);
 });
 
 t('ENH-54 : aucune carte de Réglages n\'affiche plus d\'un long paragraphe d\'aide', () => {
   for (const mod of [null, PROFIL_POSE]) {
     const h = app(mod).VIEWS.settings().replace(/<details class="aide"[\s\S]*?<\/details>/g, '').replace(/<span class="bulle" role="tooltip">[\s\S]*?<\/span><\/span>/g, '');
-    for (const c of h.split(/(?=<div class="card">|<details class="card")/).slice(1)) {
+    for (const c of h.split(/(?=<div class="card">|<details class="card[ "])/).slice(1)) {
       const titre = (c.match(/<h2>([^<]+)|data-fold="[^"]+">([^<]+)/) || []).slice(1).find(Boolean);
       const longs = [...c.matchAll(/<p class="note[^"]*"[^>]*>([\s\S]*?)<\/p>/g)].map(m => m[1].replace(/<[^>]+>/g, '')).filter(x => x.length > 120);
       assert.ok(longs.length <= 1, `${titre} : ${longs.length} longs paragraphes visibles`);
@@ -12958,8 +12979,9 @@ t('ENH-295 : par défaut, le rappel reste à 22:00 ; un coucher à 0 h 30 le met
   assert.equal(appSecu(s => { s.day.nightStart = 0.5; s.day.nuitAvance = 1; }).secu().rappel, '23:30');
 });
 t('ENH-295 : la carte Sécurité ne demande plus d\'heure', () => {
-  const h = appSecu().VIEWS.settings();
-  const carte = h.split('<h2>Sécurité et mise à l\'abri</h2>')[1].split('<div class="card">')[0];
+  const g = appSecu(), h = g.VIEWS.settings();
+  // ENH-462 (accord de Wilfried) : la mise à l'abri vit dans l'onglet Défense.
+  const carte = g.VIEWS.defense().split('data-fold="def:abri"')[1].split('</details>')[0];
   assert.ok(!/type="time"/.test(carte), 'plus aucun champ horaire : ' + carte);
   assert.ok(!/Heure du rappel|Réveil = fin de nuit/.test(carte), carte);
   assert.ok(/data-secu-jour=/.test(carte), 'les jours restent');

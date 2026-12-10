@@ -10,13 +10,15 @@ import { S } from '../core/etat.js';
 import { meteoVoit } from '../meteo.js';
 import { carteHtml, lignePlanete, plierTout } from './navigation.js';
 import { infoBulle } from './commun.js';
-import { fmt, esc, costHtml, nf, nf1, fmtCourt } from '../core/format.js';
+import { fmt, esc, costHtml, nf, nf1, fmtCourt, num } from '../core/format.js';
 import {
   DEF, DEF_MODELES, defModele, defRatio, defAncre, defPalierDe,
   defBloqueTexte, defPlan, defPalierOpts, DEF_SOURCE, DEF_ABR, defAncreRecette,
-  defRecette, packCost, defLigne
+  defRecette, packCost, defLigne, DEF_RATIO, DEF_DUREES, DEF_PLANCHERS
 } from '../defense/defense.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
+import { secu } from '../securite/securite.js';
+import { abriReglages } from '../regles/moteur.js';
 /** Une planète dans l'onglet Défense : son modèle, ses pièces, son manque.
     Les deux menus portent `data-dp` : c'est lui qui distingue la surcharge
     d'une planète du réglage global, qui n'en a pas. */
@@ -28,7 +30,7 @@ function defCarte(p){
   const ligne = (resume, corps, n, crit) => lignePlanete({p, cle:'def', resume, n, crit, corps});
   const menus = `<div class="grid">
       <div class="f"><span>Modèle</span>${defPicker(p.defModele && DEF_MODELES[p.defModele] ? p.defModele : '', p.id)}</div>
-      <label class="f">Palier<select data-def="palier" data-dp="${p.id}"><option value="">Comme les réglages</option>${defPalierOpts(p.defPalier)}</select></label>
+      <label class="f">Palier<select data-def="palier" data-dp="${p.id}"><option value="">Comme l'empire</option>${defPalierOpts(p.defPalier)}</select></label>
     </div>`;
   const d = defPlan(p);
   if(!d) return ligne('jamais relevée', `${tete}${menus}<p class="note">Défense jamais relevée ici : ouvre la page Défense de cette planète dans le jeu, ou clique Actualiser. Tant qu'elle est inconnue, annoncer un manque reviendrait à faire reconstruire ce qui est déjà au sol.</p>`, 0);
@@ -52,20 +54,41 @@ function defCarte(p){
 `, manque && d.payable ? 1 : 0, !!d.plancherGap && manque && d.payable);
 }
 export const VIEWS_DEFENSE = {
-/* Le modèle se choisit dans les Réglages, une fois pour tout l'empire ; ici
-   chaque planète dit ce qu'il lui manque pour le tenir, et peut en prendre un
-   autre. Les deux endroits lisent le même réglage, personne ne le recopie. */
+/* ENH-462 : le modèle se règle ici, une fois pour tout l'empire, en tête de
+   l'onglet ; chaque planète dit ensuite ce qu'il lui manque pour le tenir, et
+   peut en prendre un autre. Les Réglages n'ont plus d'onglet Défense. */
 defense(){
   const s = S.settings, anc = defAncre(defRatio(s.defModele) || {});
   return `<section class="panel">
     ${carteHtml('def:modele', `Modèle de défense ${infoBulle(`Le modèle donne la proportion entre les pièces, le palier la taille. Rien ne se construit ici, et le plan du jour garde son propre budget : la moitié d'une nuit de production, de quoi rendre le pillage non rentable.${!defModele(s.defModele).perso ? `<br>Source : <a href="${DEF_SOURCE}" target="_blank" rel="noopener noreferrer">wiki OGame, Defense Build Strategies</a>` : ''}`)}`, `
-      <p class="note"><b>${esc(DEF_MODELES[s.defModele].n)}</b> · ${s.defPalier === 'fill' ? 'compléter l\'existant' : `${s.defPalier} ${esc(DEF[anc].p)}`} <button class="btn sm ghost" data-goto="settings:defense">Modifier</button></p>
+      <div class="grid">
+        <div class="f"><span>Modèle</span>${defPicker(s.defModele)}</div>
+        <label class="f"><span>Palier visé ${infoBulle(`En ${esc(DEF[defAncre(defRatio(s.defModele) || {})].p)}. « Compléter » part de ce que la planète a déjà.`)}</span><select id="sDefP" data-def="palier">${defPalierOpts(s.defPalier)}</select></label>
+        ${(()=>{ const st = S.profil.set ? PROFILS.styles[S.profil.style] : null; if(!st || st.plancher == null) return '';
+          const v = s.defPlancher == null ? '' : String(s.defPlancher);
+          return `<label class="f"><span>Plancher ${infoBulle(`En packs du modèle. Profil ${esc(st.n)} : tant que le palier n'est pas atteint, ses cartes passent d'abord.`)}</span><select id="sDefF" data-def="plancher"><option value="" ${v===''?'selected':''}>Comme le profil (${st.plancher})</option>${DEF_PLANCHERS.map(x=>`<option value="${x}" ${v===String(x)?'selected':''}>${x === 0 ? 'Aucun' : x}</option>`).join('')}</select></label>`; })()}
+        <label class="f"><span>Durée max d'une carte ${infoBulle(`Au-delà, le reste sort sur la carte suivante.`)}</span><select id="sDefD" data-def="duree">${DEF_DUREES.map(x=>`<option value="${x}" ${num(s.defDuree,4)===x?'selected':''}>${x} h de chantier</option>`).join('')}</select></label>
+      </div>
       ${defModeleCarte(s.defModele, {sansSource:true})}
-`, {ouvert:true, pliable:true})}
+      ${s.defModele === 'perso' ? `<div class="grid tight">${DEF_RATIO.map(k=>`<label class="f">${esc(DEF[k].n)}<input id="sDefR-${k}" type="number" min="0" step="1" data-def="${k}" value="${num(S.settings.defPerso[k])}"></label>`).join('')}</div>
+      <p class="note">Combien de pièces par lanceur de plasma. Les deux boucliers restent hors modèle.</p>` : ''}
+      ${S.profil.set && s.defModele === (PROFILS.styles[S.profil.style] || {}).defense
+        ? `<p class="note">Posé par ton profil (<b>${esc(PROFILS.styles[S.profil.style].n)}</b>). En choisir un autre ici le détache du profil : refaire le questionnaire ne le remettra plus.</p>` : ''}
+`, {pliable:true, note:` <span class="note">${esc(DEF_MODELES[s.defModele].n)} · ${s.defPalier === 'fill' ? 'compléter l\'existant' : `${s.defPalier} ${esc(DEF[anc].p)}`}</span>`})}
+    ${secuCard()}
     ${(ps => plierTout('def', ps.length) + ps.map(defCarte).join(''))(planetesEnOrdre().filter(p=>meteoVoit(p.id)))}
   </section>`;
 },
 };
+/** Onglet Défense › Sécurité et mise à l'abri : coffres-forts, jours du rappel, seuil du soir (ENH-462). */
+export function secuCard(){
+  const c = secu(), J = ['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'];
+  return carteHtml('def:abri', `Sécurité et mise à l'abri ${infoBulle('Les jours cochés, à l\'allumage du mode nuit, l\'icône du Copilote affiche « FS » jusqu\'à ce que tu ouvres le plan de la nuit. Aucune notification. Le réveil est la fin de ta nuit (Réglages › Ma journée).')}`, `
+    <p class="note">Coffres-forts : les planètes où mettre ta flotte à l'abri. Le plan choisit le plus proche, même galaxie d'abord, jamais un coffre-fort attaqué.</p>
+    <div class="chips">${planetesEnOrdre().filter(p=>meteoVoit(p.id)).map(p=>`<label class="chip"><input type="checkbox" data-secu-vault="${esc(p.id)}" ${c.vaults.includes(p.id)?'checked':''}> ${esc(p.name)} <span class="note">${esc(p.coords||'')}</span></label>`).join('')}</div>
+    <div class="chips mt-2">${[1,2,3,4,5,6,0].map(j=>`<label class="chip"><input type="checkbox" data-secu-jour="${j}" ${c.jours.includes(j)?'checked':''}> ${J[j]}</label>`).join('')}</div>
+    <label class="note row gap-1 mt-2">Le soir, une planète ne se met à l'abri que si sa soute emporte au moins <input type="number" step="1" min="0" max="168" data-abri-heures value="${esc(abriReglages().heures)}" class="court"> h de sa production${infoBulle(`<p class="note">En dessous, le vol immobilise la flotte et brûle du deutérium pour presque rien. Jamais moins de ${esc(fmt(abriReglages().minimum))} ressources. Face à une attaque, tout compte : pas de minimum. Vide : la valeur du fichier des règles.</p>`)}</label>`, {pliable:true});
+}
 /** La même recette, chaque abréviation dans un <abbr> qui dit son nom et son prix. */
 export function defRecetteHtml(m, o){
   const d = defRecette(m, o);
@@ -93,16 +116,16 @@ export function defModeleCarte(k, o = {}){
  * Le sélecteur de modèle : un volet qui liste chaque modèle avec sa recette et
  * son pack sous le nom. Un <select> ne sait pas écrire deux lignes par option,
  * d'où ces boutons. `dp` vide = le réglage global ; sinon la planète, qui
- * garde son choix « Comme les réglages ».
- * @param {string} actuel la clé choisie, '' pour « Comme les réglages »
+ * garde son choix « Comme l'empire ».
+ * @param {string} actuel la clé choisie, '' pour « Comme l'empire »
  * @param {string} [dp] l'id de la planète
  */
 export function defPicker(actuel, dp){
   const opt = (k, nom, ligne) => `<button type="button" class="defopt" data-defpick="${esc(k)}"${dp ? ` data-dp="${esc(dp)}"` : ''} aria-pressed="${actuel === k}">
       <b>${esc(nom)}</b>${ligne ? `<span class="note" title="${esc(ligne)}" data-defligne="${esc(k)}">${esc(ligne)}</span>` : ''}</button>`;
-  const nom = actuel ? (DEF_MODELES[actuel] || {}).n : 'Comme les réglages';
+  const nom = actuel ? (DEF_MODELES[actuel] || {}).n : "Comme l'empire";
   return `<details class="defpick"><summary>${esc(nom || '')}</summary><div class="defopts">
-      ${dp ? opt('', 'Comme les réglages', '') : ''}
+      ${dp ? opt('', "Comme l'empire", '') : ''}
       ${Object.keys(DEF_MODELES).map(k=>opt(k, DEF_MODELES[k].n, defLigne(defModele(k)))).join('')}
     </div></details>`;
 }

@@ -308,7 +308,7 @@ function coffreFortPour(p, visees, cargo, at){
      galaxie égale, celui qui a la place passe devant (debordeA). */
   const trop = q => cargo && at ? (debordeA(q, cargo, at).length > 0 ? 1 : 0) : 0;
   const sauf = pool.filter(q => !visees.has(q.id)).sort((a, b) => { const x = cle(a), y = cle(b); return x[0] - y[0] || trop(a) - trop(b) || x[1] - y[1]; });
-  const sans = declares.length ? '' : ' Aucun coffre-fort déclaré (Réglages › Sécurité) : ta planète la plus proche en tient lieu.';
+  const sans = declares.length ? '' : ' Aucun coffre-fort déclaré (onglet Défense) : ta planète la plus proche en tient lieu.';
   if(sauf.length) return {q: sauf[0], pourquoi: (declares.length ? 'coffre-fort le plus proche' : 'planète la plus proche') + (pool.length > sauf.length ? ', les autres sont attaqués' : '') + '.' + sans};
   const loin = pool.slice().sort((a, b) => distance(c, parseC(b.coords)) - distance(c, parseC(a.coords)))[0];
   return {q: loin, pourquoi: 'Aucun coffre-fort à l\'abri : le plus lointain, pour garder la flotte en vol le plus longtemps.' + sans};
