@@ -26,7 +26,7 @@ export const EXPO_FRET = 200;
 export function sample(){
   return {
     v:1, sample:true,
-    settings:{eco:1, fleet:1, cls:'collector', geo:false, eng:false, ratio:[3,2,1], top1:0, colCargo:true, crawlerOverload:false, sats:false, muet:false, debris:LUNE_DF, skin:'relief', releveFrais:1440, confiance:30,
+    settings:{eco:1, fleet:1, cls:'collector', geo:false, eng:false, ratio:[3,2,1], top1:0, colCargo:true, crawlerOverload:false, sats:false, muet:false, sons:'classique', debris:LUNE_DF, skin:'relief', releveFrais:1440, confiance:30,
       /* Le modèle de défense visé, son palier, et le ratio que le joueur
          écrit lui-même. Le ratio par défaut recopie celui du Framework mineur,
          en clair plutôt que par référence : sample() tourne au chargement,

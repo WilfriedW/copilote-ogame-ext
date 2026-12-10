@@ -777,4 +777,35 @@ module.exports = ({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_O
     assert.ok(!faim(g), 'FDV_POP_LIMIT le dit déjà');
     assert.ok(popConstat(g));
   });
+
+  /* La ferme qui monte déjà sert l'alerte jusqu'à sa fin (constaté chez
+     Geof sur Montrealis : Ferme 36 → 37 à 6 min, la carte disait encore
+     « Monter Ferme biosphérique · payable maintenant »). */
+  const enFile = (id, end) => s => { s.timers = (s.timers || []).concat([{ id: 'g' + id, game: true, kind: 'x', k: 'other',
+    queue: 'lfbuilding', techId: id, pid: s.planets[0].id, end, done: false, label: 'Ferme biosphérique' }]); };
+  const FIN_FERME = () => Date.now() + 6 * 60e3;
+
+  t('Famine : la ferme déjà en construction passe en cours, sans remède à lancer', () => {
+    const fin = FIN_FERME();
+    const g = app(s => { FAIM({ ...VIE_M798, affames: 1 })(s); enFile(11102, fin)(s); });
+    const c = g.simulateDay().constats.find(x => x.regle === 'FDV_FAMINE');
+    assert.ok(c, 'le constat reste vrai tant que la ferme monte');
+    assert.ok(c.enCours, 'la ferme en file le sert : ' + JSON.stringify(c.chantier || null));
+    assert.equal(c.enCours.end, fin);
+    const h = g.conseilHtml(c, false);
+    assert.match(h, /class="en-cours"/, 'la carte dit « en cours », rien à lancer');
+    assert.doesNotMatch(h, /payable maintenant/);
+  });
+
+  t('Famine : une autre case en construction ne sert pas la faim', () => {
+    const g = app(s => { FAIM({ ...VIE_M798, affames: 1 })(s); enFile(11106, FIN_FERME())(s); });
+    const c = g.simulateDay().constats.find(x => x.regle === 'FDV_FAMINE');
+    assert.ok(c && !c.enCours, 'Fusion à haute énergie ne nourrit personne');
+  });
+
+  t('Population : la ferme poussée déjà en construction sert le constat', () => {
+    const g = app(s => { POP_BLOQUEE({ ...VIE_M798, affames: 50000 })(s); enFile(11102, FIN_FERME())(s); });
+    const c = g.simulateDay().constats.find(x => x.regle === 'FDV_POP_LIMIT');
+    assert.ok(c && c.enCours, 'FDV_POP_LIMIT en cours');
+  });
 };

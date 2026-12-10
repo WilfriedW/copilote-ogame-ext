@@ -29,7 +29,7 @@ import {
 } from '../economie/production.js';
 import { LF_MODE, lfMode } from './place-formes-de-vie.js';
 import { remplacementSats, satsReglages, satsTiennent } from './satellites.js';
-import { goulotDeut, goulot } from './goulot.js';
+import { goulotDeut, goulot, sousTenue } from './goulot.js';
 import { rankUpgrades, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
   HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, enCoursPour, convoiSeuils, secoursEnergieMax,
@@ -107,6 +107,28 @@ const GAIN_REGLE = {b:'INST_QUEUE_EMPTY', t:'RECH_LAB_IDLE', lfbuilding:'FDV_QUE
  */
 export function chantierBloque(p, T){
   return p.bq > T && (p.bqKey === 'nanite' || p.bqKey === 'shipyard');
+}
+/**
+ * `chantierBloque` lu hors de la simulation, dans les minuteurs : une carte
+ * qui se pose maintenant (dépense d'une ressource en trop) lisait les sessions
+ * suivantes du plan, Nanites finies, et proposait une défense que le jeu
+ * refuse (ISS-500).
+ * @param {object} p planète de l'état (`id`)
+ * @param {number} [now] instant de lecture
+ * @returns {boolean}
+ */
+export function chantierBloqueLu(p, now = Date.now()){
+  return (S.timers || []).some(t => t && !t.done && t.end > now && t.pid === p.id && t.kind === 'b' && (t.k === 'nanite' || t.k === 'shipyard'));
+}
+/**
+ * La file des bâtiments de `p` tourne : un bâtiment lancé (« Lancé » ou file
+ * lue dans le jeu). Le jeu n'en prend pas un second (ISS-229, ISS-500).
+ * @param {object} p planète de l'état (`id`)
+ * @param {number} [now] instant de lecture
+ * @returns {boolean}
+ */
+export function fileBatimentsTourne(p, now = Date.now()){
+  return (S.timers || []).some(t => t && !t.done && t.end > now && t.pid === p.id && t.kind === 'b');
 }
 /**
  * L'Usine de nanites en chantier bloque aussi les bâtiments de forme de vie de
@@ -745,7 +767,8 @@ export function pasAvantDe(p){
   const vise = prios().some(x => x.kind === 'b' && x.pid === p.id && (p.b[x.k]||0) < x.lvl);
   return vise ? new Set(l) : new Set();
 }
-function pickBuildings(p, ctx){
+function pickBuildings(p, ctx){ return sousTenue(() => pickBuildingsTenu(p, ctx)); }
+function pickBuildingsTenu(p, ctx){
   /* Planète pleine : le jeu refuse tout, y compris la montée d'une mine — un
      niveau de plus est un emplacement de plus. Proposer quand même serait la
      même faute que la case de forme de vie que la population bloque. Sans
@@ -1168,7 +1191,7 @@ function journeeSimulee(o = {}){
          arrivée se crédite avec `stationnersEnRoute`, plus bas. */
       if(!(t.mission === 4 && t.dest)) sim.ev.push({at:t.end, fn:()=>{ for(const [k,n] of Object.entries(t.ships)) p.ships[k]=(p.ships[k]||0)+n; }}); } }
     else if(t.kind==='x' && t.k!=='sats' && (t.k==='shipyard' || t.queue==='shipyard') && P[pi]){ const p=P[pi]; p.sq=Math.max(p.sq,t.end); busy.push({q:'Chantier spatial · '+planetRef(p), what:timerLabel(t), end:t.end, p:pi}); if(t.manual && t.ships && !(p.fileLots && dansFileLue(S.planets[pi], t))) sim.ev.push({at:t.end, fn:()=>addBuilt(p, t.ships)}); }
-    else if(t.kind==='x' && (t.queue==='lfbuilding' || t.queue==='lfresearch') && P[pi]){ const p=P[pi]; p.lfq[t.queue]=Math.max(p.lfq[t.queue],t.end); busy.push({q:'Forme de vie · '+planetRef(p), what:timerLabel(t), end:t.end, p:pi, kind:'lf', queue:t.queue}); }
+    else if(t.kind==='x' && (t.queue==='lfbuilding' || t.queue==='lfresearch') && P[pi]){ const p=P[pi]; p.lfq[t.queue]=Math.max(p.lfq[t.queue],t.end); busy.push({q:'Forme de vie · '+planetRef(p), what:timerLabel(t), end:t.end, p:pi, kind:'lf', queue:t.queue, id:+t.techId || null}); }
     else if(t.kind==='x' && t.k==='sats' && P[pi]){ const p=P[pi]; p.sq=Math.max(p.sq,t.end); p.satPending=t.end; busy.push({q:'Chantier spatial · '+planetRef(p), what:timerLabel(t), end:t.end, p:pi, kind:'sats'}); sim.ev.push({at:t.end, fn:()=>{ p.sats+=t.n||0; p.satPending=0; }}); }
     else if(t.kind==='x' && t.k==='colship'){ const p=P[planetIndexById(S.colo.fromId)]||P[0]; p.sq=t.end; sim.colShip=true; sim.colReady=t.end; busy.push({q:'Chantier spatial', what:'Vaisseau de colonisation', end:t.end, p:pi}); }
     /* Un chantier que le relevé n'a pas su nommer : le jeu n'écrit pas toujours
@@ -1715,12 +1738,22 @@ function journeeSimulee(o = {}){
          production locale. Ce qui part est leur surplus — `keep` leur garde
          leur propre réserve. Le secours d'une planète bridée, lui, garde sa
          précédence : elle perd de la production à chaque heure. */
+      /* Une priorité dont la file est occupée ne peut rien lancer avant que
+         le chantier en cours finisse : Nanites 3 qui monte pour 3 h 30 tient
+         Nanites 4, comme tout autre bâtiment de la planète. Lui livrer tout
+         de suite laissait 7,5 M de métal à quai, exposés, pendant que
+         d'autres cibles attendaient ce métal (Wilfried, 2026-12-10). On rend
+         l'heure où la file se libère, 0 si elle l'est. */
+      const finFile = g => !g.key.startsWith('prio:') ? 0 : g.lf ? +((g.p.lfq||{})[lfQueue(g.lf)]||0) : +(g.p.bq||0);
+      /* Elle dort tant qu'un convoi parti à la session suivante arriverait
+         encore avant la fin : l'intervalle des connexions sert de marge. */
+      const dort = (g, heures) => finFile(g) > Tm + ((heures||0) + iv)*3600e3;
       const rangDe = p => Math.min(Infinity, ...goals.filter(g=>g.p===p).map(g=>g.rang));
       const croise = (q, d) => isFinite(rangDe(q)) && rangDe(d) > rangDe(q);
       const destOf = q => {
         const secours = bridees.find(d=>d!==q);
         if(secours) return secours;
-        const g = goals.filter(x=>x.p!==q && !croise(q, x.p)).sort((a,b)=>a.rang-b.rang)[0];
+        const g = goals.filter(x=>x.p!==q && !croise(q, x.p) && !dort(x)).sort((a,b)=>a.rang-b.rang)[0];
         return g ? g.p : (croise(q, hubP) ? null : hubP);
       };
       /* Un rapatriement occupe un emplacement de flotte, exactement comme une
@@ -1784,6 +1817,12 @@ function journeeSimulee(o = {}){
           }
           const avecSoute = cands.filter(c=>c.soute>0);
           const heures = avecSoute.length ? Math.min(...avecSoute.map(c=>c.secs))/3600 : 0;
+          if(dort(g, heures)){
+            const fin = finFile(g), k = dst.bqKey;
+            const quoi = g.lf ? 'la file de forme de vie' : B[k] ? `${B[k].n} ${(dst.b[k]||0)+1}` : 'le chantier en cours';
+            pal.etat.convoi = `Pas de convoi tout de suite : rien ne se lance sur ${planetRef(dst)} avant la fin de ${quoi}, à ${formatTime(fin)}. Le transport partira vers ${formatTime(fin - heures*3600e3)} pour arriver à la fin ; d'ici là, les ressources servent tes autres cibles.`;
+            continue;
+          }
           const prD = production(dst), capD = prD.cap.slice();
           if(pal.hangar) capD[pal.hangar.j] = Math.max(capD[pal.hangar.j], pal.hangar.cap);
           // Au-dessus du hangar, voulu : le convoi n'est pas plafonné (choix de Wilfried).
@@ -1947,7 +1986,7 @@ function journeeSimulee(o = {}){
            l'univers vers une planète qui n'en manquait pas, sous le motif de
            l'objectif. */
         const pr = production(q), besoin = [0,0,0], pourRes = [[],[],[]], pourCle = [[],[],[]];
-        for(const g of goals) if(g.p===dst){
+        for(const g of goals) if(g.p===dst && !dort(g)){
           g.cost.forEach((x,j)=>{ const d = x-dst.st[j]; if(d>0){ besoin[j]=Math.max(besoin[j], d); pourRes[j].push(g.label); pourCle[j].push(g.key); } });
         }
         /* Le manque d'une planète bridée est un besoin comme un objectif : sans

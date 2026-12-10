@@ -39,7 +39,8 @@ import { REGLES_PAR_ID, reglePose, ignores } from '../regles/moteur.js';
 import { aSoi } from '../regles/fichier.js';
 import { secu, fsRappelVu, armeRappel } from '../securite/securite.js';
 import { save } from '../synchro/synchro.js';
-import { defPersoLive, poseDefChoix } from './defense.js';
+import { defPersoLive } from './defense.js';
+import { boutonDeCarte } from './carte.js';
 import {
   RELEVE_NUIT, poseScanEcran, faitLeReleve, boutonMaj, header, setTimeMode,
   modeNuit, finDeNuit, nuitAuto, masque, masqueBascule, setMasque
@@ -47,7 +48,7 @@ import {
 import {
   view, tab, poseOnglet, uiNote, uiReset, plierLesLignes, cardMode, cardTabs, cardForce,
   CARTES, cartesSync, carteDetails, carteChoisie, carteRetiens, setCardMode,
-  garderVue, TOOLS
+  garderVue, TOOLS, poseChoixPlanete
 } from './navigation.js';
 import { pushLook } from './page-du-jeu.js';
 import { poseFiltreMaint } from './aujourdhui.js';
@@ -193,6 +194,7 @@ export function bind(){
     else if(['geo','eng','colCargo','lean','noshop','large','peau','clair','crawlerOverload','muet','sats','carrePl','iciPl'].includes(k)) s[k]=el.checked;
     else if(k==='skin') s.skin=el.value;
     else if(k==='ordrePl') s.ordrePl=el.value;
+    else if(k==='sons'){ s.sons=el.value; unlockAudio(); chime(); }
     else s[k]=Math.max(k==='top1'||k==='expoRes'?0:1, parseFloat(el.value)||0);
     changed();
     /* Le worker sonne panneau fermé : il ne lit pas les réglages, on lui pose
@@ -315,6 +317,11 @@ export function brancheEcoutes(){
   view.addEventListener('click', e=>{
     // Le texte du ⓘ (pourquoi, « Comment faire ») se lit sans partir : seul le corps de la carte navigue.
     if(e.target.closest('button, a, summary, input, select, .why')) return;
+    /* ENH-491 : une carte sans lien propre joue son bouton principal. Le clic
+       passe par le bouton lui-même : ses effets (envoi, expédition préparés)
+       restent à un seul endroit. Un texte qu'on sélectionne n'est pas un clic. */
+    const bt = boutonDeCarte(e.target);
+    if(bt){ const sel = window.getSelection && window.getSelection(); if(!(sel && String(sel).trim())) bt.click(); return; }
     // `closest` rend le plus proche : une coordonnée liée l'emporte sur la carte.
     const li = e.target.closest('[data-go]'); if(!li) return;
     const url = li.dataset.go;
@@ -422,7 +429,7 @@ export function brancheEcoutes(){
     /* « Ignorer » ne vit que jusqu'à ce que la situation change, ou 24 h : ce
        n'est pas « Non », qui oublie une carte du plan pour toujours. */
     const rs = e.target.closest('[data-rescan]'); if(rs){ rescanner(); save(); render(); toast('Noms oubliés : ouvre les pages Formes de vie pour les relire'); return; }
-    const ig = e.target.closest('[data-ign]'); if(ig){ S.daily.ign = Object.assign({}, ignores(), {[ig.dataset.ign]: Date.now()}); save(); refresh(); toast('Masqué jusqu\'à ce que ça change'); return; }
+    const ig = e.target.closest('[data-ign]'); if(ig){ const t = Date.now(), cles = [ig.dataset.ign, ...JSON.parse(ig.dataset.ignPlus || '[]')]; /* ENH-490 : une dépense qui sert deux ressources se refuse pour les deux. */ S.daily.ign = Object.assign({}, ignores(), Object.fromEntries(cles.map(k => [k, t]))); save(); refresh(); toast('Masqué jusqu\'à ce que ça change'); return; }
     const pu = e.target.closest('[data-prio-up]'); if(pu){ prioDevant(pu.dataset.prioUp); save(); render(); publieLePlan(); return; }
     const pd = e.target.closest('[data-prio-del]'); if(pd){ prioRetire(pd.dataset.prioDel); save(); render(); return; }
     /* « Pas avant ma cible » et « Remettre » (onglet Prévu) : la liste vit par
@@ -470,9 +477,9 @@ export function brancheEcoutes(){
       if(bloc){ bloc.querySelectorAll('[data-mfiltre]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mfiltre === f)));
         bloc.querySelectorAll('[data-mvue]').forEach(v => { v.hidden = v.dataset.mvue !== f; }); }
       return; }
-    /* ENH-475 : ‹ ›, la liste ▾ et les points choisissent la planète de l'onglet Défense. */
+    /* ENH-475, ENH-483 : ‹ ›, la liste ▾ et les points choisissent la planète, pour tout le panneau. */
     const dpl = e.target.closest('[data-defpl]');
-    if(dpl){ poseDefChoix(dpl.dataset.defpl); render(); return; }
+    if(dpl){ poseChoixPlanete(dpl.dataset.defpl); render(); return; }
     const ctb = e.target.closest('[data-carte-tab]'); if(ctb){ carteChoisie(ctb.dataset.carteTab); return; }
     /* Tout ouvrir / Tout fermer : sur place, sans redessiner ; chaque ligne
        note le choix comme un clic sur son titre. */
@@ -541,7 +548,7 @@ export function brancheEcoutes(){
       : `Absence jusqu'à ${S.day.backHour} h`);
   });
   view.addEventListener('click', e=>{
-    if(e.target.id==='tmSound'){ unlockAudio(); chime(); }
+    if(e.target.id==='tmSound' || e.target.id==='sonsEcoute'){ unlockAudio(); chime(); }
     if(e.target.id==='tmAdd'){
       unlockAudio();
       const sec = parseLeft(document.getElementById('tmLeft').value);

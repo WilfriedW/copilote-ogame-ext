@@ -8,10 +8,9 @@
    réemploient (`defModeleCarte`, `defPicker`, `defPersoLive`) vivent ici aussi. */
 import { S } from '../core/etat.js';
 import { meteoVoit, meteoFiltre } from '../meteo.js';
-import { carteHtml, lignePlanete, plierTout, planeteDuJeu } from './navigation.js';
+import { carteHtml, lignePlanete, plierTout, planeteDuJeu, poseChoixPlanete, choixPlaneteBrut } from './navigation.js';
 import { infoBulle } from './commun.js';
 import { fmt, esc, costHtml, nf, nf1, fmtCourt, num, planetRef, planetHue } from '../core/format.js';
-import { KEY } from '../core/etat.js';
 import {
   DEF, DEF_MODELES, defModele, defRatio, defAncre, defPalierDe,
   defBloqueTexte, defPlan, defPalierOpts, DEF_SOURCE, DEF_ABR, defAncreRecette,
@@ -28,26 +27,17 @@ import { abriReglages } from '../regles/moteur.js';
    seule ligne la choisit : ‹ et › passent à la voisine, ▾ ouvre la liste, et
    une rangée de points à la couleur de chaque planète dit laquelle manque de
    défense. La taille ne dépend pas du nom : un nom long finit en « … ».
-   Choix de Wilfried (2026-12-10) parmi quatre maquettes. Le choix reste sur
-   ce poste ; jamais posé, c'est la planète ouverte dans le jeu. */
-let defChoix = null, defIci;
-try{ defChoix = localStorage.getItem(KEY + '-defpl'); }catch(e){}
-/**
- * Retient la planète montrée dans l'onglet Défense.
- * @param {string} id l'id local de la planète, '' pour toutes
- */
-export function poseDefChoix(id){
-  defChoix = id || '';
-  try{ localStorage.setItem(KEY + '-defpl', defChoix); }catch(e){}
-}
-/** La planète choisie ('' : toutes) ; à l'arrivée sur une autre planète du jeu, le choix la suit. */
+   Choix de Wilfried (2026-12-10) parmi quatre maquettes. Le choix est celui de
+   tout le panneau (ENH-483) ; jamais posé, c'est la planète ouverte dans le jeu. */
+/** Retient la planète montrée (commune à tout le panneau depuis ENH-483). */
+export function poseDefChoix(id){ poseChoixPlanete(id); }
+/** La planète choisie ('' : toutes) ; jamais choisie, la planète du jeu. */
 function defChoisie(ps){
-  const ici = planeteDuJeu(), idIci = ici && ps.some(p => p.id === ici.id) ? ici.id : null;
-  if(defIci !== undefined && idIci && idIci !== defIci && defChoix) poseDefChoix(idIci);
-  defIci = idIci;
-  if(defChoix === '') return '';
-  if(ps.some(p => p.id === defChoix)) return defChoix;
-  return idIci || (ps[0] || {}).id || '';
+  const brut = choixPlaneteBrut();
+  if(brut === '') return '';
+  if(ps.some(p => p.id === brut)) return brut;
+  const ici = planeteDuJeu();
+  return ici && ps.some(p => p.id === ici.id) ? ici.id : (ps[0] || {}).id || '';
 }
 /** La ligne ‹ planète ▾ ›, les points, puis la planète choisie (ou toutes). */
 function defPlanetes(){

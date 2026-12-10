@@ -39,7 +39,15 @@ import { LUNE_B, planeteDeLune, priosLune } from '../lunes/lunes.js';
 function prioCible(e, actuel){
   return (Number.isInteger(e.puis) && e.puis > e.lvl && actuel >= e.lvl) ? e.puis : e.lvl;
 }
-export function prios(){
+export function prios(){ return priosAvec(labPlanet); }
+/* Les priorités sans chercher où se lance une recherche : une recherche n'a
+   besoin que d'une planète pour exister. Pour qui ne lit que leurs niveaux et
+   leurs coûts : le centre se recalcule à chaque appel et, à labos égaux, il
+   départage les planètes par leur production ; `besoinPriorites` tourne à
+   chaque classement de la journée simulée (ENH-479). Le `pid` d'une
+   recherche n'y désigne PAS le centre. */
+export function priosSansCentre(){ return priosAvec(() => (S.planets || [])[0] || null); }
+function priosAvec(labP){
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const out = [];
   for(const e of (Array.isArray(S.prio) ? S.prio : [])){
@@ -50,7 +58,7 @@ export function prios(){
       const actuel = p.b[e.k] || 0, cible = prioCible(e, actuel);
       if(cible > actuel) out.push({kind:'b', pid:p.id, k:e.k, lvl:cible});
     }else if(e.kind === 't'){
-      const p = own(T, e.k) ? labPlanet() : null;
+      const p = own(T, e.k) ? labP() : null;
       if(p && e.lvl > (S.tech[e.k] || 0)) out.push({kind:'t', pid:p.id, k:e.k, lvl:e.lvl});
     }
   }

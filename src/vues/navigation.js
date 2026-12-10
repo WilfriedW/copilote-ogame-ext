@@ -14,6 +14,8 @@
    lu au chargement. */
 import { KEY, S } from '../core/etat.js';
 import { esc, planetRef, planetHue } from '../core/format.js';
+import { production, stockNow } from '../economie/production.js';
+import { regleParam } from '../regles/moteur.js';
 import { syncFailed } from '../synchro/synchro.js';
 import { bascule, infoBulle } from './commun.js';
 import { render, on } from '../../app.js';
@@ -273,6 +275,82 @@ export function teteDe(ps){
   const ici = planeteDuJeu();
   return ps.includes(ici) ? ici : (ps[0] || null);
 }
+/* ---------- une planète à la fois (ENH-475, ENH-483) ----------
+   Une liste de planètes se lit une planète à la fois : ‹ et › passent à la
+   voisine, ▾ ouvre la liste, et une rangée de points dit combien il y a à
+   faire sur chacune. Choix de Wilfried (2026-12-10) : le choix est commun à
+   toutes les pages ; c'est la planète du jeu au départ et à chaque arrivée.
+   « Toutes les planètes » rend la liste complète. */
+let choixPl = null, choixIci;
+try{ choixPl = LS.getItem(KEY + '-planete'); if(choixPl == null) choixPl = LS.getItem(KEY + '-defpl'); }catch(e){}
+/**
+ * Retient la planète choisie pour tout le panneau.
+ * @param {string} id l'id local de la planète, '' pour toutes
+ */
+export function poseChoixPlanete(id){
+  choixPl = id || '';
+  try{ LS.setItem(KEY + '-planete', choixPl); }catch(e){}
+}
+/** L'id choisi ('' : toutes, null : jamais choisi) ; à l'arrivée sur une autre planète du jeu, le choix la suit. */
+export function choixPlaneteBrut(){
+  const ici = planeteDuJeu(), idIci = ici ? ici.id : null;
+  if(choixIci !== undefined && idIci && idIci !== choixIci && choixPl) poseChoixPlanete(idIci);
+  choixIci = idIci;
+  return choixPl;
+}
+/** Ouvre la ligne de planète d'un HTML rendu par `lignePlanete`. */
+export function ligneOuverte(h){ return h.replace(/^(\s*<details\b[^>]*?)(\s+open)?>/, '$1 open>'); }
+/**
+ * La ligne ‹ planète ▾ › et ses points, et la planète à montrer.
+ * @param {Object[]} ps les planètes proposées, dans l'ordre de la liste
+ * @param {(p:Object)=>{n?:number, crit?:boolean, ok?:boolean, txt?:string, long?:string}} info
+ *   ce que dit chaque planète : `n` à faire, `crit` un critique, `ok` faux
+ *   cercle le point, `txt` le résumé de la ligne, `long` celui du survol
+ * @param {{tous?:string}} [o] `tous` : le résumé de « Toutes les planètes »
+ * @returns {{p:Object|null, barre:string}} `p` null : toutes
+ */
+export function choixPlanete(ps, info, o = {}){
+  if(ps.length < 2) return {p: ps[0] || null, barre: ''};
+  const brut = choixPlaneteBrut();
+  const p = brut === '' ? null : ps.find(x => x.id === brut) || teteDe(ps);
+  const is = ps.map(info), i = ps.indexOf(p);
+  const pc = x => { const h = planetHue(planetRef(x)); return h == null ? '' : ` style="--pc:var(--p${h})"`; };
+  const etat = y => `<span class="et ${y.crit || y.ok === false ? 'ko' : 'ok'}">${esc(y.txt || '')}</span>`;
+  const tous = esc(o.tous || '');
+  const cur = i < 0 ? `<span class="nm">Toutes les planètes</span><span class="et">${tous}</span>`
+    : `<span class="nm">${esc(p.name)}</span><span class="co">${esc(p.coords || '')}</span>${etat(is[i])}`;
+  const prev = i < 0 ? ps[ps.length - 1] : ps[(i - 1 + ps.length) % ps.length];
+  const next = i < 0 ? ps[0] : ps[(i + 1) % ps.length];
+  const liste = `<button type="button" class="defnav-opt" data-defpl="" aria-pressed="${i < 0}"><span class="nm">Toutes les planètes</span><span class="et">${tous}</span></button>`
+    + ps.map((x, k) => `<button type="button" class="defnav-opt" data-defpl="${esc(x.id)}" aria-pressed="${k === i}"${pc(x)}><span class="pt"></span><span class="nm">${esc(x.name)}</span><span class="co">${esc(x.coords || '')}</span>${etat(is[k])}</button>`).join('');
+  const point = (x, k) => { const y = is[k];
+    return `<button type="button" data-defpl="${esc(x.id)}" class="${[k === i ? 'on' : '', y.ok === false ? 'ko' : '', y.crit ? 'crit' : '', y.n ? 'nb' : ''].filter(Boolean).join(' ')}"${pc(x)} title="${esc(`${x.name} ${x.coords || ''} · ${y.long || y.txt || ''}`)}" aria-label="${esc(x.name)}">${y.n ? y.n : ''}</button>`; };
+  const barre = `<div class="defnav">
+      <button type="button" class="defnav-ar" data-defpl="${esc(prev.id)}" title="${esc(prev.name)}" aria-label="Planète précédente : ${esc(prev.name)}">‹</button>
+      <details class="defnav-cur"${i < 0 ? '' : pc(p)}><summary>${cur}<span class="dd">▾</span></summary><div class="defnav-liste" role="listbox" aria-label="Quelle planète">${liste}</div></details>
+      <button type="button" class="defnav-ar" data-defpl="${esc(next.id)}" title="${esc(next.name)}" aria-label="Planète suivante : ${esc(next.name)}">›</button>
+    </div>
+    <div class="defnav-pts">${ps.map(point).join('')}</div>`;
+  return {p, barre};
+}
+/**
+ * Une liste de planètes, une planète à la fois : la ligne de choix, puis la
+ * ligne de la planète choisie, ouverte, les autres masquées ; « Toutes » : la
+ * liste complète.
+ * @param {string} cle le préfixe des clés de repli (Tout ouvrir / Tout fermer)
+ * @param {Object[]} ps les planètes de la liste
+ * @param {(p:Object)=>string} ligne le HTML de la ligne d'une planète
+ * @param {Parameters<typeof choixPlanete>[1]} info
+ * @param {{tous?:string, menu?:string}} [o] `menu` : ce que plierTout pose à gauche
+ */
+export function unePlanete(cle, ps, ligne, info, o = {}){
+  const {p, barre} = choixPlanete(ps, info, o);
+  if(!p || ps.length < 2) return barre + plierTout(cle, ps.length, o.menu) + ps.map(ligne).join('');
+  /* Les autres lignes restent écrites, masquées : ce qu'elles portent reste
+     dans la page (chiffres, cartes retenues), seul l'œil n'en voit qu'une. */
+  return barre + (o.menu ? plierTout(cle, 1, o.menu) : '')
+    + ps.map(x => x === p ? ligneOuverte(ligne(x)) : ligne(x).replace(/^(\s*<details\b[^>]*?)>/, '$1 hidden>')).join('');
+}
 /**
  * Un volet hors liste de planètes (les réglages d'Expéditions) : fermé à
  * chaque arrivée, comme les lignes qui ne sont pas la planète du jeu.
@@ -342,6 +420,27 @@ export function plierLesLignes(racine, cle, ouvert){
  *   la ligne reste fermée quoi qu'en dise l'état retenu ; `tete` : la ligne
  *   qui s'ouvre à l'arrivée (voir `teteDe`), la planète du jeu par défaut
  */
+/**
+ * Les ressources presque pleines d'une planète, pour l'en-tête de sa ligne
+ * (ENH-488) : « D 97 % », aux couleurs et aux seuils
+ * du résumé d'Empire (règle RES_STORAGE_FULL). Rien tant que tout a de la
+ * place, ni pour un stock pas encore relevé.
+ * @param {Object} p la planète
+ * @returns {string}
+ */
+export function pleinResume(p){
+  if(!p || p.bNeuve || !p.stock || !p.stock.at) return '';
+  let prod, stk;
+  try{ prod = production(p); stk = stockNow(p); }catch(e){ return ''; }
+  const seuilPlein = regleParam('RES_STORAGE_FULL', 'seuil', 0.98), seuilAvertir = regleParam('RES_STORAGE_FULL', 'avertir', 0.9);
+  const pleins = [0, 1, 2].map(j => {
+    const taux = prod.cap[j] > 0 ? stk[j] / prod.cap[j] : 0;
+    if(taux < seuilAvertir) return '';
+    const pc = Math.min(100, Math.floor(taux * 100));
+    return `<span class="pl-plein ${taux >= seuilPlein ? 'st-bad' : 'st-warn'}" title="${esc(`${['Métal', 'Cristal', 'Deutérium'][j]} à ${pc} % de la capacité`)}">${'MCD'[j]} ${pc} %</span>`;
+  }).filter(Boolean);
+  return pleins.length ? `<span class="pl-pleins">${pleins.join('')}</span>` : '';
+}
 export function lignePlanete(o){
   const p = o.p, hue = planetHue(planetRef(p));
   const cpt = o.n ? `<span class="pl-afaire${o.crit ? ' crit' : ''}" title="${esc(`${o.n} à faire maintenant sur ${p.name}`)}">${o.n}</span>` : '';
@@ -350,7 +449,7 @@ export function lignePlanete(o){
      dès qu'elle a quelque chose à montrer, si elle est en tête. */
   remiseALArrivee(k, o.tete != null ? !!o.tete : p === planeteDuJeu());
   return `<details class="card ligne pl-onglet${o.classe ? ' ' + o.classe : ''}"${hue == null ? '' : ` style="--pc:var(--p${hue})"`}${o.ferme ? '' : fold(k, o.n > 0, !!o.crit)}>
-      <summary data-fold="${esc(k)}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords || '')}</span><span class="mono">${esc(o.resume)}</span>${cpt}</summary>
+      <summary data-fold="${esc(k)}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords || '')}</span>${pleinResume(p)}<span class="mono">${esc(o.resume)}</span>${cpt}</summary>
       ${o.corps || ''}
     </details>`;
 }

@@ -11,7 +11,7 @@ import { B, T, levelCost } from '../core/formules.js';
 import { planetById } from '../core/planetes.js';
 import { production } from '../economie/production.js';
 import { REGLES } from '../regles/fichier.js';
-import { prios } from './priorites.js';
+import { priosSansCentre } from './priorites.js';
 
 /**
  * Les réglages, lus dans `goulot` de rules.json : `heuresMin`, l'attente sous
@@ -33,7 +33,7 @@ export function goulotReglages(){
  */
 export function besoinPriorites(){
   const tot = [0, 0, 0];
-  for(const e of prios()){
+  for(const e of priosSansCentre()){
     let c = null;
     if(e.kind === 'b'){ const p = planetById(e.pid); if(p) c = levelCost(B[e.k], (p.b[e.k] || 0) + 1); }
     else if(e.kind === 't') c = levelCost(T[e.k], (S.tech[e.k] || 0) + 1);
@@ -51,7 +51,27 @@ export function besoinPriorites(){
  *   l'appelant l'a déjà sommée : `besoinEmpire` tourne à chaque classement.
  * @returns {{k:number, heures:number, manque:number}|null} null sans goulot
  */
+/* Le classement d'une planète (`pickBuildings`) relisait le goulot et le
+   besoin de l'empire jusqu'à huit fois, sur un empire qui ne bouge pas
+   pendant ce temps : 18 productions à chaque fois, 40 000 par journée
+   simulée chez Wilfried (ENH-479). `sousTenue` garde ces deux lectures le
+   temps d'un appel ; hors d'elle, rien n'est gardé. */
+let tenueClassement = null;
+export function sousTenue(fn){
+  const avant = tenueClassement;
+  tenueClassement = {};
+  try{ return fn(); } finally { tenueClassement = avant; }
+}
+/** Ce que `sousTenue` garde, ou null hors d'elle. */
+export function tenueEnCours(){ return tenueClassement; }
 export function goulot(prodEmpire){
+  if(!prodEmpire && tenueClassement){
+    if(!('g' in tenueClassement)) tenueClassement.g = goulotCalcule();
+    return tenueClassement.g && Object.assign({}, tenueClassement.g);
+  }
+  return goulotCalcule(prodEmpire);
+}
+function goulotCalcule(prodEmpire){
   const besoin = besoinPriorites();
   if(!besoin.some(x => x > 0)) return null;
   const st = [0, 0, 0], prod = prodEmpire ? prodEmpire.slice() : [0, 0, 0];
