@@ -23,7 +23,7 @@ import { renderMeteo, meteoBind } from './src/meteo.js';
 import {
   unlockAudio, stopFlash, mirrorAlerts
 } from './src/minuteurs/minuteurs.js';
-import { casesLibres } from './src/plan/journee.js';
+import { casesLibres, planPlusTard } from './src/plan/journee.js';
 import { energyOptions, energyLine, noRetireesSain } from './src/plan/missions.js';
 import { prioClean, prioRecoit, FOCUS } from './src/plan/priorites.js';
 import { livPourRecoit } from './src/plan/livraisons.js';
@@ -312,14 +312,18 @@ publieCritiques();
     le panneau se redessine. */
 function applyGame(g){
   if(!fondReleve(g)) return;
-  const a = document.activeElement;
-  const typing = a && view.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName);
-  typing ? refresh() : renderReleve();
-  releveLu();
-  // render() ne publie le plan que sur Aujourd'hui : une demande placée ici resterait muette sur la tuile
-  publieLePlan();
-  // L'icône compte les critiques à chaque mise à jour des données, quel que soit l'onglet ouvert.
-  publieCritiques();
+  /* ENH-517 : le plan du relevé se calcule par tranches, et le dessin suit.
+     Un clic qui arrive pendant ce temps passe entre deux tranches. */
+  planPlusTard(()=>{
+    const a = document.activeElement;
+    const typing = a && view.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName);
+    typing ? refresh() : renderReleve();
+    releveLu();
+    // render() ne publie le plan que sur Aujourd'hui : une demande placée ici resterait muette sur la tuile
+    publieLePlan();
+    // L'icône compte les critiques à chaque mise à jour des données, quel que soit l'onglet ouvert.
+    publieCritiques();
+  });
 }
 if(window.__game) applyGame(window.__game);
 /* Demandes déposées pendant que le panneau était fermé. boot.js ne transmet que

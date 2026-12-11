@@ -4,7 +4,7 @@
    repassait les libellés de son relevé à l'expression régulière. Sous
    `sousTenue`, une seule lecture ; hors d'elle, rien n'est gardé. Lancé par
    test/run.js. */
-module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
+module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR }) => {
   const charge = (modif) => {
     const s = fixtureState();
     if(modif) modif(s);
@@ -39,5 +39,52 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
     assert.equal(lus, une, `relevé relu ${lus / une} fois dans un même classement`);
     lus = 0; g.speciesOfPlanet(p); g.speciesOfPlanet(p);
     assert.equal(lus, 2 * une, 'hors d\'un classement, chaque lecture relit le relevé');
+  });
+
+  /* ENH-517 : le plan d'un relevé se calcule par tranches. Entre deux, l'état
+     réel est en place ; le plan découpé est celui d'un trait ; un état qui
+     bouge en route relance le calcul. */
+  const chargeDecoupe = () => {
+    const s = fixtureState();
+    s.prio = [{kind:'b', pid:s.planets[0].id, k:'robot', lvl:(s.planets[0].b.robot || 0) + 2}];
+    return loadApp(s, SOIR, ['S', 'etapesJournee', 'journeeSimulee', 'planPlusTard', 'simulateDay', 'dernierPlan'], null, true);
+  };
+  t('ENH-517 : entre deux tranches, la simulation laisse l\'état réel en place', () => {
+    const g = chargeDecoupe();
+    const planetes = g.S.planets, tech = g.S.tech, it = g.etapesJournee({});
+    let n = 0, r;
+    while(!(r = it.next()).done){
+      n++;
+      assert.equal(g.S.planets, planetes, 'pause ' + n + ' : les vraies planètes');
+      assert.equal(g.S.tech, tech, 'pause ' + n + ' : la vraie recherche');
+    }
+    assert.ok(n > 3, `${n} pauses : la journée se découpe par connexion`);
+    assert.equal(JSON.stringify(r.value), JSON.stringify(g.journeeSimulee()), 'découpé ou d\'un trait, le même plan');
+  });
+  ta('ENH-517 : le plan découpé finit dans le plan gardé, et repart si l\'état bouge', async () => {
+    /* Une vraie page a requestAnimationFrame : posé le temps de l'appel
+       seulement, pour que les vérifications asynchrones qui tournent en même
+       temps gardent leur rendu immédiat. */
+    const decoupe = f => { global.requestAnimationFrame = f => setTimeout(f, 0); try { return f(); } finally { delete global.requestAnimationFrame; } };
+    // le canal des tranches ne retient pas Node : un minuteur le fait, le temps du test
+    const vivant = setInterval(() => {}, 1000);
+    try {
+      const g = chargeDecoupe();
+      const attendu = JSON.stringify(g.journeeSimulee());
+      const fin = () => new Promise(ok => decoupe(() => g.planPlusTard(ok)));
+      await fin();
+      assert.equal(JSON.stringify(g.dernierPlan()), attendu, 'le plan découpé est gardé');
+      const garde0 = g.dernierPlan();
+      assert.equal(g.simulateDay(), garde0, 'simulateDay le rend sans recalcul');
+      // un niveau changé pendant le calcul : le plan rendu est celui du nouvel état
+      const p = fin();
+      g.S.planets[0].b.metal += 1;
+      const neuf = JSON.stringify(g.journeeSimulee());
+      await p;
+      assert.notEqual(neuf, attendu);
+      assert.equal(JSON.stringify(g.dernierPlan()), neuf, 'le calcul est reparti sur l\'état neuf');
+      const garde = g.dernierPlan();
+      assert.equal(g.simulateDay(), garde, 'et il est gardé pour cet état-là');
+    } finally { clearInterval(vivant); }
   });
 };

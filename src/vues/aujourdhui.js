@@ -33,7 +33,7 @@ import { gabCarte, gabRemede, gabPuces, gabNiv, gabLigne, SEV_LABEL } from './ca
 import { fleetUrl, missionGo, coordLink, goAttr, actGo, goUrl, commandeUrl, prioUrl } from '../jeu/liens.js';
 import { meteoVoit } from '../meteo.js';
 import { donneesPerimees } from './entete.js';
-import { simulateDay, statutFinancement, refused } from '../plan/journee.js';
+import { simulateDay, statutFinancement, refused, previsionPrete, previsionPlusTard, planDecoupable } from '../plan/journee.js';
 import { dailyMissions, missionKey, missionDone } from '../plan/missions.js';
 import {
   prios, priosLf, PRIO_ATTENTE, prioDemandes, prioAttend, prioOrdre,
@@ -669,10 +669,18 @@ function profilBloc(){
 }
 
 /** Remplit l'onglet Prévu, s'il est lu et qu'il a de quoi se montrer. */
-function dessinePrevu(){
+function dessinePrevu(dUnTrait){
   const el = document.getElementById('tdPrevu');
   if(!el || !carteVue('today', 'prevu')) return;
   if(donneesPerimees().perime){ el.innerHTML = ''; return; }
+  /* ENH-517 : le prévisionnel coûte une seconde ou plus. L'onglet s'ouvre
+     tout de suite, avec l'ancien contenu ou une ligne d'attente, et se
+     remplit quand le calcul découpé finit. */
+  if(!dUnTrait && !previsionPrete() && planDecoupable()){
+    if(!el.innerHTML.trim()) el.innerHTML = '<p class="note">Calcul du prévisionnel…</p>';
+    previsionPlusTard(() => dessinePrevu(true));
+    return;
+  }
   try{ el.innerHTML = prevuHtml(); }catch(e){ console.error('Copilote : prévisionnel', e); }
 }
 AU_CHOIX.prevu = dessinePrevu;
