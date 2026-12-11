@@ -109,6 +109,7 @@ section.panel{display:flex;flex-direction:column;gap:var(--sp-3)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--sp-2)}
 .grid.tight{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
 /* Deux menus qui se partagent la ligne : le nom d'un thème ne tient pas dans 150 px. */
+.grid.bas{grid-template-columns:repeat(auto-fit,minmax(100px,1fr));align-items:end}
 .grid.large{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
 label.f,div.f{display:flex;flex-direction:column;gap:var(--sp-1);font-size:var(--fs-sm);color:var(--muted);min-width:0}
 /* Le sélecteur de modèle de défense : un volet plutôt qu'un <select>, pour
