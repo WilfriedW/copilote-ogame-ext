@@ -47,7 +47,7 @@ export const EXPO_GROS = ['rp','ds','bc','bs'];
    proposait trois quand un seul servait. */
 export const EXPO_COMBAT = ['bc','lf','hf','bs','bb','cr','ds','rp'];
 /* Au-delà de cinq pour cent, le plafond est dépassé pour rien. */
-const EXPO_MARGE = 1.05;
+export const EXPO_MARGE = 1.05;
 /* Durées d'exploration que le jeu propose. ponytail: supposées 1 à 4 heures,
    jamais relues dans le jeu — un serveur qui en propose d'autres se rattrape
    par le réglage de la durée par défaut. */
@@ -112,8 +112,27 @@ export function top1Tier(){
   const i = EXPO_CAPS.findIndex(([lim])=>pts < lim);
   return i<0 ? EXPO_CAPS.length-1 : i;
 }
+/**
+ * Multiplicateur du boosteur d'expédition (objet de la boutique, « +40 % de
+ * ressources d'expédition »), 1 hors boosteur.
+ *
+ * Le jeu ne l'affiche nulle part où l'extension le lit : c'est le joueur qui le
+ * déclare, avec sa date de fin, pour que le plan revienne seul à la normale
+ * quand l'objet expire, même si la case reste cochée.
+ * @param {number} [now]
+ * @returns {number}
+ */
+export function expoBoost(now){
+  const s = S.settings || {};
+  const pct = Number(s.expoBoost);
+  if(!s.expoBoostOn || !Number.isFinite(pct) || pct <= 0) return 1;
+  // Fin de journée locale : l'objet court jusqu'au soir du jour choisi.
+  const fin = s.expoBoostFin ? new Date(s.expoBoostFin + 'T23:59:59').getTime() : NaN;
+  if(Number.isFinite(fin) && (now == null ? Date.now() : now) > fin) return 1;
+  return 1 + pct/100;
+}
 /** Trouvaille maximale d'une expédition, en équivalent métal. Estimation. */
-export function expoFind(pf){ return EXPO_CAPS[top1Tier()][1]*ecoSpeed()*(S.settings.cls==='explorer'?1.5:1)*(pf?2:1); }
+export function expoFind(pf){ return EXPO_CAPS[top1Tier()][1]*ecoSpeed()*(S.settings.cls==='explorer'?1.5:1)*(pf?2:1)*expoBoost(); }
 /** Plafond de points d'une expédition, sur la tranche du n°1 de l'univers. */
 export function expoPts(){ return EXPO_PTS[top1Tier()]; }
 /** Points de la flotte envoyée. C'est ce chiffre que le plafond borne. */
@@ -127,7 +146,7 @@ function expoPoints(ships){ return Object.entries(ships||{}).reduce((a,[k,n])=>a
  * réels calibrent. D'où le réglage : tant qu'il n'est pas calé, la soute part
  * trop grande ou trop petite, et c'est le joueur qui le voit avant nous.
  */
-export function expoFret(){ return expoPts()*Math.max(1, num(S.settings.expoFret, EXPO_FRET))*ecoSpeed(); }
+export function expoFret(){ return expoPts()*Math.max(1, num(S.settings.expoFret, EXPO_FRET))*ecoSpeed()*expoBoost(); }
 /** La réserve de grands transporteurs d'une planète : ceux que les convois et
     la mise à l'abri gardent, et qu'une expédition immobiliserait des heures. */
 export function expoRes(p){ const v = p && p.expoRes != null ? p.expoRes : S.settings.expoRes; return Math.max(0, Math.round(num(v, 0))); }
@@ -156,6 +175,10 @@ export function expoRes(p){ const v = p && p.expoRes != null ? p.expoRes : S.set
 export function expoFleet(avail, p){
   avail = avail || {};
   const garde = expoRes(p), ships = {}, ptsCap = expoPts();
+  /* Boosteur actif : le joueur veut « mettre le paquet ». Le fret n'est plus
+     borné par le plafond de points — 25 000 points ne portent que 17 M quand
+     la trouvaille peut en valoir 80 et plus. Le combat, lui, reste dessous. */
+  const paquet = expoBoost() > 1;
   const libre = k => Math.max(0, (avail[k]||0) - (k==='lc' ? garde : 0)) - (ships[k]||0);
   const prendre = (k, n) => { n = Math.min(n, libre(k)); if(n>0) ships[k] = (ships[k]||0) + n; return n>0; };
   const soute = () => Object.keys(ships).reduce((a,k)=>a+ships[k]*shipStats(k).cargoEff, 0);
@@ -191,7 +214,7 @@ export function expoFleet(avail, p){
     /* Un petit transporteur porte un cinquième d'un grand pour un tiers de
        ses points : il ne vient qu'une fois les grands épuisés. */
     if(k === 'sc' && libre('lc') > 0) continue;
-    const n = Math.min(libre(k), Math.ceil((fret-cargo)/u), sous(k));
+    const n = Math.min(libre(k), Math.ceil((fret-cargo)/u), paquet ? Infinity : sous(k));
     if(n>0 && prendre(k, n)) cargo += n*u;
   }
   if(!ships.lc && !ships.sc) return null;
@@ -215,7 +238,7 @@ export function expoFleet(avail, p){
       .find(k=>pts + EXPO_XP[k] <= ptsCap*EXPO_MARGE);
     if(k && prendre(k, 1)) pts += EXPO_XP[k];
   }
-  return {ships, cargo:soute(), cap:expoFind(pf), fret, pts, ptsCap, plein: pts >= ptsCap, depasse: Math.max(0, pts - Math.floor(plafond))};
+  return {ships, cargo:soute(), cap:expoFind(pf), fret, pts, ptsCap, plein: pts >= ptsCap, depasse: paquet ? 0 : Math.max(0, pts - Math.floor(plafond))};
 }
 /* How long a reading of the in-flight expedition count stays trustworthy.
    The cap is never expired by expoCap(), because it only moves with
@@ -881,6 +904,9 @@ export function expoSain(){
   S.settings.expoFret = nb(S.settings.expoFret, EXPO_FRET, 1, 1e5);
   S.settings.expoRes  = Math.round(nb(S.settings.expoRes, 0, 0, 1e5));
   S.settings.expoHold = Math.round(nb(S.settings.expoHold, 1, 1, 24));
+  S.settings.expoBoost = nb(S.settings.expoBoost, 40, 0, 1000);
+  S.settings.expoBoostOn = S.settings.expoBoostOn === true;
+  S.settings.expoBoostFin = typeof S.settings.expoBoostFin === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(S.settings.expoBoostFin) ? S.settings.expoBoostFin : '';
   for(const q of S.planets || []) if(q.expoRes != null) q.expoRes = Math.round(nb(q.expoRes, 0, 0, 1e5));
   /* L'historique vient aussi d'une sauvegarde et de l'autre poste : il sert de
      compteur, donc ce doit être une liste de dates, bornée. */

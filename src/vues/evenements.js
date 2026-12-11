@@ -191,11 +191,12 @@ export function bind(){
   view.querySelectorAll('[data-set]').forEach(el=>el.addEventListener(el.tagName==='SELECT'?'change':'input',()=>{
     const k=el.dataset.set, s=S.settings;
     if(k==='ratio'){ const r=el.value.split(':').map(Number); if(r.length===3 && r.every(x=>x>0)) s.ratio=r; }
-    else if(['geo','eng','colCargo','lean','noshop','large','peau','clair','crawlerOverload','muet','sats','carrePl','iciPl'].includes(k)) s[k]=el.checked;
+    else if(['geo','eng','colCargo','lean','noshop','large','peau','clair','crawlerOverload','muet','sats','carrePl','iciPl','expoBoostOn'].includes(k)) s[k]=el.checked;
+    else if(k==='expoBoostFin') s.expoBoostFin=el.value;
     else if(k==='skin') s.skin=el.value;
     else if(k==='ordrePl') s.ordrePl=el.value;
     else if(k==='sons'){ s.sons=el.value; unlockAudio(); chime(); }
-    else s[k]=Math.max(k==='top1'||k==='expoRes'?0:1, parseFloat(el.value)||0);
+    else s[k]=Math.max(k==='top1'||k==='expoRes'||k==='expoBoost'?0:1, parseFloat(el.value)||0);
     changed();
     /* Le worker sonne panneau fermé : il ne lit pas les réglages, on lui pose
        donc ce seul bit là où il regarde. */

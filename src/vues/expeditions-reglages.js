@@ -15,7 +15,7 @@ import { formatTime } from '../core/temps.js';
 import {
   EXPO_LABELS, EXPO_STATS_N, EXPO_CALIB_MIN, EXPO_EVTS, top1Tier,
   expoFind, expoPts, expoFret, expoRes, expoCap, expoStats,
-  expoFretPropose
+  expoFretPropose, expoBoost, EXPO_XP, EXPO_MARGE
 } from '../flotte/expeditions.js';
 import { shipStats, planeteEn } from '../flotte/vaisseaux.js';
 import { bascule, gauge, infoBulle } from './commun.js';
@@ -76,6 +76,11 @@ export function expoReglagesHtml(){
       </div>
       <div class="bascules">
         ${bascule('expoPf','data-expo="pf"','Éclaireur dans la flotte', S.expo.pf)}
+        ${bascule('expoBoostOn','data-set="expoBoostOn"','Boosteur d\'expédition actif', S.settings.expoBoostOn)}
+      </div>
+      <div class="grid bas">
+        <label class="f"><span>Boosteur (%) ${infoBulle('Bonus de ressources d\'expédition de ton objet de la boutique. Tant qu\'il est actif, le fret visé et la trouvaille maximale grossissent d\'autant, et les transporteurs ne sont plus bornés par le plafond de points : chaque expédition part avec assez de soute pour la plus grosse trouvaille, hors GT en réserve. Le combat reste sous le plafond.')}</span><input id="expoBoost" type="number" min="0" step="5" data-set="expoBoost" value="${num(S.settings.expoBoost, 40)}"></label>
+        <label class="f"><span>Jusqu'au ${infoBulle('Dernier jour du boosteur, inclus. Le lendemain, le plan revient seul aux expéditions normales, même si la case reste cochée.')}</span><input id="expoBoostFin" type="date" data-set="expoBoostFin" value="${esc(S.settings.expoBoostFin || '')}"></label>
       </div>
       <div class="res" id="expoOut"></div>
     </details>
@@ -88,10 +93,20 @@ export function expoPlafondRefresh(){
   if(!out || !note) return;
   const cap = expoFind(S.expo.pf);
   const lc=shipStats('lc'), sc=shipStats('sc'), pf=shipStats('pf');
-  const need = Math.max(0, cap - (S.expo.pf?pf.cargoEff:0));
+  /* Les grands transporteurs que le plan enverra vraiment : la soute visée
+     (facteur de fret, bornée par la trouvaille maximale), puis le plafond de
+     points hors boosteur. Afficher la seule trouvaille maximale laissait
+     croire qu'un facteur plus grand ferait partir plus de transporteurs. */
+  const paquet = expoBoost() > 1;
+  const need = Math.max(0, Math.min(expoFret(), cap) - (S.expo.pf?pf.cargoEff:0));
+  const parSoute = Math.ceil(need/lc.cargoEff);
+  const parPoints = Math.max(0, Math.floor((expoPts()*EXPO_MARGE - (S.expo.pf?EXPO_XP.pf:0) - EXPO_XP.pr - EXPO_XP.rp)/EXPO_XP.lc));
+  const nGt = paquet ? parSoute : Math.min(parSoute, parPoints);
   const nExp = expoCap();
   out.innerHTML =
     gauge('m','m','Métal max',fmt(cap)) + gauge('c','c','Cristal max',fmt(cap*2/3)) + gauge('d','d','Deut. max',fmt(cap/3)) +
-    gauge('e','e','Grands transp.',nf.format(Math.ceil(need/lc.cargoEff)),`ou ${nf.format(Math.ceil(need/sc.cargoEff))} petits`);
+    gauge('e','e','Grands transp.',nf.format(nGt),
+      paquet ? `boosteur +${fmt(Math.round((expoBoost()-1)*100))} %, sans plafond de points`
+      : nGt < parSoute ? `plafond de points (${nf.format(parSoute)} pour le fret)` : `ou ${nf.format(Math.ceil(need/sc.cargoEff))} petits`);
   note.innerHTML = `<b>Estimation.</b> Les seuils publiés datent d'avant la version 7 du jeu ; le plafond ci-dessus est une borne haute, pas une promesse. Une expédition ne rapporte jamais plus que la soute envoyée. Plafond calé sur les points du n°1 (${EXPO_LABELS[top1Tier()]}${API && API.scores ? ', lus dans le classement public' : ', réglage manuel'}). Expéditions simultanées : <b>${nExp}</b>${S.tech.astro?'':' (il faut Astrophysique 1)'}. Les bonus Éclaireur (×2) et Explorateur (×1,5) viennent de sources communautaires.`;
 }
