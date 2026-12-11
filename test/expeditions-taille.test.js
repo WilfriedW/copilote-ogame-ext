@@ -39,8 +39,9 @@ module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR }) => {
       assert.notEqual(g.dernierPlan(), avant, 'le plan du nouvel état arrive ensuite');
       // deux demandes de suite : le dessin de la première n'est pas perdu
       const vus = [];
-      await new Promise(ok => decoupe(() => { g.S.settings.expoFret = 778; g.planPlusTard(() => vus.push('a')); g.planPlusTard(() => { vus.push('b'); ok(); }); }));
-      assert.deepEqual(vus, ['a', 'b']);
+      await new Promise(ok => decoupe(() => { g.S.settings.expoFret = 778; g.planPlusTard(() => vus.push('a')); g.planPlusTard(() => { vus.push('b'); if(vus.length >= 3) ok(); }); }));
+      // les deux se dessinent, et le dernier repasse sur le plan de l'état neuf (ISS-524)
+      assert.deepEqual(vus, ['a', 'b', 'b']);
     } finally { clearInterval(vivant); }
   });
 };
