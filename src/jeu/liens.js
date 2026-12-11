@@ -77,6 +77,9 @@ export function fleetUrl(a){
      l'envoi. `cpexpo` demande à la page de lui faire relire ce menu, réglé
      sur la durée visée quand le plan en a une (0 : garder l'affichée). */
   if(+a.mission === 15) q.push('cpexpo=' + Math.max(0, Math.round(+a.heures || 0)));
+  /* ISS-505 suite : la vitesse d'une mise à l'abri, que la page choisit dans
+     sa barre (content.js poseVitesse). Seules les cartes qui la nomment. */
+  if(+a.vitesse > 0) q.push('cpvitesse=' + Math.round(+a.vitesse));
   return `https://${S.host}/game/index.php?${q.join('&')}`;
 }
 export function actGo(a){

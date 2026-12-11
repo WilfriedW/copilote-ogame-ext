@@ -2189,6 +2189,29 @@ width:auto !important;max-width:none !important;background-image:none !important
     dureeEtat = 'posee';
   }
 
+  /* ISS-505 suite — quatrième écriture permise, choisie par le joueur le
+     2026-12-11. Une carte de mise à l'abri dit une vitesse (10 % la nuit) que
+     le lien de flotte du jeu ne sait pas porter ; le joueur l'oubliait, et le
+     vol rentrait avant son réveil. La barre n'a pas de champ : la case se
+     choisit d'un clic, que le jeu écoute. Une fois, sur la case de la vitesse
+     du lien, puis la page relit la case choisie : si le jeu n'a pas suivi, le
+     témoin le dit et on ne recommence pas. Aucun envoi. */
+  let vitesseEtat = '-';
+  function poseVitesse() {
+    if (vitesseEtat !== '-' && vitesseEtat !== 'attend') return;
+    if (pageCourante() !== 'fleetdispatch') return;
+    const brut = new URLSearchParams(location.search).get('cpvitesse');
+    if (brut == null) return;
+    if (!/^\d{1,3}$/.test(brut)) { vitesseEtat = 'illisible'; return; }
+    const barre = document.getElementById(VOLS.barre);
+    if (!barre) { vitesseEtat = 'attend'; return; }
+    const cases = Array.from(barre.querySelectorAll('.step'));
+    const vise = cases.find(x => String(x.textContent || '').trim() === String(+brut));
+    if (!vise) { vitesseEtat = 'hors barre'; return; }
+    if (!vise.classList.contains('selected')) vise.click();
+    vitesseEtat = vise.classList.contains('selected') ? 'posee' : 'refusee';
+  }
+
   /* ENH-228 — troisième écriture permise, choisie par le joueur le 2026-11-30.
      Une carte Ressources en trop qui conseille « Construire 121 lasers
      lourds » ouvre la page Défense (ou Chantier spatial) sur la case
@@ -3632,6 +3655,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
     paintEta();
     try { poseCharge(); } catch (e) { chargeEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     try { poseDureeExpo(); } catch (e) { dureeEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
+    try { poseVitesse(); } catch (e) { vitesseEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     try { poseNombre(); } catch (e) { nombreEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     try { demandePrioLivree(); } catch (e) { prioLivEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     try { demandeLotLivre(); } catch (e) { lotLivEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
@@ -3658,6 +3682,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       // la charge d'un transport : `attend` tant que ses champs sont masqués
       'charge=' + chargeEtat,
       'expo=' + dureeEtat,
+      'vitesse=' + vitesseEtat,
       'vols=' + (volsErr || (volsEl ? 'posé' : '-')),
       'ferraille=' + (ferrailleErr || (ferrailleEl ? 'posé' : '-')),
       'livraisons=' + (livsErr || (livsEl ? 'posé' : '-')),
@@ -3973,11 +3998,12 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
      que l'observateur voie, et le battement de cinq secondes laissait le
      joueur devant des cases vides. Tant que la charge attend, on regarde
      plus souvent, puis on cesse. */
-  if (chargeEtat === 'attend' || dureeEtat === 'attend' || nombreEtat === 'attend') {
+  if (chargeEtat === 'attend' || dureeEtat === 'attend' || nombreEtat === 'attend' || vitesseEtat === 'attend') {
     const veille = setInterval(() => {
-      if (!vivant || (chargeEtat !== 'attend' && dureeEtat !== 'attend' && nombreEtat !== 'attend')) { clearInterval(veille); return; }
+      if (!vivant || (chargeEtat !== 'attend' && dureeEtat !== 'attend' && nombreEtat !== 'attend' && vitesseEtat !== 'attend')) { clearInterval(veille); return; }
       try { poseCharge(); } catch (e) { chargeEtat = 'erreur'; }
       try { poseDureeExpo(); } catch (e) { dureeEtat = 'erreur'; }
+      try { poseVitesse(); } catch (e) { vitesseEtat = 'erreur'; }
       try { poseNombre(); } catch (e) { nombreEtat = 'erreur'; }
       try { demandePrioLivree(); } catch (e) { prioLivEtat = 'erreur'; }
       try { demandeLotLivre(); } catch (e) { lotLivEtat = 'erreur'; }

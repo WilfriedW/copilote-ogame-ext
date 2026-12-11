@@ -357,6 +357,12 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     cadreVitesse.appendChild(barre);
     const steps = (briefing.pcts || [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]).map(p =>
       el('div', { className: 'step step2' + (p === briefing.pct ? ' selected' : ''), textContent: String(p) }));
+    /* Une case de la barre se choisit d'un clic, que le jeu écoute pour
+       déplacer `selected` et refaire son briefing. `sourd` : un jeu qui
+       n'écoute plus ce clic (ISS-505 suite, la page doit le voir). */
+    steps.forEach(x => { x.clics = 0; x.click = () => { x.clics++; if (briefing.sourd) return;
+      steps.forEach(y => y.classList.remove('selected')); x.classList.add('selected'); }; });
+    cadreVitesse.steps = steps;
     barre.querySelectorAll = sel => { if (sel !== '.step') throw new Error('sélecteur non prévu par la barre : ' + sel); return steps; };
     byId.speedPercentage = barre;
     byId['missionButton' + briefing.mission] = el('a', { id: 'missionButton' + briefing.mission, className: 'selected' });
@@ -887,6 +893,9 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
       if (o.pct) byId.speedPercentage.querySelectorAll('.step').forEach(x => { x.className = 'step step2' + (+x.textContent === o.pct ? ' selected' : ''); });
       secousse && secousse();
     },
+    /** La barre de vitesse : la case choisie, et les clics reçus par case. */
+    vitesse: () => ({ choisie: +((cadreVitesse.steps.find(x => x.classList.contains('selected')) || {}).textContent || 0),
+      clics: cadreVitesse.steps.reduce((a, x) => a + x.clics, 0) }),
     /** Le champ Nombre du panneau de détail : valeur et événements reçus. */
     nombre: () => ({ valeur: nombre.value, recus: nombre.recus.slice() }),
     /** La fenêtre revient au premier plan : le champ qui avait le focus le

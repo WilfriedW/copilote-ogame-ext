@@ -19,6 +19,10 @@ paths:
   porte `openTech=<case>&cpnombre=<n>` et nomme la planète ouverte, `poseNombre` écrit une fois `n` dans le champ
   « Nombre » (`#build_amount`) du panneau de cette case, s'il est vide, et lui envoie `input` et `change`, puis lui
   retire le focus (ISS-272 : le jeu vide ce champ quand il reprend le focus). Jamais de clic sur Construire, aucun autre champ.
+  **Quatrième exception** (ISS-505, choisie par Wilfried le 2026-12-11) : sur `fleetdispatch`, quand le lien porte
+  `cpvitesse=<pct>`, `poseVitesse` clique une fois la case `<pct>` de la barre `#speedPercentage` (si elle n'est pas déjà
+  choisie), puis relit la case choisie ; si le jeu n'a pas suivi, le témoin dit `refusee` et rien ne recommence. Seul clic
+  permis, jamais sur Envoyer.
 - Seules écritures permises : les marquages et masquages déjà prévus (classes, éléments ajoutés par le Copilote, préfixés).
   Exemple : la ligne `.copilote-vols` sous la case choisie de la barre de vitesse de la page Flotte (ENH-240), qui lit le briefing et n'écrit dans aucun champ.
 - Aucune requête `fetch`/XHR vers le serveur du jeu au nom du joueur.
