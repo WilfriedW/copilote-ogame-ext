@@ -17,7 +17,8 @@ Deux joueurs la développent, chacun avec ses sessions Claude Code.
   par une carte de transport reçoit ses quantités de ressources dans ses
   champs ; ISS-164 y ajoute le menu « Temps d'expédition » d'une expédition
   préparée, réglé puis relu par le jeu ; ENH-228 y ajoute le champ « Nombre »
-  d'une défense ou d'un vaisseau ouvert depuis Ressources en trop. L'envoi et
+  d'une défense ou d'un vaisseau ouvert depuis Ressources en trop. ISS-505 y ajoute
+  la vitesse d'une mise à l'abri, choisie d'un clic sur sa case. L'envoi et
   la construction restent un clic du joueur (détail dans
   `.claude/rules/content-js.md`).
 - **Aucun appel réseau vers un tiers.** Seule l'API publique d'OGame

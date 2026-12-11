@@ -525,7 +525,7 @@ export function dailyMissions(plan){
         what:`${quand} : envoie ${shipList(r.ships)} de ${planetRef(r.from)} en mission ${FS_MISSION_N[r.mission]} vers ${r.dest}`,
         whatHtml:`${esc(quand)} · ${esc(FS_MISSION_N[r.mission])} à ${r.pct} %` + routeHtml({src:r.from, dest:r.dest, ships:r.ships,
           res:partAbri(st, porte, r.fuel), dur:(r.arrive - now)/1000, end:r.arrive, retour:r.back, pct:r.pct}),
-        ships:r.ships, dest:r.dest, p:S.planets.indexOf(r.from), mission:FS_MISSION[r.mission],
+        ships:r.ships, dest:r.dest, p:S.planets.indexOf(r.from), mission:FS_MISSION[r.mission], vitesse:r.pct,
         /* Les trois nombres à taper dans le formulaire de chargement, en
            pastilles copiables : c'est la seule chose que le lien ne prépare
            pas, avec la vitesse. */
@@ -541,7 +541,7 @@ export function dailyMissions(plan){
         how:(tete ? ['Dépense d\'abord ce que tu peux : lance une construction longue et une recherche.'] : []).concat([
           `Charge ${porte < r.load ? `${fmt(porte)} sur ${fmt(r.load)}` : `<b>tout</b> le stock`} dans ${shipList(r.ships)} sur ${esc(r.from.name)}, destination ${esc(r.dest)}, mission ${FS_MISSION_N[r.mission]}. ${porte < r.load ? 'La soute ne lève pas le reste : il passe la nuit au sol. Les pastilles disent quoi charger — le deutérium d\'abord, il vaut trois métaux.' : 'Ne laisse rien de valeur au sol.'}`
         ].concat(manque > 0 ? [`${fmt(manque)} restent au sol faute de soute${don ? ` : ${fmt(don.dispo)} de soute libre dorment sur ${esc(planetRef(don.p))}, et la carte « Ramène… » plus haut l'amène ici. Fais-la avant de charger.` : `, et toute la soute libre de l'empire est déjà promise ailleurs : il faut en construire ici.`}`] : []).concat([
-          `Règle la vitesse sur ${r.pct} % — c'est la seule chose que le lien ne prépare pas, et elle change d'un jour à l'autre exprès : une routine se chronomètre. Les ressources se posent sur ${esc(r.dest)} vers ${formatTime(r.arrive)}${r.arrive > wakeTime(now) ? ', après ton réveil' : r.court ? ', avant ton réveil' : ' (coffre-fort)'}, et la flotte rentre vers ${formatTime(r.back)}. Coût : ${fmt(r.fuel)} deutérium.`,
+          `Vitesse ${r.pct} % : la page Flotte la choisit pour toi, vérifie-la avant d'envoyer. Elle change d'un jour à l'autre exprès : une routine se chronomètre. Les ressources se posent sur ${esc(r.dest)} vers ${formatTime(r.arrive)}${r.arrive > wakeTime(now) ? ', après ton réveil' : r.court ? ', avant ton réveil' : ' (coffre-fort)'}, et la flotte rentre vers ${formatTime(r.back)}. Coût : ${fmt(r.fuel)} deutérium.`,
           /* Le pourquoi de la méthode, et pas seulement le quoi : c'est lui qui
              évite au joueur de « simplifier » en Transporter le soir où il est
              pressé. Il reste sur chaque carte parce que la mission, elle, change

@@ -1277,6 +1277,51 @@ t('un Stationner n\'annonce pas de retour ; sans durée lue, pas de ligne (ENH-2
   assert.equal(ailleurs.vols(), null, 'hors de la page Flotte');
 });
 
+/* ISS-505 suite : quatrième écriture choisie par Wilfried le 2026-12-11. La
+   carte de mise à l'abri dit une vitesse ; la page Flotte la choisit d'un clic
+   sur sa case, une fois, puis relit le jeu. Jamais d'envoi. */
+const FLOTTE_ABRI = '?page=ingame&component=fleetdispatch&cp=33601&galaxy=1&system=142&position=6&type=1&mission=3&am203=7&cpvitesse=10';
+const BRIEF_ABRI = { duree: '1:27:00 h', conso: '82 (1%)', pct: 100, mission: 3 };
+
+t('la vitesse de la mise à l\'abri est choisie d\'un clic, puis relue (ISS-505)', () => {
+  const r = runPage({ search: FLOTTE_ABRI, briefing: BRIEF_ABRI });
+  assert.deepEqual(r.vitesse(), { choisie: 10, clics: 1 }, r.dataset.copilote);
+  assert.match(r.dataset.copilote, /vitesse=posee/);
+  r.secousse();
+  assert.equal(r.vitesse().clics, 1, 'une seule fois');
+});
+
+t('déjà sur la bonne case : aucun clic (ISS-505)', () => {
+  const r = runPage({ search: FLOTTE_ABRI, briefing: { ...BRIEF_ABRI, pct: 10 } });
+  assert.deepEqual(r.vitesse(), { choisie: 10, clics: 0 });
+  assert.match(r.dataset.copilote, /vitesse=posee/);
+});
+
+t('un jeu qui n\'écoute pas le clic : la page le dit et ne recommence pas (ISS-505)', () => {
+  const r = runPage({ search: FLOTTE_ABRI, briefing: { ...BRIEF_ABRI, sourd: true } });
+  assert.match(r.dataset.copilote, /vitesse=refusee/, r.dataset.copilote);
+  r.secousse(); r.secousse();
+  assert.equal(r.vitesse().clics, 1);
+});
+
+t('sans cpvitesse, valeur hors barre ou hors de la page Flotte : la barre n\'est pas touchée (ISS-505)', () => {
+  for(const search of [FLOTTE_ABRI.replace('&cpvitesse=10', ''), FLOTTE_ABRI.replace('cpvitesse=10', 'cpvitesse=15'),
+    FLOTTE_ABRI.replace('cpvitesse=10', 'cpvitesse=1<b>'), FLOTTE_ABRI.replace('fleetdispatch', 'galaxy')]){
+    const r = runPage({ search, briefing: BRIEF_ABRI });
+    assert.deepEqual(r.vitesse(), { choisie: 100, clics: 0 }, search);
+  }
+});
+
+t('la carte de nuit porte sa vitesse dans le lien, un transfert ordinaire non (ISS-505)', () => {
+  const g = app(s => { RELEVE(s); s.planets[0].ships = { lc: 20 }; });
+  const nuit = g.dailyMissions().find(m => m.id === 'night');
+  const url = g.missionGo(nuit);
+  assert.match(url, new RegExp('[?&]cpvitesse=' + nuit.vitesse + '(&|$)'), url);
+  assert.equal(nuit.vitesse, g.fleetsavePlan(SOIR).pct);
+  const autre = g.actGo({ dest: '1:142:6', mission: 3, ships: { lc: 1 }, p: 0 });
+  assert.doesNotMatch(autre, /cpvitesse/, autre);
+});
+
 t('sans cpexpo, hors expédition ou hors de la page Flotte, le menu n\'est pas touché', () => {
   const sans = runPage({ search: FLOTTE_EXPO.replace(/&cpexpo=[^&]*/, ''), dureeExpo: { visible: true } });
   assert.deepEqual(sans.expo(), { valeur: '1', recus: [] });

@@ -341,11 +341,11 @@ function transportHtml(t){
   if(!t) return '';
   /* La charge voyage dans le lien : la page Flotte la pose dans ses champs
      (ENH-145). Sans elle, le joueur retapait les quantités à la main. */
-  const url = fleetUrl({dest: t.dest.coords, mission: t.mission, ships: t.ships, p: t.pi, gid: t.gid, res: t.charge});
+  const url = fleetUrl({dest: t.dest.coords, mission: t.mission, ships: t.ships, p: t.pi, gid: t.gid, res: t.charge, vitesse: t.type === 'transfert' ? 0 : t.pct});
   const chips = copyChips({res: t.charge});
   return `${routeHtml({src: t.p, dest: t.dest.coords, ships: t.ships, res: t.charge, mission: t.missionNom, dur: (t.arrivee - t.depart) / 1000, end: t.arrivee, retour: t.retour, pct: t.pct})}
     <p class="note"${t.aide ? ` title="${esc(t.aide)}"` : ''}>À ${t.pct} % · ${fmt(t.fuel)} deutérium · ${esc(t.pourquoi)}${t.note ? ' ' + esc(t.note) : ''}${t.gt ? ` Il faut ${fmtLigne(t.gt)} GT pour tout lever.` : ''}</p>
-    ${url || chips ? `<div class="row envoi">${url ? `<button class="btn sm primary" data-prep="${esc(url)}"${t.type === 'transfert' ? ` data-envoi="${esc(JSON.stringify({de:t.p.coords, dest:t.dest.coords, mission:t.mission, ships:t.ships, charge:t.charge}))}"` : ''} title="Ouvre le formulaire de flotte du jeu, vaisseaux, cible, mission et ressources posés. La vitesse reste à régler, l'envoi reste ton clic.">Préparer</button>` : ''}${chips}</div>` : ''}`;
+    ${url || chips ? `<div class="row envoi">${url ? `<button class="btn sm primary" data-prep="${esc(url)}"${t.type === 'transfert' ? ` data-envoi="${esc(JSON.stringify({de:t.p.coords, dest:t.dest.coords, mission:t.mission, ships:t.ships, charge:t.charge}))}"` : ''} title="Ouvre le formulaire de flotte du jeu, vaisseaux, cible, mission et ressources posés. ${t.type === 'transfert' ? 'La vitesse reste à régler' : 'La vitesse est choisie'}, l'envoi reste ton clic.">Préparer</button>` : ''}${chips}</div>` : ''}`;
 }
 
 /**
@@ -360,7 +360,8 @@ function transportHtml(t){
  * @param {string} [plus] du HTML de plus derrière le ⓘ (l'itinéraire d'une évacuation)
  */
 function envoiRemede(t, verbe, cle, etat, plus){
-  const url = fleetUrl({dest: t.dest.coords, mission: t.mission, ships: t.ships, p: t.pi, gid: t.gid, res: t.charge});
+  /* Mise à l'abri et évacuation nomment une vitesse ; un transfert de surplus non. */
+  const url = fleetUrl({dest: t.dest.coords, mission: t.mission, ships: t.ships, p: t.pi, gid: t.gid, res: t.charge, vitesse: t.type === 'transfert' ? 0 : t.pct});
   /* Une seule ressource se lit en entier ; plusieurs, en puces M / C / D. */
   const nRes = (t.charge || []).filter(x => x > 0).length;
   const charge = nRes === 1 ? esc((t.charge || []).map((x, j) => x > 0 ? `${fmtLigne(x)} ${NOM_RES[j]}` : '').filter(Boolean).join('')) : gabPuces(t.charge);
@@ -380,7 +381,7 @@ function envoiRemede(t, verbe, cle, etat, plus){
   if(replie && wb) wb = wb.replace(/<\/div>$/, replie + '</div>');
   /* L'avertissement d'un coffre qui débordera reste en vue : il change la décision. */
   const alerte = t.deborde && t.deborde.length && t.note ? `<p class="note c-alerte">${esc(t.note.replace(/^Pars à [^.]*\.\s*/, ''))}</p>` : '';
-  const bouton = url ? `<button class="btn sm primary" data-prep="${esc(url)}"${t.type === 'transfert' ? ` data-envoi="${esc(JSON.stringify({de:t.p.coords, dest:t.dest.coords, mission:t.mission, ships:t.ships, charge:t.charge}))}"` : ''} title="Ouvre le formulaire de flotte du jeu, vaisseaux, cible, mission et ressources posés. La vitesse reste à régler, l'envoi reste ton clic.">Préparer</button>` : '';
+  const bouton = url ? `<button class="btn sm primary" data-prep="${esc(url)}"${t.type === 'transfert' ? ` data-envoi="${esc(JSON.stringify({de:t.p.coords, dest:t.dest.coords, mission:t.mission, ships:t.ships, charge:t.charge}))}"` : ''} title="Ouvre le formulaire de flotte du jeu, vaisseaux, cible, mission et ressources posés. ${t.type === 'transfert' ? 'La vitesse reste à régler' : 'La vitesse est choisie'}, l'envoi reste ton clic.">Préparer</button>` : '';
   return gabRemede({verbe, objet:`<b>${charge || esc(nSortes > 3 ? `${fmtLigne(nVx)} vaisseaux` : vx) || 'Flotte'}</b> <span class="fl">→</span> ${vers}`, wi, faits, bouton, etat:alerte + (etat || ''), wb});
 }
 
