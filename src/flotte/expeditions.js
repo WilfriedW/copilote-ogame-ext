@@ -166,7 +166,7 @@ export function expoRes(p){ const v = p && p.expoRes != null ? p.expoRes : S.set
  * plusieurs heures.
  *
  * @param {object} avail vaisseaux au sol, par clé
- * @param {object} [p] la planète, pour sa réserve propre
+ * @param {object} [p] la planète, pour sa réserve propre ; `sansPaquet` ignore le boosteur (flotte cible)
  * @returns {{ships:object, cargo:number, cap:number, fret:number, pts:number,
  *   ptsCap:number, plein:boolean}|null} null sans transporteur disponible :
  *   sans soute, une expédition ne ramène rien, et le plafond de points ne
@@ -178,7 +178,7 @@ export function expoFleet(avail, p){
   /* Boosteur actif : le joueur veut « mettre le paquet ». Le fret n'est plus
      borné par le plafond de points — 25 000 points ne portent que 17 M quand
      la trouvaille peut en valoir 80 et plus. Le combat, lui, reste dessous. */
-  const paquet = expoBoost() > 1;
+  const paquet = expoBoost() > 1 && !(p && p.sansPaquet);
   const libre = k => Math.max(0, (avail[k]||0) - (k==='lc' ? garde : 0)) - (ships[k]||0);
   const prendre = (k, n) => { n = Math.min(n, libre(k)); if(n>0) ships[k] = (ships[k]||0) + n; return n>0; };
   const soute = () => Object.keys(ships).reduce((a,k)=>a+ships[k]*shipStats(k).cargoEff, 0);
