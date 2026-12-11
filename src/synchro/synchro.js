@@ -223,15 +223,25 @@ export const SYNC_ETAT = {envoi: null, recu: null, erreur: null};
 /* save() part dès le chargement d'app.js : ce module est évalué avant lui,
    la minuterie existe donc déjà. */
 let syncT = 0;
+/* Le dernier envoi réussi, tel qu'il est parti : le même contenu ne repart
+   pas. Chrome compte les écritures (120 par minute, 1 800 par heure), et le
+   relevé appelle save() toutes les cinq secondes. */
+let syncEnvoye = null;
 /* Le stockage partagé compte les écritures à la minute : on groupe, plutôt que
-   d'écrire à chaque clic. */
+   d'écrire à chaque clic. ISS-511 : un envoi prévu n'est jamais repoussé. Le
+   relevé du jeu appelle save() toutes les cinq secondes ; remettre le délai à
+   dix secondes à chaque fois, c'était ne jamais rien envoyer tant qu'une page
+   du jeu restait ouverte. */
 export function syncPush(){
   if(typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.sync) return;
-  clearTimeout(syncT);
+  if(syncT) return;
   syncT = setTimeout(() => {
+    syncT = 0;
     try{
-      const r = chrome.storage.sync.set(syncOut());
-      if(r && r.then) r.then(() => { SYNC_ETAT.envoi = Date.now(); SYNC_ETAT.erreur = null; }, syncFailed);
+      const out = syncOut(), j = JSON.stringify(out);
+      if(j === syncEnvoye) return;
+      const r = chrome.storage.sync.set(out);
+      if(r && r.then) r.then(() => { syncEnvoye = j; SYNC_ETAT.envoi = Date.now(); SYNC_ETAT.erreur = null; }, syncFailed);
     }
     catch(e){ syncFailed(e); }
   }, 10000);
@@ -275,7 +285,10 @@ export function syncApply(d){
       if(JSON.stringify(D.out()) !== avant) chg = true;
     }
   }
-  if(recu) SYNC_ETAT.recu = Date.now();
+  /* ISS-511 : « reçue » veut dire que l'autre poste a apporté quelque chose.
+     L'écho de notre propre écriture, et la relecture à l'ouverture d'un
+     stockage déjà connu, ne comptent pas. */
+  if(chg) SYNC_ETAT.recu = Date.now();
   /* Toujours, même sans changement vu : un bloc reçu peut être l'objet même
      de S (un panneau qui se renvoie sa copie), truqué en place. */
   if(recu) sainEtat();
