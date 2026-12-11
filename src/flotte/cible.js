@@ -126,7 +126,11 @@ function fleetTarget(empire){
      type sert au classement ; chaque kit est ensuite recomposé par expoFleet
      sur ce qui reste vraiment, plus le noyau de sa planète. La réserve n'est
      pas déduite ici (expoRes 0) : elle est comptée dans la soute, en plus. */
-  const sansRes = M ? {expoRes: 0, sansRemplissage: true} : {expoRes: 0};
+  /* Sans le paquet du boosteur (ENH-526) : il dure quelques jours et grossit
+     l'expédition qui part, pas la flotte que chaque planète garde. Avec lui,
+     trois kits avalaient tous les transporteurs de l'empire et la soute du
+     soir tombait à zéro partout ailleurs. */
+  const sansRes = M ? {expoRes: 0, sansRemplissage: true, sansPaquet: true} : {expoRes: 0, sansPaquet: true};
   const unNoyau = fcNet({pr: total.pr ? 1 : 0, pf: total.pf ? 1 : 0, [gros || 'x']: gros ? 1 : 0});
   const type = expoFleet(fcPlus(pool, unNoyau), sansRes);
   const manqueKit = p => type ? Object.entries(type.ships).reduce((a, [k, n]) => a + Math.max(0, n - ((p.ships || {})[k] || 0)), 0) : 0;

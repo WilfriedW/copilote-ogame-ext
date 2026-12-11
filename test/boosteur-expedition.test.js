@@ -59,4 +59,29 @@ module.exports = ({ t, assert }) => {
     const c = charge().VIEWS.today();
     for (const id of ['expoBoostOn', 'expoBoost', 'expoBoostFin']) assert.ok(c.includes(`id="${id}"`), id);
   });
+
+  /* ISS-528 : avec le boosteur, chaque kit de la flotte cible
+     voulait 2 700 grands transporteurs ; trois kits avalaient tous les
+     transporteurs de l'empire, la soute du soir tombait à zéro et chaque
+     planète recevait une carte Rééquilibrer « envoie tout vers HQ ». Le
+     boosteur dure quelques jours : il grossit l'expédition qui part, pas la
+     flotte que chaque planète garde. */
+  const empire = boost => {
+    const s = fixtureState();
+    s.settings.top1 = 5e9; s.settings.eco = 8; s.settings.cls = 'collector'; s.settings.expoFret = 500;
+    Object.assign(s.settings, boost || {});
+    s.planets.forEach((p, i) => { p.stock.at = MIDI; p.ships = { pf: 1, rp: 1, lc: 1500, sc: 1500 }; });
+    return loadApp(s, MIDI, ['S', 'flotteCible', 'reequilibreCartes']);
+  };
+  t('boosteur : la flotte cible garde ses kits et sa soute du soir', () => {
+    const sans = empire(), g = empire({ expoBoostOn: true, expoBoost: 40, expoBoostFin: '2026-12-14' });
+    assert.ok(g.S.planets.length > 1, 'plusieurs planètes');
+    const rs = sans.flotteCible(MIDI), rg = g.flotteCible(MIDI);
+    for (const p of g.S.planets) {
+      assert.deepEqual(rg.par[p.id].kitShips, rs.par[p.id].kitShips, p.name + ' : même kit');
+      assert.deepEqual(rg.par[p.id].soute.ships, rs.par[p.id].soute.ships, p.name + ' : même soute');
+    }
+    const n = r => g.reequilibreCartes(MIDI, Object.assign(r, { fen: Object.assign({}, r.fen, { dedans: false }) })).length;
+    assert.equal(n(rg), sans.reequilibreCartes(MIDI, Object.assign(rs, { fen: Object.assign({}, rs.fen, { dedans: false }) })).length, 'pas de carte de plus');
+  });
 };
