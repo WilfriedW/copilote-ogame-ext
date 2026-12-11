@@ -1093,6 +1093,79 @@ export function simulateDay(){
   try{ planTenu = {cle:JSON.stringify(S), api:API, now, plan}; }catch(e){ planTenu = null; }
   return plan;
 }
+/* ENH-517 : avec une dizaine de cibles, un plan tient le panneau une demi-
+   seconde ou plus, et le relevé en redemande un toutes les cinq secondes : un
+   clic tombé pendant ce temps attendait. Le calcul d'un relevé se déroule
+   donc par tranches, chacune dans sa tâche ; un clic passe entre deux. Une
+   tranche s'arrête après TRANCHE_MS : assez court pour qu'un clic ne se sente
+   pas, assez long pour ne pas multiplier les tâches. Ce n'est pas un réglage
+   du jeu, seulement de la mécanique du panneau. */
+const TRANCHE_MS = 30;
+/* MessageChannel plutôt que setTimeout : Chrome retarde un setTimeout
+   imbriqué, pas un message. */
+let canal = null;
+const fileTaches = [];
+function tacheSuivante(f){
+  if(typeof MessageChannel !== 'function'){ setTimeout(f, 0); return; }
+  /* Ouvert au premier usage : sous Node, un canal ouvert garde le processus
+     en vie, d'où unref quand il existe. */
+  if(!canal){
+    canal = new MessageChannel();
+    canal.port1.onmessage = () => { const g = fileTaches.shift(); if(g) g(); };
+    if(typeof canal.port1.unref === 'function') canal.port1.unref();
+  }
+  fileTaches.push(f); canal.port2.postMessage(0);
+}
+/** Découper n'a de sens que dans une vraie page : sous Node, le harnais attend un rendu immédiat. */
+export const planDecoupable = () => typeof requestAnimationFrame === 'function' && typeof performance !== 'undefined';
+/**
+ * Déroule `etapesJournee(o)` par tranches. Un changement de `S` ou de
+ * l'univers entre deux tranches abandonne le calcul : il serait celui d'un
+ * état qui n'est plus.
+ * @param {object} o comme `journeeSimulee`
+ * @param {(r: {plan:object, cle:string, api:object}|null) => void} fini null si abandonné
+ * @returns {{abandon: () => void}}
+ */
+function deroule(o, fini){
+  const cle = JSON.stringify(S), api = API, it = etapesJournee(o);
+  let clos = false;
+  const t = {abandon(){ if(clos) return; clos = true; try{ it.return(); }catch(e){ console.error('Copilote : calcul abandonné', e); } }};
+  const pas = () => {
+    if(clos) return;
+    let r;
+    try{
+      if(JSON.stringify(S) !== cle || API !== api){ t.abandon(); fini(null); return; }
+      const t0 = performance.now();
+      do r = it.next(); while(!r.done && performance.now() - t0 < TRANCHE_MS);
+    }catch(e){ t.abandon(); console.error('Copilote : plan découpé', e); fini(null); return; }
+    if(r.done){ clos = true; fini({plan:r.value, cle, api}); return; }
+    tacheSuivante(pas);
+  };
+  tacheSuivante(pas);
+  return t;
+}
+let planEnCours = null;
+/**
+ * Calcule le plan du jour sans bloquer le panneau, puis appelle `fini` :
+ * `simulateDay()` le rend alors sans recalcul. Un nouvel appel annule le
+ * précédent (un relevé plus récent). Abandonné parce que l'état a bougé, il
+ * repart ; après trois essais, `fini` dessine avec un calcul d'un trait.
+ * Hors d'une vraie page, `fini` part tout de suite.
+ * @param {() => void} fini
+ */
+export function planPlusTard(fini){
+  if(planEnCours){ planEnCours.abandon(); planEnCours = null; }
+  if(!planDecoupable()){ fini(); return; }
+  const lance = essais => {
+    const moi = planEnCours = deroule({}, r => {
+      if(planEnCours !== moi) return;
+      planEnCours = null;
+      if(r) planTenu = {cle:r.cle, api:r.api, now:r.plan.now, plan:r.plan};
+      if(r || essais <= 1) fini(); else lance(essais - 1);
+    });
+  };
+  lance(3);
+}
 /* ENH-444 : le prévisionnel est la même simulation, poussée sur plusieurs
    jours. Elle coûte trois fois le plan du jour : elle se garde donc tant que
    ce qui dessine le chemin — cibles, files, vols, niveaux — n'a pas bougé, et
@@ -1114,13 +1187,38 @@ function clePrevision(){
  * @returns {object} même forme que `simulateDay()`
  */
 export function simulePrevision(){
-  const now = Date.now(), {heures, tenuMinutes} = previsionnelReglages(), cle = clePrevision();
-  if(cle !== null && prevTenue && prevTenue.cle === cle && prevTenue.api === API && prevTenue.heures === heures
-     && now >= prevTenue.now && now - prevTenue.now < tenuMinutes*60e3) return prevTenue.plan;
-  const step = Math.max(15, +S.day.interval||90);
-  const plan = journeeSimulee({heures, max:Math.ceil(heures*60/step) + 2});
+  const now = Date.now(), {heures} = previsionnelReglages(), cle = clePrevision();
+  if(previsionPrete()) return prevTenue.plan;
+  const plan = journeeSimulee(optionsPrevision(heures));
   prevTenue = cle === null ? null : {cle, api:API, now, heures, plan};
   return plan;
+}
+const optionsPrevision = heures => { const step = Math.max(15, +S.day.interval||90); return {heures, max:Math.ceil(heures*60/step) + 2}; };
+/** Le prévisionnel gardé vaut-il encore ? Sans calcul. */
+export function previsionPrete(){
+  const now = Date.now(), {heures, tenuMinutes} = previsionnelReglages(), cle = clePrevision();
+  return cle !== null && !!prevTenue && prevTenue.cle === cle && prevTenue.api === API && prevTenue.heures === heures
+     && now >= prevTenue.now && now - prevTenue.now < tenuMinutes*60e3;
+}
+let prevEnCours = null;
+/**
+ * ENH-517 : le prévisionnel sans bloquer le panneau, puis `fini` ; le
+ * prochain `simulePrevision()` le rend sans recalcul. Un calcul déjà en
+ * route n'est pas relancé ; abandonné, il repart (trois fois au plus).
+ * @param {() => void} fini
+ */
+export function previsionPlusTard(fini){
+  if(prevEnCours) return;
+  if(!planDecoupable()){ fini(); return; }
+  const lance = essais => {
+    const now = Date.now(), {heures} = previsionnelReglages(), cle = clePrevision();
+    prevEnCours = deroule(optionsPrevision(heures), r => {
+      prevEnCours = null;
+      if(r && cle !== null) prevTenue = {cle, api:r.api, now, heures, plan:r.plan};
+      if(r || essais <= 1) fini(); else lance(essais - 1);
+    });
+  };
+  lance(3);
 }
 /** Le jour d'une heure, à l'heure de la machine : la clé des groupes de « Ensuite ». */
 const jourLocal = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
@@ -1144,6 +1242,16 @@ export function previsionnel(){
  *   connexions du prévisionnel ; rien pour le plan du jour.
  */
 function journeeSimulee(o = {}){
+  const it = etapesJournee(o);
+  for(;;){ const r = it.next(); if(r.done) return r.value; }
+}
+/**
+ * La même journée, qui rend la main avant chaque connexion simulée (ENH-517) :
+ * `planPlusTard` la déroule par tranches, pour qu'un clic passe entre deux.
+ * Entre deux tranches, `S` est l'état réel : la copie de la simulation ne
+ * vit que pendant qu'elle avance.
+ */
+function* etapesJournee(o = {}){
   /* La copie porte l'id de sa planète : plus bas, `S.planets` est remplacé par
      cette liste, et sans id le centre choisi par le joueur devenait
      introuvable — `centreIndex()` retombait en silence sur le choix
@@ -1378,6 +1486,7 @@ function journeeSimulee(o = {}){
        colonisation attendent leur tour, et leur ligne d'attente le dit. */
     const epargnePrio = p => goals.some(g=>g.p===p && g.key.startsWith('prio:'));
     for(const Tm of sessionTimes(now, o.heures, o.max)){
+      if(sessions.length){ S.tech = real.tech; S.planets = real.planets; yield; S.tech = sim.tech; S.planets = P; }
       advance(Tm);
       const acts=[], waits=[], soft=[];
       /* Tout ce qu'un bâtiment de cette planète est en train de réunir, sans
@@ -1708,7 +1817,9 @@ function journeeSimulee(o = {}){
       /* Ce qu'il manque à chaque planète pour son prochain chantier, relevé une
          fois avant le premier envoi : c'est ce manque qui fait d'elle une
          destination. */
-      const manqueDe = new Map(P.map(d=>{ const c = pickBuildings(d, {T:Tm, iv, goals:[]})[0]; return [d, c ? levelCost(B[c.k],c.lvl).map((x,j)=>Math.max(0, x-d.st[j])) : [0,0,0]]; }));
+      /* Seule une planète bridée s'en sert : choisir le prochain chantier de
+         toutes, à chaque session, coûtait une part sensible du plan. */
+      const manqueDe = new Map(P.filter(d=>production(d).factor<secoursEnergieMax()).map(d=>{ const c = pickBuildings(d, {T:Tm, iv, goals:[]})[0]; return [d, c ? levelCost(B[c.k],c.lvl).map((x,j)=>Math.max(0, x-d.st[j])) : [0,0,0]]; }));
       /* Une planète bridée faute d'énergie et sans de quoi payer sa centrale
          perd de la production à chaque heure, et rien ne l'en sortait : les
          objectifs ne naissent que de la recherche et du vaisseau de
@@ -1721,7 +1832,7 @@ function journeeSimulee(o = {}){
          reconstruit toute seule. Et pas de secours pour une planète à peine
          bridée : elle perd peu, et le secours passe outre le minimum d'un
          rapatriement (choix de Wilfried, une mère à 82 % attirait 7 000 deut). */
-      const bridees = P.filter(d=>production(d).factor<secoursEnergieMax() && mse(...manqueDe.get(d))>0)
+      const bridees = P.filter(d=>manqueDe.has(d) && mse(...manqueDe.get(d))>0)
         .sort((a,b)=>mse(...manqueDe.get(b))-mse(...manqueDe.get(a)));
       /* Un transport va sinon vers la planète qui attend : celle qui porte un
          objectif, le hub seulement à défaut. Viser le hub en dur laissait la
@@ -1809,12 +1920,9 @@ function journeeSimulee(o = {}){
                lui-même fait partir l'occupe. */
             if(q===dst || !q.coords || ((q.transferAt||0)>Tm && q.transferAt !== q.volJeu) || recoit.has(q)) continue;
             if(refused(cardKey('transfer', (real.planets[q.i]||{}).id, dst.coords))) continue;
-            // Ce que la source garde : ses chantiers prévus et ses réserves (`gardeSource`).
-            const keep = gardeSource(q, Tm);
             const fl0 = flotteLibre(q), soute = (fl0.lc||0)*lcC + (fl0.sc||0)*scC;
             const ships = soutePour(fl0, Math.min(soute, estime)), fl = Object.keys(ships).length ? flight(q.coords, dst.coords, ships, 100) : null;
-            const libre = q.st.map((x,j)=>Math.max(0, x-keep[j] - (j===2 && fl ? fl.fuel : 0)));
-            cands.push({q, libre, soute:fl ? soute : 0, dist:fl ? fl.secs : Infinity, fuel:fl ? fl.fuel : 0, fl0, secs:fl ? fl.secs : 0});
+            cands.push({q, soute:fl ? soute : 0, dist:fl ? fl.secs : Infinity, fuel:fl ? fl.fuel : 0, fl0, secs:fl ? fl.secs : 0});
           }
           const avecSoute = cands.filter(c=>c.soute>0);
           const heures = avecSoute.length ? Math.min(...avecSoute.map(c=>c.secs))/3600 : 0;
@@ -1824,6 +1932,14 @@ function journeeSimulee(o = {}){
             pal.etat.convoi = `Pas de convoi tout de suite : rien ne se lance sur ${planetRef(dst)} avant la fin de ${quoi}, à ${formatTime(fin)}. Le transport partira vers ${formatTime(fin - heures*3600e3)} pour arriver à la fin ; d'ici là, les ressources servent tes autres cibles.`;
             continue;
           }
+          /* Ce que chaque source garde (`gardeSource`) : ses chantiers prévus,
+             que la planète choisit au prix d'un classement complet. Il ne se
+             calcule que pour les sources qu'on interroge vraiment : une
+             priorité qui dort, ou à qui il ne manque rien, ne lit pas ce
+             qu'elles donnent, et une source sans transporteur n'est lue que
+             si aucune autre ne peut partir. Le tout calculé d'avance coûtait
+             plus de la moitié du plan avec une dizaine de cibles. */
+          const donne = liste => { for(const c of liste) if(!c.libre){ const keep = gardeSource(c.q, Tm); c.libre = c.q.st.map((x,j)=>Math.max(0, x-keep[j] - (j===2 ? c.fuel : 0))); } return liste; };
           const prD = production(dst), capD = prD.cap.slice();
           if(pal.hangar) capD[pal.hangar.j] = Math.max(capD[pal.hangar.j], pal.hangar.cap);
           // Au-dessus du hangar, voulu : le convoi n'est pas plafonné (choix de Wilfried).
@@ -1836,7 +1952,7 @@ function journeeSimulee(o = {}){
           /* ENH-341 : chaque convoi doit valoir le vol, comme un rapatriement.
              Seul le secours d'une planète bridée passe dessous. */
           const vaut = x => bridees.includes(dst) || convoiVaut(x.charge, (cands.find(c=>c.q===x.q)||{}).fuel || 0);
-          const choix = choisirSources(besoin, avecSoute, valeur).filter(x=>somme(x.charge) >= surplusMin());
+          const choix = choisirSources(besoin, donne(avecSoute), valeur).filter(x=>somme(x.charge) >= surplusMin());
           const picks = choix.filter(vaut);
           const attente = why => { waits.push({q:'Flotte · '+planetRef(dst), what:`Transport pour ${nomPal} ${pal.a}`, why, eta:Infinity, miss:besoin, kind:'transfer', p:dst.i}); pal.etat.convoi = why; };
           if(!picks.length && choix.length){
@@ -1844,7 +1960,7 @@ function journeeSimulee(o = {}){
             continue;
           }
           if(!picks.length){
-            if(choisirSources(besoin, cands.map(c=>Object.assign({}, c, {soute:Infinity, dist:0})), valeur).some(x=>somme(x.charge) >= surplusMin()))
+            if(choisirSources(besoin, donne(cands).map(c=>Object.assign({}, c, {soute:Infinity, dist:0})), valeur).some(x=>somme(x.charge) >= surplusMin()))
               attente(`Transport pour ${nomPal} ${pal.a} prêt, mais aucun transporteur libre sur les planètes qui ont les ressources : ni kit d'expédition, ni réserve de GT ne partent.`);
             /* Sans cette phrase, la priorité se taisait et le joueur cherchait
                pourquoi rien ne partait (Raffinerie de cristaux 6, 2026-12-07 :
@@ -1935,10 +2051,10 @@ function journeeSimulee(o = {}){
           for(const q of P){
             if(q===dst || !q.coords || palRecoit.has(q) || (q.transferAt||0)>Tm || (q.liv||[]).length) continue;
             if(refused(cardKey('transfer', (real.planets[q.i]||{}).id, dst.coords))) continue;
-            const keep = gardeSource(q, Tm);
             const fl0 = flotteLibre(q), soute = (fl0.lc||0)*lcC + (fl0.sc||0)*scC;
             const ships = soutePour(fl0, Math.min(soute, somme(w.cost))), fl = Object.keys(ships).length ? flight(q.coords, dst.coords, ships, 100) : null;
             if(!fl) continue;
+            const keep = gardeSource(q, Tm);
             cands.push({q, fl0, soute, dist:fl.secs, fuel:fl.fuel, secs:fl.secs, libre:q.st.map((x,j)=>Math.max(0, x-keep[j]-(j===2 ? fl.fuel : 0)))});
           }
           /* Le vol le plus lent des deux décide de l'arrivée : il doit battre
@@ -2020,6 +2136,9 @@ function journeeSimulee(o = {}){
            elle-même de côté. `pickBuildings` est appelé sans les objectifs,
            donc il ignore l'épargne — un rapatriement vidait la réserve de la
            priorité qu'il était censé servir. */
+        /* Rien à porter : pas la peine de classer les chantiers de la source
+           pour savoir ce qu'elle garde (la moitié du plan, avec dix cibles). */
+        if(want[0]+want[1]+want[2] < surplusMin()) continue;
         const keep = gardeSource(q, Tm, secours);
         const amt = want.map((w,j)=>Math.max(0, Math.min(w, q.st[j]-keep[j])));
         const sum = amt[0]+amt[1]+amt[2]; if(sum < surplusMin()) continue;

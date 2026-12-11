@@ -14,6 +14,7 @@
 import { REGLES, aSoi } from './fichier.js';
 import { planetById } from '../core/planetes.js';
 import { S } from '../core/etat.js';
+import { tenueEnCours } from '../core/tenue.js';
 import { IS_EXT } from '../core/serveur.js';
 import { raceDe } from '../formes-de-vie/cases.js';
 import { lfMode } from '../plan/place-formes-de-vie.js';
@@ -69,6 +70,14 @@ export const DOMAINES = {ressources:'Ressources', installations:'Installations',
  * @returns {object|null} null si le fichier ne la connaît pas
  */
 export function regle(id){
+  /* Le classement d'une planète la relit des centaines de fois, réglages
+     immobiles : sous `sousTenue`, une copie suffit. Aucun appelant ne la
+     modifie. */
+  const t = tenueEnCours();
+  if(t){ const m = t.regles || (t.regles = new Map()); if(!m.has(id)) m.set(id, regleLue(id)); return m.get(id); }
+  return regleLue(id);
+}
+function regleLue(id){
   const r = regleDef(id), reg = S.settings && S.settings.regles;
   if(!r) return null;
   const j = aSoi(reg, id) ? reg[id] : null;
