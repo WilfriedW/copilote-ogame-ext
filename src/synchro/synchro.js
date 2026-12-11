@@ -18,6 +18,8 @@ import { S, ecritEtat, oublieEcrit } from '../core/etat.js';
 import { gidDe } from '../core/planetes.js';
 import { render, sainEtat, publieLePlan, toast } from '../../app.js';
 import { REGLES } from '../regles/fichier.js';
+import { esc } from '../core/format.js';
+import { formatTime } from '../core/temps.js';
 /* gidDe, l'aller, vit dans src/core/planetes.js ; le retour, qui ne sert qu'ici, reste ici. */
 export const pidDe = gid => { const p = (S.planets || []).find(x => x.gid != null && String(x.gid) === String(gid)); return p ? p.id : null; };
 /* Une recherche ne porte pas de pid : elle voyage telle quelle.
@@ -220,6 +222,13 @@ export function syncOut(){
 }
 /** Ce que dit le témoin sous la Sauvegarde : dernier envoi, dernière réception, échec. */
 export const SYNC_ETAT = {envoi: null, recu: null, erreur: null};
+/* ISS-513 : le témoin se réécrit dès que l'état change. Un envoi réussi ne
+   redessine rien d'autre : sans cela « envoyée à » n'apparaissait qu'au
+   prochain passage par l'onglet, et le joueur croyait que rien ne partait. */
+function syncMontre(){
+  try{ const el = typeof document !== 'undefined' && document.getElementById('syncTemoin'); if(el) el.innerHTML = syncTemoin(); }
+  catch(e){ console.error('Copilote : témoin de synchro non redessiné', e); }
+}
 /* save() part dès le chargement d'app.js : ce module est évalué avant lui,
    la minuterie existe donc déjà. */
 let syncT = 0;
@@ -241,14 +250,14 @@ export function syncPush(){
       const out = syncOut(), j = JSON.stringify(out);
       if(j === syncEnvoye) return;
       const r = chrome.storage.sync.set(out);
-      if(r && r.then) r.then(() => { syncEnvoye = j; SYNC_ETAT.envoi = Date.now(); SYNC_ETAT.erreur = null; }, syncFailed);
+      if(r && r.then) r.then(() => { syncEnvoye = j; SYNC_ETAT.envoi = Date.now(); SYNC_ETAT.erreur = null; syncMontre(); }, syncFailed);
     }
     catch(e){ syncFailed(e); }
   }, 10000);
 }
 /* Le quota dépassé ou le navigateur déconnecté : le poste continue de jouer sur
    sa copie locale, mais le taire laisserait croire les deux postes d'accord. */
-export function syncFailed(e){ SYNC_ETAT.erreur = String((e && e.message) || e || 'erreur inconnue'); console.error('Copilote : synchro entre postes impossible', e); }
+export function syncFailed(e){ SYNC_ETAT.erreur = String((e && e.message) || e || 'erreur inconnue'); syncMontre(); console.error('Copilote : synchro entre postes impossible', e); }
 /* Un domaine reçu d'une version d'avant ENH-509, sans dates : il gagne en
    entier, comme avant. */
 function syncFusionne(d, D, R, RT){
@@ -288,7 +297,7 @@ export function syncApply(d){
   /* ISS-511 : « reçue » veut dire que l'autre poste a apporté quelque chose.
      L'écho de notre propre écriture, et la relecture à l'ouverture d'un
      stockage déjà connu, ne comptent pas. */
-  if(chg) SYNC_ETAT.recu = Date.now();
+  if(chg){ SYNC_ETAT.recu = Date.now(); syncMontre(); }
   /* Toujours, même sans changement vu : un bloc reçu peut être l'objet même
      de S (un panneau qui se renvoie sa copie), truqué en place. */
   if(recu) sainEtat();
@@ -317,3 +326,17 @@ export function saveFailed(e){ oublieEcrit(); console.error('Copilote : sauvegar
 /* Écrire sur ce poste, puis pousser ce qui voyage : les deux vont ensemble,
    sinon un réglage changé ici n'arriverait jamais sur l'autre poste. */
 export function save(){ try{ syncDate(); }catch(e){ console.error('Copilote : synchro, dates non posées', e); } try{ ecritEtat(); }catch(e){ saveFailed(e); } syncPush(); }
+/**
+ * ENH-509 : la ligne qui dit où en est la synchro entre postes, sous la
+ * Sauvegarde. Un échec ne
+ * se voyait que dans la console, et le joueur croyait ses deux Chrome d'accord.
+ * @returns {string} du HTML échappé
+ */
+export function syncTemoin(){
+  const e = SYNC_ETAT;
+  if(e.erreur) return `Synchro entre tes Chrome en échec : ${esc(e.erreur)}. Ce poste garde sa copie.`;
+  const l = [];
+  if(e.envoi) l.push(`envoyée à ${esc(formatTime(e.envoi))}`);
+  if(e.recu) l.push(`reçue à ${esc(formatTime(e.recu))}`);
+  return l.length ? `Synchro entre tes Chrome : ${l.join(', ')}.` : 'Synchro entre tes Chrome : rien d\'envoyé ni reçu depuis l\'ouverture du panneau.';
+}
