@@ -164,4 +164,10 @@ module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR }) => {
     a.syncApply(b.syncOut());
     assert.ok(a.SYNC_ETAT.recu, 'l\'autre poste a apporté quelque chose');
   });
+
+  ta('ISS-513 : « envoyée à » s\'affiche dès que l\'envoi réussit, sans redessiner l\'onglet', async () => {
+    const h = horloge(), g = posteH(h, ['save']);
+    g.S.settings.confiance = 60; g.save(); h.expire(); await attend();
+    assert.match(g.el('syncTemoin').innerHTML, /envoyée à/);
+  });
 };
