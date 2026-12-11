@@ -470,26 +470,26 @@ t('fenêtre de nuit dégénérée : pas de calcul, pas de boucle', () => {
 
 /* ---------- une seule planète ---------- */
 
-t('sans déploiement qui tienne : expédition vers la 16, jamais Espionner', () => {
-  // La position 16 n'accepte que l'Expédition : un Espionner vers elle, que le
-  // copilote proposait dès qu'une sonde traînait au sol, se fait refuser par le
-  // jeu. La sonde part quand même — à bord, elle double les gains.
+t('une seule planète : ni expédition ni Espionner, la carte générale (ISS-505)', () => {
+  // Wilfried n'a que 3 emplacements d'expédition : la 16 en prenait un par
+  // planète. L'Espionner vers la 16 est refusé par le jeu. Sans autre planète,
+  // il ne reste qu'à dépenser.
   const g = app(s => {
     s.planets = [s.planets[0]];
     s.planets[0].ships = { lc: 20, pr: 1 };
   });
-  const fs = g.fleetsavePlan(SOIR);
-  assert.ok(fs, 'un plan est proposé');
-  assert.equal(fs.mission, 'expedition', 'la 16 n\'accepte rien d\'autre');
-  assert.match(fs.dest, /^1:\d+:16$/, 'la position 16 d\'un système choisi sur le temps de vol');
-  assert.equal(fs.ships.pr, 1, 'la sonde est du voyage : elle double ce que l\'expédition rapporte');
-  assert.ok(!fs.oneWay && fs.back > REVEIL, 'aller-retour, de retour après le réveil');
+  assert.equal(g.fleetsavePlan(SOIR), null, 'aucun vol proposé');
+  const nuit = g.dailyMissions().find(m => m.id === 'night');
+  assert.ok(nuit, 'la carte de nuit reste');
+  assert.doesNotMatch(nuit.how.join(' ') + nuit.what, /xp[ée]dition/i, 'sans expédition : ' + nuit.how.join(' '));
 });
 
 t('la carte dit ce qu\'elle emporte, pas ce qui est au sol', () => {
   // Une soute trop courte mettait à l'abri, sur le papier, ce qui passait la
   // nuit au sol : la carte annonçait le stock entier.
-  const g = app(s => { s.planets = [s.planets[0]]; s.planets[0].ships = { lc: 1 }; });
+  /* ISS-505 : une planète seule n'a plus de vol (l'Expédition est retirée) ;
+     le décor garde donc la colonie, sans vaisseau. */
+  const g = app(s => { s.planets[0].ships = { lc: 1 }; s.planets[1].ships = {}; });
   const fs = g.fleetsavePlan(SOIR);
   assert.ok(fs.cargo < fs.load, 'le cas visé : la soute ne lève pas tout');
   const nuit = g.dailyMissions().find(m => m.id === 'night');
@@ -499,17 +499,29 @@ t('la carte dit ce qu\'elle emporte, pas ce qui est au sol', () => {
     'et ne demande pas l\'impossible quand la soute manque');
 });
 
-t('ni deuxième planète ni sonde : l\'expédition, en le disant', () => {
-  const g = app(s => {
-    s.planets = [s.planets[0]];
-    s.planets[0].ships = { lc: 20 };
-  });
+t('planètes proches : le Transport le plus long, jamais l\'Expédition (ISS-505)', () => {
+  // Entre deux planètes d'un même système, aucun vol ne tient jusqu'au réveil :
+  // la carte proposait une Expédition vers la 16. Elle propose désormais le vol
+  // le plus long que l'empire permet, et dit quand tout se pose.
+  const g = app(s => { s.planets[0].ships = { lc: 20, pr: 1 }; });
   const fs = g.fleetsavePlan(SOIR);
-  assert.equal(fs.mission, 'expedition');
-  assert.match(fs.dest, /^1:\d+:16$/);
-  assert.ok(!fs.ships.pr, 'pas de sonde au sol, pas de sonde à bord');
-  const how = g.dailyMissions().find(m => m.id === 'night').how.join(' ');
-  assert.match(how, /pis-aller/, 'le pis-aller est annoncé comme tel : ' + how);
+  assert.ok(fs, 'un plan est proposé');
+  assert.equal(fs.mission, 'transport', 'mission Transport : ' + fs.mission);
+  assert.equal(fs.dest, '1:142:6', 'vers l\'autre planète');
+  assert.equal(fs.pct, 10, 'à la vitesse la plus lente');
+  assert.ok(!fs.ships.pr, 'pas de sonde embarquée');
+  assert.ok(fs.court && fs.arrive < REVEIL, 'se pose avant le réveil, et le sait');
+  const nuit = g.dailyMissions().find(m => m.id === 'night');
+  const tout = nuit.what + nuit.whatHtml + nuit.how.join(' ');
+  assert.doesNotMatch(tout, /mission Exp[ée]dition|Exp[ée]dition à|:16\b/i, 'plus d\'expédition : ' + tout);
+  assert.match(nuit.how.join(' '), /avant ton réveil/, 'l\'heure d\'arrivée est dite franchement : ' + nuit.how.join(' '));
+});
+
+t('plusieurs planètes proches : aucune carte de nuit en Expédition (ISS-505)', () => {
+  const g = app(s => { s.planets.forEach(p => { p.ships = { lc: 30 }; p.stock = { m: 4e6, c: 2e6, d: 5e5, at: SOIR }; }); });
+  const nuits = g.dailyMissions().filter(m => /^night/.test(m.id));
+  assert.ok(nuits.length >= 2, 'une carte par planète : ' + nuits.length);
+  nuits.forEach(m => assert.notEqual(m.mission, 15, 'mission 15 sur ' + m.id));
 });
 
 /* ---------- ce que le joueur lit ---------- */
@@ -6193,12 +6205,11 @@ t('un Transporter vaut le Stationner demandé, une expédition ne vaut rien', ()
   const m = g.dailyMissions().find(x => /^cargo-split/.test(x.id));
   g.S.moves = [{ mission: 3, ret: false, arrival: SOIR / 1000 + 3600, origin: '1:142:6', dest: m.dest }];
   assert.ok(g.missionDone(m), 'le joueur a livré la soute, le nom de la mission n\'y change rien');
-  const g2 = nue();
-  const n = g2.dailyMissions().find(x => x.id === 'night');
-  g2.S.daily.done = {};
-  assert.equal(n.mission, 15, 'la carte du soir doit partir en expédition pour que le garde-fou compte');
-  g2.S.moves = [{ mission: 15, ret: false, arrival: SOIR / 1000 + 3600, origin: '1:142:6', dest: n.dest }];
-  assert.ok(!g2.missionDone(n), 'une expédition ordinaire éteindrait la carte du soir tous les jours');
+  /* La seconde moitié vérifiait qu'une expédition ordinaire n'éteignait pas
+     la carte du soir partie en Expédition. Depuis ISS-505, la carte du soir ne
+     part plus jamais en Expédition : il reste à le garder. */
+  const n = nue().dailyMissions().find(x => x.id === 'night');
+  assert.notEqual(n.mission, 15, 'la carte du soir ne part plus en expédition (ISS-505)');
 });
 
 t('le donneur garde de quoi lever sa propre charge', () => {
