@@ -10,7 +10,7 @@ import {
 import { migratePlanetIds } from './src/core/planetes.js';
 import { bridage, production } from './src/economie/production.js';
 import { expoSain } from './src/flotte/expeditions.js';
-import { saveFailed, save, syncApply, syncNettoie } from './src/synchro/synchro.js';
+import { saveFailed, save, syncApply, syncNettoie, syncVuInit } from './src/synchro/synchro.js';
 import { sample, S, remplaceEtat } from './src/core/etat.js';
 import { esc, num } from './src/core/format.js';
 import { B } from './src/core/formules.js';
@@ -51,7 +51,7 @@ import { litVersions } from './src/vues/version.js';
 import './src/plan/constats.js';
 import { fondReleve } from './src/jeu/releve.js';
 
-const APP_VERSION = '2.155.0';
+const APP_VERSION = '2.156.0';
 
 
 
@@ -71,6 +71,9 @@ if(!S.lfNoms || typeof S.lfNoms !== 'object' || Array.isArray(S.lfNoms)) S.lfNom
    synchro. Il se remet donc d'aplomb ici aussi, au démarrage. */
 profilSain();
 expoSain();
+/* ENH-509 : les réparations du démarrage ne sont le geste de personne : la
+   synchro part de l'état réparé, pour ne pas les dater comme neuves. */
+syncVuInit();
 window.__saveFailed = saveFailed;
 
 

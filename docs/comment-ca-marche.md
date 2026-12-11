@@ -560,8 +560,14 @@ te ramène où tu étais. L'ordre est **par page et non par planète** : un rele
 interrompu à moitié rend un empire cohérent sur ce qu'il a lu (tous les stocks,
 puis toutes les flottes) au lieu de deux planètes complètes et six muettes.
 
-**Deux postes** se synchronisent par le stockage de l'extension : réglages,
-plan du jour, formes de vie, pillages et missions faites sont partagés.
+**Deux postes** se synchronisent par le stockage de l'extension
+(`chrome.storage.sync`, deux Chrome sur le même compte Google) : réglages,
+profil, plan du jour, priorités, chemin engagé, formes de vie, pillages,
+cartes faites ou mises de côté, « Pas avant » et choix par planète sont
+partagés. Chaque champ porte l'heure de son dernier changement (ENH-509) : à
+la réception, le plus récent gagne, champ par champ, au lieu que le dernier
+poste écrase tout le bloc. Ce qui nomme une planète voyage par son gid. Le
+relevé du jeu ne voyage pas : chaque poste le relit en jouant.
 
 ---
 
