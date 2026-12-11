@@ -18,6 +18,7 @@ import { RACE_SRC, nomRace, readLifeforms } from '../formes-de-vie/formes-de-vie
 import { simulateDay } from '../plan/journee.js';
 import { hhmmDe, heureTxt, nightLen } from '../plan/nuit.js';
 import { timeMode, srvOffSec, LOCAL_TZ, formatTime } from '../core/temps.js';
+import { SYNC_ETAT } from '../synchro/synchro.js';
 import { FOCUS } from '../plan/priorites.js';
 import { classeEcart, profilLigne, profilFocusHtml, profilFlotteHtml, profilAideHtml } from '../plan/profil.js';
 import { REGLES_PAR_ID, NIVEAU_SEV, DOMAINES, regle, ignorerHeures, convoiSeuils, abriReglages, statutPill } from '../regles/moteur.js';
@@ -215,8 +216,8 @@ settings(){
       <div class="grid">
         <label class="f"><span>Données sûres pendant ${infoBulle(`Au-delà, « Actualiser » sort et Aujourd'hui remplace ses cartes par « Actualisation nécessaire » : une carte bâtie sur un vieux relevé peut proposer ce que le jeu ne permet plus. Rien ne se relit tout seul : c'est ton clic qui relance le relevé.`)}</span><select id="sConfiance" data-set="confiance">${RELEVE_CONFIANCE.map(v=>`<option value="${v}" ${(RELEVE_CONFIANCE.includes(+s.confiance) ? +s.confiance : 30)===v?'selected':''}>${v < 60 ? v + ' min' : v/60 + ' h'}</option>`).join('')}</select></label>
       </div>`)}
-    ${pli('sauvegarde', `Sauvegarde ${infoBulle('<p class="note">« Enregistrer » écrit un fichier <code>save.json</code> : mets-le dans le dossier du dépôt et pousse-le, puis « Charger » le relit sur l\'autre poste.</p>')}`, `
-      <p class="note">Tes données restent dans ce navigateur.</p>
+    ${pli('sauvegarde', `Sauvegarde ${infoBulle('<p class="note">Tes choix (réglages, profil, priorités, cartes faites ou mises de côté, choix par planète) passent seuls d\'un Chrome à l\'autre quand les deux sont connectés au même compte Google, avec la synchronisation des extensions active. Le relevé du jeu reste propre à chaque poste : il se relit en jouant. « Enregistrer » écrit un fichier <code>save.json</code> que « Charger » relit ailleurs.</p>')}`, `
+      <p class="note" id="syncTemoin">${syncTemoin()}</p>
       <div class="row"><button class="btn" id="ioSave">Enregistrer dans un fichier</button><button class="btn" id="ioLoad">Charger un fichier…</button><input type="file" id="ioFile" accept="application/json,.json" hidden><button class="btn ghost" id="ioReset">Réinitialiser…</button><span class="note" id="ioMsg"></span></div>
       <textarea id="ioText" aria-label="Données JSON" placeholder="Ou colle ici une sauvegarde pour l'importer"></textarea>
       <div class="row"><button class="btn" id="ioImport">Importer le texte collé</button></div>`)}
@@ -275,4 +276,19 @@ function versionCard(maj = MAJ, vers = VERSIONS){
     ${vers.length ? `<details class="volet"${fold('vers', false)}><summary class="note" data-fold="vers">Historique des versions (${vers.length})</summary>
       <ul class="list mt-2">${vers.map(([v,d,h,s])=>`<li><div><b>v${esc(v)}</b> <span class="note">${esc(d)}</span><br><span class="note">${esc(s)}</span></div><code>${esc(h)}</code></li>`).join('')}</ul>
       <p class="note mt-2">Revenir à l'une d'elles : <code>git checkout <i>empreinte</i> &amp;&amp; ./pack.sh</code>, puis « Recharger ». Une version plus ancienne relit un stockage écrit par la nouvelle : garde un <code>save.json</code> d'avant sous la main.</p>` : `<p class="note">L'historique arrive au prochain <code>./pack.sh</code>.</p>`}`);
+}
+
+/**
+ * ENH-509 : la ligne qui dit où en est la synchro entre postes, sous la
+ * Sauvegarde. Un échec ne
+ * se voyait que dans la console, et le joueur croyait ses deux Chrome d'accord.
+ * @returns {string} du HTML échappé
+ */
+export function syncTemoin(){
+  const e = SYNC_ETAT;
+  if(e.erreur) return `Synchro entre tes Chrome en échec : ${esc(e.erreur)}. Ce poste garde sa copie.`;
+  const l = [];
+  if(e.envoi) l.push(`envoyée à ${esc(formatTime(e.envoi))}`);
+  if(e.recu) l.push(`reçue à ${esc(formatTime(e.recu))}`);
+  return l.length ? `Synchro entre tes Chrome : ${l.join(', ')}.` : 'Synchro entre tes Chrome : rien d\'envoyé ni reçu depuis l\'ouverture du panneau.';
 }
