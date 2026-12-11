@@ -6793,6 +6793,7 @@ const POSE = (k, lvl, hors) => s => { s.ui.pose = {k, lvl, hors: hors || {}}; };
 require('./plan.test')({ t, assert, app, lu, SOIR, prioLabo, prePlasma, POSE });
 require('./plancher-convoi.test')({ t, assert, loadApp, fixtureState, JOUR, SOIR });
 require('./palier.test')({ t, assert, loadApp, fixtureState, JOUR, SOIR });
+require('./livraison-niveau.test')({ t, assert, loadApp, fixtureState, JOUR });
 require('./file-vide.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./file-fdv-vide.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./prio-fdv-convoi.test')({ t, assert, loadApp, fixtureState, SOIR });

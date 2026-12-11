@@ -48,7 +48,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR }) => {
   });
 
   t('ENH-444 : le chemin d\'une cible livrée : convoi, lancement, fin', () => {
-    const { chemins } = scene().previsionnel();
+    /* Livrée niveau par niveau (2026-12-11) : Robots 3 coûte trop peu pour un
+       convoi, la cible part de Robots 7 vers 8. */
+    const { chemins } = scene(s => { s.planets[1].b.robot = 7; s.prio[0].lvl = 8; }).previsionnel();
     assert.equal(chemins.length, 1);
     const c = chemins[0];
     const types = c.etapes.filter(e => e.type !== 'hors').map(e => e.type);

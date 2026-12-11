@@ -821,9 +821,15 @@ function pickBuildingsTenu(p, ctx){
      partie du délai, sinon la carte sortait le jour où il était déjà trop tard.
      Au plafond, le hangar n'y peut plus rien (voir depensesPayables) : on
      dépense, et le plus gros chantier payable passe devant. */
+  /* Ce qu'un convoi a livré pour une cible n'est pas un trop-plein : il
+     dépasse souvent le hangar, puisque le niveau visé coûte plus que le
+     hangar ne loge. Le dépenser au plafond renvoyait un convoi à la session
+     suivante, et le métal tournait sans que la cible monte (Nanites 3 sur
+     C 88 1, save du 2026-12-11). */
+  const livre = ctx.livre || [0,0,0], libreSt = p.st.map((x,i)=>Math.max(0, x-livre[i]));
   for(let j=0;j<3;j++){
     if(!(rates[j]>0)) continue;
-    if(plafondOn && p.st[j] >= pr.cap[j]*plafond){
+    if(plafondOn && libreSt[j] >= pr.cap[j]*plafond){
       /* Le plan ne pose ici que des chantiers : une recherche ou une case de
          forme de vie suit sa propre file, et l'alerte de la planète, elle, les
          nomme toutes.
@@ -840,7 +846,7 @@ function pickBuildingsTenu(p, ctx){
              devienne payable. Un puits payé à sa place reporte le problème d'un
              tour. On laisse donc le hangar sortir — l'alerte de la planète, qui
              conseille et ne pose rien, nomme le puits et la recherche en plus. */
-      const d = depensesPayables(p, j, p.st).find(x => x.kind === 'b' && !x.puits);
+      const d = depensesPayables(p, j, libreSt).find(x => x.kind === 'b' && !x.puits);
       /* Même garde que le secours d'énergie juste au-dessus : des satellites
          déjà en chantier apportent l'énergie, et une centrale de plus serait
          payée pour rien — même pour vider un hangar. */
@@ -1415,6 +1421,8 @@ function* etapesJournee(o = {}){
        joueur qui voit une carte attendre doit pouvoir lire pour quoi la
        planète épargne. `skip` est celui que la carte sert elle-même, qui ne
        la retient pas. */
+    /* Le stock qu'une cible a reçu par convoi, et qu'elle garde jusqu'à son lancement. */
+    const livreDe = p=>{ const out=[0,0,0]; for(const g of goals){ if(g.p!==p || !g.palier || !sim.paliers.has(g.palier.id)) continue; g.palier.cost.forEach((x,j)=>{ out[j] += Math.min(x, Math.max(0, p.st[j])); }); } return out; };
     const heldByOf = (p, Tm, skip)=>goals.filter(g=>g.p===p && g!==skip && reserveOf(p,Tm,null,g).some(x=>x>0)).map(g=>g.label).join(' et ');
     const setGoal = (key, label, cost, p, Tm, livre)=>{
       let g = goals.find(x=>x.key===key);
@@ -2353,7 +2361,7 @@ function* etapesJournee(o = {}){
       for(const p of P){
         if(p.bq>Tm) continue;
         const gPrio = goals.find(g=>g.p===p && g.key.startsWith('prio:'));
-        const cands = pickBuildings(p, {T:Tm, iv, wantColony, dep, labNeed:nr.labNeed, labP, researchRunning:sim.rq>Tm, goals, hub:hubP, prio:gPrio ? prioPas.get(p.id) : null});
+        const cands = pickBuildings(p, {T:Tm, iv, wantColony, dep, labNeed:nr.labNeed, labP, researchRunning:sim.rq>Tm, goals, hub:hubP, prio:gPrio ? prioPas.get(p.id) : null, livre:livreDe(p)});
         if(!cands.length) continue;
         const res = reserveOf(p,Tm);
         /* La réserve se calcule par candidat, et pas une fois pour la liste :

@@ -33,12 +33,13 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, lu }) => {
   });
 
   t('ENH-445 : la frise d\'une cible, du convoi à la fin', () => {
-    const h = lu(scene().prevuHtml());
-    assert.match(h, /Robots 4/);
+    // livrée niveau par niveau (2026-12-11) : un niveau qui vaut un convoi
+    const h = lu(scene(s => { s.planets[1].b.robot = 7; s.prio[0].lvl = 8; }).prevuHtml());
+    assert.match(h, /Robots 8/);
     assert.match(h, /<ol class="chemin">/);
     assert.match(h, /<span class="tag">Convoi<\/span>/);
     assert.match(h, /<span class="tag">Lancer<\/span>/);
-    assert.match(h, /<li class="fin">.*<span class="tag">Cible<\/span>Usine de robots 4 atteinte/s);
+    assert.match(h, /<li class="fin">.*<span class="tag">Cible<\/span>Usine de robots 8 atteinte/s);
     assert.match(h, /class="etat ok">prête /, 'l\'heure de fin dans la pastille');
     assert.ok(h.indexOf('Convoi') < h.indexOf('Lancer'), 'le convoi d\'abord');
     assert.match(h, /les expéditions n'y comptent pas/);

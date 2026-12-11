@@ -88,18 +88,20 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, SOIR }) => {
 
   /* ---------- dans le plan du jour ---------- */
 
-  t('ENH-70 : une seule carte Transport livre le palier, et nomme la cible du joueur', () => {
+  /* Depuis le 2026-12-11, choix de Wilfried : une cible se livre niveau par
+     niveau. Le palier entier laissait le métal des niveaux d'après à quai
+     pendant que le niveau suivant attendait son cristal. */
+  t('ENH-70 : une seule carte Transport livre le niveau suivant, et nomme la cible du joueur', () => {
     const g = charge(JOUR);
     const s0 = g.simulateDay().sessions[0], l = versColonie(s0);
     assert.equal(l.length, 1, 'un convoi : ' + l.map(a => a.what).join(' | '));
     const a = l[0];
     assert.match(a.q, /Planète mère/);
-    assert.match(a.why, /Usine de robots 6 → 10/);
-    assert.ok(!/Robots 7/.test(a.what + a.why), 'jamais le seul pas en cours : ' + a.what + ' / ' + a.why);
+    assert.match(a.why, /Usine de robots 6 → 7, vers ta cible 10/);
     assert.equal(a.mission, 3);
-    // le montant : le palier moins le stock et la production de la colonie d'ici l'arrivée
+    // le montant : Robots 7 moins le stock et la production de la colonie d'ici l'arrivée
     const pr = g.production(g.S.planets[1]), h = (a.end - JOUR) / 3600e3;
-    const attendu = g.besoinPalier([384000, 115200, 192000], [9000, 4000, 500], [0, 0, 0], [pr.m, pr.c, pr.d], h, null).besoin;
+    const attendu = g.besoinPalier([25600, 7680, 12800], [9000, 4000, 500], [0, 0, 0], [pr.m, pr.c, pr.d], h, null).besoin;
     assert.deepEqual(a.res, attendu);
   });
 
@@ -111,8 +113,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, SOIR }) => {
   });
 
   t('ENH-70 : aucune ne couvre seule, deux cartes au plus, la plus grosse d\'abord', () => {
-    const g = charge(JOUR, s => { s.planets[0].stock = { m: 250000, c: 80000, d: 120000, at: JOUR }; },
-      troisieme({ m: 150000, c: 60000, d: 100000 }, { lc: 40 }));
+    // Robots 9 → 10 : un seul niveau, mais assez gros pour qu'aucune source ne le couvre seule
+    const g = charge(JOUR, s => { s.planets[1].b.robot = 9; s.planets[0].stock = { m: 120000, c: 40000, d: 60000, at: JOUR }; },
+      troisieme({ m: 100000, c: 30000, d: 60000 }, { lc: 40 }));
     const l = versColonie(g.simulateDay().sessions[0]);
     assert.equal(l.length, 2, l.map(a => a.q + ' ' + a.what).join(' | '));
     const tot = a => a.res[0] + a.res[1] + a.res[2];
@@ -135,33 +138,34 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, SOIR }) => {
     });
     const s0 = g.simulateDay().sessions[0];
     assert.equal(versColonie(s0).length, 0);
-    const w = s0.waits.find(x => /Transport pour Robots 10/.test(x.what + ' ' + (x.why || '')));
+    const w = s0.waits.find(x => /Transport pour Robots 7/.test(x.what + ' ' + (x.why || '')));
     assert.ok(w, 'la ligne d\'attente : ' + s0.waits.map(x => x.what + ' ' + (x.why || '')).join(' | '));
     assert.match(w.why, /aucun emplacement de flotte libre avant \d\d:\d\d/);
   });
 
-  t('ENH-70 : un palier plus grand que les hangars de la destination est plafonné, et la carte le dit', () => {
-    const g = charge(JOUR, s => { Object.assign(s.planets[1].b, { smetal: 3, scrystal: 3, sdeut: 3 }); });
+  t('ENH-70 : un niveau plus cher que les hangars de la destination part entier', () => {
+    /* Le niveau ne se lance qu'avec tout son prix sur place : le raboter au
+       hangar le laisserait à jamais impayable (Nanites 3 sur C 88 1). */
+    const g = charge(JOUR, s => { Object.assign(s.planets[1].b, { smetal: 0, scrystal: 0, sdeut: 0 }); });
     const a = versColonie(g.simulateDay().sessions[0])[0];
     assert.ok(a, 'une carte');
     const cap = g.production(g.S.planets[1]).cap;
-    assert.ok(a.res[0] <= cap[0], 'pas plus que le hangar : ' + a.res[0] + ' / ' + cap[0]);
-    assert.match(a.why, /capacité/);
+    assert.ok(a.res[0] + 9000 > cap[0], 'au-delà du hangar : ' + a.res[0] + ' / ' + cap[0]);
+    assert.ok(!/capacité/.test(a.why), a.why);
   });
 
-  t('ENH-70 : à la dernière connexion avant la nuit, seul le niveau suivant part', () => {
+  t('ENH-70 : à la dernière connexion avant la nuit, le niveau suivant part comme le jour', () => {
     const g = charge(SOIR);
     const a = versColonie(g.simulateDay().sessions[0])[0];
     assert.ok(a, 'une carte');
     assert.ok(a.res[0] <= 25600, 'Robots 7 seulement : ' + a.res);
-    assert.match(a.why, /nuit/);
   });
 
   t('ENH-70 : une cargaison déjà en vol vers la destination se retire du convoi', () => {
-    const g = charge(JOUR, s => { s.arrived = [{ mission: 3, origin: '1:142:8', dest: '1:142:6', arrival: JOUR / 1000 + 1800, cargo: [300000, 100000, 150000] }]; });
+    const g = charge(JOUR, s => { s.arrived = [{ mission: 3, origin: '1:142:8', dest: '1:142:6', arrival: JOUR / 1000 + 1800, cargo: [10000, 2000, 5000] }]; });
     const a = versColonie(g.simulateDay().sessions[0])[0];
     assert.ok(a, 'il reste à livrer');
-    assert.ok(a.res[0] <= 384000 - 9000 - 300000, 'le vol en cours est compté : ' + a.res);
+    assert.ok(a.res[0] <= 25600 - 9000 - 10000, 'le vol en cours est compté : ' + a.res);
   });
 
   t('ENH-70 : un palier en route ne repart pas à la session suivante', () => {

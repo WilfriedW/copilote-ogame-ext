@@ -4,7 +4,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, SOIR }) => {
   const W = ['simulateDay', 'S', 'convoiVaut', 'prioHtml', 'transfertVersBesoin'];
   /* Le décor du palier ENH-70 : la colonie vise Robots 10, la mère a tout,
      soit environ 1,1 M éq. métal à livrer. */
-  const palier = reglages => {
+  const palier = (reglages, robot) => {
     const s = fixtureState();
     s.planets.forEach(p => { p.stock.at = JOUR; });
     const A = s.planets[1], Bm = s.planets[0];
@@ -14,6 +14,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, SOIR }) => {
     Bm.stock = { m: 600000, c: 250000, d: 400000, at: JOUR };
     Bm.ships = { lc: 60, sc: 4 };
     s.prio = [{ kind: 'b', pid: 'colo', k: 'robot', lvl: 10 }];
+    if (robot) A.b.robot = robot;
     Object.assign(s.settings, reglages || {});
     return loadApp(s, JOUR, W);
   };
@@ -28,8 +29,10 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR, SOIR }) => {
   });
 
   t('ENH-341 : un convoi de palier sous le minimum ne part pas, la priorité dit pourquoi', () => {
-    assert.equal(versColonie(palier()).length, 1, 'au minimum par défaut (500 k), le palier part');
-    const g = palier({ convoiMin: 2e6 });
+    // livré niveau par niveau (2026-12-11) : Robots 9 → 10 vaut un convoi, Robots 7 non
+    const dix = r => palier(r, 9);
+    assert.equal(versColonie(dix()).length, 1, 'au minimum par défaut (500 k), le palier part');
+    const g = dix({ convoiMin: 2e6 });
     assert.equal(versColonie(g).length, 0, 'sous 2 M, plus de convoi');
     assert.match(g.prioHtml(), /minimum de convoi/, 'la ligne de la priorité le dit');
   });

@@ -15,9 +15,12 @@ import { mse } from '../economie/production.js';
 /** Les deux façons de livrer une cible, au choix du joueur (Réglages › Profil et plan du jour). */
 export const LIVRAISON = {palier:'Le palier entier, jusqu\'au niveau visé', niveau:'Le niveau suivant seulement'};
 /** Le mode de livraison, `palier` quand rien ou n'importe quoi d'autre n'est écrit. */
-/* ENH-461 : le menu est parti, personne ne l'avait changé. Le palier part
-   toujours en un convoi ; avant la nuit, seul le niveau suivant (journee.js). */
-export function livraisonMode(){ return 'palier'; }
+/* ENH-461 : le menu est parti. Le 2026-12-11, Wilfried a choisi le niveau
+   suivant : un palier entier (Nanites 1 → 4) partait surtout en métal, le
+   seul que l'empire avait à donner, et ce métal dormait à quai pendant que
+   le niveau suivant attendait son cristal. Le mode `palier` reste dans
+   `palierDe` et `besoinPalier`, mais plus rien ne le choisit. */
+export function livraisonMode(){ return 'niveau'; }
 
 /**
  * Ce qu'il reste à payer de la cible : du niveau en cours jusqu'au niveau visé.
