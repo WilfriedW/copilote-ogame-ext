@@ -1708,7 +1708,9 @@ function journeeSimulee(o = {}){
       /* Ce qu'il manque à chaque planète pour son prochain chantier, relevé une
          fois avant le premier envoi : c'est ce manque qui fait d'elle une
          destination. */
-      const manqueDe = new Map(P.map(d=>{ const c = pickBuildings(d, {T:Tm, iv, goals:[]})[0]; return [d, c ? levelCost(B[c.k],c.lvl).map((x,j)=>Math.max(0, x-d.st[j])) : [0,0,0]]; }));
+      /* Seule une planète bridée s'en sert : choisir le prochain chantier de
+         toutes, à chaque session, coûtait une part sensible du plan. */
+      const manqueDe = new Map(P.filter(d=>production(d).factor<secoursEnergieMax()).map(d=>{ const c = pickBuildings(d, {T:Tm, iv, goals:[]})[0]; return [d, c ? levelCost(B[c.k],c.lvl).map((x,j)=>Math.max(0, x-d.st[j])) : [0,0,0]]; }));
       /* Une planète bridée faute d'énergie et sans de quoi payer sa centrale
          perd de la production à chaque heure, et rien ne l'en sortait : les
          objectifs ne naissent que de la recherche et du vaisseau de
@@ -1721,7 +1723,7 @@ function journeeSimulee(o = {}){
          reconstruit toute seule. Et pas de secours pour une planète à peine
          bridée : elle perd peu, et le secours passe outre le minimum d'un
          rapatriement (choix de Wilfried, une mère à 82 % attirait 7 000 deut). */
-      const bridees = P.filter(d=>production(d).factor<secoursEnergieMax() && mse(...manqueDe.get(d))>0)
+      const bridees = P.filter(d=>manqueDe.has(d) && mse(...manqueDe.get(d))>0)
         .sort((a,b)=>mse(...manqueDe.get(b))-mse(...manqueDe.get(a)));
       /* Un transport va sinon vers la planète qui attend : celle qui porte un
          objectif, le hub seulement à défaut. Viser le hub en dur laissait la
@@ -1809,12 +1811,9 @@ function journeeSimulee(o = {}){
                lui-même fait partir l'occupe. */
             if(q===dst || !q.coords || ((q.transferAt||0)>Tm && q.transferAt !== q.volJeu) || recoit.has(q)) continue;
             if(refused(cardKey('transfer', (real.planets[q.i]||{}).id, dst.coords))) continue;
-            // Ce que la source garde : ses chantiers prévus et ses réserves (`gardeSource`).
-            const keep = gardeSource(q, Tm);
             const fl0 = flotteLibre(q), soute = (fl0.lc||0)*lcC + (fl0.sc||0)*scC;
             const ships = soutePour(fl0, Math.min(soute, estime)), fl = Object.keys(ships).length ? flight(q.coords, dst.coords, ships, 100) : null;
-            const libre = q.st.map((x,j)=>Math.max(0, x-keep[j] - (j===2 && fl ? fl.fuel : 0)));
-            cands.push({q, libre, soute:fl ? soute : 0, dist:fl ? fl.secs : Infinity, fuel:fl ? fl.fuel : 0, fl0, secs:fl ? fl.secs : 0});
+            cands.push({q, soute:fl ? soute : 0, dist:fl ? fl.secs : Infinity, fuel:fl ? fl.fuel : 0, fl0, secs:fl ? fl.secs : 0});
           }
           const avecSoute = cands.filter(c=>c.soute>0);
           const heures = avecSoute.length ? Math.min(...avecSoute.map(c=>c.secs))/3600 : 0;
@@ -1824,6 +1823,14 @@ function journeeSimulee(o = {}){
             pal.etat.convoi = `Pas de convoi tout de suite : rien ne se lance sur ${planetRef(dst)} avant la fin de ${quoi}, à ${formatTime(fin)}. Le transport partira vers ${formatTime(fin - heures*3600e3)} pour arriver à la fin ; d'ici là, les ressources servent tes autres cibles.`;
             continue;
           }
+          /* Ce que chaque source garde (`gardeSource`) : ses chantiers prévus,
+             que la planète choisit au prix d'un classement complet. Il ne se
+             calcule que pour les sources qu'on interroge vraiment : une
+             priorité qui dort, ou à qui il ne manque rien, ne lit pas ce
+             qu'elles donnent, et une source sans transporteur n'est lue que
+             si aucune autre ne peut partir. Le tout calculé d'avance coûtait
+             plus de la moitié du plan avec une dizaine de cibles. */
+          const donne = liste => { for(const c of liste) if(!c.libre){ const keep = gardeSource(c.q, Tm); c.libre = c.q.st.map((x,j)=>Math.max(0, x-keep[j] - (j===2 ? c.fuel : 0))); } return liste; };
           const prD = production(dst), capD = prD.cap.slice();
           if(pal.hangar) capD[pal.hangar.j] = Math.max(capD[pal.hangar.j], pal.hangar.cap);
           // Au-dessus du hangar, voulu : le convoi n'est pas plafonné (choix de Wilfried).
@@ -1836,7 +1843,7 @@ function journeeSimulee(o = {}){
           /* ENH-341 : chaque convoi doit valoir le vol, comme un rapatriement.
              Seul le secours d'une planète bridée passe dessous. */
           const vaut = x => bridees.includes(dst) || convoiVaut(x.charge, (cands.find(c=>c.q===x.q)||{}).fuel || 0);
-          const choix = choisirSources(besoin, avecSoute, valeur).filter(x=>somme(x.charge) >= surplusMin());
+          const choix = choisirSources(besoin, donne(avecSoute), valeur).filter(x=>somme(x.charge) >= surplusMin());
           const picks = choix.filter(vaut);
           const attente = why => { waits.push({q:'Flotte · '+planetRef(dst), what:`Transport pour ${nomPal} ${pal.a}`, why, eta:Infinity, miss:besoin, kind:'transfer', p:dst.i}); pal.etat.convoi = why; };
           if(!picks.length && choix.length){
@@ -1844,7 +1851,7 @@ function journeeSimulee(o = {}){
             continue;
           }
           if(!picks.length){
-            if(choisirSources(besoin, cands.map(c=>Object.assign({}, c, {soute:Infinity, dist:0})), valeur).some(x=>somme(x.charge) >= surplusMin()))
+            if(choisirSources(besoin, donne(cands).map(c=>Object.assign({}, c, {soute:Infinity, dist:0})), valeur).some(x=>somme(x.charge) >= surplusMin()))
               attente(`Transport pour ${nomPal} ${pal.a} prêt, mais aucun transporteur libre sur les planètes qui ont les ressources : ni kit d'expédition, ni réserve de GT ne partent.`);
             /* Sans cette phrase, la priorité se taisait et le joueur cherchait
                pourquoi rien ne partait (Raffinerie de cristaux 6, 2026-12-07 :
@@ -1935,10 +1942,10 @@ function journeeSimulee(o = {}){
           for(const q of P){
             if(q===dst || !q.coords || palRecoit.has(q) || (q.transferAt||0)>Tm || (q.liv||[]).length) continue;
             if(refused(cardKey('transfer', (real.planets[q.i]||{}).id, dst.coords))) continue;
-            const keep = gardeSource(q, Tm);
             const fl0 = flotteLibre(q), soute = (fl0.lc||0)*lcC + (fl0.sc||0)*scC;
             const ships = soutePour(fl0, Math.min(soute, somme(w.cost))), fl = Object.keys(ships).length ? flight(q.coords, dst.coords, ships, 100) : null;
             if(!fl) continue;
+            const keep = gardeSource(q, Tm);
             cands.push({q, fl0, soute, dist:fl.secs, fuel:fl.fuel, secs:fl.secs, libre:q.st.map((x,j)=>Math.max(0, x-keep[j]-(j===2 ? fl.fuel : 0)))});
           }
           /* Le vol le plus lent des deux décide de l'arrivée : il doit battre
@@ -2020,6 +2027,9 @@ function journeeSimulee(o = {}){
            elle-même de côté. `pickBuildings` est appelé sans les objectifs,
            donc il ignore l'épargne — un rapatriement vidait la réserve de la
            priorité qu'il était censé servir. */
+        /* Rien à porter : pas la peine de classer les chantiers de la source
+           pour savoir ce qu'elle garde (la moitié du plan, avec dix cibles). */
+        if(want[0]+want[1]+want[2] < surplusMin()) continue;
         const keep = gardeSource(q, Tm, secours);
         const amt = want.map((w,j)=>Math.max(0, Math.min(w, q.st[j]-keep[j])));
         const sum = amt[0]+amt[1]+amt[2]; if(sum < surplusMin()) continue;

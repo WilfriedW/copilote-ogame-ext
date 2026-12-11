@@ -10,6 +10,7 @@
    déjà. Il ne lit que l'état, la production et le fichier des règles. */
 import { LF_READ_TTL, prodOf } from '../economie/production.js';
 import { S } from '../core/etat.js';
+import { tenueEnCours } from '../core/tenue.js';
 import { REGLES, aSoi } from '../regles/fichier.js';
 
 /* Noms relevés sur le jeu ; le panneau de détail en apporte d'autres au fil
@@ -121,7 +122,14 @@ function speciesOf(r){
  */
 export function speciesOfPlanet(p){
   const r = prodOf(p);
-  return r && Date.now() - r.at < LF_READ_TTL ? speciesOf(r) : null;
+  if(!(r && Date.now() - r.at < LF_READ_TTL)) return null;
+  /* Le même relevé se relit à chaque case classée : sous `sousTenue`, ses
+     libellés ne se repassent pas à l'expression régulière. */
+  const t = tenueEnCours();
+  if(!t) return speciesOf(r);
+  const m = t.especes || (t.especes = new Map());
+  if(!m.has(r)) m.set(r, speciesOf(r));
+  return m.get(r);
 }
 
 /* ---------- la race d'une planète ---------- */
