@@ -1,6 +1,6 @@
 /* ENH-509 : deux Chrome, un seul plan. Ce que le joueur décide voyage champ
    par champ, et ce qui nomme une planète voyage par son gid. Lancé par test/run.js. */
-module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
+module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR }) => {
   const W = ['S', 'syncOut', 'syncApply', 'syncDate', 'syncFailed', 'SYNC_ETAT', 'syncTemoin'];
   /** Le même empire vu par un poste : les gid viennent du jeu, les id sont tirés au sort ici. */
   const poste = (un, deux, mod) => {
@@ -122,5 +122,46 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
     assert.ok(tot < 102400);
     assert.ok(!('cargo-split:@33701:30:0' in out['sy:daily'].done), 'une marque d\'un mois ne part plus');
     assert.ok('cargo-split:@33701:0:0' in out['sy:daily'].done, 'celle du jour part');
+  });
+
+  /** Des minuteries que le test déclenche lui-même. */
+  const horloge = () => {
+    const liste = [];
+    return { liste,
+      set: (fn, ms) => { liste.push({ fn, ms, on: true }); return liste.length; },
+      clear: id => { if (liste[id - 1]) liste[id - 1].on = false; },
+      /** Déclenche les envois en attente. */
+      expire() { let n = 0; for (const m of liste) if (m.on) { m.on = false; m.fn(); n++; } return n; } };
+  };
+  const posteH = (h, W2) => { const s = fixtureState(); s.planets[0].gid = '33701'; s.planets[1].gid = '33801'; s.__minuteries = h; return loadApp(s, SOIR, W.concat(W2 || [])); };
+  const attend = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+
+  t('ISS-511 : un relevé toutes les 5 s ne retient plus l\'envoi vers l\'autre poste', () => {
+    const h = horloge(), g = posteH(h, ['save']);
+    g.S.settings.confiance = 60; g.save();
+    // le relevé suivant arrive avant les 10 s : il ne doit pas annuler l'envoi prévu
+    g.save(); g.save();
+    const envois = h.liste.filter(x => x.ms === 10000);
+    assert.ok(envois.length >= 1 && envois.every(x => x.on), 'l\'envoi prévu n\'est jamais annulé par le relevé suivant');
+    h.expire();
+    assert.equal(g.shared()['sy:settings'].confiance, 60);
+  });
+
+  ta('ISS-511 : rien ne s\'écrit quand ce qui part n\'a pas changé', async () => {
+    const h = horloge(), g = posteH(h, ['save']);
+    let ecrit = 0;
+    g.S.settings.confiance = 60; g.save(); h.expire(); await attend();
+    for (const k of Object.keys(g.shared())) delete g.shared()[k];
+    g.save(); ecrit = h.expire();
+    assert.deepEqual(Object.keys(g.shared()), [], 'le même contenu ne repart pas (' + ecrit + ' minuterie)');
+  });
+
+  t('ISS-511 : « reçue à » ne bouge pas sur l\'écho de sa propre écriture', () => {
+    const [a, b] = deux();
+    a.syncApply(a.syncOut());
+    assert.equal(a.SYNC_ETAT.recu, null, 'notre propre écriture revenue');
+    b.S.settings.debris = 40; b.syncDate(SOIR + 5);
+    a.syncApply(b.syncOut());
+    assert.ok(a.SYNC_ETAT.recu, 'l\'autre poste a apporté quelque chose');
   });
 };

@@ -6827,7 +6827,7 @@ require('./une-planete-3.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./plein-entete.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./depense-seule.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./derive.test')({ t, assert, loadApp, fixtureState, SOIR });
-require('./synchro.test')({ t, assert, loadApp, fixtureState, SOIR });
+require('./synchro.test')({ t, ta, assert, loadApp, fixtureState, SOIR });
 require('./declasse.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./plier-tout.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./maintenant-volets.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
