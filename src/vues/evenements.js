@@ -28,7 +28,7 @@ import {
   visibleTimers, renderTimers
 } from '../minuteurs/minuteurs.js';
 import { applyReport } from '../pillage/pillage.js';
-import { dayValue, styleRepose } from '../plan/journee.js';
+import { dayValue, styleRepose, planPlusTard } from '../plan/journee.js';
 import { nightLen, absenceJour } from '../plan/nuit.js';
 import {
   prioLvl, prioPose, posePartout, poseRetireTout, poseCoche, poseChamp,
@@ -276,7 +276,10 @@ export function bind(){
   on('uiReset','click',()=>{ uiReset(); render(); toast('Affichage des cartes réinitialisé'); });
   on('ioReset','click',e=>{ const b=e.currentTarget; if(b.dataset.armed){ remplaceEtat(sample()); save(); render(); toast('Réinitialisé'); } else { b.dataset.armed='1'; b.textContent='Confirmer la réinitialisation'; b.classList.remove('ghost'); } });
 }
-export function changed(){ S.sample=false; save(); refresh(); }
+/* Un réglage changé se garde tout de suite ; le plan qu'il change se calcule
+   par tranches (ENH-517), et l'écran suit. Chaque chiffre tapé dans un champ
+   recalculait le plan d'un trait : plusieurs secondes pour taper « 500 ». */
+export function changed(){ S.sample=false; save(); planPlusTard(refresh); }
 
 export function allerOnglet(k){ poseScanEcran(false); poseOnglet(k); try{ LS.setItem(KEY+'-tab',k); }catch(err){} render(); }
 /**

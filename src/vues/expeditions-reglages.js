@@ -18,7 +18,7 @@ import {
   expoFretPropose
 } from '../flotte/expeditions.js';
 import { shipStats, planeteEn } from '../flotte/vaisseaux.js';
-import { bascule, gauge } from './commun.js';
+import { bascule, gauge, infoBulle } from './commun.js';
 import { foldVolet } from './navigation.js';
 
 /** La carte de calibrage, ou rien. */
@@ -68,20 +68,19 @@ function expoStatsHtml(){
  * @returns {string}
  */
 export function expoReglagesHtml(){
-  return `<details class="card"${foldVolet('fl:expo')}><summary data-fold="fl:expo">Taille d'expédition</summary>
-      <div class="grid">
-        <label class="f">Points du n°1 de l'univers<select id="top1" data-set="top1">${EXPO_LABELS.map((l,i)=>`<option value="${i}" ${S.settings.top1==i?'selected':''}>${l}</option>`).join('')}</select>${API && API.scores ? `<span class="note">Lu dans le classement public : ${EXPO_LABELS[top1Tier()]}. Ce réglage ne sert plus.</span>` : '<span class="note">Sera lu dans le classement public dès que l\'extension aura joint l\'API du serveur.</span>'}</label>
-      </div>
-      <div class="grid">
-        <label class="f">Facteur de fret<input id="expoFret" type="number" min="1" step="10" data-set="expoFret" value="${num(S.settings.expoFret, EXPO_FRET)}"><span class="note">Ressources ramenées par point de flotte. Le fret visé en découle : ${fmt(expoPts())} points × ce facteur × éco x${ecoSpeed()} = <b>${fmt(expoFret())}</b>. ${(p=>p.prop ? p.baisseBloquee ? `Tes ${p.n} dernières expéditions à ressources suggèrent ${fmt(p.prop)}, mais trop de soutes sont revenues pleines pour baisser : c'est la soute qui bridait le retour.` : `Tes ${p.n} dernières expéditions à ressources suggèrent ${fmt(p.prop)}${p.pleines ? ' (borne basse : soutes souvent pleines)' : ''}.` : `Calibré sur tes retours réels à partir de ${EXPO_CALIB_MIN} expéditions à ressources (${p.n} pour l'instant).`)(expoFretPropose(S.expoLog, S.settings.expoFret))}</span></label>
-        <label class="f">Réserve de grands transporteurs<input id="expoRes" type="number" min="0" data-set="expoRes" value="${expoRes(null)}"><span class="note">Par planète, jamais pris par une expédition : ce sont ceux des convois et de la mise à l'abri du soir.</span></label>
-        <label class="f">Durée d'exploration par défaut (h)<input id="expoHold" type="number" min="1" max="24" data-set="expoHold" value="${Math.max(1, Math.round(num(S.settings.expoHold,1)))}"><span class="note">Une heure rapporte le plus à l'heure passée en l'air. En mode nuit, le plan allonge de lui-même pour que la flotte rentre à ton retour.</span></label>
+  return `<details class="card"${foldVolet('fl:expo')}><summary data-fold="fl:expo">Taille d'expédition ${infoBulle('<span id="expoNote"></span>', 'Comment le plafond se calcule')}</summary>
+      ${API && API.scores ? '' : `<div class="grid">
+        <label class="f"><span>Points du n°1 de l'univers ${infoBulle('Fixe le plafond d\'une expédition. Sera lu dans le classement public dès que l\'extension aura joint l\'API du serveur ; ce réglage ne servira plus alors.')}</span><select id="top1" data-set="top1">${EXPO_LABELS.map((l,i)=>`<option value="${i}" ${S.settings.top1==i?'selected':''}>${l}</option>`).join('')}</select></label>
+      </div>`}
+      <div class="grid bas">
+        <label class="f"><span>Facteur de fret ${infoBulle(`Ressources ramenées par point de flotte. Le fret visé en découle : ${fmt(expoPts())} points × ce facteur × éco x${ecoSpeed()} = <b>${fmt(expoFret())}</b>. ${(p=>p.prop ? p.baisseBloquee ? `Tes ${p.n} dernières expéditions à ressources suggèrent ${fmt(p.prop)}, mais trop de soutes sont revenues pleines pour baisser : c'est la soute qui bridait le retour.` : `Tes ${p.n} dernières expéditions à ressources suggèrent ${fmt(p.prop)}${p.pleines ? ' (borne basse : soutes souvent pleines)' : ''}.` : `Calibré sur tes retours réels à partir de ${EXPO_CALIB_MIN} expéditions à ressources (${p.n} pour l'instant).`)(expoFretPropose(S.expoLog, S.settings.expoFret))}`)}</span><input id="expoFret" type="number" min="1" step="10" data-set="expoFret" value="${num(S.settings.expoFret, EXPO_FRET)}"></label>
+        <label class="f"><span>GT en réserve ${infoBulle('Grands transporteurs gardés par planète, jamais pris par une expédition : ce sont ceux des convois et de la mise à l\'abri du soir.')}</span><input id="expoRes" type="number" min="0" data-set="expoRes" value="${expoRes(null)}"></label>
+        <label class="f"><span>Exploration (h) ${infoBulle('Durée d\'exploration par défaut. Une heure rapporte le plus à l\'heure passée en l\'air. En mode nuit, le plan allonge de lui-même pour que la flotte rentre à ton retour.')}</span><input id="expoHold" type="number" min="1" max="24" data-set="expoHold" value="${Math.max(1, Math.round(num(S.settings.expoHold,1)))}"></label>
       </div>
       <div class="bascules">
         ${bascule('expoPf','data-expo="pf"','Éclaireur dans la flotte', S.expo.pf)}
       </div>
       <div class="res" id="expoOut"></div>
-      <p class="note" id="expoNote"></p>
     </details>
     ${expoCalibHtml()}
     ${expoStatsHtml()}`;

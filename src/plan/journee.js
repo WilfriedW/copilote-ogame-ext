@@ -1154,15 +1154,20 @@ let planEnCours = null;
  * @param {() => void} fini
  */
 export function planPlusTard(fini){
+  /* Ce que le calcul remplacé devait dessiner part avec le nouveau : un
+     réglage changé pendant un relevé ne doit pas faire perdre le relevé. */
+  const finis = [...(planEnCours ? planEnCours.finis : []), fini];
   if(planEnCours){ planEnCours.abandon(); planEnCours = null; }
-  if(!planDecoupable()){ fini(); return; }
+  const tous = () => { for(const f of finis) f(); };
+  if(!planDecoupable()){ tous(); return; }
   const lance = essais => {
     const moi = planEnCours = deroule({}, r => {
       if(planEnCours !== moi) return;
       planEnCours = null;
       if(r) planTenu = {cle:r.cle, api:r.api, now:r.plan.now, plan:r.plan};
-      if(r || essais <= 1) fini(); else lance(essais - 1);
+      if(r || essais <= 1) tous(); else lance(essais - 1);
     });
+    moi.finis = finis;
   };
   lance(3);
 }
