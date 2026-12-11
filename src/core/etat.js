@@ -41,8 +41,10 @@ export function sample(){
          `expoRes` les grands transporteurs qu'une expédition ne touche pas,
          à zéro tant que le joueur n'en réserve pas — en réserver d'office
          ferait taire le bloc chez qui n'en a que vingt ; `expoHold` la durée
-         d'exploration par défaut, celle qui rapporte le plus à l'heure. */
-      expoFret:EXPO_FRET, expoRes:0, expoHold:1,
+         d'exploration par défaut, celle qui rapporte le plus à l'heure.
+         `expoBoost*` : le boosteur d'expédition de la boutique (%, date de
+         fin incluse), déclaré à la main. */
+      expoFret:EXPO_FRET, expoRes:0, expoHold:1, expoBoost:40, expoBoostOn:false, expoBoostFin:'',
       /* La sécurité : planètes coffres-forts (ids du copilote), rappel de mise
          à l'abri (heure locale, jours actifs 0 = dimanche), heure de réveil.
          Les transports suggérés partent toujours en Transport. Lu par `secu()`. */
