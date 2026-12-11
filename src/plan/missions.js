@@ -541,19 +541,23 @@ export function dailyMissions(plan){
         how:(tete ? ['Dépense d\'abord ce que tu peux : lance une construction longue et une recherche.'] : []).concat([
           `Charge ${porte < r.load ? `${fmt(porte)} sur ${fmt(r.load)}` : `<b>tout</b> le stock`} dans ${shipList(r.ships)} sur ${esc(r.from.name)}, destination ${esc(r.dest)}, mission ${FS_MISSION_N[r.mission]}. ${porte < r.load ? 'La soute ne lève pas le reste : il passe la nuit au sol. Les pastilles disent quoi charger — le deutérium d\'abord, il vaut trois métaux.' : 'Ne laisse rien de valeur au sol.'}`
         ].concat(manque > 0 ? [`${fmt(manque)} restent au sol faute de soute${don ? ` : ${fmt(don.dispo)} de soute libre dorment sur ${esc(planetRef(don.p))}, et la carte « Ramène… » plus haut l'amène ici. Fais-la avant de charger.` : `, et toute la soute libre de l'empire est déjà promise ailleurs : il faut en construire ici.`}`] : []).concat([
-          `Règle la vitesse sur ${r.pct} % — c'est la seule chose que le lien ne prépare pas, et elle change d'un jour à l'autre exprès : une routine se chronomètre. ${r.mission === 'transport' ? `Les ressources se posent sur ${esc(r.dest)} vers ${formatTime(r.arrive)}${r.arrive > wakeTime(now) ? ', après ton réveil' : ' (coffre-fort)'}, et la flotte rentre vers ${formatTime(r.back)}.` : `La flotte rentre vers ${formatTime(r.back)}, après ton réveil.`} Coût : ${fmt(r.fuel)} deutérium.`,
+          `Règle la vitesse sur ${r.pct} % — c'est la seule chose que le lien ne prépare pas, et elle change d'un jour à l'autre exprès : une routine se chronomètre. Les ressources se posent sur ${esc(r.dest)} vers ${formatTime(r.arrive)}${r.arrive > wakeTime(now) ? ', après ton réveil' : r.court ? ', avant ton réveil' : ' (coffre-fort)'}, et la flotte rentre vers ${formatTime(r.back)}. Coût : ${fmt(r.fuel)} deutérium.`,
           /* Le pourquoi de la méthode, et pas seulement le quoi : c'est lui qui
              évite au joueur de « simplifier » en Transporter le soir où il est
              pressé. Il reste sur chaque carte parce que la mission, elle, change
              d'un lot à l'autre. */
-          r.mission === 'transport'
-            ? `Mission <b>Transport</b> : la flotte décharge à l'arrivée puis revient seule, rien ne reste stationné ailleurs. Sois en ligne <b>avant l'arrivée</b> pour dépenser ce qui se pose. Une limite : un Transport se voit à la phalange, et une fois le retour commencé il ne se rappelle plus.`
-            : `La position 16 n'accepte que l'Expédition : la flotte revient chargée, rien ne se pose ailleurs. C'est un pis-aller — le wiki ne la compte pas parmi les mises à l'abri, et un mauvais événement peut te coûter les vaisseaux et ce qu'ils portent. ${r.ships.pr ? 'La sonde à bord double ce qu\'elle rapporte.' : 'Une sonde à bord doublerait ce qu\'elle rapporte.'} Le Transport ne vaudra mieux que vers une planète assez loin pour se poser après ton réveil.`]))};
+          `Mission <b>Transport</b> : la flotte décharge à l'arrivée puis revient seule, rien ne reste stationné ailleurs. Sois en ligne <b>avant l'arrivée</b> pour dépenser ce qui se pose. Une limite : un Transport se voit à la phalange, et une fois le retour commencé il ne se rappelle plus.`
+        ]).concat(r.court ? [
+          /* ISS-505 : plus d'Expédition vers la 16 (trois emplacements seulement,
+             et l'Espionner vers la 16 est refusé par le jeu). Le joueur doit
+             savoir que ce vol ne couvre pas toute la nuit. */
+          `Aucune de tes planètes n'est assez loin pour que le vol tienne jusqu'à ton réveil, même à ${r.pct} % : c'est le plus long possible sans expédition. Il protège le début de la nuit ; après ${formatTime(r.arrive)}, le stock dort sur ${esc(r.dest)}.`
+        ] : []))};
     };
     const m = fs ? carteLot(fs, true) : {id:'night', q:'Sécurité', at:S.day.night ? now : nightAt, every:24, sev:'warn',
       what:`${quand} : mettre tes ressources à l'abri`,
       why:'Une planète pleine pendant ton sommeil est une cible.',
-      how:['Dépense tout ce que tu peux (files longues, satellites).', 'Envoie le reste avec tes transporteurs en mission longue (transport vers une colonie à vitesse 10 %, ou expédition).', 'Au réveil, rappelle ou récupère la flotte.']};
+      how:['Dépense tout ce que tu peux (files longues, satellites).', 'Envoie le reste avec tes transporteurs en mission longue (Transport vers une colonie à vitesse 10 %).', 'Au réveil, récupère la flotte.']};
     /* La mise à l'abri protège la flotte et ce qu'elle emporte, pas les planètes
        qu'elle laisse derrière : elles produisent huit heures de plus. Les nommer,
        parce que c'est exactement ce que le pilleur d'inactifs vient chercher. */

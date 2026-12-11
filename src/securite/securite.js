@@ -73,6 +73,8 @@ export function pickCargo(p, amount){
 /* Codes de mission du jeu, et leur nom dans le client français. */
 export const FS_MISSION = {transport:3, deployment:4, expedition:15};
 export const FS_MISSION_N = {transport:'Transport', deployment:'Stationner', expedition:'Expédition'};
+/* La mise à l'abri du soir n'emploie plus que `transport` (ISS-505) ;
+   `expedition` reste pour le bloc Expéditions. */
 
 /**
  * Ce qu'on charge de chaque ressource quand la soute ne prend pas tout.
@@ -107,13 +109,11 @@ export function partAbri(st, cap, fuel){
  * coffre-fort, fait pour garder un stock, il suffit que la flotte rentre après
  * le réveil. Coffre-fort d'abord, sinon une autre de tes planètes.
  *
- * Sans Transport qui tienne : un aller-retour vers la position 16, d'où les
- * ressources reviennent avec la flotte. La 16 n'accepte que l'EXPÉDITION. Un
- * Espionner vers elle, que l'extension proposait dès qu'une sonde traînait au
- * sol, n'est pas un ordre que le jeu prend : la carte envoyait le joueur se
- * faire refuser le départ. Le wiki ne compte pas l'expédition parmi les mises
- * à l'abri et un mauvais événement peut coûter la cargaison, mais elle vaut
- * mieux que laisser le stock au sol. Une sonde embarquée double ses gains.
+ * Sans Transport qui tienne : le vol le plus long que l'empire permet, à la
+ * vitesse la plus lente, marqué `court` — la carte dit qu'il se pose avant le
+ * réveil. Plus d'Expédition vers la 16 (ISS-505) : le joueur n'a que trois
+ * emplacements d'expédition et la carte en réclamait un par planète ; et
+ * l'Espionner vers la 16, son ancien contournement, le jeu le refuse.
  *
  * ponytail: pas de lune, pas de champ de débris, pas de portée de phalange —
  * l'extension n'en lit aucun. Le déploiement de lune à lune, que le wiki met
@@ -127,43 +127,46 @@ function fsFor(p, now, wake){
   if(need < seuil) return null;
   const {ships, cargo} = pickCargo(p, need);
   if(!Object.keys(ships).length || cargo < seuil) return null;
-  const c = parseC(p.coords); if(!c) return null;
-
-  /* Les candidats : un Transport vers un coffre-fort (à défaut, une autre de
-     tes planètes) d'abord, puis la position 16 d'un système choisi pour son
-     temps de vol — « choose the system according to flight time ». Le système
-     d'à côté ne suffit pas : entre deux planètes voisines, même à 10 %, un
-     Transport se pose avant le réveil, et un aller-retour sur place garde la
-     flotte en l'air jusqu'au milieu de la matinée. */
+  /* Les candidats : un Transport vers un coffre-fort, à défaut vers une autre
+     de tes planètes. */
   const essais = [];
   const coffres = secu().vaults.map(planetById).filter(q => q && q !== p && q.coords);
   for(const q of (coffres.length ? coffres : S.planets)) if(q !== p && q.coords) essais.push({mode:'transport', dest:q.coords});
-  for(const d of [0, 20, 50, 100, 200, 300]) essais.push({mode:'expedition', dest:`${c[0]}:${((c[1] - 1 + d) % 499) + 1}:16`});
+  if(!essais.length) return null;
 
   /* Pour une destination donnée, plus lent veut dire plus tard : les crans qui
      tiennent forment la fin de la liste. On s'arrête donc aux trois premiers,
      ce qui borne aussi le nombre d'appels à flight(). */
   const bons = [];
+  /* Ce qui doit tomber après le réveil. Un Transport décharge à l'arrivée :
+     vers un coffre-fort, fait pour garder un stock, il suffit que la flotte
+     rentre après le réveil ; vers une planète ordinaire, la cargaison ne doit
+     s'y poser qu'une fois le joueur là. */
+  const finDe = fl => { const back = now + 2*fl.secs*1000; return {back, fin: coffres.length ? back : now + fl.secs*1000}; };
   for(const e of essais){
-    /* La flotte est en l'air de toute façon : une sonde à bord double ce que
-       l'expédition rapporte, et ne coûte qu'elle-même si l'événement tourne mal. */
-    const flotte = e.mode === 'expedition' && (p.ships||{}).pr > 0 ? Object.assign({pr:1}, ships) : ships;
-    const hold = e.mode === 'expedition' ? 3600e3 : 0;
+    const flotte = ships;
     let pris = 0;
     for(const pct of FS_SPEEDS){
       if(pct === 100 || pris >= 3) continue;   // 100 % : le vol le plus court, donc le plus facile à chronométrer
       const fl = flight(p.coords, e.dest, flotte, pct); if(!fl) continue;
-      /* Ce qui doit tomber après le réveil. Un Transport décharge à
-         l'arrivée : vers un coffre-fort, fait pour garder un stock, il suffit
-         que la flotte rentre après le réveil ; vers une planète ordinaire, la
-         cargaison ne doit s'y poser qu'une fois le joueur là. Une expédition
-         rapporte tout au retour. */
-      const back = now + 2*fl.secs*1000 + hold;
-      const fin = e.mode === 'transport' && !coffres.length ? now + fl.secs*1000 : back;
+      const {back, fin} = finDe(fl);
       if(fin > wake){ bons.push({mode:e.mode, dest:e.dest, ships:flotte, pct, fl, fin, back, oneWay:false}); pris++; }
     }
   }
-  if(!bons.length) return null;
+  /* Rien ne tient jusqu'au réveil — des planètes voisines, le cas ordinaire :
+     le vol le plus long, au cran le plus lent. Il protège la première partie
+     de la nuit, et la carte dit à quelle heure tout se pose. */
+  if(!bons.length){
+    const pct = FS_SPEEDS[FS_SPEEDS.length - 1];
+    for(const e of essais){
+      const fl = flight(p.coords, e.dest, ships, pct); if(!fl) continue;
+      const {back, fin} = finDe(fl);
+      bons.push({mode:e.mode, dest:e.dest, ships, pct, fl, fin, back, oneWay:false, court:true});
+    }
+    if(!bons.length) return null;
+    const max = Math.max(...bons.map(x => x.fin));
+    bons.splice(0, bons.length, ...bons.filter(x => x.fin === max));
+  }
 
   /* On veut revenir le plus tôt possible APRÈS le réveil : plus tôt veut dire
      moins de matinée sans flotte, et un système proche veut dire moins de
@@ -181,16 +184,13 @@ function fsFor(p, now, wake){
     x.deborde = debordeA(q, ch, now + x.fl.secs*1000);
   }
   const dep = pool.filter(x=>x.mode==='transport').sort((a,b)=>(a.deborde.length>0)-(b.deborde.length>0) || tot(a)-tot(b));
-  const alt = pool.filter(x=>x.mode!=='transport').sort((a,b)=>tot(a)-tot(b));
-  /* Le Transport d'abord dès qu'il tient : la ressource se pose chez toi, la
-     flotte rentre seule. L'expédition n'est qu'un pis-aller. */
   const depOk = dep.filter(x=>!x.deborde.length);
-  const choix = depOk.length ? depOk : dep.length ? dep : alt;
+  const choix = depOk.length ? depOk : dep;
   // « Avoid using the same speed each time you fleetsave » : le cran change avec
   // le jour, pas à chaque rafraîchissement, sinon le plan se contredirait.
   const ch = choix[new Date(now).getDate() % Math.min(3, choix.length)];
   if(Math.min(need, souteUtile(cargo, ch.fl.fuel*2)) < seuil) return null;
-  return {from:p, ships:ch.ships, dest:ch.dest, mission:ch.mode, oneWay:ch.oneWay, pct:ch.pct,
+  return {from:p, ships:ch.ships, dest:ch.dest, mission:ch.mode, oneWay:ch.oneWay, pct:ch.pct, court:!!ch.court,
           arrive: now + ch.fl.secs*1000, back: ch.back, fuel:ch.fl.fuel*2,
           load:need, cargo:souteUtile(cargo, ch.fl.fuel*2), deborde:ch.deborde || []};
 }
