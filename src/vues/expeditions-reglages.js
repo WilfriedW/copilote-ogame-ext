@@ -69,9 +69,6 @@ function expoStatsHtml(){
  */
 export function expoReglagesHtml(){
   return `<details class="card"${foldVolet('fl:expo')}><summary data-fold="fl:expo">Taille d'expédition ${infoBulle('<span id="expoNote"></span>', 'Comment le plafond se calcule')}</summary>
-      ${API && API.scores ? '' : `<div class="grid">
-        <label class="f"><span>Points du n°1 de l'univers ${infoBulle('Fixe le plafond d\'une expédition. Sera lu dans le classement public dès que l\'extension aura joint l\'API du serveur ; ce réglage ne servira plus alors.')}</span><select id="top1" data-set="top1">${EXPO_LABELS.map((l,i)=>`<option value="${i}" ${S.settings.top1==i?'selected':''}>${l}</option>`).join('')}</select></label>
-      </div>`}
       <div class="grid bas">
         <label class="f"><span>Facteur de fret ${infoBulle(`Ressources ramenées par point de flotte. Le fret visé en découle : ${fmt(expoPts())} points × ce facteur × éco x${ecoSpeed()} = <b>${fmt(expoFret())}</b>. ${(p=>p.prop ? p.baisseBloquee ? `Tes ${p.n} dernières expéditions à ressources suggèrent ${fmt(p.prop)}, mais trop de soutes sont revenues pleines pour baisser : c'est la soute qui bridait le retour.` : `Tes ${p.n} dernières expéditions à ressources suggèrent ${fmt(p.prop)}${p.pleines ? ' (borne basse : soutes souvent pleines)' : ''}.` : `Calibré sur tes retours réels à partir de ${EXPO_CALIB_MIN} expéditions à ressources (${p.n} pour l'instant).`)(expoFretPropose(S.expoLog, S.settings.expoFret))}`)}</span><input id="expoFret" type="number" min="1" step="10" data-set="expoFret" value="${num(S.settings.expoFret, EXPO_FRET)}"></label>
         <label class="f"><span>GT en réserve ${infoBulle('Grands transporteurs gardés par planète, jamais pris par une expédition : ce sont ceux des convois et de la mise à l\'abri du soir.')}</span><input id="expoRes" type="number" min="0" data-set="expoRes" value="${expoRes(null)}"></label>

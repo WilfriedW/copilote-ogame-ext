@@ -11,7 +11,7 @@ module.exports = ({ t, assert, app, lu, JOUR, flotteDExpedition }) => {
     const h = lu(g.VIEWS.today());
     const c = carteExpeditions(h);
     for (const cle of ['fl:expo', 'fl:stats']) assert.ok(c.includes(`data-fold="${cle}"`), cle + ' dans la carte Expéditions');
-    for (const id of ['expoFret', 'expoRes', 'expoHold', 'expoPf', 'top1', 'expoOut', 'expoNote']) assert.ok(c.includes(`id="${id}"`), id + ' dans la carte Expéditions');
+    for (const id of ['expoFret', 'expoRes', 'expoHold', 'expoPf', 'expoOut', 'expoNote']) assert.ok(c.includes(`id="${id}"`), id + ' dans la carte Expéditions');
     assert.ok(c.indexOf('id="expoBloc"') < c.indexOf('data-fold="fl:expo"'), 'sous la liste des planètes');
   });
 

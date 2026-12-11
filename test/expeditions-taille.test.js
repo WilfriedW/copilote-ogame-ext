@@ -6,11 +6,14 @@ module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR }) => {
   const WANT = ['S', 'expoReglagesHtml', 'poseApi', 'changed', 'planPlusTard', 'dernierPlan', 'simulateDay', 'journeeSimulee'];
   const charge = () => loadApp(fixtureState(), SOIR, WANT, null, true);
 
-  t('Taille d\'expédition : la ligne du n°1 seulement tant que le classement ne la donne pas', () => {
+  /* Wilfried (2026-12-11) : le ⓘ disait que le réglage ne servirait plus,
+     donc plus de ligne du tout. Le plafond suit le classement public, et à
+     défaut le dernier choix gardé dans les réglages. */
+  t('Taille d\'expédition : plus de ligne « Points du n°1 », classement lu ou non', () => {
     const g = charge();
-    assert.ok(/data-set="top1"/.test(g.expoReglagesHtml()), 'sans classement lu, le réglage manuel reste');
+    assert.ok(!/data-set="top1"|Points du n°1 de l'univers/.test(g.expoReglagesHtml()), 'sans classement lu');
     g.poseApi({ scores: { 1: [150e6, 1], 2: [3e6, 2] }, at: SOIR });
-    assert.ok(!/data-set="top1"|Points du n°1/.test(g.expoReglagesHtml()), 'classement lu : plus de ligne');
+    assert.ok(!/data-set="top1"|Points du n°1 de l'univers/.test(g.expoReglagesHtml()), 'classement lu');
   });
 
   t('Taille d\'expédition : les explications vivent dans un ⓘ, plus sous les champs', () => {
