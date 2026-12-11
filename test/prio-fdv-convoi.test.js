@@ -40,10 +40,10 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
     assert.ok(a[0].res[0] > 0 && a[0].res[0] <= 150000, 'pas plus que le métal de la case');
   });
 
-  t('Priorité de forme de vie : le palier jusqu\'au niveau visé, et la case se lance une fois livrée', () => {
+  t('Priorité de forme de vie : le niveau suivant vers le niveau visé, et la case se lance une fois livrée', () => {
     const plan = empire(s => { s.prio[1].lvl = 32; s.day.nightStart = 4; s.day.nightEnd = 5; }).simulateDay(), a = palier(plan);
     assert.equal(a.length, 1, plan.sessions[0].acts.map(x => x.what).join(' | '));
-    assert.match(a[0].why, /Ferme biosphérique 30 → 32/);
+    assert.match(a[0].why, /Ferme biosphérique 30 → 31, vers ta cible 32/);
     const lance = plan.sessions.some(se => se.acts.some(x => x.kind === 'lf' && x.p === 1 && x.id === 11102));
     assert.ok(lance, 'l\'épargne de la priorité ne bloque pas sa propre case');
   });

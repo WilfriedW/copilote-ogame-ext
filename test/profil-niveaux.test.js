@@ -51,12 +51,13 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
     assert.deepEqual(g.S.profil.focus, ['recherche'], 'une vieille sauvegarde les perd sans bruit');
   });
 
-  t('ENH-461 : ce que le plan vise suit le style, la livraison part toujours en palier', () => {
+  t('ENH-461 : ce que le plan vise suit le style, la livraison part toujours niveau par niveau', () => {
     assert.equal(charge({ style: 'mineur' }, { focus: 'eco' }).S.day.focus, 'ecocol', 'mineur : économie + colonie');
     assert.equal(charge({ style: 'raideur' }, { focus: 'eco' }).S.day.focus, 'raid');
     assert.equal(charge(null, { focus: 'eco' }).S.day.focus, 'eco', 'sans profil, rien ne bouge');
-    const g = charge({}, { livraison: 'niveau' });
-    assert.equal(g.livraisonMode(g.S.day), 'palier');
+    // ENH-461 forçait le palier ; Wilfried a choisi le niveau suivant le 2026-12-11
+    const g = charge({}, { livraison: 'palier' });
+    assert.equal(g.livraisonMode(g.S.day), 'niveau');
     const h = g.VIEWS.settings();
     assert.ok(!h.includes('data-day="focus"') && !h.includes('data-day="livraison"'), 'les deux menus sont partis');
   });
