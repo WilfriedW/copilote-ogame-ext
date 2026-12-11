@@ -51,7 +51,7 @@ import { litVersions } from './src/vues/version.js';
 import './src/plan/constats.js';
 import { fondReleve } from './src/jeu/releve.js';
 
-const APP_VERSION = '2.159.0';
+const APP_VERSION = '2.159.1';
 
 
 
@@ -312,13 +312,16 @@ publieCritiques();
     le panneau se redessine. */
 function applyGame(g){
   if(!fondReleve(g)) return;
+  /* ISS-524 : l'actualisation attend ce signal pour passer à la page
+     suivante ; il ne dépend que du relevé fondu, pas du plan. Donné après le
+     calcul, il arrivait trop tard et les pages passaient pour muettes. */
+  releveLu();
   /* ENH-517 : le plan du relevé se calcule par tranches, et le dessin suit.
      Un clic qui arrive pendant ce temps passe entre deux tranches. */
   planPlusTard(()=>{
     const a = document.activeElement;
     const typing = a && view.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName);
     typing ? refresh() : renderReleve();
-    releveLu();
     // render() ne publie le plan que sur Aujourd'hui : une demande placée ici resterait muette sur la tuile
     publieLePlan();
     // L'icône compte les critiques à chaque mise à jour des données, quel que soit l'onglet ouvert.

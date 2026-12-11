@@ -61,7 +61,7 @@ module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR }) => {
     assert.ok(n > 3, `${n} pauses : la journée se découpe par connexion`);
     assert.equal(JSON.stringify(r.value), JSON.stringify(g.journeeSimulee()), 'découpé ou d\'un trait, le même plan');
   });
-  ta('ENH-517 : le plan découpé finit dans le plan gardé, et repart si l\'état bouge', async () => {
+  ta('ENH-517 : le plan découpé finit dans le plan gardé ; un relevé en route ne l\'annule pas (ISS-524)', async () => {
     /* Une vraie page a requestAnimationFrame : posé le temps de l'appel
        seulement, pour que les vérifications asynchrones qui tournent en même
        temps gardent leur rendu immédiat. */
@@ -71,20 +71,35 @@ module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR }) => {
     try {
       const g = chargeDecoupe();
       const attendu = JSON.stringify(g.journeeSimulee());
-      const fin = () => new Promise(ok => decoupe(() => g.planPlusTard(ok)));
-      await fin();
+      await new Promise(ok => decoupe(() => g.planPlusTard(ok)));
       assert.equal(JSON.stringify(g.dernierPlan()), attendu, 'le plan découpé est gardé');
       const garde0 = g.dernierPlan();
       assert.equal(g.simulateDay(), garde0, 'simulateDay le rend sans recalcul');
-      // un niveau changé pendant le calcul : le plan rendu est celui du nouvel état
-      const p = fin();
-      g.S.planets[0].b.metal += 1;
+      /* Un relevé arrive pendant le calcul : le calcul en cours va au bout et
+         se dessine (les relevés qui se suivent ne le relancent plus sans
+         fin), puis un second part sur l'état neuf. */
+      g.S.planets[0].b.metal += 1; // un état qui n'a pas encore de plan
+      const vus = [];
+      const fini = new Promise(ok => decoupe(() => {
+        g.planPlusTard(() => vus.push(['premier', g.simulateDay() === g.dernierPlan()]));
+        g.S.planets[0].stock.m += 1000;
+        g.planPlusTard(() => { vus.push(['second', JSON.stringify(g.dernierPlan())]); if(vus.length >= 3) ok(); });
+      }));
+      // un calcul annulé ne dessinerait jamais : la vérification échoue au lieu d'attendre sans fin
+      let borne;
+      await Promise.race([fini, new Promise((_, ko) => { borne = setTimeout(() => ko(new Error('aucun dessin : le calcul en cours a été abandonné')), 20000); })])
+        .finally(() => clearTimeout(borne));
+      assert.deepEqual(vus[0], ['premier', true], 'le premier calcul se dessine sans recalcul d\'un trait');
       const neuf = JSON.stringify(g.journeeSimulee());
-      await p;
-      assert.notEqual(neuf, attendu);
-      assert.equal(JSON.stringify(g.dernierPlan()), neuf, 'le calcul est reparti sur l\'état neuf');
-      const garde = g.dernierPlan();
-      assert.equal(g.simulateDay(), garde, 'et il est gardé pour cet état-là');
+      assert.equal(vus[vus.length - 1][1], neuf, 'le dernier dessin porte le plan de l\'état neuf');
+      assert.equal(g.simulateDay(), g.dernierPlan(), 'et il est gardé pour cet état-là');
     } finally { clearInterval(vivant); }
+  });
+
+  t('ISS-524 : le relevé se signale lu avant que le plan ne se calcule', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'app.js'), 'utf8');
+    const corps = src.slice(src.indexOf('function applyGame('), src.indexOf('function applyGame(') + 1500);
+    assert.ok(corps.indexOf('releveLu()') > 0 && corps.indexOf('releveLu()') < corps.indexOf('planPlusTard('),
+      "l'actualisation n'attend pas le plan pour passer à la page suivante");
   });
 };

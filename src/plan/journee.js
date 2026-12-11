@@ -1093,6 +1093,7 @@ export function simulateDay(){
   try{ cle = JSON.stringify(S); }catch(e){}
   if(cle !== null && planTenu && planTenu.cle === cle && planTenu.api === API
      && now >= planTenu.now && now - planTenu.now < PLAN_TENU_MS) return planTenu.plan;
+  planGen++;
   const plan = journeeSimulee();
   /* Relue après coup : si la simulation laissait une trace dans S, une clé
      prise avant ne retomberait jamais juste. */
@@ -1132,50 +1133,56 @@ export const planDecoupable = () => typeof requestAnimationFrame === 'function' 
  * @param {(r: {plan:object, cle:string, api:object}|null) => void} fini null si abandonné
  * @returns {{abandon: () => void}}
  */
-function deroule(o, fini){
-  const cle = JSON.stringify(S), api = API, it = etapesJournee(o);
+function deroule(o, fini, perime){
+  const api = API, it = etapesJournee(o);
   let clos = false;
   const t = {abandon(){ if(clos) return; clos = true; try{ it.return(); }catch(e){ console.error('Copilote : calcul abandonné', e); } }};
   const pas = () => {
     if(clos) return;
     let r;
     try{
-      if(JSON.stringify(S) !== cle || API !== api){ t.abandon(); fini(null); return; }
+      if(API !== api || (perime && perime())){ t.abandon(); fini(null); return; }
       const t0 = performance.now();
       do r = it.next(); while(!r.done && performance.now() - t0 < TRANCHE_MS);
     }catch(e){ t.abandon(); console.error('Copilote : plan découpé', e); fini(null); return; }
-    if(r.done){ clos = true; fini({plan:r.value, cle, api}); return; }
+    if(r.done){ clos = true; fini({plan:r.value, api}); return; }
     tacheSuivante(pas);
   };
   tacheSuivante(pas);
   return t;
 }
+/* Chaque plan d'un trait (`simulateDay` qui recalcule) avance ce compteur : un
+   calcul découpé parti avant lui est plus vieux que lui, et ne le remplace pas. */
+let planGen = 0;
 let planEnCours = null;
 /**
  * Calcule le plan du jour sans bloquer le panneau, puis appelle `fini` :
- * `simulateDay()` le rend alors sans recalcul. Un nouvel appel annule le
- * précédent (un relevé plus récent). Abandonné parce que l'état a bougé, il
- * repart ; après trois essais, `fini` dessine avec un calcul d'un trait.
+ * `simulateDay()` le rend alors sans recalcul.
+ *
+ * ISS-524 : un relevé qui arrive pendant le calcul ne l'annule plus. Annuler
+ * puis repartir, c'était ne jamais finir tant que les relevés se suivent (une
+ * page qui charge, une actualisation) : l'écran ne bougeait plus, et un clic
+ * finissait par tout recalculer d'un trait. Le calcul en cours va au bout, son
+ * plan s'affiche — de quelques secondes plus vieux que le dernier stock lu —
+ * et un second calcul part aussitôt sur l'état neuf.
  * Hors d'une vraie page, `fini` part tout de suite.
  * @param {() => void} fini
  */
 export function planPlusTard(fini){
-  /* Ce que le calcul remplacé devait dessiner part avec le nouveau : un
-     réglage changé pendant un relevé ne doit pas faire perdre le relevé. */
-  const finis = [...(planEnCours ? planEnCours.finis : []), fini];
-  if(planEnCours){ planEnCours.abandon(); planEnCours = null; }
-  const tous = () => { for(const f of finis) f(); };
-  if(!planDecoupable()){ tous(); return; }
-  const lance = essais => {
-    const moi = planEnCours = deroule({}, r => {
-      if(planEnCours !== moi) return;
-      planEnCours = null;
-      if(r) planTenu = {cle:r.cle, api:r.api, now:r.plan.now, plan:r.plan};
-      if(r || essais <= 1) tous(); else lance(essais - 1);
-    });
-    moi.finis = finis;
-  };
-  lance(3);
+  if(!planDecoupable()){ fini(); return; }
+  if(planEnCours){ planEnCours.finis.push(fini); planEnCours.encore = true; return; }
+  const moi = planEnCours = {finis:[fini], encore:false, gen:planGen, cle:JSON.stringify(S)};
+  deroule({}, r => {
+    planEnCours = null;
+    /* Le plan d'un état un peu plus vieux reste celui qu'on montre jusqu'au
+       suivant : la clé posée est celle de l'état d'arrivée, sinon le premier
+       dessin le recalculerait d'un trait. Pas si un plan d'un trait, plus
+       neuf, est passé entre-temps. */
+    if(r && planGen === moi.gen) planTenu = {cle:moi.encore ? JSON.stringify(S) : moi.cle, api:r.api, now:r.plan.now, plan:r.plan};
+    for(const f of moi.finis){ try{ f(); }catch(e){ console.error('Copilote : dessin après le plan', e); } }
+    /* Le dernier dessin demandé repasse sur le plan de l'état neuf. */
+    if(moi.encore) planPlusTard(moi.finis[moi.finis.length - 1]);
+  });
 }
 /* ENH-444 : le prévisionnel est la même simulation, poussée sur plusieurs
    jours. Elle coûte trois fois le plan du jour : elle se garde donc tant que
@@ -1223,11 +1230,13 @@ export function previsionPlusTard(fini){
   if(!planDecoupable()){ fini(); return; }
   const lance = essais => {
     const now = Date.now(), {heures} = previsionnelReglages(), cle = clePrevision();
+    /* Le stock qui avance n'est pas dans la clé du prévisionnel : un relevé ne
+       l'abandonne pas, seul un changement de ce qui dessine le chemin. */
     prevEnCours = deroule(optionsPrevision(heures), r => {
       prevEnCours = null;
       if(r && cle !== null) prevTenue = {cle, api:r.api, now, heures, plan:r.plan};
       if(r || essais <= 1) fini(); else lance(essais - 1);
-    });
+    }, () => clePrevision() !== cle);
   };
   lance(3);
 }
