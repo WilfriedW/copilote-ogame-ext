@@ -9,6 +9,7 @@
   "foreuses": {"reserveMinesN": 2, "energieSure": true},
   "abri": {"minimum": 10000, "heuresProduction": 3, "margeDepartMin": 2, "depensesAttaque": 3},
   "rapatriement": {"convoiMin": 500000, "carburantMax": 0.05, "placeMax": 0.95},
+  "reequilibre": {"avantAbriH": 3},
   "gardeSource": {"chantiers": 3, "heures": 12},
   "previsionnel": {"heures": 72, "tenuMinutes": 5},
   "derive": {"retardH": 2, "retourH": 1, "part": 0.1, "releves": 2},

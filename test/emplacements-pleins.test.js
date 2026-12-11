@@ -2,7 +2,7 @@
    envois (Rééquilibrer · Stationner, « Envoyer du cristal » d'un plafond) que
    le jeu refuse. Ils attendent qu'une flotte rentre, puis reviennent.
    Lancé par test/run.js. */
-module.exports = ({ t, assert, loadApp, fixtureState, fcEmpire, MIDI, SOIR, lu }) => {
+module.exports = ({ t, assert, loadApp, fixtureState, fcEmpire, MIDI, SOIR, lu, REGLES_REEQ_JOUR }) => {
   const W = ['S', 'fleetSlots', 'emplacementsPleins', 'simulateDay', 'aFaire', 'surplusListe', 'surplusCarte', 'dailyMissions', 'VIEWS', 'REFRESH', 'RESUMES', 'formatTime'];
   const retour = (k, min) => ({ mission: 3, ret: true, camp: 'own', origin: '1:142:8', dest: '1:150:8',
     arrival: Math.floor((MIDI + min * 60e3) / 1000), id: 'r' + k });
@@ -12,7 +12,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, fcEmpire, MIDI, SOIR, lu }
     s.syncAt = MIDI;
     if (mod) mod(s);
     s.planets.forEach(p => { p.stock.at = MIDI; });
-    return loadApp(s, MIDI, W);
+    return loadApp(s, MIDI, W, undefined, undefined, undefined, REGLES_REEQ_JOUR);
   };
   const PLEIN = s => { s.slots = { fleet: [15, 15], expo: [0, 3], at: MIDI - 5 * 60e3 }; };
   const vues = g => {
