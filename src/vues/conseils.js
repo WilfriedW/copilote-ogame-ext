@@ -18,7 +18,7 @@ import { goAttr, conseilUrl } from '../jeu/liens.js';
 import { whyParts } from './carte-action.js';
 import { gabCarte, gabRemede, gabLigne, gabPuces, gabNiv, gabNiveau, SEV_LABEL } from './carte.js';
 import { fold, lignePlanete, plierTout, unePlanete } from './navigation.js';
-import { conseilLignes, conseilPayable, conseilAFaire } from '../plan/a-faire.js';
+import { conseilLignes, conseilPayable, conseilAFaire, conseilFileOccupee } from '../plan/a-faire.js';
 import { retardTexte, cleQuandMeme } from '../plan/declasse.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
 
@@ -50,7 +50,10 @@ export function ignBouton(cle, non){
 export function conseilHtml(l, avecPlanete, o){
   const p = planetById(l.pid);
   const prix = l.cost;
-  const payable = prix ? ` <span class="note">${conseilPayable(l) ? 'payable maintenant' : 'pas encore payable'}</span>` : '';
+  /* ISS-553 : la file prise, « payable maintenant » envoyait vers un bouton
+     que le jeu refuse ; la ligne dit quand elle se libère. */
+  const occupee = prix ? conseilFileOccupee(l) : 0;
+  const payable = prix ? ` <span class="note">${occupee ? `file occupée jusqu'à ${formatTime(occupee)}` : conseilPayable(l) ? 'payable maintenant' : 'pas encore payable'}</span>` : '';
   const tete = [l.domaine ? DOMAINES[l.domaine] || l.domaine : '', avecPlanete && p && S.planets.length > 1 ? p.name : ''].filter(Boolean).join(' · ');
   /* Plus de lien « source » : il menait presque toujours au même article du
      wiki, et la carte dit déjà quoi faire et où. */

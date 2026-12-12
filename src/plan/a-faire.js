@@ -15,6 +15,7 @@ import { luneEnCarte } from './missions.js';
 import { poidsCat } from './profil.js';
 import { declasse } from './declasse.js';
 import { emplacementsPleins } from '../flotte/vaisseaux.js';
+import { fileBatimentsTourne, caseDeVieMonteLu, nanitesMontentLu } from './journee.js';
 
 /* Les lignes du bloc des conseils vivent ici depuis ENH-279 : la vue les
    dessine, mais le compte de ce qui se fait les lit aussi, et la vue lit ce
@@ -52,9 +53,28 @@ export function niveauCompte(niveau){ return niveau === 'critique' || niveau ===
 export function conseilPayable(l){
   const prix = l && l.cost;
   if(!prix) return null;
+  if(conseilFileOccupee(l)) return false;
   const p = planetById(l.pid);
   const st = l.vars && Array.isArray(l.vars.stock) ? l.vars.stock : l.vars && 'stock' in l.vars ? null : p ? stockNow(p) : null;
   return !!st && prix.every((x, j) => x <= st[j]);
+}
+/**
+ * La fin du chantier qui tient la file de la ligne, 0 si la file est libre.
+ * Sans Commandant, le jeu ne monte qu'un bâtiment à la fois : un conseil de
+ * bâtiment ne se lance pas pendant qu'un autre monte, même payé (ISS-553).
+ * Une case de forme de vie attend de même la case qui monte, ou les nanites
+ * (ISS-309).
+ * @param {Object} l une ligne de conseilLignes
+ * @returns {number} instant de fin, en ms
+ */
+export function conseilFileOccupee(l){
+  const r = l && l.repond, p = l && planetById(l.pid);
+  if(!r || !p || !Array.isArray(r.kinds)) return 0;
+  const now = Date.now(), fin = f => (S.timers || []).filter(t => t && !t.done && t.end > now && t.pid === p.id && f(t)).reduce((m, t) => Math.max(m, t.end), 0);
+  if(r.kinds[0] === 'b' && fileBatimentsTourne(p, now)) return fin(t => t.kind === 'b');
+  if(r.lfq === 'lfbuilding' && (caseDeVieMonteLu(p, now) || nanitesMontentLu(p, now)))
+    return fin(t => t.queue === 'lfbuilding' || (t.kind === 'b' && t.k === 'nanite'));
+  return 0;
 }
 /**
  * Une ligne d'Alertes propose-t-elle un geste possible tout de suite ? Un

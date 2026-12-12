@@ -304,6 +304,16 @@ export function gardeSourceReglages(){
   return {chantiers:Math.round(lit(f.chantiers, 3, 1, 10)), heures:lit(f.heures, 12, 0, 168)};
 }
 /**
+ * ISS-555 — combien d'heures avant son échéance une priorité commence à
+ * épargner sur sa planète. Sans borne, Astrophysique 16 à 18 jours gelait
+ * tout le stock de HQ. Choix de Wilfried : 24 h. Lu dans `epargne` de
+ * rules.json ; illisible ou hors bornes : 24 h.
+ */
+export function epargneHorizonH(){
+  const f = REGLES.epargne && typeof REGLES.epargne === 'object' ? REGLES.epargne : {}, v = f.horizonH;
+  return v != null && v !== '' && Number.isFinite(+v) && +v > 0 && +v <= 720 ? +v : 24;
+}
+/**
  * ISS-411 — combien d'heures un lot de défense commencé garde son reste :
  * au-delà, le joueur l'a laissé, et le plan repart de ce qui manque.
  * Lu dans `lotDefense` de rules.json ; illisible ou hors bornes : 12 h.

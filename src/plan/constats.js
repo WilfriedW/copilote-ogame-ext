@@ -152,7 +152,7 @@ EVAL.mineBalanceTarget = p => {
   const r = mineEnRetard(p); if(!r) return [];
   return [{valeur:`${r.k}:${r.cible}:${r.actuel}`, cost:levelCost(B[r.k], p.b[r.k] + 1), repond:{kinds:['b'], ks:[r.k]},
     vars:{cible:signe(r.cible), actuel:signe(r.actuel), mine:B[r.k].n, niveau:p.b[r.k], position:r.position,
-      style:(PROFILS.styles[S.profil.style] || {}).n || ''}}];
+      style:((PROFILS.styles[S.profil.style] || {}).n || '') + (r.styleIgnore ? `, ignoré sur une planète à ${VOC_NOM[r.styleIgnore].toLowerCase()}` : '')}}];
 };
 EVAL.mineGroupeEnRetard = p => {
   const r = mineDuGroupeEnRetard(p); if(!r) return [];

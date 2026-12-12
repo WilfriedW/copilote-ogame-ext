@@ -7063,7 +7063,9 @@ t('le vaisseau de colonisation repoussé par une priorité dit ce qui le retient
      chantier était repoussé toute la journée sans un mot. */
   const g = app(s => { s.prio = [{kind:'t', k:'plasma', lvl:5}];
     prePlasma(s); s.tech.plasma = 4;
-    s.planets[0].stock = {m:20000, c:40000, d:5000, at:SOIR}; });
+    /* ISS-555 (accord de Wilfried) : 40 k de cristal et 5 k de deut mettaient
+       Plasma 5 à 33 h, hors de l'horizon d'épargne ; 50 k / 10 k : 19 h. */
+    s.planets[0].stock = {m:20000, c:50000, d:10000, at:SOIR}; });
   const w = g.simulateDay().sessions[0].waits.find(x => x.kind === 'ship');
   assert.ok(w, 'le vaisseau attend');
   assert.ok(w.held, 'et il est retenu');
@@ -11781,11 +11783,27 @@ t('la mine de métal devient candidate, avec la cible dans sa raison', () => {
   assert.ok(c.some(x => x.k === 'metal' && /Cible métal − cristal : \+3, actuel : \+1/.test(x.why)), JSON.stringify(c.map(x => [x.k, x.why])));
 });
 
-t('en Raideur, la cible de cette planète passe à +2 ; en position 3, un Mineur vise +1', () => {
+t('en Raideur, la cible de cette planète passe à +2 ; en position 3, un Mineur vise −1', () => {
   const g = app(s => { MINEUR(s); s.profil.style = 'raideur'; MINES_28_27(s); });
   assert.equal(g.cibleMines(g.S.planets[0]).cible, 2);
+  // ISS-552 (accord de Wilfried) : la position 3 est une planète à cristal,
+  // le style ne s'y ajoute plus ; avant, un Mineur y visait +1.
   const h = app(s => { MINEUR(s); s.planets[0].coords = '1:142:3'; });
-  assert.equal(h.cibleMines(h.S.planets[0]).cible, 1);
+  assert.equal(h.cibleMines(h.S.planets[0]).cible, -1);
+});
+
+t('ISS-552 : sur une planète à cristal ou à deut, l\'équilibre métal-cristal suit la position seule', () => {
+  const pos = (n, grp) => app(s => { MINEUR(s); s.planets[0].coords = '1:142:' + n; if (grp) s.settings.grpPl = { [s.planets[0].id]: grp }; });
+  const c = pos(3), m = pos(8), d = pos(13), forcee = pos(3, 'metal');
+  assert.equal(c.cibleMines(c.S.planets[0]).cible, -1, 'cristal : −1 de la position, pas +2 du Mineur');
+  assert.equal(d.cibleMines(d.S.planets[0]).cible, 0, 'deut : 0 de la position');
+  assert.equal(m.cibleMines(m.S.planets[0]).cible, 3, 'métal : inchangé, +2 du style et +1 de la position');
+  assert.equal(forcee.cibleMines(forcee.S.planets[0]).cible, 1, 'groupe forcé à métal dans les Réglages : le style revient');
+  // Le constat dit pourquoi le style ne compte pas.
+  const k = app(s => { MINEUR(s); s.planets[0].coords = '1:142:3'; Object.assign(s.planets[0].b, { metal: 28, crystal: 20 }); });
+  const r = k.constats().find(x => x.regle === 'RES_MINE_BALANCE');
+  assert.ok(r, 'un constat d\'équilibre');
+  assert.match(JSON.stringify(r), /ignoré sur une planète à cristal/);
 });
 
 t('sans style, ni cible ni constat', () => {
@@ -11952,6 +11970,7 @@ require('./decouverte.test')({ t, assert });
 require('./attaque-evacuation.test')({ t, assert, lu });
 require('./foreuses-energie.test')({ t, assert });
 require('./fdv-nanites.test')({ t, assert, app, SOIR, CASE_OK, vieSur, premierLf, avant143 });
+require('./revue-croisee.test')({ t, assert, app, SOIR, CASE_OK, vieSur, avant143, loadApp, fixtureState });
 require('./fdv-portee.test')({ t, assert, app, SOIR, avant143 });
 require('./formes-de-vie-releve.test')({ t, assert, app, appRegles, SOIR });
 require('./colonie-kit.test')({ t, assert, app, lu });
@@ -12281,6 +12300,26 @@ t('surplus : le transfert laisse à quai le kit d\'expédition et la réserve de
   // Rien de libre : pas de transfert.
   const h = appSurplus(s => { VERS_COLONIE(s); s.settings.expoRes = 200; });
   assert.equal(h.transfertVersBesoin(h.S.planets[0], 1, ATTENTE_COLONIE(1e5)), null);
+});
+
+t('ISS-550 : expéditions toutes en vol, le kit d\'expédition sert au transfert ; un emplacement libre le garde', () => {
+  // D 92 11 avait 13 M de métal au plafond et ses 426 GT avalés par le kit
+  // d'expédition, alors que les trois expéditions volaient : aucun transfert.
+  const plein = s => { VERS_COLONIE(s); s.settings.expoRes = 20; s.slots = { expo: [2, 2], at: SOIR }; };
+  const g = appSurplus(plein);
+  const p = g.S.planets[0], kit = g.expoFleet(p.ships, p);
+  assert.ok(kit && kit.ships.lc > 0, 'la scène a un kit d\'expédition : ' + JSON.stringify(kit));
+  assert.equal(g.flotteLibre(p).lc, 200 - 20 - kit.ships.lc, 'le plan, lui, garde le kit');
+  // Réserve de GT = tout sauf le kit : rien de libre au sens du plan.
+  const res = 200 - kit.ships.lc;
+  const h = appSurplus(s => { plein(s); s.settings.expoRes = res; });
+  assert.equal(h.flotteLibre(h.S.planets[0]).lc, 0);
+  const t0 = h.transfertVersBesoin(h.S.planets[0], 1, ATTENTE_COLONIE(1e5));
+  assert.ok(t0, 'le kit oisif porte le transfert');
+  assert.ok(t0.ships.lc <= kit.ships.lc, JSON.stringify(t0.ships));
+  // Un emplacement libre : le kit reste pour l'expédition qui peut partir.
+  const k = appSurplus(s => { plein(s); s.settings.expoRes = res; s.slots = { expo: [1, 2], at: SOIR }; });
+  assert.equal(k.transfertVersBesoin(k.S.planets[0], 1, ATTENTE_COLONIE(1e5)), null);
 });
 
 t('surplus : une cible sans place n\'est pas retenue', () => {
