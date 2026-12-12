@@ -11926,6 +11926,7 @@ require('./mode-mineur-vue.test')({ t, assert });
 require('./mode-mineur-retour.test')({ t, assert });
 require('./ferrailleur-detail.test')({ t, assert, lu });
 require('./ferrailleur-page.test')({ t, assert });
+require('./lf-choix-techno.test')({ t, assert, runPage });
 require('./ferrailleur-encart.test')({ t, assert });
 require('./plafond-expedition.test')({ t, assert });
 require('./boosteur-expedition.test')({ t, assert });

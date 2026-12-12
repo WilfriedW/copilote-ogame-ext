@@ -24,6 +24,28 @@
   "lfUtiles": [],
   "lfCoutProche": 1.25,
   "lfCasesParReleve": 3,
+  "lfChoixTechno": {
+    "aide": "Fenêtre du jeu qui fait choisir la technologie d'un emplacement contre des artéfacts : l'effet décrit par le jeu est rangé dans une catégorie du profil (premier motif qui correspond, dans l'ordre). Note = poids du profil × 10 + force + bonus de classe ; la race de la planète ne départage que deux notes égales.",
+    "motifs": [
+      {"re": "exp[ée]dition|[ée]claireur", "cat": "expo", "force": 2, "quoi": "les expéditions"},
+      {"re": "espionnage|sondes?\\b", "cat": "espio", "force": 1, "quoi": "l'espionnage"},
+      {"re": "pillage|butin|champs? de d[ée]bris|recycl", "cat": "raid", "force": 1, "quoi": "le pillage et les débris"},
+      {"re": "foreuse", "cat": "mines", "force": 2, "quoi": "les foreuses"},
+      {"re": "production de (m[ée]tal|cristal|deut[ée]rium|ressources|toutes les ressources)|production des mines|extraction", "cat": "mines", "force": 3, "quoi": "la production des mines"},
+      {"re": "production d.[ée]nergie|[ée]nergie produite", "cat": "mines", "force": 2, "quoi": "l'énergie"},
+      {"re": "recherche", "cat": "techeco", "force": 2, "quoi": "la recherche"},
+      {"re": "terraformeur", "cat": "infra", "force": 0, "quoi": "le terraformeur seul"},
+      {"re": "transporteur|capacit[ée] de fret|\\bfret\\b|consommation de deut", "cat": "cargo", "force": 2, "quoi": "les transporteurs"},
+      {"re": "chasseur|croiseur|vaisseau de bataille|traqueur|bombardier|destructeur|faucheur|armes|bouclier|coque|structure", "cat": "combat", "force": 2, "quoi": "la flotte de combat"},
+      {"re": "d[ée]fense|lanceur|canon|artillerie", "cat": "techdef", "force": 1, "quoi": "la défense"},
+      {"re": "vitesse|propulsion|moteur", "cat": "espio", "force": 1, "quoi": "la vitesse des vaisseaux"},
+      {"re": "population|nourriture|habitat", "cat": "lf", "force": 1, "quoi": "la population"},
+      {"re": "co[ûu]t|dur[ée]e de construction", "cat": "infra", "force": 1, "quoi": "le coût des chantiers"}
+    ],
+    "classes": {"collector": ["mines", "cargo"], "general": ["combat", "raid", "espio"], "explorer": ["expo"]},
+    "bonusClasse": 3,
+    "bonusRace": 0.5
+  },
   "regles": [
     {
       "id": "INST_QUEUE_EMPTY",
