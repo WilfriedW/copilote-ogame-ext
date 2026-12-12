@@ -56,10 +56,18 @@ export function decouvertesRecoit(lus){
  * Les positions d'un système qu'une découverte peut viser maintenant.
  * @param {string} sys « g:s »
  * @param {number} now instant, en ms
- * @returns {{n:number, lu:boolean, retour:number|null}} retour : la première fin d'attente à venir
+ * @returns {{n:number, lu:boolean, muet?:boolean, retour:number|null}} retour : la première fin
+ *   d'attente à venir ; muet : Galaxie relue sans aucune case de découverte
  */
 export function positionsLibres(sys, now){
-  const lu = S.decouvertes && S.decouvertes[sys], ex = S.explored || {};
+  let lu = S.decouvertes && S.decouvertes[sys];
+  const ex = S.explored || {};
+  /* Un relevé sans aucune position libre ni attente vient d'une page qui ne
+     montrait pas ses cases (ISS-557) : il ne dit rien. Le tenir pour « tout
+     pris » bloquait le système jusqu'à la prochaine visite de sa Galaxie,
+     que seule la carte fait faire : sur le voisinage entier, plus de carte. */
+  const muet = !!lu && !(lu.libres || []).length && !Object.keys(lu.retours || {}).length;
+  if(muet) lu = null;
   /* Une mission vue partir après la lecture compte aussi : le joueur a pu
      cliquer Découverte, puis quitter la Galaxie avant qu'elle se relise. */
   const partie = (q, depuis) => { const t = ex[`${sys}:${q}`]; return !!t && t > depuis; };
@@ -75,14 +83,14 @@ export function positionsLibres(sys, now){
   }
   const attente = decouverteReglages().joursSansLecture * 864e5;
   for(let q=1; q<=15; q++) if(!partie(q, now - attente)) n++;
-  return {n, lu:false, retour:null};
+  return {n, lu:false, muet, retour:null};
 }
 
 /**
  * Les systèmes où envoyer des découvertes, du plus proche d'une planète au plus
  * loin ; à distance égale, celui qui a le plus de positions libres.
  * @param {number} [now] instant, en ms
- * @returns {{sys:string, left:number, dist:number, lu:boolean, de:object}[]} de : la planète la plus proche
+ * @returns {{sys:string, left:number, dist:number, lu:boolean, muet:boolean, de:object}[]} de : la planète la plus proche
  */
 export function decouverteSystemes(now = Date.now()){
   const {rayon} = decouverteReglages(), vus = new Map();
@@ -95,7 +103,7 @@ export function decouverteSystemes(now = Date.now()){
       if(!deja || deja.dist > d || (deja.dist === d && stockTotal(p) > stockTotal(deja.de))) vus.set(sys, {sys, dist:d, de:p});
     }
   }
-  return [...vus.values()].map(x => { const l = positionsLibres(x.sys, now); return Object.assign(x, {left:l.n, lu:l.lu}); })
+  return [...vus.values()].map(x => { const l = positionsLibres(x.sys, now); return Object.assign(x, {left:l.n, lu:l.lu, muet:!!l.muet}); })
     .filter(x => x.left > 0)
     .sort((a, b) => a.dist - b.dist || b.left - a.left);
 }

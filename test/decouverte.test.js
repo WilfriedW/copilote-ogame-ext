@@ -85,6 +85,30 @@ module.exports = ({ t, assert }) => {
     assert.notEqual(carte(g).what, 'Découverte : système 1:142');
   });
 
+  t('ISS-557 : une Galaxie relue sans lien ni attente ne bloque pas le système pour toujours', () => {
+    /* La save de Wilfried (2026-12-11) : 13 systèmes autour de ses planètes
+       relus sans aucune case de découverte, ni lien ni attente. Comptés comme
+       pris pour de bon, ils ne revenaient qu'en rouvrant leur Galaxie, ce que
+       seule la carte fait faire : plus de carte du tout. Le système 1:84,
+       exploré le 4 et relu ainsi le 11, était pourtant explorable. */
+    const vide = { at: SOIR - 3600e3, libres: [], retours: {} };
+    const g = charge(s => { s.decouvertes = { '1:142': vide }; s.explored = { '1:142:1': SOIR - 8 * 864e5 }; });
+    const c = carte(g);
+    assert.equal(c && c.what, 'Découverte : système 1:142', 'relecture muette : on s\'en tient aux missions vues');
+    assert.ok(/relue sans ses cases de découverte : jusqu'à 15 positions/.test(c.why), c.why);
+    const h = charge(s => {
+      s.decouvertes = { '1:142': vide };
+      s.explored = Object.fromEntries(Array.from({ length: 15 }, (_, i) => ['1:142:' + (i + 1), SOIR - 2 * 864e5]));
+    });
+    assert.notEqual(carte(h).what, 'Découverte : système 1:142', 'ses découvertes d\'il y a deux jours le tiennent encore');
+  });
+
+  t('ISS-557 : le relevé d\'une Galaxie sans aucune case de découverte ne remplace rien', () => {
+    const g = charge();
+    assert.equal(g.decouverteDuJeu([{ pos: 1, libre: false, attente: null }, { pos: 2, libre: false, attente: '' }], 1000), null);
+    assert.ok(g.decouverteDuJeu([{ pos: 1, libre: false, attente: null }, { pos: 2, libre: true }], 1000), 'une case lue suffit');
+  });
+
   t('ENH-394 : tout le voisinage exploré, pas de carte', () => {
     const g = charge(s => {
       s.decouvertes = {};

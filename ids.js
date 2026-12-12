@@ -378,7 +378,8 @@ function ogFleetDetail(html){
  * qui lit, et les tests, qui n'ont pas de vraie Galaxie.
  * @param {{pos:number, libre:boolean, attente:string|null}[]} lignes une par position
  * @param {number} now instant de la lecture, en ms
- * @returns {{libres:number[], retours:Object<string,number>}|null} retours : position → fin d'attente (ms)
+ * @returns {{libres:number[], retours:Object<string,number>}|null} retours : position → fin d'attente (ms) ;
+ *   null aussi quand aucune rangée ne porte ni lien ni attente
  */
 function decouverteDuJeu(lignes, now) {
   if (!Array.isArray(lignes) || !lignes.length) return null;
@@ -392,6 +393,10 @@ function decouverteDuJeu(lignes, now) {
     const s = m.reduce((a, x) => a + parseInt(x, 10) * ({ j: 86400, d: 86400, h: 3600, m: 60, s: 1 })[x.slice(-1).toLowerCase()], 0);
     retours[pos] = now + s * 1000;
   }
+  /* Ni lien ni attente sur aucune rangée : la page ne montrait pas ses cases
+     de découverte (relue entre deux chargements, ou dans un état que le jeu
+     ne dessine pas). Ce relevé ne dit rien, il ne doit rien remplacer. */
+  if (!libres.length && !Object.keys(retours).length) return null;
   return { libres, retours };
 }
 
