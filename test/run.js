@@ -12535,6 +12535,43 @@ t('ISS-229 : un bâtiment lancé (Lancé ou file du jeu) sort de Ressources en t
   }
 });
 
+/* ISS-532 : Ressources en trop proposait « Lancer Enclave stoïque 18 :
+   nanites en chantier jusqu'à 19:08 » en Critique : la case attend dans le
+   plan, mais le jeu la refuse tant que les Nanites montent (ISS-309), ou
+   qu'une autre case de forme de vie monte. Et le niveau 19, plus loin dans
+   le plan, ne se lance pas avant le 18. */
+const PLAN_ENCLAVE = () => ({ sessions: [
+  { T: SOIR, acts: [], goals: [], waits: [{ kind: 'lf', id: 11103, lvl: 18, p: 0, what: "Enclave stoïque 18 : nanites en chantier jusqu'à 19:08", cost: [3594, 1198, 0] }] },
+  { T: SOIR + 6 * 3600e3, acts: [], goals: [], waits: [{ kind: 'lf', id: 11103, lvl: 19, p: 0, what: 'Enclave stoïque 19 (prix et durée estimés)', cost: [5815, 1938, 0] }] }
+], constats: [] });
+t('ISS-532 : une case de forme de vie se propose au niveau suivant seulement', () => {
+  const g = appSurplus(s => { s.planets[0].stock.m = 3e5; s.planets[0].stock.c = 3e5; });
+  for (const k of [0, 1]) {
+    const d = g.depenseSurPlace(g.S.planets[0], k, PLAN_ENCLAVE());
+    assert.ok(d && d.kind === 'lf' && d.lvl === 18, JSON.stringify(d));
+  }
+});
+t('ISS-532 : pas de case de forme de vie pendant la montée des Nanites ou d\'une autre case', () => {
+  for (const tm of [{ id: 'n1', game: true, kind: 'b', k: 'nanite', lvl: 5, queue: 'building', pid: 'mere', end: SOIR + 3600e3, done: false },
+    { id: 'l1', game: true, kind: 'x', k: 'other', queue: 'lfbuilding', pid: 'mere', end: SOIR + 3600e3, done: false }]) {
+    const g = appSurplus(s => { s.planets[0].stock.m = 3e5; s.planets[0].stock.c = 3e5; s.timers = [tm]; });
+    for (const k of [0, 1]) {
+      const d = g.depenseSurPlace(g.S.planets[0], k, PLAN_ENCLAVE());
+      assert.ok(!d || d.kind !== 'lf', tm.id + ' : ' + JSON.stringify(d));
+    }
+  }
+});
+t('ISS-532 : pas d\'Usine de robots ni de nanites pendant la montée d\'une case de forme de vie', () => {
+  const plan = planDe([], [{ kind: 'b', k: 'robot', lvl: 9, p: 0, what: 'Usine de robots 9', cost: [1e5, 3e4, 1e4] }]);
+  const g0 = appSurplus(s => { s.planets[0].stock.m = 3e5; s.planets[0].stock.c = 3e5; s.planets[0].stock.d = 3e5; });
+  const d0 = g0.depenseSurPlace(g0.S.planets[0], 0, plan);
+  assert.ok(d0 && d0.kind === 'b', 'témoin : ' + JSON.stringify(d0));
+  const g = appSurplus(s => { s.planets[0].stock.m = 3e5; s.planets[0].stock.c = 3e5; s.planets[0].stock.d = 3e5;
+    s.timers = [{ id: 'l1', game: true, kind: 'x', k: 'other', queue: 'lfbuilding', pid: 'mere', end: SOIR + 3600e3, done: false }]; });
+  const d = g.depenseSurPlace(g.S.planets[0], 0, plan);
+  assert.ok(!d || d.kind !== 'b', JSON.stringify(d));
+});
+
 /* ENH-228 : une dépense en défense ou en vaisseaux mène à sa case, et dit au
    jeu combien en construire. Le lien porte la case (`openTech`, que le jeu
    ouvre) et la quantité (`cpnombre`, que la page pose dans le champ Nombre). */

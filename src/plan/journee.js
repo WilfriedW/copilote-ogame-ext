@@ -132,6 +132,29 @@ export function fileBatimentsTourne(p, now = Date.now()){
   return (S.timers || []).some(t => t && !t.done && t.end > now && t.pid === p.id && t.kind === 'b');
 }
 /**
+ * Ce que le jeu lit maintenant : une case de forme de vie monte sur `p`. Elle
+ * tient la file des cases (une seule à la fois) et bloque Robots et Nanites
+ * (ISS-367). La simulation a `lfOccupe` ; Ressources en trop, qui lit le plan
+ * sans simuler, a besoin de l'état lu (ISS-532).
+ * @param {object} p planète de l'état (`id`)
+ * @param {number} [now] instant de lecture
+ * @returns {boolean}
+ */
+export function caseDeVieMonteLu(p, now = Date.now()){
+  return (S.timers || []).some(t => t && !t.done && t.end > now && t.pid === p.id && t.queue === 'lfbuilding');
+}
+/**
+ * Les Nanites qui montent sur `p`, lues : le jeu refuse alors toute case de
+ * forme de vie (ISS-309), même quand le plan la range dans ses attentes
+ * (ISS-532).
+ * @param {object} p planète de l'état (`id`)
+ * @param {number} [now] instant de lecture
+ * @returns {boolean}
+ */
+export function nanitesMontentLu(p, now = Date.now()){
+  return (S.timers || []).some(t => t && !t.done && t.end > now && t.pid === p.id && t.kind === 'b' && t.k === 'nanite');
+}
+/**
  * L'Usine de nanites en chantier bloque aussi les bâtiments de forme de vie de
  * sa planète : le jeu les refuse jusqu'à la fin de la montée (ISS-309).
  * @param {object} p planète de la simulation (`bq`, `bqKey`)
