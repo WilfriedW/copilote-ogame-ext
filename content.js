@@ -2369,6 +2369,95 @@ width:auto !important;max-width:none !important;background-image:none !important
      conseille une, la vente du plan. Il ne lit que ce que la page affiche
      (quantités des cases, taux de l'offre, stocks et capacités de la barre de
      ressources) et n'écrit rien dans ses champs. */
+  /* Fenêtre de choix d'une technologie de forme de vie (demande de Wilfried,
+     2026-12-12), relevée sur s284-fr : une couche `.lfresearchlayer` liste en
+     tête la technologie de la race de la planète, à 100 % avec « Sélectionner »
+     (gratuite), puis quatre technologies de races découvertes, chacune à
+     prendre contre des artéfacts. Celle qui double la gratuite n'a pas de
+     bouton : le jeu ne la vend pas deux fois. L'encart désigne la mieux notée
+     pour le profil, d'après l'effet que le jeu décrit en toutes lettres ; il ne
+     clique rien et laisse les boutons du jeu tels quels. */
+  const LF_CHOIX = { couche: '.lfresearchlayer', item: '.lfresearchlayer .lifeform-item', titre: 'h3',
+    texte: '.lifeform-item-wrapper p', hote: '.lifeform-item-wrapper', gratuit: '.select-button-100',
+    payant: '.selectArtifacts', icone: '.lifeform-research-item-icon' };
+  let lfChoix = null, lfChoixErr = '', lfChoixPoses = 0;
+  const lfTexte = t => String(t || '').replace(/[`’]/g, "'").replace(/\s+/g, ' ').trim();
+  /**
+   * Note chaque technologie proposée et désigne la meilleure parmi celles
+   * qu'on peut prendre. Pure : les options viennent de la page, `c` du panneau.
+   * @param {object[]} options `{ id, nom, texte, gratuit, prix, prenable }`
+   * @param {object} c ce que publie le panneau (`choixTechnoData`)
+   * @param {string|null} race la race de la planète ouverte
+   * @returns {{notes: object[], meilleure: object|null}}
+   */
+  function noteTechnos(options, c, race) {
+    const neutre = c.neutre != null ? +c.neutre : 2;
+    const deCls = (c.classes || {})[c.cls] || [];
+    const notes = options.map(o => {
+      const txt = (o.nom + ' ' + o.texte).toLowerCase();
+      let m = null;
+      for (const x of c.motifs || []) { try { if (new RegExp(x.re, 'i').test(txt)) { m = x; break; } } catch (e) {} }
+      const poids = m && c.poids && c.poids[m.cat] != null ? +c.poids[m.cat] : neutre;
+      const classe = m && deCls.includes(m.cat) ? (+c.bonusClasse || 0) : 0;
+      const raceO = Object.keys(c.prefixes || {}).find(k => String(o.id).startsWith(c.prefixes[k])) || null;
+      const sienne = !!(race && raceO === race);
+      const note = poids * 10 + (m ? +m.force || 0 : 0) + classe + (sienne ? +c.bonusRace || 0 : 0);
+      return Object.assign({}, o, { cat: m ? m.cat : '', quoi: m ? m.quoi : '', poids, classe: !!classe, sienne, note });
+    });
+    // à note égale, la gratuite d'abord : elle garde les artéfacts
+    const meilleure = notes.filter(n => n.prenable)
+      .sort((a, b) => b.note - a.note || (b.gratuit ? 1 : 0) - (a.gratuit ? 1 : 0))[0] || null;
+    return { notes, meilleure };
+  }
+  function peintChoixTechno() {
+    const items = [...document.querySelectorAll(LF_CHOIX.item)];
+    if (!items.length || !lfChoix || !Array.isArray(lfChoix.motifs)) {
+      // la couche refermée emporte nos lignes avec elle ; il ne reste que le cas d'un réglage retiré
+      if (lfChoixPoses) for (const e of document.querySelectorAll('.copilote-lfchoix')) e.remove();
+      lfChoixPoses = 0;
+      return;
+    }
+    const options = items.map(it => {
+      const h = it.querySelector(LF_CHOIX.titre), p = it.querySelector(LF_CHOIX.texte);
+      const ic = it.querySelector(LF_CHOIX.icone), g = it.querySelector(LF_CHOIX.gratuit), a = it.querySelector(LF_CHOIX.payant);
+      const id = (a && a.dataset.technologyId) || ((ic && String(ic.className).match(/lifeformTech(\d+)/)) || [])[1] || '';
+      const titre = lfTexte(h && h.textContent), nom = titre.split(/\s*:\s*/).slice(1).join(' : ') || titre;
+      return { it, id: String(id), nom, texte: lfTexte(p && p.textContent), gratuit: !!g,
+        prix: a ? +a.dataset.artifactsCost || null : null, prenable: !!g || !!(a && a.dataset.enabled !== 'false') };
+    });
+    const gratuites = new Set(options.filter(o => o.gratuit).map(o => o.id));
+    const { notes, meilleure } = noteTechnos(options, lfChoix, (lfChoix.races || {})[meta('planet-id')] || null);
+    const pour = [...new Set([lfChoix.style, (lfChoix.nomsClasses || {})[lfChoix.cls]].filter(Boolean))].join(', ');
+    for (const n of notes) {
+      const hote = n.it.querySelector(LF_CHOIX.hote);
+      if (!hote) continue;
+      const top = meilleure && n === meilleure;
+      let txt;
+      if (top) {
+        txt = '★ Copilote : le meilleur choix' + (pour ? ' pour ton profil (' + pour + ')' : '') + '. '
+          + (n.quoi ? 'Sert ' + n.quoi + (n.classe ? ', que ta classe renforce' : '') + '. ' : 'Effet non reconnu, note neutre. ')
+          /* question de Wilfried : « je suis sur une planète deut, j'augmente le métal ? » — le
+             bonus vaut pour l'empire, la vocation de la planète qui l'accueille n'y change rien */
+          + (/toutes les plan[eè]tes/i.test(n.texte) ? 'Le bonus vaut pour toutes tes planètes, pas pour celle-ci seulement. ' : '')
+          + (n.gratuit ? 'Gratuite : prends-la avec « Sélectionner », garde tes artéfacts.' : 'Coûte ' + (n.prix || '?') + ' artéfacts.');
+      } else if (!n.prenable && gratuites.has(n.id)) {
+        txt = 'Copilote : déjà proposée gratuitement en haut de la fenêtre, d\'où l\'absence de bouton.';
+      } else {
+        const egal = meilleure && n.quoi && n.poids === meilleure.poids;
+        txt = 'Copilote : ' + (n.quoi ? 'sert ' + n.quoi + ', poids ' + n.poids + ' sur 3 pour ton profil'
+          + (egal ? ' comme le choix conseillé, mais ' + (n.classe === meilleure.classe ? 'd\'effet moins direct' : 'sans le renfort de ta classe') : '') : 'effet non reconnu') + '.';
+      }
+      const cle = (top ? 'top|' : '') + txt;
+      let e = [...hote.children].find(x => String(x.className).split(' ').includes('copilote-lfchoix'));
+      if (e && e.dataset.cle === cle) continue;
+      if (e) e.remove();
+      e = hote.appendChild(document.createElement('div'));
+      e.className = 'copilote-lfchoix' + (top ? ' cp-lfc-top' : '');
+      e.dataset.cle = cle;
+      e.textContent = txt;
+    }
+    lfChoixPoses = notes.length;
+  }
   let ferrailleEl = null, ferrailleErr = '';
   const ferrailleNb = t => { const n = parseInt(String(t || '').replace(/[^\d]/g, ''), 10); return Number.isFinite(n) ? n : null; };
   /* La capacité est la deuxième valeur de l'infobulle de la barre (après
@@ -3482,6 +3571,8 @@ color:var(--cp-texte);font:400 12px/1.5 Arial,sans-serif;text-shadow:none}
 .copilote-ferraille{clear:both;margin:8px 10px 6px;padding:8px 10px;border:1px solid color-mix(in srgb,var(--cp-accent) 45%,transparent);
 border-left:3px solid var(--cp-accent);border-radius:4px;background:var(--cp-surface);color:var(--cp-texte);
 font:400 12px/1.4 Arial,sans-serif;text-shadow:none}
+.copilote-lfchoix{margin:6px 0 2px;padding:4px 8px;border-radius:4px;font-size:11px;color:var(--cp-doux);border:1px dashed color-mix(in srgb,var(--cp-accent) 35%,transparent)}
+.copilote-lfchoix.cp-lfc-top{color:var(--cp-accent-vif);font-weight:700;border-style:solid;background:color-mix(in srgb,var(--cp-accent) 14%,transparent)}
 .copilote-ferraille .cp-fer-tete{font-weight:700;color:var(--cp-accent-vif);margin-bottom:2px}
 .copilote-ferraille .cp-fer-place,.copilote-ferraille .cp-fer-pied,.copilote-ferraille .cp-fer-vide{color:var(--cp-doux)}
 .copilote-ferraille table{width:100%;border-collapse:collapse;margin:6px 0}
@@ -3661,6 +3752,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
     try { demandeLotLivre(); } catch (e) { lotLivEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     try { peintVols(); volsErr = ''; } catch (e) { volsErr = String((e && e.message) || e).slice(0, 40); }
     try { peintFerraille(); ferrailleErr = ''; } catch (e) { ferrailleErr = String((e && e.message) || e).slice(0, 40); }
+    try { peintChoixTechno(); lfChoixErr = ''; } catch (e) { lfChoixErr = String((e && e.message) || e).slice(0, 40); }
     try { peintLivraisons(); livsErr = ''; } catch (e) { livsErr = String((e && e.message) || e).slice(0, 40); }
     try { peintCombats(); combatsErr = ''; } catch (e) { combatsErr = String((e && e.message) || e).slice(0, 40); }
     /* Le témoin se lit après : une anomalie de la page ne doit pas emporter le
@@ -3685,6 +3777,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       'vitesse=' + vitesseEtat,
       'vols=' + (volsErr || (volsEl ? 'posé' : '-')),
       'ferraille=' + (ferrailleErr || (ferrailleEl ? 'posé' : '-')),
+      'lfchoix=' + (lfChoixErr || lfChoixPoses),
       'livraisons=' + (livsErr || (livsEl ? 'posé' : '-')),
       // ENH-378 : combien de rapports de combat portent leur verdict
       'combats=' + (combatsErr || combatsN),
@@ -3740,6 +3833,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       ordrePl = (skin && skin.ordrePl) || null;
       ici = !!(skin && skin.ici);
       ferraille = (skin && skin.ferraille) || null;
+      lfChoix = (skin && skin.lfChoix) || null;
       livs = (skin && skin.livs) || {};
     };
     chrome.storage.local.get('skin', v => { take(v && v.skin); paint(); });
