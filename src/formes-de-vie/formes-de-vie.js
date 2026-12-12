@@ -201,6 +201,11 @@ export function lfCost(v, niveau){
 }
 
 const LF_RES_NOM = ['métal', 'cristal', 'deutérium'];
+/* ISS-538 : un bâtiment de forme de vie n'augmente que la production de sa
+   planète (« sur la planète », dit le jeu) ; une recherche, celle de tout le
+   compte (« sur toutes les planètes », Technique de catalyse). La file suffit
+   à le dire, sans attendre une relecture du panneau de détail. */
+const lfPortee = id => lfQueue(id) === 'lfresearch' ? 'sur toutes les planètes' : 'sur cette planète';
 /* ENH-143 : ce que rules.json dit des cases qui ne servent plus. Une case au
    plafond n'est plus proposée : le niveau suivant ne rapporte rien. Portée
    « compte » : il suffit qu'une planète l'atteigne (Ambassadeurs
@@ -248,9 +253,9 @@ export function lfCandidates(p, queue){
       eff: [0,1,2].includes(v.eff) ? v.eff : null,
       nom: lfNomConnu(p, id) || 'Forme de vie'}];
   });
-  /* Une case qui produit passe devant, quel que soit son prix : son gain porte
-     sur toutes les planètes et dure toute la partie, quand une case qui ne
-     produit rien ne rembourse jamais. Le prix ne départage plus qu'à effet
+  /* Une case qui produit passe devant, quel que soit son prix : son gain dure
+     toute la partie (sur sa planète pour un bâtiment, sur toutes pour une
+     recherche), quand une case qui ne produit rien ne rembourse jamais. Le prix ne départage plus qu'à effet
      égal. ENH-143 : à prix proche, la case productive la moins montée
      d'abord : ses niveaux coûtent moins, et le bonus s'additionne pareil. */
   const minProd = Math.min(...chiffrees.filter(c => c.eff !== null).map(c => mse(...c.cost)));
@@ -269,7 +274,7 @@ export function lfCandidates(p, queue){
   const reste = (u ? ` ${u} case${u>1?'s':''} pas encore chiffrée${u>1?'s':''}, non comparée${u>1?'s':''} : ouvre-${u>1?'les':'la'} dans le jeu.` : '');
   const moinsChere = `La moins chère des ${n} case${n>1?'s':''} chiffrée${n>1?'s':''} de cette file.`;
   const liste = out.map(c => Object.assign(c, {why: (c.eff === null ? moinsChere
-    : `Augmente la production de ${LF_RES_NOM[c.eff]} sur toutes les planètes : elle passe devant les cases qui ne produisent rien.`) + reste}));
+    : `Augmente la production de ${LF_RES_NOM[c.eff]} ${lfPortee(c.id)} : elle passe devant les cases qui ne produisent rien.`) + reste}));
   /* La case que le joueur a choisie prend la tête, mais seulement si elle est
      déjà dans la liste : sans prix lu ni durée, ou verrouillée, elle n'est pas
      candidate, priorité ou non. Ce que « en tête » coûte : l'appelant ne lit
@@ -297,7 +302,7 @@ export function lfCandidates(p, queue){
   const voulue = priosLf().find(x => x.pid === p.id && liste.some(c => c.id === x.k));
   if(!voulue) return liste;
   const tete = liste.find(c => c.id === voulue.k);
-  const fait = tete.eff === null ? '' : ` Elle augmente la production de ${LF_RES_NOM[tete.eff]} sur toutes les planètes.`;
+  const fait = tete.eff === null ? '' : ` Elle augmente la production de ${LF_RES_NOM[tete.eff]} ${lfPortee(tete.id)}.`;
   tete.why = 'Tu l\'as mise en priorité.' + fait + reste;
   return [tete].concat(liste.filter(c => c !== tete));
 }
