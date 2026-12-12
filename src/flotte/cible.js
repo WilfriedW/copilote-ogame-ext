@@ -55,6 +55,16 @@ function reeqAvantAbriH(){
   return Number.isFinite(f) && f >= 0 && f <= 24 ? f : 3;
 }
 
+/**
+ * Avant les heures qui précèdent la mise à l'abri : aucun déplacement de
+ * transporteurs n'est conseillé, Rééquilibrer comme « Ramener la soute »
+ * (ENH-530, ISS-543).
+ * @param {number} now horodatage courant
+ * @param {object} r la flotte cible du moment (flotteCible)
+ * @returns {boolean}
+ */
+export function avantFenetreReeq(now, r){ return now < r.fen.rappel - reeqAvantAbriH() * 3600e3; }
+
 /** Le seuil réglé, en pourcent, borné à 1–100. */
 function fcSeuil(){ return Math.min(100, Math.max(1, Math.round(num(S.settings.reeqSeuil, FC_SEUIL)))); }
 
@@ -529,7 +539,7 @@ export function reequilibreCartes(now, r){
      déjà les transporteurs d'une planète à l'autre ; une soute « basse » à
      midi ne dit rien du soir. Le rééquilibrage ne sert qu'à partir à l'abri
      avec la bonne soute : il ne sort que dans les heures qui précèdent. */
-  if(now < r.fen.rappel - reeqAvantAbriH() * 3600e3) return [];
+  if(avantFenetreReeq(now, r)) return [];
   const seuil = fcSeuil() / 100, parId = id => S.planets.find(p => p.id === id), NOYAU = ['pf', r.gros].filter(Boolean);
   const loin = S.planets.filter(p => {
     const t = r.par[p.id];

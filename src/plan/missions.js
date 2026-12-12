@@ -17,7 +17,7 @@ import { dur, formatTime } from '../core/temps.js';
 import { DEF, defMixList } from '../defense/defense.js';
 import { production, mse, stockNow, combustionFusion } from '../economie/production.js';
 import { labPlanet, reqOk } from '../economie/centre.js';
-import { flotteCible, reequilibreCartes, flotteAjout, retourTrouvesCartes } from '../flotte/cible.js';
+import { flotteCible, reequilibreCartes, flotteAjout, retourTrouvesCartes, avantFenetreReeq } from '../flotte/cible.js';
 import { expoFleet, expoCap, astroForExpo, expoWanted, expoInFlight } from '../flotte/expeditions.js';
 import {
   SHIPS, parseC, shipStats, flight, shipList, planeteEn, fleetSlots,
@@ -450,7 +450,11 @@ export function dailyMissions(plan){
   /* Le joueur a éteint le mode nuit pour continuer à jouer (ISS-434) : ni la
      soute à ramener pour ce soir, ni la mise à l'abri, jusqu'à ce qu'il le rallume. */
   const coupee = nuitCoupee(now);
-  for(const g of coupee ? [] : cargoGaps()){
+  /* ISS-543 : ENH-530 a fait taire Rééquilibrer en journée, et cette carte,
+     qui ne sortait que là où Rééquilibrer se taisait, a pris sa place à 6 h du
+     matin — sur le stock du moment, sans la flotte cible du donneur. Elle suit
+     donc la même fenêtre : en journée, les convois déplacent la soute. */
+  for(const g of coupee || avantFenetreReeq(now, fcR) ? [] : cargoGaps()){
     if(reeqVers.has(g.p.id)) continue;
     const don = g.ailleurs[0]; if(!don) continue;
     const {ships, cargo} = pickCargo(don.p, Math.min(g.manque, don.dispo));
