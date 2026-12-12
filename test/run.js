@@ -7063,7 +7063,9 @@ t('le vaisseau de colonisation repoussé par une priorité dit ce qui le retient
      chantier était repoussé toute la journée sans un mot. */
   const g = app(s => { s.prio = [{kind:'t', k:'plasma', lvl:5}];
     prePlasma(s); s.tech.plasma = 4;
-    s.planets[0].stock = {m:20000, c:40000, d:5000, at:SOIR}; });
+    /* ISS-555 (accord de Wilfried) : 40 k de cristal et 5 k de deut mettaient
+       Plasma 5 à 33 h, hors de l'horizon d'épargne ; 50 k / 10 k : 19 h. */
+    s.planets[0].stock = {m:20000, c:50000, d:10000, at:SOIR}; });
   const w = g.simulateDay().sessions[0].waits.find(x => x.kind === 'ship');
   assert.ok(w, 'le vaisseau attend');
   assert.ok(w.held, 'et il est retenu');

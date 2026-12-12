@@ -78,4 +78,40 @@ module.exports = ({ t, assert, app, SOIR, CASE_OK, vieSur, avant143, loadApp, fi
     const r = f.find(x => x.file === 'Recherche');
     assert.ok(!r || r.lance === 'Technologie Laser 1', JSON.stringify(r));
   });
+
+  /* ISS-555 : Astrophysique 16, à 18 jours, retenait tout le stock de HQ.
+     Choix de Wilfried : une priorité n'épargne que dans les 24 h qui
+     précèdent son échéance (epargne.horizonH de rules.json). Plasma 5 avec
+     peu de cristal tombe à ~31 h ; avec le stock de la fixture, à ~6 h. */
+  const plasma = c => s => {
+    s.tech.energy = 8; s.tech.laser = 10; s.tech.ion = 5; s.tech.plasma = 4;
+    if (c != null) s.planets[0].stock.c = c;
+    s.prio = [{ kind: 't', k: 'plasma', lvl: 5 }];
+  };
+  const retenus = (g) => {
+    const s0 = g.simulateDay().sessions[0];
+    const goal = s0.goals.find(x => x.label === 'Technologie Plasma 5');
+    return { h: goal && (goal.deadline - SOIR) / 3600e3, held: s0.waits.filter(w => /Plasma 5/.test(w.heldBy || '')).map(w => w.what) };
+  };
+  const regles = maj => {
+    const r = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'rules.json'), 'utf8'));
+    maj(r); return r;
+  };
+
+  t('ISS-555 : une priorité à plus de 24 h ne retient pas les chantiers de sa planète', () => {
+    const r = retenus(app(plasma(40000)));
+    assert.ok(r.h > 24, 'préalable : échéance au-delà de 24 h (' + r.h + ')');
+    assert.deepEqual(r.held, []);
+  });
+
+  t('ISS-555 : une priorité sous 24 h épargne toujours', () => {
+    const r = retenus(app(plasma()));
+    assert.ok(r.h < 24, 'préalable : échéance sous 24 h (' + r.h + ')');
+    assert.ok(r.held.length, 'la priorité retient');
+  });
+
+  t('ISS-555 : l\'horizon de l\'épargne se lit dans rules.json', () => {
+    const r = retenus(app(plasma(40000), null, null, undefined, null, regles(x => { x.epargne = { horizonH: 48 }; })));
+    assert.ok(r.held.length, 'à 48 h, la priorité à ~31 h retient de nouveau');
+  });
 };

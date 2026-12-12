@@ -34,7 +34,7 @@ import { sousTenue, dessinEnCours, sansTenue } from '../core/tenue.js';
 import { rankUpgrades, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
   HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, enCoursPour, convoiSeuils, secoursEnergieMax,
-  regle, NIVEAUX, gardeSourceReglages, lotDefenseHeures, previsionnelReglages, ordreChantiers, CAT_FAMILLE
+  regle, NIVEAUX, gardeSourceReglages, epargneHorizonH, lotDefenseHeures, previsionnelReglages, ordreChantiers, CAT_FAMILLE
 } from '../regles/moteur.js';
 import { KITS, colShipAt, colSentNow, colBuilt, maxPlanets, coloTarget, coloFleet } from '../colonisation/colonisation.js';
 import { COL_SHIP_COST, SHIP_COST, shipReqOk, shipTime } from '../flotte/coques.js';
@@ -1477,7 +1477,11 @@ function* etapesJournee(o = {}){
        reste du convoi partait dans une mine et il fallait un second
        transport. La retenue s'arrête au stock présent : elle protège ce qui
        est arrivé, elle ne gèle pas ce qui n'est pas encore là. */
-    const reserveOf = (p, Tm, skip, only)=>{ const pr=production(p), r=[pr.m,pr.c,pr.d], out=[0,0,0]; for(const g of goals){ if(g.p!==p || g===skip || (only && g!==only)) continue; const h=Math.max(0,(g.deadline-Tm)/3600e3), livre = g.palier && sim.paliers.has(g.palier.id); if(g.lf && !livre) continue; g.cost.forEach((x,j)=>{ const pas = Math.max(0, x - r[j]*h); out[j] += livre ? Math.max(pas, Math.min(g.palier.cost[j], p.st[j])) : pas; }); } return out; };
+    /* ISS-555 : une priorité lointaine n'épargne pas encore ; elle commence
+       quand son échéance entre dans l'horizon. Ce qu'un convoi lui a livré
+       reste à elle. */
+    const horizonEpargne = epargneHorizonH();
+    const reserveOf = (p, Tm, skip, only)=>{ const pr=production(p), r=[pr.m,pr.c,pr.d], out=[0,0,0]; for(const g of goals){ if(g.p!==p || g===skip || (only && g!==only)) continue; const h=Math.max(0,(g.deadline-Tm)/3600e3), livre = g.palier && sim.paliers.has(g.palier.id); if(g.lf && !livre) continue; if(h > horizonEpargne && !livre) continue; g.cost.forEach((x,j)=>{ const pas = Math.max(0, x - r[j]*h); out[j] += livre ? Math.max(pas, Math.min(g.palier.cost[j], p.st[j])) : pas; }); } return out; };
     /* Une priorité de forme de vie ne retient rien tant qu'aucun convoi ne
        l'a servie : les mines ne ralentissent pas pour une case en attente
        (choix d'ENH-143). Ce qu'un convoi lui a livré, en revanche, lui reste. */
