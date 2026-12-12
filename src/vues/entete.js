@@ -793,13 +793,19 @@ export function setMasque(m, retenir){
    formatTime y serait échappé. On cherche donc dans les textes les écritures
    que formatTime vient de produire, et on les entoure d'un <time>. */
 export function tagTimes(root){
-  if(!root || typeof document.createTreeWalker !== 'function' || !timeSeen.size) return;
+  /* ISS-539 : une racine, ou les seuls morceaux qui viennent de changer.
+     Toute la page relue à chaque seconde de compte à rebours, c'était une
+     fouille du panneau entier par seconde. */
+  const racines = (Array.isArray(root) ? root : [root]).filter(Boolean);
+  if(!racines.length || typeof document.createTreeWalker !== 'function' || !timeSeen.size) return;
   const keys = [...timeSeen.keys()].sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&'));
   const re = new RegExp('(?<![\\w:])(' + keys.join('|') + ')(?![\\d:])', 'g');
-  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode: n =>
-    n.parentElement && !n.parentElement.closest('time.hr,script,style,textarea,input,select,option') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT});
   const todo = [];
-  for(let n; (n = w.nextNode());){ re.lastIndex = 0; if(re.test(n.nodeValue)) todo.push(n); }
+  for(const r of racines){
+    const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT, {acceptNode: n =>
+      n.parentElement && !n.parentElement.closest('time.hr,script,style,textarea,input,select,option') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT});
+    for(let n; (n = w.nextNode());){ if(todo.includes(n)) continue; re.lastIndex = 0; if(re.test(n.nodeValue)) todo.push(n); }
+  }
   for(const n of todo){
     const f = document.createDocumentFragment(), s = n.nodeValue; let i = 0; re.lastIndex = 0;
     for(let m; (m = re.exec(s));){

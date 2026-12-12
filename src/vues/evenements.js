@@ -281,6 +281,17 @@ export function bind(){
    par tranches (ENH-517), et l'écran suit. Chaque chiffre tapé dans un champ
    recalculait le plan d'un trait : plusieurs secondes pour taper « 500 ». */
 export function changed(){ S.sample=false; save(); planPlusTard(refresh); }
+/* Fait, Non, Ignorer, Remettre : la carte s'efface sous le doigt, et le plan
+   qui en tient compte se calcule par tranches avant de redessiner. Redessiner
+   tout de suite, c'était refaire le plan d'un trait — une demi-seconde à
+   plusieurs secondes de panneau figé selon le poste — pour faire disparaître
+   une carte. */
+function effaceEtReplanifie(bouton, dessin){
+  const carte = bouton && bouton.closest && bouton.closest('[data-ck], li.refus');
+  if(carte) carte.hidden = true;
+  save();
+  planPlusTard(dessin);
+}
 
 export function allerOnglet(k){ poseScanEcran(false); poseOnglet(k); try{ LS.setItem(KEY+'-tab',k); }catch(err){} render(); }
 /**
@@ -428,12 +439,12 @@ export function brancheEcoutes(){
     }
     const dn = e.target.closest('[data-done]'); if(dn){ S.daily.done[dn.dataset.done] = Date.now();
       // Fait sur un espionnage : les cibles nommées sortent de la liste pour un jour.
-      if(dn.dataset.mark) dn.dataset.mark.split(',').forEach(c=>{ S.raids[c] = {at:Date.now(), probe:true}; }); save(); refresh(); toast('Bien joué'); return; }
-    const no = e.target.closest('[data-no]'); if(no){ S.daily.no[no.dataset.no] = Date.now(); save(); refresh(); toast('Mis de côté'); return; }
+      if(dn.dataset.mark) dn.dataset.mark.split(',').forEach(c=>{ S.raids[c] = {at:Date.now(), probe:true}; }); effaceEtReplanifie(dn, refresh); toast('Bien joué'); return; }
+    const no = e.target.closest('[data-no]'); if(no){ S.daily.no[no.dataset.no] = Date.now(); effaceEtReplanifie(no, refresh); toast('Mis de côté'); return; }
     /* « Ignorer » ne vit que jusqu'à ce que la situation change, ou 24 h : ce
        n'est pas « Non », qui oublie une carte du plan pour toujours. */
     const rs = e.target.closest('[data-rescan]'); if(rs){ rescanner(); save(); render(); toast('Noms oubliés : ouvre les pages Formes de vie pour les relire'); return; }
-    const ig = e.target.closest('[data-ign]'); if(ig){ const t = Date.now(), cles = [ig.dataset.ign, ...JSON.parse(ig.dataset.ignPlus || '[]')]; /* ENH-490 : une dépense qui sert deux ressources se refuse pour les deux. */ S.daily.ign = Object.assign({}, ignores(), Object.fromEntries(cles.map(k => [k, t]))); save(); refresh(); toast('Masqué jusqu\'à ce que ça change'); return; }
+    const ig = e.target.closest('[data-ign]'); if(ig){ const t = Date.now(), cles = [ig.dataset.ign, ...JSON.parse(ig.dataset.ignPlus || '[]')]; /* ENH-490 : une dépense qui sert deux ressources se refuse pour les deux. */ S.daily.ign = Object.assign({}, ignores(), Object.fromEntries(cles.map(k => [k, t]))); effaceEtReplanifie(ig, refresh); toast('Masqué jusqu\'à ce que ça change'); return; }
     const pu = e.target.closest('[data-prio-up]'); if(pu){ prioDevant(pu.dataset.prioUp); save(); render(); publieLePlan(); return; }
     const pd = e.target.closest('[data-prio-del]'); if(pd){ prioRetire(pd.dataset.prioDel); save(); render(); return; }
     /* « Pas avant ma cible » et « Remettre » (onglet Prévu) : la liste vit par
@@ -470,9 +481,9 @@ export function brancheEcoutes(){
       return; }
     /* Le bouton du bandeau « Actualisation nécessaire » : le même que celui de l'en-tête. */
     if(e.target.closest('[data-maj]')){ boutonMaj(); return; }
-    const n1 = e.target.closest('[data-noone]'); if(n1){ delete S.daily.no[n1.dataset.noone]; save(); render(); toast('Carte remise'); return; }
+    const n1 = e.target.closest('[data-noone]'); if(n1){ delete S.daily.no[n1.dataset.noone]; effaceEtReplanifie(n1, render); toast('Carte remise'); return; }
     /* ENH-419 : un constat écarté se remet de De côté, comme une carte du plan. */
-    const i1 = e.target.closest('[data-ignone]'); if(i1){ const ign = Object.assign({}, S.daily.ign || {}); delete ign[i1.dataset.ignone]; S.daily.ign = ign; save(); render(); toast('Carte remise'); return; }
+    const i1 = e.target.closest('[data-ignone]'); if(i1){ const ign = Object.assign({}, S.daily.ign || {}); delete ign[i1.dataset.ignone]; S.daily.ign = ign; effaceEtReplanifie(i1, render); toast('Carte remise'); return; }
     const nc = e.target.closest('[data-noclear]'); if(nc){ S.daily.no = {}; S.daily.ign = {}; save(); render(); toast('Cartes refusées remises'); return; }
     /* ENH-398 : les quatre vues de Maintenant sont déjà écrites ; la pastille
        n'en montre qu'une, sans redessiner. */
