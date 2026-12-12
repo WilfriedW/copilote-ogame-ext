@@ -177,6 +177,40 @@ module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR }) => {
     } finally { clearInterval(vivant); }
   });
 
+  /* ISS-548 : le temps d'un dessin, les vols du jeu se lisent une fois. Hors
+     d'un dessin, rien n'est gardé ; une simulation lancée pendant un dessin
+     ne voit rien de ce qu'il garde. */
+  t('ISS-548 : un dessin lit les vols une fois, sans changer ce qu\'il montre', () => {
+    const s = fixtureState();
+    s.moves = [{mission:3, arrival:(SOIR + 3600e3) / 1000, origin:s.planets[1] ? s.planets[1].coords : '1:1:1', dest:s.planets[0].coords, ships:{transporterLarge:5}, cargo:[1000, 0, 0]}];
+    const g = loadApp(s, SOIR, ['S', 'sousDessin', 'mouvements', 'livraisons', 'journeeSimulee', 'simulateDay', 'projectResources'], null, true);
+    const p = g.S.planets[0];
+    assert.notEqual(g.mouvements(), g.mouvements(), 'hors d\'un dessin, une lecture neuve');
+    const hors = JSON.stringify([g.mouvements(), g.livraisons(p), g.projectResources(p, SOIR + 7200e3)]);
+    const [a, b, la, lb, dedans] = g.sousDessin(() => [g.mouvements(), g.mouvements(), g.livraisons(p), g.livraisons(p),
+      JSON.stringify([g.mouvements(), g.livraisons(p), g.projectResources(p, SOIR + 7200e3)])]);
+    assert.equal(a, b, 'dans un dessin, la même lecture');
+    assert.equal(la, lb, 'les livraisons d\'une planète aussi');
+    assert.equal(dedans, hors, 'et les mêmes valeurs');
+    assert.equal(g.livraisons(p).length, 1, 'la livraison est bien comptée');
+    // un relevé qui change les vols entre deux dessins se lit au suivant
+    g.sousDessin(() => g.mouvements());
+    g.S.moves = [];
+    assert.equal(g.sousDessin(() => g.livraisons(p)).length, 0, 'les vols neufs se lisent');
+    const plan = JSON.stringify(g.journeeSimulee());
+    assert.equal(g.sousDessin(() => JSON.stringify(g.journeeSimulee())), plan, 'une simulation pendant un dessin donne le même plan');
+  });
+
+  t('ISS-548 : la bande du jeu ne se republie que si elle change, hors stock de la tournée', () => {
+    const g = loadApp(fixtureState(), SOIR, ['publieSkin'], null, true);
+    const a = {hints:{1:'x'}, tour:{1:{st:[1, 2, 3], at:SOIR}}};
+    assert.equal(g.publieSkin(a, SOIR), true, 'la première se publie');
+    assert.equal(g.publieSkin(Object.assign({}, a, {tour:{1:{st:[5, 6, 7], at:SOIR + 2000}}}), SOIR + 2000), false, 'le stock seul a bougé : rien');
+    assert.equal(g.publieSkin(Object.assign({}, a, {hints:{1:'y'}}), SOIR + 3000), true, 'un conseil a changé : publiée');
+    assert.equal(g.publieSkin(Object.assign({}, a, {hints:{1:'y'}, tour:{1:{st:[1, 2, 3], at:SOIR, bq:SOIR + 9e5}}}), SOIR + 4000), true, 'une file qui se remplit : publiée');
+    assert.equal(g.publieSkin(Object.assign({}, a, {hints:{1:'y'}, tour:{1:{st:[9, 9, 9], at:SOIR, bq:SOIR + 9e5}}}), SOIR + 4000 + 30e3), true, 'trente secondes plus tard, le stock se republie');
+  });
+
   t('ISS-524 : le relevé se signale lu avant que le plan ne se calcule', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'app.js'), 'utf8');
     const corps = src.slice(src.indexOf('function applyGame('), src.indexOf('function applyGame(') + 1500);

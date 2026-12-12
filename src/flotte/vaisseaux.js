@@ -10,6 +10,7 @@
    et quelques formats : ce cycle-là est toléré tant qu'app.js existe, et rien
    n'y est lu au chargement. */
 import { S } from '../core/etat.js';
+import { dessinEnCours } from '../core/tenue.js';
 import { fmtLigne } from '../core/format.js';
 import { API, fleetSpeed, fuelFactor, hyperCargoPct } from '../core/serveur.js';
 import { sortisDepuisSol } from './file-chantier.js';
@@ -149,6 +150,20 @@ function envoisEnVol(){
       ships:Object.assign({}, e.ships), cargo:e.charge.slice(), suppose:true}));
 }
 export function mouvements(){
+  /* Le temps d'un dessin, une seule lecture tant que vols, envois et planètes
+     sont les mêmes (ISS-548). La liste se rend telle quelle : ses lecteurs
+     filtrent, aucun ne la modifie. */
+  const d = dessinEnCours();
+  if(d){
+    const m = d.mouvements;
+    if(m && m.moves === S.moves && m.envois === S.envois && m.planets === S.planets) return m.out;
+    const out = mouvementsLus();
+    d.mouvements = {moves:S.moves, envois:S.envois, planets:S.planets, out};
+    return out;
+  }
+  return mouvementsLus();
+}
+function mouvementsLus(){
   const out = (S.moves || []).concat(envoisEnVol()).filter(m => m && Number.isFinite(+m.arrival)).map(m => ({
     id: m.id || null, mission: +m.mission, sens: m.ret ? 'retour' : 'aller',
     hostile: !!m.hostile, camp: m.camp || (m.hostile ? 'hostile' : 'own'),

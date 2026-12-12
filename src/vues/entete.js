@@ -802,9 +802,14 @@ export function tagTimes(root){
   const re = new RegExp('(?<![\\w:])(' + keys.join('|') + ')(?![\\d:])', 'g');
   const todo = [];
   for(const r of racines){
-    const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT, {acceptNode: n =>
-      n.parentElement && !n.parentElement.closest('time.hr,script,style,textarea,input,select,option') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT});
-    for(let n; (n = w.nextNode());){ if(todo.includes(n)) continue; re.lastIndex = 0; if(re.test(n.nodeValue)) todo.push(n); }
+    const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
+    /* Le motif d'abord, les parents ensuite : remonter les parents de chaque
+       texte coûtait plus que le motif. */
+    for(let n; (n = w.nextNode());){
+      re.lastIndex = 0;
+      if(!re.test(n.nodeValue) || todo.includes(n)) continue;
+      if(n.parentElement && !n.parentElement.closest('time.hr,script,style,textarea,input,select,option')) todo.push(n);
+    }
   }
   for(const n of todo){
     const f = document.createDocumentFragment(), s = n.nodeValue; let i = 0; re.lastIndex = 0;
