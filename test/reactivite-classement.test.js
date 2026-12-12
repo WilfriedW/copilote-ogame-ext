@@ -47,7 +47,7 @@ module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR }) => {
   const chargeDecoupe = () => {
     const s = fixtureState();
     s.prio = [{kind:'b', pid:s.planets[0].id, k:'robot', lvl:(s.planets[0].b.robot || 0) + 2}];
-    return loadApp(s, SOIR, ['S', 'etapesJournee', 'journeeSimulee', 'planPlusTard', 'simulateDay', 'dernierPlan'], null, true);
+    return loadApp(s, SOIR, ['S', 'etapesJournee', 'journeeSimulee', 'planPlusTard', 'simulateDay', 'dernierPlan', 'quandPlanNeuf'], null, true);
   };
   t('ENH-517 : entre deux tranches, la simulation laisse l\'état réel en place', () => {
     const g = chargeDecoupe();
@@ -94,6 +94,54 @@ module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR }) => {
       assert.equal(vus[vus.length - 1][1], neuf, 'le dernier dessin porte le plan de l\'état neuf');
       assert.equal(g.simulateDay(), g.dernierPlan(), 'et il est gardé pour cet état-là');
     } finally { clearInterval(vivant); }
+  });
+
+  /* Clic qui fige pendant un relevé (2026-12-12) : le relevé change S et
+     lance un plan découpé ; un clic d'onglet qui dessinait pendant ce temps
+     ne trouvait pas de plan pour ce S et le refaisait d'un trait, en plus du
+     calcul découpé (2 à 3 s mesurées sur la save de Wilfried, processeur
+     ralenti). Il dessine désormais le dernier plan ; le calcul en cours
+     redessine, puis un second part sur l'état neuf. */
+  ta('ISS-536 : un dessin pendant un plan découpé prend le dernier plan, sans recalcul d\'un trait', async () => {
+    const decoupe = f => { global.requestAnimationFrame = f => setTimeout(f, 0); try { return f(); } finally { delete global.requestAnimationFrame; } };
+    const vivant = setInterval(() => {}, 1000);
+    try {
+      const g = chargeDecoupe();
+      await new Promise(ok => decoupe(() => g.planPlusTard(ok)));
+      const ancien = g.dernierPlan();
+      const vus = [];
+      const fini = new Promise(ok => decoupe(() => {
+        g.S.planets[0].stock.m += 5000; // le relevé
+        g.planPlusTard(() => { vus.push('releve'); });
+        // le clic, pendant le calcul : un vrai changement d'état aussi
+        g.S.planets[0].b.metal += 1;
+        vus.push(['clic', g.simulateDay() === ancien]);
+        g.planPlusTard(() => { vus.push('apres'); ok(); });
+      }));
+      let borne;
+      await Promise.race([fini, new Promise((_, ko) => { borne = setTimeout(() => ko(new Error('aucun dessin')), 20000); })])
+        .finally(() => clearTimeout(borne));
+      assert.deepEqual(vus[0], ['clic', true], 'le clic dessine le dernier plan, sans le refaire d\'un trait');
+      assert.equal(JSON.stringify(g.dernierPlan()), JSON.stringify(g.journeeSimulee()), 'le dernier dessin porte le plan de l\'état neuf, clic compris');
+    } finally { clearInterval(vivant); }
+  });
+  ta('ISS-536 : un plan qui a seulement vieilli se redessine en arrière-plan', async () => {
+    const decoupe = f => { global.requestAnimationFrame = f => setTimeout(f, 0); try { return f(); } finally { delete global.requestAnimationFrame; } };
+    const vivant = setInterval(() => {}, 1000);
+    try {
+      const g = chargeDecoupe();
+      await new Promise(ok => decoupe(() => g.planPlusTard(ok)));
+      const ancien = g.dernierPlan();
+      const dessine = new Promise(ok => { g.quandPlanNeuf(ok); });
+      global.__horlogeAvance = 60e3;
+      const rendu = decoupe(() => g.simulateDay());
+      assert.equal(rendu, ancien, 'le clic dessine tout de suite le plan d\'il y a une minute');
+      let borne;
+      await Promise.race([dessine, new Promise((_, ko) => { borne = setTimeout(() => ko(new Error('aucun redessin')), 20000); })])
+        .finally(() => clearTimeout(borne));
+      assert.notEqual(g.dernierPlan(), ancien, 'puis un plan neuf arrive et se dessine');
+      assert.equal(g.simulateDay(), g.dernierPlan(), 'gardé ensuite');
+    } finally { delete global.__horlogeAvance; clearInterval(vivant); }
   });
 
   t('ISS-524 : le relevé se signale lu avant que le plan ne se calcule', () => {

@@ -1116,6 +1116,25 @@ export function simulateDay(){
   try{ cle = JSON.stringify(S); }catch(e){}
   if(cle !== null && planTenu && planTenu.cle === cle && planTenu.api === API
      && now >= planTenu.now && now - planTenu.now < PLAN_TENU_MS) return planTenu.plan;
+  /* ISS-536 : dans le panneau, un dessin ne refait plus le plan d'un trait
+     quand un plan existe. Un relevé toutes les cinq secondes lance un calcul
+     découpé ; un clic qui tombait pendant ce calcul (la plupart du temps, sur
+     un Mac chargé) trouvait un S sans plan et le refaisait d'un trait, en
+     plus du découpé : deux à trois secondes de panneau figé. Il dessine
+     désormais le dernier plan, de quelques secondes ; le calcul en cours le
+     remplace et redessine, et un second part si le clic a changé l'état. Un
+     plan qui a seulement vieilli se refait de même, en arrière-plan. */
+  if(planDecoupable() && planTenu && planTenu.api === API && now >= planTenu.now){
+    if(planEnCours){ if(planEnCours.cle !== cle) planEnCours.encore = true; return planTenu.plan; }
+    /* Seulement vieilli : l'état est celui du plan. Un état changé hors d'un
+       calcul (un clic du joueur, Fait, Non) garde son plan d'un trait : la
+       carte doit changer sous son doigt, et un dessin qui écrirait dans S ne
+       relancera pas de calcul sans fin. */
+    if(planTenu.cle === cle){
+      planPlusTard(() => { try{ quandNeuf(); }catch(e){ console.error('Copilote : dessin du plan neuf', e); } });
+      return planTenu.plan;
+    }
+  }
   planGen++;
   const plan = journeeSimulee();
   /* Relue après coup : si la simulation laissait une trace dans S, une clé
@@ -1178,6 +1197,11 @@ function deroule(o, fini, perime){
    calcul découpé parti avant lui est plus vieux que lui, et ne le remplace pas. */
 let planGen = 0;
 let planEnCours = null;
+/* Ce que le panneau redessine quand un plan refait en arrière-plan arrive :
+   posé par app.js, rien sous Node. */
+let quandNeuf = () => {};
+/** @param {() => void} f le dessin à refaire quand un plan neuf arrive */
+export function quandPlanNeuf(f){ quandNeuf = typeof f === 'function' ? f : () => {}; }
 /**
  * Calcule le plan du jour sans bloquer le panneau, puis appelle `fini` :
  * `simulateDay()` le rend alors sans recalcul.

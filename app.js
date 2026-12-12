@@ -23,7 +23,7 @@ import { renderMeteo, meteoBind } from './src/meteo.js';
 import {
   unlockAudio, stopFlash, mirrorAlerts
 } from './src/minuteurs/minuteurs.js';
-import { casesLibres, planPlusTard } from './src/plan/journee.js';
+import { casesLibres, planPlusTard, quandPlanNeuf } from './src/plan/journee.js';
 import { energyOptions, energyLine, noRetireesSain } from './src/plan/missions.js';
 import { prioClean, prioRecoit, FOCUS } from './src/plan/priorites.js';
 import { livPourRecoit } from './src/plan/livraisons.js';
@@ -51,7 +51,7 @@ import { litVersions } from './src/vues/version.js';
 import './src/plan/constats.js';
 import { fondReleve } from './src/jeu/releve.js';
 
-const APP_VERSION = '2.162.0';
+const APP_VERSION = '2.162.1';
 
 
 
@@ -328,6 +328,15 @@ function applyGame(g){
     publieCritiques();
   });
 }
+/* ISS-536 : un plan refait en arrière-plan, parce que le dernier avait
+   vieilli, se dessine comme celui d'un relevé. */
+quandPlanNeuf(()=>{
+  const a = document.activeElement;
+  const typing = a && view.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName);
+  typing ? refresh() : renderReleve();
+  publieLePlan();
+  publieCritiques();
+});
 if(window.__game) applyGame(window.__game);
 /* Demandes déposées pendant que le panneau était fermé. boot.js ne transmet que
    les clés « ls: » et game/api : sans lui, la clé resterait dans le stockage. */

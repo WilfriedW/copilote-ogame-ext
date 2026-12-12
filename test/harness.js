@@ -71,8 +71,9 @@ function loadApp(state, nowMs, want, api, ext, prioAsk, rules) {
   };
 
   class FrozenDate extends Date {
-    constructor(...args) { super(...(args.length ? args : [nowMs])); }
-    static now() { return nowMs; }
+    constructor(...args) { super(...(args.length ? args : [FrozenDate.now()])); }
+    /* `global.__horlogeAvance` fait passer le temps, le temps d'un test (ISS-536). */
+    static now() { return nowMs + (+global.__horlogeAvance || 0); }
   }
 
   // un élément par identifiant, mémorisé : les tests peuvent relire ce qui a été écrit
