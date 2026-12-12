@@ -45,6 +45,8 @@ module.exports = ({ t, assert, runPage }) => {
     assert.equal(r.filter(x => x && x.top).length, 1, 'une seule technologie désignée');
     assert.match(r[2].txt, /déjà proposée gratuitement/, 'le doublon sans bouton dit pourquoi');
     assert.match(r[3].txt, /espionnage, poids 1 sur 3/);
+    // vu en jeu : posée en fin de bloc, la ligne passait sous le bouton du jeu
+    assert.ok(r.every(x => x.rang === 1), 'juste sous la description : ' + JSON.stringify(r.map(x => x.rang)));
   });
 
   t('choix de techno (page) : un explorateur passe aux expéditions, et une technologie payante peut l\'emporter', () => {

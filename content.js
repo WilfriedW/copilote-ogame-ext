@@ -2451,7 +2451,10 @@ width:auto !important;max-width:none !important;background-image:none !important
       let e = [...hote.children].find(x => String(x.className).split(' ').includes('copilote-lfchoix'));
       if (e && e.dataset.cle === cle) continue;
       if (e) e.remove();
-      e = hote.appendChild(document.createElement('div'));
+      /* Juste sous la description : le bouton du jeu se pose en bas à droite
+         du bloc, par-dessus tout ce qu'on ajouterait en fin (vu en jeu). */
+      const desc = n.it.querySelector(LF_CHOIX.texte), kids = [...hote.children], i = desc ? kids.indexOf(desc) : -1;
+      e = hote.insertBefore(document.createElement('div'), i >= 0 ? kids[i + 1] || null : kids[0] || null);
       e.className = 'copilote-lfchoix' + (top ? ' cp-lfc-top' : '');
       e.dataset.cle = cle;
       e.textContent = txt;
