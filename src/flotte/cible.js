@@ -32,6 +32,7 @@ import {
 import { goUrl } from '../jeu/liens.js';
 import { projectResources } from '../plan/journee.js';
 import { convoiSeuils } from '../regles/moteur.js';
+import { REGLES } from '../regles/fichier.js';
 import { secu, prochaineHeure, attaquesEntrantes, transportSuggere } from '../securite/securite.js';
 import { tab, fold } from '../vues/navigation.js';
 import { infoBulle } from '../vues/commun.js';
@@ -47,6 +48,12 @@ const FC_SOUTE = ['lc', 'sc'];
 const FC_GARDE = ['rec', 'col', 'pr'];
 /** Seuil par défaut d'une carte Rééquilibrer : soute sous 80 % de sa cible. */
 const FC_SEUIL = 80;
+
+/** Combien d'heures avant la mise à l'abri les cartes Rééquilibrer sortent (rules.json). */
+function reeqAvantAbriH(){
+  const f = REGLES.reequilibre && typeof REGLES.reequilibre === 'object' ? +REGLES.reequilibre.avantAbriH : NaN;
+  return Number.isFinite(f) && f >= 0 && f <= 24 ? f : 3;
+}
 
 /** Le seuil réglé, en pourcent, borné à 1–100. */
 function fcSeuil(){ return Math.min(100, Math.max(1, Math.round(num(S.settings.reeqSeuil, FC_SEUIL)))); }
@@ -414,7 +421,7 @@ export function flotteCibleHtml(now){
     <div class="tbl-wrap"><table class="fc-tab"><thead><tr><th>Planète</th><th>Kit noyau</th><th>Kit complet</th><th class="n">Soute (cible / actuelle)</th><th>Combat (écart)</th><th>Carburant</th></tr></thead><tbody>${lignes}</tbody></table></div>
     ${notes.join('')}
     <div class="grid"><label class="f">Seuil de rééquilibrage (%)<input type="number" min="1" max="100" data-set="reeqSeuil" value="${fcSeuil()}"></label></div>
-    <p class="note">Une carte Rééquilibrer sort quand la soute d'une planète tombe sous ce pourcentage de sa cible, ou qu'il lui manque son kit noyau. Le plancher de soute de chaque planète est la <b>Réserve de grands transporteurs</b>, dans Aujourd'hui › Expéditions › Taille d'expédition.</p>
+    <p class="note">Dans les ${fmtLigne(reeqAvantAbriH())} h qui précèdent la mise à l'abri, une carte Rééquilibrer sort quand la soute d'une planète tombe sous ce pourcentage de sa cible, ou qu'il lui manque son kit noyau. En journée, les convois déplacent déjà les transporteurs. Le plancher de soute de chaque planète est la <b>Réserve de grands transporteurs</b>, dans Aujourd'hui › Expéditions › Taille d'expédition.</p>
   </details>${surplusFlotteHtml(r)}`;
 }
 
@@ -518,6 +525,11 @@ export function reequilibreCartes(now, r){
   now = now || Date.now();
   r = r || flotteCible(now);
   if(r.fen.dedans || attaquesEntrantes(now).length) return [];
+  /* Wilfried, 2026-12-11 : en journée, les convois vers les cibles déplacent
+     déjà les transporteurs d'une planète à l'autre ; une soute « basse » à
+     midi ne dit rien du soir. Le rééquilibrage ne sert qu'à partir à l'abri
+     avec la bonne soute : il ne sort que dans les heures qui précèdent. */
+  if(now < r.fen.rappel - reeqAvantAbriH() * 3600e3) return [];
   const seuil = fcSeuil() / 100, parId = id => S.planets.find(p => p.id === id), NOYAU = ['pf', r.gros].filter(Boolean);
   const loin = S.planets.filter(p => {
     const t = r.par[p.id];

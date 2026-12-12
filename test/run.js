@@ -11984,12 +11984,17 @@ function fcEmpire(s) {
     b: Object.assign({}, base.b, { metal: 4, crystal: 3, deut: 2 }),
     ships: { lc: 10 }, stock: { m: 100000, c: 50000, d: 300000, at: 0 } }));
 }
+/* Depuis le 2026-12-11 (choix de Wilfried), Rééquilibrer ne sort que dans les
+   heures qui précèdent la mise à l'abri. Ces scénarios vérifient le contenu
+   des cartes à 14 h : leur fenêtre est ouverte toute la journée. L'heure a
+   son propre test (test/reequilibre-soir.test.js). */
+const REGLES_REEQ_JOUR = Object.assign(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'rules.json'), 'utf8')), { reequilibre: { avantAbriH: 24 } });
 function fc(modifier, now) {
   const s = fixtureState(); const at = now == null ? MIDI : now;
   fcEmpire(s);
   if (modifier) modifier(s);
   s.planets.forEach(p => { p.stock.at = at; });
-  return loadApp(s, at, FC_WANT);
+  return loadApp(s, at, FC_WANT, undefined, undefined, undefined, REGLES_REEQ_JOUR);
 }
 
 t('flotte cible : 3 emplacements, 3 kits complets placés, un noyau partout', () => {
@@ -12171,7 +12176,8 @@ t('flotte cible : fonctions pures, écart et mouvements groupés par paire', () 
 
 require('./flotte-posee.test')({ t, assert, fc, MIDI, chargeWorker });
 require('./vols-minuscules.test')({ t, assert, fc, MIDI, nue });
-require('./emplacements-pleins.test')({ t, assert, loadApp, fixtureState, fcEmpire, MIDI, SOIR, lu });
+require('./emplacements-pleins.test')({ t, assert, loadApp, fixtureState, fcEmpire, MIDI, SOIR, lu, REGLES_REEQ_JOUR });
+require('./reequilibre-soir.test')({ t, assert, fcEmpire, MIDI });
 require('./reactivite.test')({ t, assert, loadApp, fixtureState });
 
 /* ---------- ressources en trop : dépenser, transférer, monter le hangar (#44) ---------- */
