@@ -484,6 +484,30 @@ details.vitesses tr.choisie td{color:var(--fg);font-weight:600}
 :root[data-skin=arcade] label.f.bascule input:checked,:root[data-skin=arcade] input.interrupteur:checked{background:linear-gradient(135deg,#ff5fa2,#8b5cf6);border-color:transparent}
 :root[data-skin=arcade] label.f.bascule input:checked::after,:root[data-skin=arcade] input.interrupteur:checked::after{background:#fff}
 
+/* --- 5 · Léger (ENH-534) ---------------------------------------------
+   La palette de Relief, sans rien d'autre : pour vérifier si un thème plus
+   chargé ralentit le panneau, il faut un point de comparaison qui ne coûte
+   rien au navigateur. Pas de flou, d'ombre, de dégradé, de filtre, de
+   transition ni d'animation ; les polices du système, déjà en mémoire, à la
+   place des trois polices embarquées. Les couleurs des planètes et des
+   ressources ne bougent pas, et le thème clair est suivi comme sous Relief.
+   La règle universelle coupe aussi les effets posés hors des peaux (menus,
+   bascules, survol des boutons) : un seul thème ne doit en garder aucun. */
+:root[data-skin=leger]{
+  --f-display:system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-body:system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace}
+:root[data-skin=leger] *,:root[data-skin=leger] ::before,:root[data-skin=leger] ::after{
+  box-shadow:none!important;text-shadow:none!important;filter:none!important;
+  backdrop-filter:none!important;transition:none!important;animation:none!important}
+/* Ce que portait une ombre et qui dit quelque chose : le focus clavier, le
+   point choisi, la prochaine étape d'un chemin. Un contour le redit. */
+:root[data-skin=leger] .infob:focus-visible,:root[data-skin=leger] .defnav-pts button.on{outline:2px solid var(--accent);outline-offset:1px}
+:root[data-skin=leger] ol.chemin li.prochaine .pt{outline:2px solid var(--pc,var(--accent));outline-offset:1px}
+:root[data-skin=leger] :is(.plus-menu,.defopts,.mt-pop,.defnav-liste){border-color:var(--muted)}
+:root[data-skin=leger] .btn:hover{border-color:var(--muted)}
+:root[data-skin=leger] .mt-dot{outline:1px solid color-mix(in srgb,var(--fg) 25%,transparent)}
+
 /* ---------- la météo ----------
    Les trois couleurs sont celles du thème (--good, --warn, --bad), redéfinies
    en clair et en sombre plus haut : aucune couleur en dur ici. Les icônes sont

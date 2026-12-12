@@ -12179,6 +12179,7 @@ require('./vols-minuscules.test')({ t, assert, fc, MIDI, nue });
 require('./emplacements-pleins.test')({ t, assert, loadApp, fixtureState, fcEmpire, MIDI, SOIR, lu, REGLES_REEQ_JOUR });
 require('./reequilibre-soir.test')({ t, assert, fcEmpire, MIDI });
 require('./reactivite.test')({ t, assert, loadApp, fixtureState });
+require('./theme-leger.test')({ t, assert, loadApp, fixtureState, SOIR });
 
 /* ---------- ressources en trop : dépenser, transférer, monter le hangar (#44) ---------- */
 const SURPLUS_NOMS = ['S', 'solutionsSurplus', 'surplusListe', 'surplusCarte', 'surplusNote', 'surplusCompte', 'transfertVersBesoin',
