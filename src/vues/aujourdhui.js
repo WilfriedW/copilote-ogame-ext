@@ -55,7 +55,7 @@ import {
   uiVu, fold, foldPlanete, teteDe, plierTout, RESUMES, resumeDe, resumeAFaire, lignePlanete, unePlanete, choixPlanete, ligneOuverte, cardLayout, listeCartes, carteHtml, AU_CHOIX, carteVue
 } from './navigation.js';
 import { prevuHtml, prevuResume } from './prevu.js';
-import { gameSkin } from './page-du-jeu.js';
+import { gameSkin, publieSkin } from './page-du-jeu.js';
 import { on } from '../../app.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
 import { expoReglagesHtml, expoPlafondRefresh } from './expeditions-reglages.js';
@@ -748,7 +748,7 @@ today(){
   /* La page du jeu surligne ce que le plan recommande et pose la bande du bas.
      Elle n'en fait rien d'autre : aucun clic, aucun envoi, ce sont des repères.
      Publié ici, après les missions, parce que la bande les porte. */
-  if(IS_EXT) try{ chrome.storage.local.set({skin: gameSkin(s0.acts, missions, s0.waits, plan)}); }catch(e){}
+  if(IS_EXT) try{ publieSkin(gameSkin(s0.acts, missions, s0.waits, plan), Date.now()); }catch(e){}
   /* Les focus qui n'ont rien à déplacer en ce moment : leur catégorie existe,
      mais aucune carte à l'écran ne la porte. C'est dit ici et non à la
      composition de la carte, parce que seul le rafraîchissement connaît le

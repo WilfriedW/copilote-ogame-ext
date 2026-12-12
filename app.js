@@ -24,6 +24,7 @@ import {
   unlockAudio, stopFlash, mirrorAlerts
 } from './src/minuteurs/minuteurs.js';
 import { casesLibres, planPlusTard, quandPlanNeuf } from './src/plan/journee.js';
+import { sousDessin } from './src/core/tenue.js';
 import { energyOptions, energyLine, noRetireesSain } from './src/plan/missions.js';
 import { prioClean, prioRecoit, FOCUS } from './src/plan/priorites.js';
 import { livPourRecoit } from './src/plan/livraisons.js';
@@ -51,7 +52,7 @@ import { litVersions } from './src/vues/version.js';
 import './src/plan/constats.js';
 import { fondReleve } from './src/jeu/releve.js';
 
-const APP_VERSION = '2.163.3';
+const APP_VERSION = '2.163.4';
 
 
 
@@ -108,17 +109,17 @@ if(typeof window !== 'undefined' && window.addEventListener) window.addEventList
    on garde celui en place (volets, survol, sélection, écoutes) et seul
    refresh() réécrit ce qui bouge. Un geste du joueur redessine toujours. */
 let squelette = null, dessinDeReleve = false;
-function render(){ prioClean(); ignClean(); garderVue(()=>{
+function render(){ prioClean(); ignClean(); sousDessin(()=>garderVue(()=>{
   header();
   const cle = enScan() ? 'scan' : tab, html = enScan() ? VIEWS.scan() : VIEWS[tab]();
   if(dessinDeReleve && squelette && squelette.cle === cle && squelette.html === html && squelette.el && squelette.el === view.firstElementChild){ refresh(); return; }
   view.innerHTML = html; squelette = {cle, html, el:view.firstElementChild}; bind(); refresh();
-}); }
+})); }
 /** Le dessin d'un relevé du jeu : celui qui garde le squelette en place s'il n'a pas changé. */
 function renderReleve(){ dessinDeReleve = true; try{ render(); } finally { dessinDeReleve = false; } }
 /* Pendant le relevé, les REFRESH écriraient dans des éléments que l'écran du
    relevé n'a pas : ils ne rafraîchissent que ce qui est à l'écran. */
-function refresh(){ garderVue(()=>{ if(!enScan()){ (REFRESH[tab]||(()=>{}))(); cartesSync(); lierRenvois(view); colorie(view); } header(); renderMeteo(); }); }
+function refresh(){ sousDessin(()=>garderVue(()=>{ if(!enScan()){ (REFRESH[tab]||(()=>{}))(); cartesSync(); lierRenvois(view); colorie(view); } header(); renderMeteo(); })); }
 
 /* ---------- les alertes d'une planète ---------- */
 
@@ -302,7 +303,7 @@ function sainEtat(){
     déjà reçu ce qu'elle attendait. */
 function publieLePlan(){
   if(!IS_EXT || tab === 'today') return;
-  try{ REFRESH.today(); }catch(e){}
+  try{ sousDessin(()=>REFRESH.today()); }catch(e){}
 }
 
 

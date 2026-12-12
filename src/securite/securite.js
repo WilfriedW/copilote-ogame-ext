@@ -306,7 +306,9 @@ function coffreFortPour(p, visees, cargo, at){
   const tri = (a, b) => { const x = cle(a), y = cle(b); return x[0] - y[0] || x[1] - y[1]; };
   /* Une cargaison qui ferait déborder le coffre-fort y arrête la mine : à
      galaxie égale, celui qui a la place passe devant (debordeA). */
-  const trop = q => cargo && at ? (debordeA(q, cargo, at).length > 0 ? 1 : 0) : 0;
+  /* Lu une fois par planète, pas à chaque comparaison du tri : chaque lecture
+     projette le stock de la planète (ISS-548). */
+  const tropDe = new Map(), trop = q => { if(!(cargo && at)) return 0; if(!tropDe.has(q)) tropDe.set(q, debordeA(q, cargo, at).length > 0 ? 1 : 0); return tropDe.get(q); };
   const sauf = pool.filter(q => !visees.has(q.id)).sort((a, b) => { const x = cle(a), y = cle(b); return x[0] - y[0] || trop(a) - trop(b) || x[1] - y[1]; });
   const sans = declares.length ? '' : ' Aucun coffre-fort déclaré (onglet Défense) : ta planète la plus proche en tient lieu.';
   if(sauf.length) return {q: sauf[0], pourquoi: (declares.length ? 'coffre-fort le plus proche' : 'planète la plus proche') + (pool.length > sauf.length ? ', les autres sont attaqués' : '') + '.' + sans};

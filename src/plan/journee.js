@@ -30,7 +30,7 @@ import {
 import { LF_MODE, lfMode } from './place-formes-de-vie.js';
 import { remplacementSats, satsReglages, satsTiennent } from './satellites.js';
 import { goulotDeut, goulot } from './goulot.js';
-import { sousTenue } from '../core/tenue.js';
+import { sousTenue, dessinEnCours, sansTenue } from '../core/tenue.js';
 import { rankUpgrades, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
   HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, enCoursPour, convoiSeuils, secoursEnergieMax,
@@ -1310,8 +1310,12 @@ export function previsionnel(){
  *   connexions du prévisionnel ; rien pour le plan du jour.
  */
 function journeeSimulee(o = {}){
-  const it = etapesJournee(o);
-  for(;;){ const r = it.next(); if(r.done) return r.value; }
+  /* Appelée pendant un dessin, la simulation ne lit rien de ce qu'il garde :
+     ses planètes changent sous elle. */
+  return sansTenue(() => {
+    const it = etapesJournee(o);
+    for(;;){ const r = it.next(); if(r.done) return r.value; }
+  });
 }
 /**
  * La même journée, qui rend la main avant chaque connexion simulée (ENH-517) :
@@ -2739,6 +2743,19 @@ export function whyLead(s){
  */
 export function livraisons(p){
   if(!p || !p.coords) return [];
+  /* ISS-548 : le temps d'un dessin, une lecture par planète et par stock lu. */
+  const d = dessinEnCours();
+  if(d){
+    const t = d.livraisons;
+    const ok = t && t.moves === S.moves && t.arrived === S.arrived && t.envois === S.envois && t.planets === S.planets;
+    const table = ok ? t.par : (d.livraisons = {moves:S.moves, arrived:S.arrived, envois:S.envois, planets:S.planets, par:new Map()}).par;
+    const cle = p.coords + '|' + ((p.stock && p.stock.at) || 0);
+    if(!table.has(cle)) table.set(cle, livraisonsLues(p));
+    return table.get(cle);
+  }
+  return livraisonsLues(p);
+}
+function livraisonsLues(p){
   const depuis = (p.stock && p.stock.at) || 0, vus = new Set(), out = [];
   const lus = mouvements().concat((S.arrived || []).filter(m => m && Number.isFinite(+m.arrival)).map(m => ({
     mission: +m.mission, sens: m.ret ? 'retour' : 'aller', hostile: !!m.hostile, camp: m.camp || 'own',

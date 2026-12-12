@@ -212,12 +212,40 @@ export function bandData(acts, missions, waits){
   }
   return {pages};
 }
+/* ISS-548 : la bande du jeu (une quarantaine de ko) se publiait à chaque
+   dessin d'Aujourd'hui, et chaque onglet du jeu ouvert la recevait et se
+   repeignait. D'un dessin à l'autre, seul le stock projeté de la tournée
+   bouge le plus souvent : la page le compare à l'instant, quelques secondes
+   d'écart ne changent rien. On ne republie donc que si le reste a changé,
+   ou après SKIN_TENU_MS. Ce n'est pas un réglage du jeu, seulement la
+   mécanique de la publication. */
+const SKIN_TENU_MS = 30e3;
+let skinPublie = null;
+/**
+ * Écrit la bande du jeu si elle dit autre chose que la dernière publiée.
+ * @param {object} skin ce que gameSkin compose
+ * @param {number} now
+ * @returns {boolean} écrite ou non
+ */
+export function publieSkin(skin, now){
+  /* Le stock projeté et son heure seuls : une file qui se remplit (bq, lfq)
+     change aussi la tournée, et celle-là se republie tout de suite. */
+  const tour = Object.fromEntries(Object.entries(skin.tour || {}).map(([g, e]) => [g, Object.assign({}, e, {st: null, at: null})]));
+  const sans = JSON.stringify(Object.assign({}, skin, {tour}));
+  if(skinPublie && skinPublie.sans === sans && now - skinPublie.at < SKIN_TENU_MS) return false;
+  chrome.storage.local.set({skin});
+  skinPublie = {sans, at: now};
+  return true;
+}
+
 /* La surcouche entière se recalcule avec le plan, sur Aujourd'hui. Mais deux
    réglages ne changent que l'allure de la page du jeu : les attendre là-bas
    laissait croire qu'ils ne marchaient pas. On republie donc ces deux champs
    seuls, sans toucher au reste de ce que la page a déjà. */
 export function pushLook(){
   if(!IS_EXT) return;
+  // la bande republiée ici n'est plus celle que publieSkin croit en place
+  skinPublie = null;
   try{ chrome.storage.local.get('skin', v => chrome.storage.local.set({
     skin: Object.assign({}, (v && v.skin) || {}, {lean: !!S.settings.lean, noshop: !!S.settings.noshop, large: !!S.settings.large,
       peau: !!S.settings.peau, clair: !!S.settings.clair, panneau: habillage(), ordrePl: ordreListeJeu(), ici: S.settings.iciPl !== false})

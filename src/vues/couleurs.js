@@ -58,9 +58,11 @@ export function colorie(racine){
   const re = coulMotif(), noeuds = [];
   const w = document.createTreeWalker(racine, 4 /* NodeFilter.SHOW_TEXT */);
   for(let n = w.nextNode(); n; n = w.nextNode()){
-    if(!n.nodeValue || !n.nodeValue.trim() || coulSaute(n.parentNode)) continue;
+    if(!n.nodeValue || !n.nodeValue.trim()) continue;
+    /* Le motif d'abord : la plupart des textes n'ont rien à colorer, et
+       remonter leurs parents coûtait plus que lui (ISS-548). */
     re.lastIndex = 0;
-    if(re.test(n.nodeValue)) noeuds.push(n);
+    if(re.test(n.nodeValue) && !coulSaute(n.parentNode)) noeuds.push(n);
   }
   let fait = 0;
   for(const n of noeuds){
