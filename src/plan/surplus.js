@@ -23,7 +23,8 @@ import { expoRes, expoFleet } from '../flotte/expeditions.js';
 import { parseC, distance, shipStats, flight, shipList } from '../flotte/vaisseaux.js';
 import {
   rechercheEnCours, depensesPayables, nextResearch, livraisons,
-  projectResources, cardKey, refused, chantierFlou, defSurplus, chantierBloqueLu, fileBatimentsTourne
+  projectResources, cardKey, refused, chantierFlou, defSurplus, chantierBloqueLu, fileBatimentsTourne,
+  caseDeVieMonteLu, nanitesMontentLu
 } from './journee.js';
 import { flotteLibre, soutePour, surplusMin, convoiVaut } from './palier.js';
 import { EVAL, regleActive, regleParam, HANGARS, constatsVus } from '../regles/moteur.js';
@@ -132,7 +133,13 @@ function utilesSurPlace(p, plan, dispo, k){
      des Nanites ou du Chantier spatial, le jeu refuse défense et vaisseaux :
      le métal en trop part ailleurs (ISS-500). */
   const chantier = chantierTourne(p) || chantierBloqueLu(p), file = fileBatimentsTourne(p);
-  const libre = kind => !(chantier && ['def', 'shipbuild', 'ship', 'sats'].includes(kind)) && !(file && kind === 'b');
+  /* ISS-532 : une case de forme de vie ne part pas pendant la montée des
+     Nanites (ISS-309) ni d'une autre case ; Robots et Nanites ne partent pas
+     pendant la montée d'une case (ISS-367). Le plan le sait pour ses
+     sessions, pas pour ses attentes relues ici. */
+  const caseMonte = caseDeVieMonteLu(p), fileLf = caseMonte || nanitesMontentLu(p);
+  const libre = (kind, k, id) => !(chantier && ['def', 'shipbuild', 'ship', 'sats'].includes(kind)) && !(file && kind === 'b')
+    && !(fileLf && kind === 'lf' && lfQueue(id) === 'lfbuilding') && !(caseMonte && kind === 'b' && (k === 'robot' || k === 'nanite'));
   const out = [], pi = S.planets.indexOf(p), lab = labPlanet(), rech = rechercheEnCours();
   const ici = lab && lab.id === p.id, ailleurs = !ici && regleActive('RECH_FUND_ELSEWHERE');
   const rechOk = t => !rech && T[t] && (ici || (ailleurs && labOkPour(t, p)));
@@ -140,10 +147,22 @@ function utilesSurPlace(p, plan, dispo, k){
     for(const x of plan.sessions || []) for(const a of (x.acts || []).concat(x.waits || [])){
       if(!a || !Array.isArray(a.cost)) continue;
       if(a.kind === 't'){ if(rechOk(a.k)) out.push({kind:'t', k:a.k, what:a.what, cost:a.cost, depuis:!ici}); }
-      else if(a.p === pi && ['b', 'lf', 'def', 'shipbuild'].includes(a.kind) && libre(a.kind)) out.push({kind:a.kind, k:a.k, id:a.id, lvl:a.lvl, ships:a.ships, what:a.what, cost:a.cost});
+      else if(a.p === pi && ['b', 'lf', 'def', 'shipbuild'].includes(a.kind) && libre(a.kind, a.k, a.id)) out.push({kind:a.kind, k:a.k, id:a.id, lvl:a.lvl, ships:a.ships, what:a.what, cost:a.cost});
+    }
+    /* Les sessions suivantes du plan montent la même case d'un niveau de
+       plus : « Enclave stoïque 19 » ne se lance pas avant le 18 (ISS-532).
+       Seul le plus bas niveau d'un bâtiment ou d'une case reste. */
+    const bas = new Map();
+    for(const c of out) if((c.kind === 'b' || c.kind === 'lf') && c.lvl != null){
+      const cle = c.kind + ':' + (c.kind === 'b' ? c.k : c.id);
+      if(!bas.has(cle) || c.lvl < bas.get(cle)) bas.set(cle, c.lvl);
+    }
+    for(let i = out.length - 1; i >= 0; i--){
+      const c = out[i], cle = c.kind + ':' + (c.kind === 'b' ? c.k : c.id);
+      if(bas.has(cle) && c.lvl > bas.get(cle)) out.splice(i, 1);
     }
   } else {
-    for(const d of depensesPayables(p, k, dispo)) if(!d.puits && d.kind !== 't' && libre(d.kind)) out.push(d);
+    for(const d of depensesPayables(p, k, dispo)) if(!d.puits && d.kind !== 't' && libre(d.kind, d.k, d.id)) out.push(d);
     if(!rech) for(const t of (nextResearch().list || []).slice(0, 3)) if(rechOk(t.k)) out.push({kind:'t', k:t.k, what:`${T[t.k].n} ${t.lvl}`, cost:levelCost(T[t.k], t.lvl), depuis:!ici});
   }
   /* Un lot de défense du modèle : autant de pièces que le stock libre en
