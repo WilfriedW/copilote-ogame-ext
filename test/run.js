@@ -12284,6 +12284,26 @@ t('surplus : le transfert laisse à quai le kit d\'expédition et la réserve de
   assert.equal(h.transfertVersBesoin(h.S.planets[0], 1, ATTENTE_COLONIE(1e5)), null);
 });
 
+t('ISS-550 : expéditions toutes en vol, le kit d\'expédition sert au transfert ; un emplacement libre le garde', () => {
+  // D 92 11 avait 13 M de métal au plafond et ses 426 GT avalés par le kit
+  // d'expédition, alors que les trois expéditions volaient : aucun transfert.
+  const plein = s => { VERS_COLONIE(s); s.settings.expoRes = 20; s.slots = { expo: [2, 2], at: SOIR }; };
+  const g = appSurplus(plein);
+  const p = g.S.planets[0], kit = g.expoFleet(p.ships, p);
+  assert.ok(kit && kit.ships.lc > 0, 'la scène a un kit d\'expédition : ' + JSON.stringify(kit));
+  assert.equal(g.flotteLibre(p).lc, 200 - 20 - kit.ships.lc, 'le plan, lui, garde le kit');
+  // Réserve de GT = tout sauf le kit : rien de libre au sens du plan.
+  const res = 200 - kit.ships.lc;
+  const h = appSurplus(s => { plein(s); s.settings.expoRes = res; });
+  assert.equal(h.flotteLibre(h.S.planets[0]).lc, 0);
+  const t0 = h.transfertVersBesoin(h.S.planets[0], 1, ATTENTE_COLONIE(1e5));
+  assert.ok(t0, 'le kit oisif porte le transfert');
+  assert.ok(t0.ships.lc <= kit.ships.lc, JSON.stringify(t0.ships));
+  // Un emplacement libre : le kit reste pour l'expédition qui peut partir.
+  const k = appSurplus(s => { plein(s); s.settings.expoRes = res; s.slots = { expo: [1, 2], at: SOIR }; });
+  assert.equal(k.transfertVersBesoin(k.S.planets[0], 1, ATTENTE_COLONIE(1e5)), null);
+});
+
 t('surplus : une cible sans place n\'est pas retenue', () => {
   const g = appSurplus(s => { VERS_COLONIE(s); s.planets[1].stock.c = g0cap(5) * 0.95; });
   assert.equal(g.transfertVersBesoin(g.S.planets[0], 1, ATTENTE_COLONIE(1e5)), null);
