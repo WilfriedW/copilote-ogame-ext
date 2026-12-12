@@ -144,6 +144,39 @@ module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR }) => {
     } finally { delete global.__horlogeAvance; clearInterval(vivant); }
   });
 
+  /* ISS-539 : Fait, Non, Ignorer refaisaient le plan d'un trait pour effacer
+     une carte. La carte s'efface sous le doigt ; le plan suit par tranches. */
+  for(const [attr, cle] of [['data-no', 'no'], ['data-done', 'done'], ['data-ign', 'ign']])
+  ta(`ISS-539 : ${attr} efface la carte tout de suite, sans plan d'un trait`, async () => {
+    const decoupe = f => { global.requestAnimationFrame = f => setTimeout(f, 0); try { return f(); } finally { delete global.requestAnimationFrame; } };
+    const vivant = setInterval(() => {}, 1000);
+    try {
+      const g = chargeDecoupe();
+      await new Promise(ok => decoupe(() => g.planPlusTard(ok)));
+      const ancien = g.dernierPlan();
+      const carte = { hidden: false };
+      const bouton = { dataset: { [cle]: 'm:essai' }, closest: sel => sel === '[data-ck], li.refus' ? carte : null };
+      const cible = { closest: sel => sel === '[' + attr + ']' ? bouton : null, dataset: {} };
+      const dessine = new Promise(ok => { const t0 = Date.now(); const v = setInterval(() => { if(g.dernierPlan() !== ancien){ clearInterval(v); ok(); } }, 20); setTimeout(() => clearInterval(v), 20000); });
+      decoupe(() => g.click('view', cible));
+      assert.equal(carte.hidden, true, 'la carte s\'efface sous le doigt');
+      assert.equal(g.dernierPlan(), ancien, 'aucun plan refait d\'un trait au clic');
+      await dessine;
+      assert.equal(g.simulateDay(), g.dernierPlan(), 'le plan neuf, calculé par tranches, tient compte du choix');
+    } finally { clearInterval(vivant); }
+  });
+
+  ta('ISS-539 : trois relevés pendant un calcul ne redessinent qu\'une fois à son arrivée', async () => {
+    const decoupe = f => { global.requestAnimationFrame = f => setTimeout(f, 0); try { return f(); } finally { delete global.requestAnimationFrame; } };
+    const vivant = setInterval(() => {}, 1000);
+    try {
+      const g = chargeDecoupe();
+      let n = 0; const dessin = () => { n++; };
+      await new Promise(ok => decoupe(() => { g.planPlusTard(dessin); g.planPlusTard(dessin); g.planPlusTard(dessin); g.planPlusTard(ok); }));
+      assert.equal(n, 1, `${n} dessins pour un même plan`);
+    } finally { clearInterval(vivant); }
+  });
+
   t('ISS-524 : le relevé se signale lu avant que le plan ne se calcule', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'app.js'), 'utf8');
     const corps = src.slice(src.indexOf('function applyGame('), src.indexOf('function applyGame(') + 1500);

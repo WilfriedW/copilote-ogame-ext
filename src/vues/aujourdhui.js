@@ -737,7 +737,7 @@ today(){
       const dst = S.planets.find(p => p.coords === a.dest), aj = flotteAjout(fcR, S.planets[a.p], dst);
       if(aj) a0[i] = Object.assign({}, a, {why: [a.why, aj].filter(Boolean).join(' ')}); });
   }
-  const lesMissions = dailyMissions(night ? undefined : plan).filter(m=>!missionDone(m) && !refused('m:'+m.id));
+  const toutes = dailyMissions(night ? undefined : plan), lesMissions = toutes.filter(m=>!missionDone(m) && !refused('m:'+m.id));
   /* ISS-481 : tous les emplacements de flotte pris, un envoi proposé serait
      refusé par le jeu. Il attend, et revient au premier retour : le plan est
      recalculé à chaque relevé. La bande de la page du jeu ne le montre pas
@@ -871,7 +871,7 @@ today(){
   vues.encours = {n: busy0.length + infoMs.length, html: busy0.length || infoMs.length ? rangeParPlanete('encours', busy0.map(b=>({crit:false, p:b.p, html:ligneEnCours(b)})).concat(infoMs.map(m=>({crit:false, p:m.p, html:info(m)}))), 'en cours') : ''};
   const nextS = plan.sessions.slice(1).find(x=>actsVus(x).length);
   if(!cartesNow.length) vues.afaire.html = `<p class="note">Rien à lancer pour l'instant.${nextS?` Prochaine action à <b>${formatTime(nextS.T)}</b>.`:''}</p>` + vues.afaire.html;
-  const remets = noListe();
+  const remets = noListe(toutes);
   vues.cote = {n: remets ? coteN() : 0, html: remets};
   nowParts.push(filtresMaint(vues));
   /* Le profil est un réglage (ENH-75) : tant qu'il n'est pas posé, une ligne
