@@ -6360,8 +6360,17 @@ function escaladeDe(g, m, rappel) {
   return { at: rappel - fl.secs * 1000 - 3600e3, secs: fl.secs };
 }
 
-t('« Ramène » en pleine journée : Conseil, avec son échéance', () => {
-  const g = ramene(AH(13));
+t('ISS-543 : « Ramène » ne sort pas en journée, seulement dans les heures avant la mise à l\'abri', () => {
+  /* Le vécu : à 6 h 22, « Ramener la soute » vidait les 10 derniers GT d'une
+     planète. ENH-530 avait fait taire Rééquilibrer en journée ; cette carte,
+     qui ne parlait que là où Rééquilibrer se taisait, avait pris sa place. */
+  for (const h of [8, 13, 18]) assert.ok(!carteRamene(ramene(AH(h))), 'à ' + h + ' h, la carte sort encore');
+  assert.ok(carteRamene(ramene(AH(19, 5))), 'à 19 h 05, trois heures avant le rappel de 22 h, elle sort');
+});
+
+t('« Ramène » avant l\'escalade : Conseil, avec son échéance', () => {
+  /* ISS-543 : 19 h 05 et non plus 13 h, la carte ne sort plus en journée. */
+  const g = ramene(AH(19, 5));
   const m = carteRamene(g);
   assert.ok(m, 'la carte doit rester visible : ' + g.dailyMissions().map(x => x.id).join(' '));
   assert.equal(m.sev, 'info', 'à 13 h, la carte n\'est pas critique');
@@ -6374,7 +6383,7 @@ t('« Ramène » en pleine journée : Conseil, avec son échéance', () => {
 });
 
 t('« Ramène » passe Critique à rappel − (vol + 1 h)', () => {
-  const avant = ramene(AH(13)), m0 = carteRamene(avant), e = escaladeDe(avant, m0, AH(22));
+  const avant = ramene(AH(19, 5)), m0 = carteRamene(avant), e = escaladeDe(avant, m0, AH(22));
   const juste = ramene(e.at - 60e3), apres = ramene(e.at + 5 * 60e3);
   assert.equal(carteRamene(juste).sev, 'info', 'une minute avant l\'escalade, encore Conseil');
   const m = carteRamene(apres);
@@ -6383,14 +6392,16 @@ t('« Ramène » passe Critique à rappel − (vol + 1 h)', () => {
 });
 
 t('un vol long passe Critique plus tôt', () => {
+  /* ISS-543 : la carte ne sort plus qu'à 19 h (rappel 22 h − 3 h). Un vol de
+     plus de 3 h a passé son escalade : elle sort donc déjà Critique. */
   const loinC = s => { s.planets[1].coords = '1:330:6'; };
-  const ref = ramene(AH(13), loinC), m0 = carteRamene(ref);
+  const ref = ramene(AH(19, 5), loinC), m0 = carteRamene(ref);
   assert.ok(m0, 'la carte existe pour un donneur lointain');
   const e = escaladeDe(ref, m0, AH(22));
   assert.ok(e.secs > 3 * 3600, 'le vol dure plus de 3 h : ' + e.secs);
   assert.ok(e.at < AH(18), 'l\'escalade tombe avant 18 h : ' + new Date(e.at));
-  assert.equal(carteRamene(ramene(AH(18, 30), loinC)).sev, 'bad', 'à 18 h 30, Critique');
-  assert.equal(carteRamene(ramene(AH(16), loinC)).sev, 'info', 'à 16 h, encore Conseil');
+  assert.ok(m0.sev !== 'info', 'à 19 h 05, elle n\'est plus un simple Conseil : ' + m0.sev);
+  assert.ok(!carteRamene(ramene(AH(16), loinC)), 'à 16 h, pas encore de carte');
 });
 
 t('« Ramène » arrivant après le début de la nuit : niveau et texte inchangés', () => {
@@ -6407,7 +6418,8 @@ t('sans rappel réglé, l\'escalade se cale sur l\'heure d\'avant-nuit', () => {
      avant-nuit à 20 h. */
   const sans = s => { s.day.nightStart = 21; s.settings.secu = { rappel: '22:00' }; };
   const illisible = s => { sans(s); s.settings.secu = { rappel: 'n/a' }; };
-  const ref = ramene(AH(13), illisible), m0 = carteRamene(ref);
+  /* ISS-543 : rappel à 20 h, la carte sort à partir de 17 h. */
+  const ref = ramene(AH(17, 5), illisible), m0 = carteRamene(ref);
   assert.ok(m0, 'la carte existe');
   assert.match(m0.sol, /rappel à 20:00/, m0.sol);
   const e = escaladeDe(ref, m0, AH(20));
@@ -6415,7 +6427,7 @@ t('sans rappel réglé, l\'escalade se cale sur l\'heure d\'avant-nuit', () => {
   assert.equal(carteRamene(ramene(e.at + 60e3, illisible)).sev, 'bad');
   // ENH-295 : le rappel suit le coucher moins l'allumage ; sans allumage,
   // c'est le coucher lui-même, jamais plus tard.
-  assert.match(carteRamene(ramene(AH(13), s => { sans(s); s.day.nuitAvance = 0; })).sol, /rappel à 21:00/);
+  assert.match(carteRamene(ramene(AH(18, 5), s => { sans(s); s.day.nuitAvance = 0; })).sol, /rappel à 21:00/);
 });
 
 t('après l\'heure du rappel, c\'est le rappel de ce soir qui compte, pas celui de demain', () => {
@@ -6459,7 +6471,7 @@ t('ENH-150 : « Ramène… » est une carte Flotte, avec son itinéraire', () =>
 });
 
 t('ENH-150 : « Ramène… » garde son échéance, son rappel et sa logique', () => {
-  const g = ramene(AH(13));
+  const g = ramene(AH(19, 5));
   const m = carteRamene(g);
   assert.match(m.sol, /^À faire avant \d\d:\d\d .*rappel à 22:00/, m.sol);
   assert.match(carteRendue(g, m.id), /rappel à 22:00/, 'l\'échéance reste sous l\'itinéraire');
