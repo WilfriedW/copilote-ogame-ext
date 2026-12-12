@@ -57,4 +57,25 @@ module.exports = ({ t, assert, app, SOIR, CASE_OK, vieSur, avant143, loadApp, fi
     assert.equal(charge(monte('nanite')).conseilPayable(CASE), false, 'nanites en cours');
     assert.equal(charge(monte('metal')).conseilPayable(CASE), true, 'une mine ne bloque pas les cases');
   });
+
+  /* ISS-551 : le Plan de la nuit prenait tout ce que le stock payait, sans la
+     réserve du plan : « À lancer : Deut. 28 » sur HQ 88 4, qui épargnait pour
+     Astrophysique 16 (save du 11/12). */
+  const nuit = acts => {
+    const g = charge(s => { s.planets[0].stock = { m: 1e9, c: 1e9, d: 1e9, at: SOIR }; }, ['planSecurite']);
+    return g.planSecurite('routine', SOIR, acts).find(x => x.p.id === 'mere').files;
+  };
+  t('ISS-551 : sans carte du plan, la nuit ne propose rien à lancer', () => {
+    const f = nuit([]);
+    const bat = f.find(x => x.file === 'Bâtiments');
+    assert.ok(bat, 'préalable : la file de bâtiments est libre');
+    assert.equal(bat.lance, null, JSON.stringify(f));
+    assert.ok(f.every(x => x.lance == null), JSON.stringify(f));
+  });
+  t('ISS-551 : la carte finançable du plan reste proposée', () => {
+    const f = nuit([{ p: 0, kind: 'b', k: 'metal', what: 'Mine de métal 15', cost: [1, 1, 0] }, { p: 0, kind: 't', k: 'laser', what: 'Technologie Laser 1', cost: [1, 1, 0] }]);
+    assert.equal(f.find(x => x.file === 'Bâtiments').lance, 'Mine de métal 15');
+    const r = f.find(x => x.file === 'Recherche');
+    assert.ok(!r || r.lance === 'Technologie Laser 1', JSON.stringify(r));
+  });
 };

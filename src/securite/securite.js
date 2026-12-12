@@ -452,13 +452,15 @@ export function planSecurite(kind, now, acts){
     const files = [];
     const bat = fileDe(p, t => enCours(t) && fileBat(t)).sort((a, b) => b.end - a.end)[0];
     if(!bat || bat.end < wake){
-      const lance = (acts || []).find(a => a.p === pi && a.kind === 'b') || depensesPayables(p, 0, projectResources(p, now)).find(d => d.kind === 'b');
+      /* Seulement ce que le plan juge finançable : le stock brut ignore ce que
+         la planète met de côté pour sa priorité (ISS-551). */
+      const lance = (acts || []).find(a => a.p === pi && a.kind === 'b');
       files.push({file: 'Bâtiments', libre: bat ? bat.end : now, lance: lance ? lance.what : null});
     }
     const lab = labPlanet();
     if(lab && lab.id === p.id){
       const r = (S.timers || []).filter(t => enCours(t) && (t.kind === 't' || t.queue === 'research')).sort((a, b) => b.end - a.end)[0];
-      if(!r || r.end < wake){ const lance = (acts || []).find(a => a.kind === 't') || depensesPayables(p, 0, projectResources(p, now)).concat(depensesPayables(p, 1, projectResources(p, now))).find(d => d.kind === 't'); files.push({file: 'Recherche', libre: r ? r.end : now, lance: lance ? lance.what : null}); }
+      if(!r || r.end < wake){ const lance = (acts || []).find(a => a.kind === 't'); files.push({file: 'Recherche', libre: r ? r.end : now, lance: lance ? lance.what : null}); }
     }
     /* Le soir, une cargaison sous le minimum (ENH-383) ne vaut pas le vol.
        Face à une attaque, plus haut, tout compte : pas de minimum. */
