@@ -1226,7 +1226,8 @@ export function planPlusTard(fini){
        dessin le recalculerait d'un trait. Pas si un plan d'un trait, plus
        neuf, est passé entre-temps. */
     if(r && planGen === moi.gen) planTenu = {cle:moi.encore ? JSON.stringify(S) : moi.cle, api:r.api, now:r.plan.now, plan:r.plan};
-    for(const f of moi.finis){ try{ f(); }catch(e){ console.error('Copilote : dessin après le plan', e); } }
+    /* ISS-539 : le même dessin demandé deux fois ne se fait qu'une fois. */
+    for(const f of new Set(moi.finis)){ try{ f(); }catch(e){ console.error('Copilote : dessin après le plan', e); } }
     /* Le dernier dessin demandé repasse sur le plan de l'état neuf. */
     if(moi.encore) planPlusTard(moi.finis[moi.finis.length - 1]);
   });

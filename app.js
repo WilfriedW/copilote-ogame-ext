@@ -51,7 +51,7 @@ import { litVersions } from './src/vues/version.js';
 import './src/plan/constats.js';
 import { fondReleve } from './src/jeu/releve.js';
 
-const APP_VERSION = '2.163.0';
+const APP_VERSION = '2.163.1';
 
 
 
@@ -150,8 +150,21 @@ if(typeof MutationObserver !== 'undefined' && typeof Node !== 'undefined' && doc
   /* Directement dans le rappel, pas dans une image d'animation : un panneau
      caché n'en dessine pas, et ses heures restaient sans infobulle. Nos
      propres <time> relancent l'observateur une fois, qui n'y trouve plus rien. */
-  new MutationObserver(() => {
-    try{ tagTimes(document.querySelector('.wrap')); }
+  /* ISS-539 : seulement ce qui a changé. Un compte à rebours réécrit son texte
+     chaque seconde : relire tout le panneau pour lui, c'était une fouille
+     complète par seconde. Trop de morceaux d'un coup (un dessin entier) : la
+     page, une fois. */
+  new MutationObserver(recs => {
+    try{
+      const wrap = document.querySelector('.wrap'); if(!wrap) return;
+      const vus = new Set();
+      for(const r of recs){
+        const nds = r.type === 'characterData' ? [r.target] : r.addedNodes;
+        for(const n of nds){ const el = n.nodeType === 1 ? n : n.parentElement; if(el && wrap.contains(el)) vus.add(el); }
+        if(vus.size > 40) break;
+      }
+      if(vus.size) tagTimes(vus.size > 40 ? wrap : [...vus]);
+    }
     catch(e){ console.error('Copilote : infobulle des heures', e); }
   }).observe(document.body, {childList: true, subtree: true, characterData: true});
 }
@@ -318,25 +331,22 @@ function applyGame(g){
   releveLu();
   /* ENH-517 : le plan du relevé se calcule par tranches, et le dessin suit.
      Un clic qui arrive pendant ce temps passe entre deux tranches. */
-  planPlusTard(()=>{
-    const a = document.activeElement;
-    const typing = a && view.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName);
-    typing ? refresh() : renderReleve();
-    // render() ne publie le plan que sur Aujourd'hui : une demande placée ici resterait muette sur la tuile
-    publieLePlan();
-    // L'icône compte les critiques à chaque mise à jour des données, quel que soit l'onglet ouvert.
-    publieCritiques();
-  });
+  planPlusTard(dessinApresPlan);
 }
-/* ISS-536 : un plan refait en arrière-plan, parce que le dernier avait
-   vieilli, se dessine comme celui d'un relevé. */
-quandPlanNeuf(()=>{
+/* Une seule fonction, et non une par relevé : trois relevés arrivés pendant un
+   calcul ne redessinent qu'une fois à son arrivée (ISS-539). */
+function dessinApresPlan(){
   const a = document.activeElement;
   const typing = a && view.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName);
   typing ? refresh() : renderReleve();
+  // render() ne publie le plan que sur Aujourd'hui : une demande placée ici resterait muette sur la tuile
   publieLePlan();
+  // L'icône compte les critiques à chaque mise à jour des données, quel que soit l'onglet ouvert.
   publieCritiques();
-});
+}
+/* ISS-536 : un plan refait en arrière-plan, parce que le dernier avait
+   vieilli, se dessine comme celui d'un relevé. */
+quandPlanNeuf(dessinApresPlan);
 if(window.__game) applyGame(window.__game);
 /* Demandes déposées pendant que le panneau était fermé. boot.js ne transmet que
    les clés « ls: » et game/api : sans lui, la clé resterait dans le stockage. */

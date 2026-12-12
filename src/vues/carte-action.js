@@ -183,14 +183,18 @@ export function noBtn(key){ return `<button class="btn sm ghost" data-no="${esc(
  * Ce qui est de côté, une ligne par carte, avec son propre « Remettre ».
  * Un seul bouton en bloc obligeait à tout reprendre pour récupérer une carte —
  * et surtout il ne disait pas ce qui était écarté : un compte, pas une liste.
+ * @param {object[]} [missions] les missions du dessin en cours, refusées comprises
  * @returns {string} vide quand rien n'est de côté
  */
-export function noListe(){
+export function noListe(missions){
   const keys = Object.keys(S.daily.no), ign = constatsIgnores();
   if(!keys.length && !ign.length) return '';
   // Les missions ne se nomment qu'en les recalculant : on ne le fait que s'il
   // y en a une de côté.
-  const miss = keys.some(k=>k.slice(0,2) === 'm:') ? dailyMissions() : [];
+  /* ISS-539 : Aujourd'hui passe celles qu'il vient de calculer ; les refaire
+     ici doublait le calcul des missions à chaque dessin dès qu'une était de
+     côté. */
+  const miss = keys.some(k=>k.slice(0,2) === 'm:') ? (missions || dailyMissions()) : [];
   const lignes = keys.map(k=>{ const nom = noLabel(k, miss), court = noCourt(k, miss);
     // ENH-325 : une ligne d'état (gabarit C), son bouton à droite.
     return `<li class="refus">` + gabLigne({nom:`<span${court !== nom ? ` title="${esc(nom)}"` : ''}>${esc(court)}</span>`, echeance:ageDuRefus(S.daily.no[k]), boutons:`<button class="btn sm ghost" data-noone="${esc(k)}">Remettre</button>`}) + `</li>`; }).join('')
