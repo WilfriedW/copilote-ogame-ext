@@ -234,9 +234,12 @@ export function depensesPayables(p, j, st){
       if(payable(c)) out.push({kind:'b', puits:true, what:`${B_SHORT[k]} ${lvl}`, k, lvl, cost:c});
     }
   }
+  /* L'id de la case : sans lui, le constat Stockage plein ne savait pas que
+     le jeu refuse un bâtiment de forme de vie pendant la montée des nanites
+     (ISS-554), et nommait comme remède une case bloquée. */
   for(const q of ['lfbuilding','lfresearch'])
     for(const c of lfCandidates(p, q))
-      if(payable(c.cost)) out.push({kind:'lf', what:`${c.nom} ${c.next}`, cost:c.cost});
+      if(payable(c.cost)) out.push({kind:'lf', id:c.id, lvl:c.next, what:`${c.nom} ${c.next}`, cost:c.cost});
   const lab = labPlanet();
   if(lab && lab.id === p.id && !rechercheEnCours())
     for(const k of Object.keys(T)){
