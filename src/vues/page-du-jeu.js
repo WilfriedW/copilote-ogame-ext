@@ -19,6 +19,7 @@ import { SAT_COST, CRAWLER_COST } from '../core/formules.js';
 import { flotteCible } from '../flotte/cible.js';
 import { modeMineur, mineurReglages } from '../flotte/surplus.js';
 import { lfCost } from '../formes-de-vie/formes-de-vie.js';
+import { choixTechnoData } from '../formes-de-vie/choix-techno.js';
 import { defPlan, DEF } from '../defense/defense.js';
 import { commandeUrl, missionGo, BUILD_ID, planHints, chantierHints, prioHints, SHIP_ID } from '../jeu/liens.js';
 import { habillage } from './navigation.js';
@@ -333,6 +334,8 @@ export function gameSkin(acts, missions, waits, plan){
           band: bandData(acts, missions, waits),
           colonne: colonneData(acts, missions, waits),
           ferraille: ferrailleData(missions),
+          /* Demande de Wilfried (2026-12-12) : la fenêtre de choix d'une technologie de forme de vie. */
+          lfChoix: choixTechnoData(),
           cargo: [shipStats('lc').cargoEff, shipStats('sc').cargoEff],
           /* ENH-341 : le plancher des convois, pour que l'encart de livraison
              prévienne quand l'envoi demandé passe dessous. */

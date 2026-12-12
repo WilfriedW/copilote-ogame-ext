@@ -107,6 +107,8 @@ function el(tag, attrs = {}) {
  *   une position absente n'a ni lien ni icône
  * @param {object[]} opts.evenements lignes de l'encart Événements (ENH-400) : `{ id, mission, arrival, camp, origin, dest, destType, originType }`,
  *   `destType`/`originType` la classe de l'icône du jeu (`planet`, `moon`)
+ * @param {object[]} choixTechno la fenêtre de choix d'une technologie de forme de vie : `{ id, titre, texte, bouton }`,
+ *   `bouton` vaut 'gratuit' (Sélectionner), 'payant' (artéfacts), 'eteint' (artéfacts refusés) ou absent ; relevée sur s284-fr le 2026-12-12
  * @returns {object} { html, eta, dataset }
  */
 function runPage({ skin, planetId = '33657643', planetType = null, costs = [], stock = [0, 0, 0], details = true,
@@ -114,7 +116,8 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   casesIntruses = false, planetList = true, menuMuet = false, champsFlotte = false,
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
   prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [], briefing = null, fileChantier = null,
-  ferrailleur = null, combats = [], joueur = null, infobulles = {}, barreVie = null, galaxie = null, evenements = [], scripts = [] }) {
+  ferrailleur = null, combats = [], joueur = null, infobulles = {}, barreVie = null, galaxie = null, evenements = [], scripts = [],
+  choixTechno = null }) {
   const html = el('html');
   const head = el('head');
   const body = el('body');
@@ -550,6 +553,25 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     ligne.querySelector = sel => (sel in cases ? cases[sel] : null);
     return ligne;
   });
+  /* La fenêtre de choix d'une technologie de forme de vie : une case par
+     technologie, son titre « Race : Nom », sa description, son bouton. */
+  const casesTechno = (choixTechno || []).map(o => {
+    const it = el('div', { className: 'lifeform-item lifeform-technology-bg' });
+    const h3 = el('h3', { textContent: ' ' + o.titre });
+    const p = el('p', { textContent: o.texte });
+    const ic = el('div', { className: 'lifeform-research-item-icon lifeformsprite sprite_small lifeformTech' + o.id });
+    const wrap = it.appendChild(el('div', { className: 'lifeform-item-wrapper' }));
+    const g = o.bouton === 'gratuit' ? el('a', { className: 'select-button-100 selectTechnology' }) : null;
+    const a = o.bouton === 'payant' || o.bouton === 'eteint' ? el('a', { className: 'select-button-artifacts selectTechnology selectArtifacts',
+      dataset: { enabled: o.bouton === 'payant' ? 'true' : 'false', technologyId: String(o.id), artifactsCost: '400' } }) : null;
+    const sous = { 'h3': h3, '.lifeform-item-wrapper p': p, '.lifeform-item-wrapper': wrap, '.select-button-100': g,
+      '.selectArtifacts': a, '.lifeform-research-item-icon': ic };
+    it.querySelector = sel => { if (!(sel in sous)) throw new Error('sélecteur non prévu par la fenêtre de choix : ' + sel); return sous[sel]; };
+    it.wrap = wrap;
+    return it;
+  });
+  routes['.lfresearchlayer .lifeform-item'] = () => casesTechno;
+  routes['.copilote-lfchoix'] = () => casesTechno.flatMap(c => c.wrap.children.filter(x => x.className.split(' ').includes('copilote-lfchoix')));
   const pick = (sel, all) => {
     if (!(sel in routes)) {
       const une = sel.match(/^li\.technology\[data-technology="(\d+)"\]$/);
@@ -832,6 +854,9 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     },
     /** Ce que fait le jeu en ouvrant une autre tuile : il refait son panneau. */
     efface: () => { const e = det && det.children.find(c => c.className === 'copilote-eta'); if (e) e.remove(); },
+    /** Les lignes du Copilote dans la fenêtre de choix d'une technologie : une par case, `null` sans ligne. */
+    choixTechno: () => casesTechno.map(c => { const e = c.wrap.children.find(x => x.className.split(' ').includes('copilote-lfchoix'));
+      return e ? { txt: e.textContent, top: e.className.split(' ').includes('cp-lfc-top'), n: c.wrap.children.length } : null; }),
     /** Le panneau republie un envoi : les chiffres bougent, la page suit. */
     majSkin: neuf => republie && republie({ skin: { newValue: neuf } }, 'local'),
     /** Le panneau écrit ou vide `prioAsk` : sans argument, il retire la clé. */
