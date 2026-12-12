@@ -561,6 +561,8 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     const p = el('p', { textContent: o.texte });
     const ic = el('div', { className: 'lifeform-research-item-icon lifeformsprite sprite_small lifeformTech' + o.id });
     const wrap = it.appendChild(el('div', { className: 'lifeform-item-wrapper' }));
+    // comme le jeu : la description, les lignes de niveau, puis le bouton
+    wrap.appendChild(p); wrap.appendChild(el('p', { textContent: 'Niveau de technologie : 0' }));
     const g = o.bouton === 'gratuit' ? el('a', { className: 'select-button-100 selectTechnology' }) : null;
     const a = o.bouton === 'payant' || o.bouton === 'eteint' ? el('a', { className: 'select-button-artifacts selectTechnology selectArtifacts',
       dataset: { enabled: o.bouton === 'payant' ? 'true' : 'false', technologyId: String(o.id), artifactsCost: '400' } }) : null;
@@ -856,7 +858,8 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     efface: () => { const e = det && det.children.find(c => c.className === 'copilote-eta'); if (e) e.remove(); },
     /** Les lignes du Copilote dans la fenêtre de choix d'une technologie : une par case, `null` sans ligne. */
     choixTechno: () => casesTechno.map(c => { const e = c.wrap.children.find(x => x.className.split(' ').includes('copilote-lfchoix'));
-      return e ? { txt: e.textContent, top: e.className.split(' ').includes('cp-lfc-top'), n: c.wrap.children.length } : null; }),
+      return e ? { txt: e.textContent, top: e.className.split(' ').includes('cp-lfc-top'), n: c.wrap.children.filter(x => x.className.split(' ').includes('copilote-lfchoix')).length,
+        rang: c.wrap.children.indexOf(e) } : null; }),
     /** Le panneau republie un envoi : les chiffres bougent, la page suit. */
     majSkin: neuf => republie && republie({ skin: { newValue: neuf } }, 'local'),
     /** Le panneau écrit ou vide `prioAsk` : sans argument, il retire la clé. */
