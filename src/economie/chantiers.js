@@ -37,7 +37,13 @@ function cibleMines(p){
     if(m && c[2] >= +m[1] && c[2] <= +m[2] && Number.isFinite(+v)){ adj = +v; break; }
   }
   if(adj == null) return null;
-  return {cible:+mb.byStyle[st] + adj, actuel:(p.b.metal || 0) - (p.b.crystal || 0), position:c[2]};
+  /* ISS-552 : sur une planète à cristal ou à deut, la mine du groupe monte
+     jusqu'à la plus haute (RES_MINE_GROUPE). Le bonus métal du style l'en
+     empêchait : C 90 3 visait +1, le cristal ne passait jamais devant. */
+  const groupe = groupesPlanetes()[p.id], sansStyle = groupe === 'crystal' || groupe === 'deut';
+  const r = {cible:(sansStyle ? 0 : +mb.byStyle[st]) + adj, actuel:(p.b.metal || 0) - (p.b.crystal || 0), position:c[2]};
+  if(sansStyle) r.styleIgnore = groupe;
+  return r;
 }
 /* La mine en retard sur la cible. Une bande de tolérance, des deux côtés, évite
    que la planète oscille d'une mine à l'autre à chaque session : d'un seul

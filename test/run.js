@@ -11781,11 +11781,27 @@ t('la mine de métal devient candidate, avec la cible dans sa raison', () => {
   assert.ok(c.some(x => x.k === 'metal' && /Cible métal − cristal : \+3, actuel : \+1/.test(x.why)), JSON.stringify(c.map(x => [x.k, x.why])));
 });
 
-t('en Raideur, la cible de cette planète passe à +2 ; en position 3, un Mineur vise +1', () => {
+t('en Raideur, la cible de cette planète passe à +2 ; en position 3, un Mineur vise −1', () => {
   const g = app(s => { MINEUR(s); s.profil.style = 'raideur'; MINES_28_27(s); });
   assert.equal(g.cibleMines(g.S.planets[0]).cible, 2);
+  // ISS-552 (accord de Wilfried) : la position 3 est une planète à cristal,
+  // le style ne s'y ajoute plus ; avant, un Mineur y visait +1.
   const h = app(s => { MINEUR(s); s.planets[0].coords = '1:142:3'; });
-  assert.equal(h.cibleMines(h.S.planets[0]).cible, 1);
+  assert.equal(h.cibleMines(h.S.planets[0]).cible, -1);
+});
+
+t('ISS-552 : sur une planète à cristal ou à deut, l\'équilibre métal-cristal suit la position seule', () => {
+  const pos = (n, grp) => app(s => { MINEUR(s); s.planets[0].coords = '1:142:' + n; if (grp) s.settings.grpPl = { [s.planets[0].id]: grp }; });
+  const c = pos(3), m = pos(8), d = pos(13), forcee = pos(3, 'metal');
+  assert.equal(c.cibleMines(c.S.planets[0]).cible, -1, 'cristal : −1 de la position, pas +2 du Mineur');
+  assert.equal(d.cibleMines(d.S.planets[0]).cible, 0, 'deut : 0 de la position');
+  assert.equal(m.cibleMines(m.S.planets[0]).cible, 3, 'métal : inchangé, +2 du style et +1 de la position');
+  assert.equal(forcee.cibleMines(forcee.S.planets[0]).cible, 1, 'groupe forcé à métal dans les Réglages : le style revient');
+  // Le constat dit pourquoi le style ne compte pas.
+  const k = app(s => { MINEUR(s); s.planets[0].coords = '1:142:3'; Object.assign(s.planets[0].b, { metal: 28, crystal: 20 }); });
+  const r = k.constats().find(x => x.regle === 'RES_MINE_BALANCE');
+  assert.ok(r, 'un constat d\'équilibre');
+  assert.match(JSON.stringify(r), /ignoré sur une planète à cristal/);
 });
 
 t('sans style, ni cible ni constat', () => {
