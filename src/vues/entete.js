@@ -14,7 +14,7 @@ import {
   poseModeHeure
 } from '../core/temps.js';
 import { S } from '../core/etat.js';
-import { esc, planetRef } from '../core/format.js';
+import { esc, planetRef, planetHue } from '../core/format.js';
 import { lfAOuvrirCase, lfCost } from '../formes-de-vie/formes-de-vie.js';
 import { goUrl, empireUrl } from '../jeu/liens.js';
 import { wakeTime, nuitAutoCle, nuitCle } from '../plan/nuit.js';
@@ -717,6 +717,53 @@ export function nuitAuto(){
   toast('Mode nuit activé automatiquement');
   return true;
 }
+/* Les en-têtes de la grille du relevé : une colonne étroite par page, le nom
+   entier reste dans l'infobulle. Les noms complets faisaient déborder la ligne
+   (ENH-575). */
+const RELEVE_COURTS = {
+  supplies:'Ress', resourcesettings:'Prod', facilities:'Inst', shipyard:'Chan',
+  defenses:'Déf', lfbuildings:'FdV', lfresearch:'R FdV', research:'Rech',
+  overview:'Files', movement:'Flotte'
+};
+const RELEVE_MARQUES = {attente:'', encours:'\u2026', lu:'\u2713', muet:'\u231b', so:'\u2013'};
+const RELEVE_LEGENDE = {attente:'à lire', encours:'en cours', lu:'lu', muet:'muette', so:'sans objet'};
+/* Plusieurs arrêts d'une même page pour une planète (une case de forme de vie
+   à chiffrer en plus de la page) ne font qu'une case : la moins avancée
+   l'emporte, et une page muette ne se laisse pas cacher par sa voisine lue. */
+const RELEVE_RANG = {encours:0, muet:1, attente:2, lu:3};
+/**
+ * La grille de l'écran du relevé (ENH-575) : les pages lues pour tout
+ * l'empire à part, puis une ligne par planète et une colonne par page, dans
+ * l'ordre où le relevé les visite.
+ * @param {object[]} etapes arrêts du relevé, {gid, page, global}
+ * @param {object[]} etats comptes rendus des arrêts terminés, {muet, ms}
+ * @param {number} fait nombre d'arrêts terminés
+ * @returns {{globales:object[], colonnes:string[], lignes:{gid:string, cases:object[]}[]}}
+ *   chaque case : {page, etat:'attente'|'encours'|'lu'|'muet'|'so', ms}
+ */
+export function releveGrille(etapes, etats, fait){
+  const cases = new Map(), globales = [], colonnes = [], gids = [];
+  etapes.forEach((e, i) => {
+    const et = etats[i] || {}, etat = scanEtat(i, fait, et);
+    const cle = e.global ? '|' + e.page : e.gid + '|' + e.page;
+    let c = cases.get(cle);
+    if(!c){
+      c = {page:e.page, etat, ms:0};
+      cases.set(cle, c);
+      if(e.global) globales.push(c);
+      else {
+        if(!colonnes.includes(e.page)) colonnes.push(e.page);
+        if(!gids.includes(e.gid)) gids.push(e.gid);
+      }
+    } else if(RELEVE_RANG[etat] < RELEVE_RANG[c.etat]) c.etat = etat;
+    c.ms += et.ms || 0;
+  });
+  // l'ordre de la liste du jeu, comme partout ailleurs (ENH-288)
+  const rang = gid => { const k = S.planets.findIndex(p => p.gid === gid); return k < 0 ? Infinity : k; };
+  gids.sort((a, b) => rang(a) - rang(b));
+  const lignes = gids.map(gid => ({gid, cases:colonnes.map(page => cases.get(gid + '|' + page) || {page, etat:'so', ms:0})}));
+  return {globales, colonnes, lignes};
+}
 export const VIEWS_RELEVE = {
 /* L'écran du relevé. Il tient la place du contenu tant qu'il tourne : ce que
    le joueur regardait est en train d'être relu, et le voir se recomposer carte
@@ -724,25 +771,28 @@ export const VIEWS_RELEVE = {
 scan(){
   const r = releveEnCours || {fait:0, total:0, etapes:[], etats:[], debut:Date.now()};
   const etats = r.etats || [];
-  const groupes = new Map();
-  (r.etapes || []).forEach((e, i) => {
-    const cle = e.global ? '' : e.gid;
-    if(!groupes.has(cle)) groupes.set(cle, []);
-    groupes.get(cle).push({e, i});
-  });
-  const lignes = [...groupes].map(([cle, pas]) => {
-    const p = cle ? S.planets.find(x => x.gid === cle) : null;
-    const cases = pas.map(({e, i}) => {
-      const nom = esc(RELEVE_NOMS[e.page] || e.page), et = etats[i] || {};
-      return ({
-        attente: () => `<span class="pill">${nom}</span>`,
-        encours: () => `<span class="pill info">\u2026 ${nom}</span>`,
-        muet: () => `<span class="pill warn" title="Cette page n'a rien renvoyé : ${Math.round((et.ms||0)/1000)} s d'attente pour rien.">\u231b ${nom}</span>`,
-        lu: () => `<span class="pill good" title="${Math.round(et.ms || 0)} ms">\u2713 ${nom}</span>`
-      })[scanEtat(i, r.fait, et)]();
-    }).join(' ');
-    return `<tr><td>${esc(p ? p.name : 'Empire')}</td><td>${cases}</td></tr>`;
+  const g = releveGrille(r.etapes || [], etats, r.fait);
+  const nom = page => RELEVE_NOMS[page] || page;
+  const marque = (c, quoi) => {
+    const titre = esc(quoi + ' : ' + ({
+      so: 'rien à lire ici', attente: 'à lire', encours: 'en cours de lecture',
+      lu: 'lu' + (c.ms ? ` en ${Math.round(c.ms)} ms` : ''),
+      muet: `rien n'est revenu, ${Math.round((c.ms || 0) / 1000)} s d'attente pour rien`
+    })[c.etat]);
+    return `<span class="rel-c ${c.etat}" title="${titre}">${RELEVE_MARQUES[c.etat]}</span>`;
+  };
+  const globales = g.globales.length ? `<div class="rel-glob">${g.globales.map(c =>
+    `<span class="rel-g">${marque(c, nom(c.page))}${esc(nom(c.page))}</span>`).join('')}</div>` : '';
+  const tete = g.colonnes.map(page => `<th title="${esc(nom(page))}">${esc(RELEVE_COURTS[page] || nom(page))}</th>`).join('');
+  const lignes = g.lignes.map(l => {
+    const p = S.planets.find(x => x.gid === l.gid), hue = p ? planetHue(planetRef(p)) : null;
+    const n = p ? p.name : l.gid;
+    return `<tr${hue == null ? '' : ` style="--pc:var(--p${hue})"`}><th scope="row" title="${esc(n)}">${esc(n)}</th>${l.cases.map((c, j) =>
+      `<td>${marque(c, n + ' · ' + nom(g.colonnes[j]))}</td>`).join('')}</tr>`;
   }).join('');
+  const grille = g.colonnes.length ? `<div class="tbl-wrap"><table class="rel-grille"><thead><tr><th>Planète</th>${tete}</tr></thead><tbody>${lignes}</tbody></table></div>` : '';
+  const legende = `<p class="note rel-leg">${['attente', 'encours', 'lu', 'muet', 'so'].map(e =>
+    `<span><span class="rel-c ${e}">${RELEVE_MARQUES[e]}</span>${RELEVE_LEGENDE[e]}</span>`).join('')}</p>`;
   const muets = etats.filter(x => x && x.muet).length;
   const ecoule = Math.max(0, Date.now() - (r.debut || Date.now())) / 1000;
   const reste = r.fait ? ` · encore ~${dur(ecoule / r.fait * (r.total - r.fait))}` : '';
@@ -750,7 +800,7 @@ scan(){
     <div class="row spread"><h2>Relevé en cours</h2><span class="pill info">${r.fait} / ${r.total}</span></div>
     <p class="note">Le relevé lit chaque page dans un onglet à lui, ouvert en arrière-plan : ta page de jeu ne bouge pas, tu peux continuer à jouer. Il se referme tout seul à la fin.</p>
     <p class="note">${dur(ecoule)} écoulées${reste}${muets ? ` · <b>${muets} page${muets>1?'s':''} muette${muets>1?'s':''}</b> : rien n'en est revenu` : ''}</p>
-    <div class="tbl-wrap"><table><tbody>${lignes}</tbody></table></div>
+    ${globales}${grille}${legende}
     <div class="row mt-2"><button class="btn sm" id="scanStop">Arrêter</button><span class="note">Ce qui est déjà lu reste acquis.</span></div>
   </div></section>`;
 },

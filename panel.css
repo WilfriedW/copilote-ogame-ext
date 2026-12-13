@@ -810,3 +810,24 @@ ol.chemin small{display:block;color:var(--muted);font-size:var(--fs-xs)}
 /* 2026-12-10 : le bandeau qui remplace les cartes d'Aujourd'hui quand le relevé est trop vieux. */
 .actu-requise{padding:var(--sp-3) var(--sp-2);text-align:center}
 .actu-requise .btn{margin-top:var(--sp-2)}
+/* ENH-575 : l'écran du relevé en grille. Colonnes de largeur égale et cases
+   de même taille : la grille se lit d'un coup d'œil et tient dans le volet
+   sans défiler de côté, même à 360 px. */
+table.rel-grille{table-layout:fixed;font-size:var(--fs-sm)}
+table.rel-grille th,table.rel-grille td{padding:var(--sp-1) var(--sp-05);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.rel-grille thead th{letter-spacing:0;padding-left:0;padding-right:0;text-transform:none;white-space:normal;line-height:1.15;vertical-align:bottom}
+table.rel-grille thead th:first-child,table.rel-grille tbody th{width:22%;text-align:left;padding-left:var(--sp-2)}
+table.rel-grille tbody th{font-size:var(--fs-sm);font-weight:600;color:var(--pc,var(--fg));background:none;text-transform:none;letter-spacing:0;border-left:3px solid var(--pc,transparent)}
+table.rel-grille tr:last-child th{border-bottom:none}
+.rel-c{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;box-sizing:border-box;border-radius:var(--r-sm);border:1px solid var(--line);font-size:var(--fs-sm);font-weight:700;line-height:1;vertical-align:middle;flex:none}
+.rel-c.attente{border-style:dashed;border-color:var(--muted)}
+.rel-c.encours{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent);animation:rel-pouls 1.2s ease-in-out infinite}
+.rel-c.lu{border-color:var(--good);color:var(--accent-ink);background:var(--good)}
+.rel-c.muet{border-color:var(--warn);color:var(--warn);background:color-mix(in srgb,var(--warn) 18%,transparent);font-size:var(--fs-xs)}
+.rel-c.so{border-color:transparent;color:var(--muted);opacity:.5}
+@keyframes rel-pouls{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.rel-c.encours{animation:none}}
+.rel-glob{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-4);margin-bottom:var(--sp-3);font-size:var(--fs-sm)}
+.rel-g,.rel-leg>span{display:inline-flex;align-items:center;gap:var(--sp-1);white-space:nowrap}
+.rel-leg{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-3);margin-top:var(--sp-2)}
+.rel-leg .rel-c{width:16px;height:16px;font-size:var(--fs-xs)}
