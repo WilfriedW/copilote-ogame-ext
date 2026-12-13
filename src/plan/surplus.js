@@ -359,6 +359,19 @@ export function autreCibleAvecPlace(from, cargo, at, exclus){
 }
 
 /**
+ * Les cibles du joueur pour lesquelles une planète épargne aujourd'hui : les
+ * objectifs de priorité de la première connexion du plan.
+ * @returns {Map<number, string[]>} par indice de planète, les noms des cibles
+ */
+function epargnesDu(plan){
+  const out = new Map(), s0 = plan && plan.sessions && plan.sessions[0];
+  for(const g of (s0 && s0.goals) || []){
+    if(!/^prio:/.test(g.key || '')) continue;
+    out.set(g.p, (out.get(g.p) || []).concat(g.label));
+  }
+  return out;
+}
+/**
  * Les ressources au plafond, ou qui vont l'atteindre, une ligne par planète et
  * ressource, la plus coûteuse en production perdue d'abord (en équivalent
  * métal au ratio du joueur). Lit les constats du plan : une règle éteinte ou
@@ -366,13 +379,20 @@ export function autreCibleAvecPlace(from, cargo, at, exclus){
  */
 export function surplusListe(plan){
   const cs = constatsVus((plan && plan.constats) || []).filter(c => c.regle === 'RES_STORAGE_FULL' || c.regle === 'RES_STORAGE_SOON');
-  const vus = new Set(), out = [];
+  const vus = new Set(), out = [], epargnes = epargnesDu(plan);
   for(const c of cs){
     const p = planetById(c.pid), k = c.valeur, cle = `${c.pid}:${k}`;
     if(!p || ![0, 1, 2].includes(k) || vus.has(cle)) continue;
     vus.add(cle);
     const pr = production(p), st = stockNow(p), l = pertesParHeure(p, k, pr);
-    out.push({c, p, k, plein:c.regle === 'RES_STORAGE_FULL', st, cap:pr.cap[k], pertes:l, solutions:solutionsSurplus(p, k, plan), enCours:hangarEnCours(p, k), hangarPlusTard:(h => h && h.manque ? h : null)(hangarPropose(p, k))});
+    /* ISS-577, choix de Wilfried : une planète qui épargne pour sa cible
+       déborde parce qu'elle épargne. Aucun remède : vider le stock ou monter
+       un hangar retarderait la cible. La ligne retombe en Conseils
+       (niveauSurplus) et dit pour quoi le stock est gardé. */
+    const epargne = epargnes.get(S.planets.indexOf(p)) || null;
+    out.push({c, p, k, plein:c.regle === 'RES_STORAGE_FULL', st, cap:pr.cap[k], pertes:l, epargne,
+      solutions:epargne ? [] : solutionsSurplus(p, k, plan), enCours:hangarEnCours(p, k),
+      hangarPlusTard:epargne ? null : (h => h && h.manque ? h : null)(hangarPropose(p, k))});
   }
   /* Un plafond atteint passe devant un plafond à venir ; à état égal, la
      perte horaire décide. */
