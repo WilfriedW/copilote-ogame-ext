@@ -190,6 +190,10 @@
         // valeur de frontière : plafonnée comme le nom que reçoit prioDrain
         nom: clean(String(li.getAttribute('aria-label') || '').split('(')[0]).slice(0, 80) || undefined,
         state: lfState(li.dataset.tooltipTitle),
+        /* ISS-570 : la case que le jeu marque en chantier. Le minuteur de la
+           file ne la nomme pas toujours ; sans elle, la ferme qui monte ne
+           servait pas les affamés et la carte invitait à la relancer. */
+        monte: li.dataset.status === 'active' || undefined,
         /* ISS-377 : la phrase du jeu, que le panneau cite telle quelle ; vide,
            elle efface celle d'un relevé d'avant à la fusion. */
         raison: lfRaisonPop(li.dataset.tooltipTitle) || undefined
