@@ -37,7 +37,8 @@ import { VIEWS_AUJOURDHUI, REFRESH_AUJOURDHUI } from './src/vues/aujourdhui.js';
 import { whyParts, majRebours } from './src/vues/carte-action.js';
 import { VIEWS_DEFENSE } from './src/vues/defense.js';
 import { VIEWS_EMPIRE, REFRESH_EMPIRE } from './src/vues/empire.js';
-import { bind, brancheEcoutes, allerVers } from './src/vues/evenements.js';
+import { bind, brancheEcoutes, allerVers, masqueEnvois } from './src/vues/evenements.js';
+import { envoisEnAttente, envoisPartisDepuis } from './src/flotte/envois.js';
 import {
   view, tab, UI, uiPurge, uiEcrit, fold, cardMode, VUES_ONGLETS, cartesSection,
   cartesSync, carteEnHaut, cardLue, lierRenvois, setCardMode,
@@ -325,7 +326,11 @@ publieCritiques();
 /** Le relevé arrive toutes les cinq secondes : il se fond dans l'état, puis
     le panneau se redessine. */
 function applyGame(g){
+  const attendus = envoisEnAttente();
   if(!fondReleve(g)) return;
+  /* ISS-566 : un envoi que ce relevé voit partir efface sa carte sans
+     attendre le plan. */
+  try{ masqueEnvois(envoisPartisDepuis(attendus, Date.now())); }catch(e){ console.error('Copilote : cartes d\'envoi', e); }
   /* ISS-524 : l'actualisation attend ce signal pour passer à la page
      suivante ; il ne dépend que du relevé fondu, pas du plan. Donné après le
      calcul, il arrivait trop tard et les pages passaient pour muettes. */
