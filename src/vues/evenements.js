@@ -280,6 +280,23 @@ export function bind(){
 /* Un réglage changé se garde tout de suite ; le plan qu'il change se calcule
    par tranches (ENH-517), et l'écran suit. Chaque chiffre tapé dans un champ
    recalculait le plan d'un trait : plusieurs secondes pour taper « 500 ». */
+/**
+ * ISS-566 : la carte d'un envoi que le relevé vient de voir partir s'efface
+ * tout de suite ; le plan qui le compte en vol suit par tranches.
+ * @param {string[]} trajets « de>dest »
+ */
+export function masqueEnvois(trajets){
+  if(!trajets.length || !view || !view.querySelectorAll) return 0;
+  const voulus = new Set(trajets);
+  let n = 0;
+  for(const el of view.querySelectorAll('[data-envoi]')){
+    let e = null; try{ e = JSON.parse(el.dataset.envoi); }catch(err){}
+    if(!e || !voulus.has(e.de + '>' + e.dest)) continue;
+    const carte = el.closest('[data-ck]') || el.closest('li');
+    if(carte && !carte.hidden){ carte.hidden = true; n++; }
+  }
+  return n;
+}
 export function changed(){ S.sample=false; save(); planPlusTard(refresh); }
 /* Fait, Non, Ignorer, Remettre : la carte s'efface sous le doigt, et le plan
    qui en tient compte se calcule par tranches avant de redessiner. Redessiner
@@ -341,11 +358,14 @@ export function brancheEcoutes(){
     const li = e.target.closest('[data-go]'); if(!li) return;
     const url = li.dataset.go;
     /* Une carte de transport ouverte est un envoi préparé (ENH-311). */
-    if(li.dataset.envoi){
-      try{ envoiPrepare(JSON.parse(li.dataset.envoi), Date.now()); save(); render(); }catch(err){}
-    }
+    /* ISS-566 : la page du jeu d'abord ; le plan qui retient l'envoi suit par
+       tranches. Redessiner d'abord, c'était refaire le plan d'un trait avant
+       d'ouvrir la page. */
     if(IS_EXT) chrome.runtime.sendMessage({type:'go', url});
     else window.open(url, '_blank', 'noopener');
+    if(li.dataset.envoi){
+      try{ envoiPrepare(JSON.parse(li.dataset.envoi), Date.now()); save(); planPlusTard(render); }catch(err){}
+    }
   });
   /* Les filtres du bloc des conseils vivent dans #tdAlerts, que REFRESH réécrit
      sans repasser par bind() : ils passent par la délégation. Sur ce poste
@@ -403,11 +423,12 @@ export function brancheEcoutes(){
       }
       /* Un transfert préparé se retient : quand ses vaisseaux auront quitté
          le quai, il comptera comme un vol, et la carte se recalculera (ISS-161). */
-      if(pr.dataset.envoi){
-        try{ envoiPrepare(JSON.parse(pr.dataset.envoi), Date.now()); save(); render(); }catch(err){}
-      }
+      // ISS-566 : la page du jeu d'abord, le plan ensuite (voir plus haut)
       if(IS_EXT) chrome.runtime.sendMessage({type:'go', url});
       else window.open(url, '_blank', 'noopener');
+      if(pr.dataset.envoi){
+        try{ envoiPrepare(JSON.parse(pr.dataset.envoi), Date.now()); save(); planPlusTard(render); }catch(err){}
+      }
       return;
     }
     /* Le calibrage du fret ne s'applique que sur ce clic. Ignorer retient la

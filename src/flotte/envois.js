@@ -86,3 +86,28 @@ export function envoiEnAttente(de, dest){
   const now = Date.now();
   return envoisLus().find(e => !e.parti && e.de === de && e.dest === dest && now - e.at < envoiAttenteMs()) || null;
 }
+
+let attenteAt = new Map();
+/* Disparu du suivi parce que son délai d'attente est passé, pas parti. */
+const envoiExpire = (k, now) => attenteAt.has(k) && now - attenteAt.get(k) >= envoiAttenteMs();
+/**
+ * Les trajets (« de>dest ») dont l'envoi préparé attendait encore son départ.
+ * Pris avant un relevé, comparé après par `envoisPartisDepuis`.
+ * @returns {Set<string>}
+ */
+export function envoisEnAttente(){
+  attenteAt = new Map(envoisLus().filter(e => !e.parti).map(e => [e.de + '>' + e.dest, e.at]));
+  return new Set(attenteAt.keys());
+}
+/**
+ * ISS-566 : les trajets qui attendaient avant le relevé et que le relevé vient
+ * de voir partir (vaisseaux sortis du quai, ou vol lu dans le jeu). Un envoi
+ * simplement expiré n'en est pas : sa carte reste.
+ * @param {Set<string>} avant `envoisEnAttente()` d'avant le relevé
+ * @param {number} now
+ * @returns {string[]}
+ */
+export function envoisPartisDepuis(avant, now){
+  const apres = new Map(envoisLus().map(e => [e.de + '>' + e.dest, e]));
+  return [...avant].filter(k => apres.has(k) ? !!apres.get(k).parti : !envoiExpire(k, now));
+}
