@@ -24,7 +24,7 @@ import { parseC, distance, shipStats, flight, shipList } from '../flotte/vaissea
 import {
   rechercheEnCours, depensesPayables, nextResearch, livraisons,
   projectResources, cardKey, refused, chantierFlou, defSurplus, chantierBloqueLu, fileBatimentsTourne,
-  caseDeVieMonteLu, nanitesMontentLu
+  caseDeVieMonteLu, nanitesMontentLu, rechercheDeVieTourneLu
 } from './journee.js';
 import { flotteLibre, soutePour, surplusMin, convoiVaut } from './palier.js';
 import { EVAL, regleActive, regleParam, HANGARS, constatsVus } from '../regles/moteur.js';
@@ -138,8 +138,10 @@ function utilesSurPlace(p, plan, dispo, k){
      pendant la montée d'une case (ISS-367). Le plan le sait pour ses
      sessions, pas pour ses attentes relues ici. */
   const caseMonte = caseDeVieMonteLu(p), fileLf = caseMonte || nanitesMontentLu(p);
+  /* ISS-564 : la file des recherches de forme de vie, elle aussi. */
+  const rechLf = rechercheDeVieTourneLu(p);
   const libre = (kind, k, id) => !(chantier && ['def', 'shipbuild', 'ship', 'sats'].includes(kind)) && !(file && kind === 'b')
-    && !(fileLf && kind === 'lf' && lfQueue(id) === 'lfbuilding') && !(caseMonte && kind === 'b' && (k === 'robot' || k === 'nanite'));
+    && !(fileLf && kind === 'lf' && lfQueue(id) === 'lfbuilding') && !(rechLf && kind === 'lf' && lfQueue(id) === 'lfresearch') && !(caseMonte && kind === 'b' && (k === 'robot' || k === 'nanite'));
   const out = [], pi = S.planets.indexOf(p), lab = labPlanet(), rech = rechercheEnCours();
   const ici = lab && lab.id === p.id, ailleurs = !ici && regleActive('RECH_FUND_ELSEWHERE');
   const rechOk = t => !rech && T[t] && (ici || (ailleurs && labOkPour(t, p)));
