@@ -678,6 +678,14 @@ module.exports = ({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_O
     assert.equal(d.lf[12104].raison, undefined, 'un autre refus ne se cite pas');
   });
 
+  t('ISS-570 : la page relève la case de vie en chantier, et elle seule', () => {
+    const p = runPage({ search: '?page=ingame&component=lfbuildings', planetId: '33701',
+      tiles: [11101, 11102], enChantier: { tech: 11102, fin: Math.round(Date.now() / 1000) + 540, vise: 21 } });
+    const d = p.envois()[0].data;
+    assert.equal(d.lf[11102].monte, true, 'la ferme qui monte se dit');
+    assert.equal(d.lf[11101].monte, undefined, 'les autres cases non');
+  });
+
   /** Humains, l'Académie refusée faute de population, la base chiffrée. */
   const POP_BLOQUEE = vie => s => { HUMAINS(s);
     s.planets[0].lf[11104] = { lvl: 2, state: 'pop', nom: 'Académie des sciences', raison: 'La population est trop faible.' };
@@ -807,5 +815,53 @@ module.exports = ({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_O
     const g = app(s => { POP_BLOQUEE({ ...VIE_M798, affames: 50000 })(s); enFile(11102, FIN_FERME())(s); });
     const c = g.simulateDay().constats.find(x => x.regle === 'FDV_POP_LIMIT');
     assert.ok(c && c.enCours, 'FDV_POP_LIMIT en cours');
+  });
+
+  /* ISS-570 : chez Geof sur Caniculis, Ferme 20 → 21 à 9 min, la carte des
+     affamés disait encore « Monter Ferme biosphérique · payable maintenant ».
+     Le minuteur d'une case de vie n'est pas toujours nommé : le jeu marque
+     alors la case qui monte dans sa liste, et c'est elle qui sert le constat. */
+  const enFileAnonyme = end => s => { s.timers = (s.timers || []).concat([{ id: 'gx' + end, game: true, kind: 'x', k: 'other',
+    queue: 'lfbuilding', techId: null, pid: s.planets[0].id, end, done: false, label: 'Construction' }]); };
+
+  t('ISS-570 : minuteur sans case, la ferme marquée en chantier : en cours', () => {
+    const fin = SOIR + 9 * 60e3;
+    const g = app(s => { FAIM({ ...VIE_M798, affames: 4026 })(s); s.planets[0].lf[11102].monte = true; enFileAnonyme(fin)(s); });
+    const c = g.simulateDay().constats.find(x => x.regle === 'FDV_FAMINE');
+    assert.ok(c && c.enCours, 'la ferme marquée sert la faim : ' + JSON.stringify(c && c.chantier || null));
+    assert.equal(c.enCours.end, fin);
+    assert.doesNotMatch(g.conseilHtml(c, false), /payable maintenant/);
+  });
+
+  t('ISS-570 : minuteur sans case, rien de marqué : file occupée, pas « payable maintenant »', () => {
+    const fin = FIN_FERME();
+    const g = app(s => { FAIM({ ...VIE_M798, affames: 4026 })(s); enFileAnonyme(fin)(s); });
+    const c = g.simulateDay().constats.find(x => x.regle === 'FDV_FAMINE');
+    assert.ok(c && !c.enCours, 'on ne sait pas ce qui monte : pas « en cours »');
+    const h = g.conseilHtml(c, false);
+    assert.doesNotMatch(h, /payable maintenant/);
+    assert.match(h, /file occupée jusqu/);
+  });
+
+  t('ISS-570 : une autre case nommée en chantier : la ferme attend la file, sans « payable maintenant »', () => {
+    const g = app(s => { FAIM({ ...VIE_M798, affames: 4026 })(s); enFile(11106, FIN_FERME())(s); });
+    const c = g.simulateDay().constats.find(x => x.regle === 'FDV_FAMINE');
+    assert.ok(c && !c.enCours);
+    const h = g.conseilHtml(c, false);
+    assert.doesNotMatch(h, /payable maintenant/);
+    assert.match(h, /file occupée jusqu/);
+  });
+
+  t('ISS-570 : la ferme qui finit dans 9 min : la connexion ne la relance pas, la carte reste « en cours »', () => {
+    // le cas de Caniculis, à l'heure du test : la file se libère pendant la
+    // soirée, la ferme suivante attend la connexion d'après
+    const fin = SOIR + 9 * 60e3;
+    const g = app(s => { FAIM({ ...VIE_M798, affames: 4026 })(s); enFile(11102, fin)(s); });
+    const plan = g.simulateDay();
+    assert.ok(!plan.sessions[0].acts.some(a => a.kind === 'lf' && a.id === 11102), 'pas de ferme à lancer tout de suite');
+    const c = plan.constats.find(x => x.regle === 'FDV_FAMINE');
+    assert.ok(c && c.enCours, 'la ferme qui monte sert le constat');
+    assert.equal(c.enCours.end, fin);
+    assert.doesNotMatch(g.conseilHtml(c, false), /payable maintenant/);
   });
 };

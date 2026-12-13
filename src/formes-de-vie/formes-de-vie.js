@@ -157,6 +157,19 @@ export function lfMetEnCommun(){
  * @param {object} cur lecture du jour
  * @returns {object} case fusionnée
  */
+/**
+ * La case de vie que la page du jeu a vue en chantier dans la file `queue`
+ * (ISS-570) : le minuteur de la file n'en dit pas toujours l'identifiant, et
+ * sans lui la ferme qui monte ne servait pas les affamés. Une seule case
+ * marquée, sinon on ne sait pas.
+ * @param {object} p planète de l'état
+ * @param {string} queue lfbuilding | lfresearch
+ * @returns {number|null}
+ */
+export function lfCaseQuiMonte(p, queue){
+  const ids = Object.entries((p && p.lf) || {}).filter(([id, v]) => v && v.monte && lfQueue(id) === queue).map(([id]) => +id);
+  return ids.length === 1 ? ids[0] : null;
+}
 export function lfMerge(prev, cur){
   const out = Object.assign({}, cur, lfRemember(prev, cur));
   if(!cur.cost && prev && prev.secs > 0 && !(cur.secs > 0)) out.secs = prev.secs;
