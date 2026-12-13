@@ -179,6 +179,14 @@ export function expoFleet(avail, p){
      borné par le plafond de points — 25 000 points ne portent que 17 M quand
      la trouvaille peut en valoir 80 et plus. Le combat, lui, reste dessous. */
   const paquet = expoBoost() > 1 && !(p && p.sansPaquet);
+  /* ENH-559 : le plafond de points borne au mieux la trouvaille, jamais ce
+     que la soute ramène, et ce qui dépasse la soute est perdu. Bornés à
+     25 000 points, les transporteurs portaient ~17 M quand une grande
+     trouvaille en vaut 40 : ils passent donc le plafond, jusqu'à souteMax
+     (rules.json), et seul le combat reste dessous. La flotte cible garde ses
+     kits sous le plafond : ce sont les transporteurs que chaque planète doit
+     tenir, pas ceux qu'une expédition emporte quand ils sont là. */
+  const large = paquet || !(p && p.sansPaquet);
   const libre = k => Math.max(0, (avail[k]||0) - (k==='lc' ? garde : 0)) - (ships[k]||0);
   const prendre = (k, n) => { n = Math.min(n, libre(k)); if(n>0) ships[k] = (ships[k]||0) + n; return n>0; };
   const soute = () => Object.keys(ships).reduce((a,k)=>a+ships[k]*shipStats(k).cargoEff, 0);
@@ -188,8 +196,8 @@ export function expoFleet(avail, p){
   const gros = EXPO_GROS.find(k => libre(k) > 0);
   if(gros) prendre(gros, 1);
   /* ISS-247 : au-delà du plafond, l'expédition ne trouve rien de plus, et
-     pirates et aliens se mesurent à la flotte envoyée. Rien ne le dépasse,
-     transporteurs compris. */
+     pirates et aliens se mesurent à la flotte envoyée. Le combat ne le
+     dépasse jamais ; les transporteurs, si (ENH-559, plus bas). */
   const plafond = ptsCap*EXPO_MARGE;
   const sous = k => Math.max(0, Math.floor((plafond - expoPoints(ships))/EXPO_XP[k]));
   /* « Au moins un éclaireur, de préférence plusieurs » : les suivants passent
@@ -206,7 +214,7 @@ export function expoFleet(avail, p){
      tranche — 2,4 M pour 12 000 points, ce sont bien les 200 ressources par
      point du réglage — et ne divergent que dans un univers tout neuf, où la
      table des trouvailles est la plus basse. */
-  const fret = Math.min(expoFret(), expoFind(pf));
+  const fret = Math.min(expoFret(), expoFind(pf), paquet || !large ? Infinity : expoReglages().souteMax);
   let cargo = soute();
   for(const k of ['lc','sc']){
     const u = shipStats(k).cargoEff;
@@ -214,7 +222,7 @@ export function expoFleet(avail, p){
     /* Un petit transporteur porte un cinquième d'un grand pour un tiers de
        ses points : il ne vient qu'une fois les grands épuisés. */
     if(k === 'sc' && libre('lc') > 0) continue;
-    const n = Math.min(libre(k), Math.ceil((fret-cargo)/u), paquet ? Infinity : sous(k));
+    const n = Math.min(libre(k), Math.ceil((fret-cargo)/u), large ? Infinity : sous(k));
     if(n>0 && prendre(k, n)) cargo += n*u;
   }
   if(!ships.lc && !ships.sc) return null;
@@ -238,7 +246,7 @@ export function expoFleet(avail, p){
       .find(k=>pts + EXPO_XP[k] <= ptsCap*EXPO_MARGE);
     if(k && prendre(k, 1)) pts += EXPO_XP[k];
   }
-  return {ships, cargo:soute(), cap:expoFind(pf), fret, pts, ptsCap, plein: pts >= ptsCap, depasse: paquet ? 0 : Math.max(0, pts - Math.floor(plafond))};
+  return {ships, cargo:soute(), cap:expoFind(pf), fret, pts, ptsCap, plein: pts >= ptsCap, depasse: large ? 0 : Math.max(0, pts - Math.floor(plafond))};
 }
 /* How long a reading of the in-flight expedition count stays trustworthy.
    The cap is never expired by expoCap(), because it only moves with
@@ -335,7 +343,8 @@ function expoReglages(){
   const lit = (v, d, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= 0 && +v <= max ? +v : d;
   return {poidsSoute:lit(r.poidsSoute, 3, 100), voisinMax:Math.floor(lit(r.voisinMax, 5, 50)),
     eclaireursVises:Math.floor(lit(r.eclaireursVises, 1, 1000)),
-    pleinesSansBaisse:lit(r.pleinesSansBaisse, 0.2, 1)};
+    pleinesSansBaisse:lit(r.pleinesSansBaisse, 0.2, 1),
+    souteMax:lit(r.souteMax, 40e6, 1e12)};
 }
 /**
  * Où envoyer l'expédition d'une planète : la position 16 de son système, ou,

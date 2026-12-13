@@ -1,4 +1,5 @@
-/* ISS-247 : la flotte d'expédition ne dépasse jamais le plafond de points.
+/* ISS-247 : le combat d'une expédition ne dépasse jamais le plafond de points
+   (ENH-559 : les transporteurs, eux, le passent jusqu'à 40 M de soute).
    Grands transporteurs avant petits, éclaireurs en plus jusqu'au nombre visé,
    et un classement qui ne récompense plus une flotte trop grosse.
    Lancé par test/run.js. */
@@ -21,32 +22,34 @@ module.exports = ({ t, assert }) => {
     r.expeditions = Object.assign({}, r.expeditions, over);
     return r;
   };
+  const combat = (g, ships) => Object.entries(ships).filter(([k]) => !['lc', 'sc'].includes(k))
+    .reduce((a, [k, n]) => a + (g.EXPO_XP[k] || 0) * n, 0);
   const ERABLIS = { pr: 1, pf: 10, rp: 1, lc: 491, sc: 2216 };
   /* Par défaut un seul éclaireur (choix de Wilfried, 2026-11-30) : le scénario
      d'Erablis en vise 10, réglés dans rules.json. */
   const DIX = () => regles({ eclaireursVises: 10 });
 
-  t('ISS-247 : le scénario Erablis tient le plafond, sans petit transporteur', () => {
+  t('ISS-247 : le scénario Erablis tient le plafond au combat, grands transporteurs d\'abord', () => {
     const g = charge(ERABLIS, DIX());
     assert.equal(g.expoPts(), 25000);
     assert.ok(g.expoFret() >= 40e6, 'le fret visé dépasse ce que le plafond permet de porter');
     const f = g.expoFleet(g.S.planets[0].ships, g.S.planets[0]);
-    assert.ok(f.pts <= 25000 * g.EXPO_MARGE, f.pts + ' points');
+    assert.ok(combat(g, f.ships) <= 25000 * g.EXPO_MARGE, JSON.stringify(f.ships));
     assert.equal(f.ships.pr, 1);
     assert.equal(f.ships.rp, 1);
     assert.equal(f.ships.pf, 10, 'les éclaireurs en plus, jusqu\'au nombre visé');
-    assert.ok(!f.ships.sc, 'aucun petit transporteur tant que des grands restent : ' + JSON.stringify(f.ships));
-    // les grands prennent toute la place restante sous le plafond
-    assert.equal(f.ships.lc, Math.floor((25000 * g.EXPO_MARGE - 5 - 700 - 10 * 115) / 60));
+    // ENH-559 : les 491 grands partent tous, les petits complètent ensuite
+    assert.equal(f.ships.lc, 491);
+    assert.ok(f.ships.sc > 0, JSON.stringify(f.ships));
     assert.equal(f.depasse, 0);
   });
 
-  t('ISS-247 : les petits transporteurs complètent une fois les grands épuisés, sous le plafond', () => {
+  t('ISS-247 : les petits transporteurs complètent une fois les grands épuisés, combat sous le plafond', () => {
     const g = charge({ pr: 1, pf: 1, rp: 1, lc: 50, sc: 5000 }, DIX());
     const f = g.expoFleet(g.S.planets[0].ships, g.S.planets[0]);
     assert.equal(f.ships.lc, 50);
     assert.ok(f.ships.sc > 0);
-    assert.ok(f.pts <= 25000 * g.EXPO_MARGE, f.pts + ' points');
+    assert.ok(combat(g, f.ships) <= 25000 * g.EXPO_MARGE, JSON.stringify(f.ships));
   });
 
   t('ISS-247 : un seul éclaireur par défaut, le nombre visé se règle', () => {

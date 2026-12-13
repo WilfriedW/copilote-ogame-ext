@@ -11960,6 +11960,7 @@ require('./lf-choix-techno.test')({ t, assert, runPage });
 require('./ferrailleur-encart.test')({ t, assert });
 require('./plafond-expedition.test')({ t, assert });
 require('./boosteur-expedition.test')({ t, assert });
+require('./soute-expedition.test')({ t, assert });
 require('./seuils-satellites.test')({ t, assert, app, SOIR });
 require('./pont-satellites.test')({ t, assert });
 require('./marge-satellites.test')({ t, assert });
