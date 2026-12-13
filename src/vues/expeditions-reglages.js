@@ -7,17 +7,20 @@
 
    Les volets se dessinent avec la vue (render) et pas à chaque refresh : leurs
    champs portent des écouteurs posés au rendu, et un champ réécrit sous la
-   frappe perdrait la main. Seul le plafond chiffré suit le relevé. */
+   frappe perdrait la main. Seuls le plafond chiffré et les transporteurs par
+   planète (ENH-562) suivent le relevé. */
 import { EXPO_FRET, S } from '../core/etat.js';
-import { nf, fmt, esc, num, planetRef } from '../core/format.js';
+import { nf, fmt, fmtLigne, esc, num, planetRef, planetTag } from '../core/format.js';
 import { API, ecoSpeed } from '../core/serveur.js';
 import { formatTime } from '../core/temps.js';
 import {
   EXPO_LABELS, EXPO_STATS_N, EXPO_CALIB_MIN, EXPO_EVTS, top1Tier,
   expoFind, expoPts, expoFret, expoRes, expoCap, expoStats,
-  expoFretPropose, expoBoost, EXPO_XP, EXPO_MARGE
+  expoFretPropose, expoBoost, EXPO_XP, EXPO_MARGE,
+  expoEtat, expoPropose, kitsReserves, expoClassement, expoDerriere, expoFleet
 } from '../flotte/expeditions.js';
-import { shipStats, planeteEn } from '../flotte/vaisseaux.js';
+import { shipStats, planeteEn, flotteAuSol } from '../flotte/vaisseaux.js';
+import { flotteLibre } from '../plan/palier.js';
 import { bascule, gauge, infoBulle } from './commun.js';
 import { foldVolet } from './navigation.js';
 
@@ -84,8 +87,56 @@ export function expoReglagesHtml(){
       </div>
       <div class="res" id="expoOut"></div>
     </details>
+    <details class="card"${foldVolet('fl:transp')}><summary data-fold="fl:transp">Transporteurs : expéditions et convois ${infoBulle('Seules les planètes d\'où partent les prochaines expéditions gardent un kit d\'expédition. Partout ailleurs, les transporteurs servent les convois de tes cibles, hors « GT en réserve ». L\'ordre des départs suit un score : éclaireur à bord, plafond de points atteint, soute au fret visé, proximité de la position 16, système déjà visé dans les 24 h, deutérium du vol en caisse.', 'Comment les transporteurs se partagent')}</summary><div id="expoTransp"></div></details>
     ${expoCalibHtml()}
     ${expoStatsHtml()}`;
+}
+/**
+ * ENH-562, demande de Wilfried (2026-12-13) : ce que chaque planète garde
+ * pour l'expédition, sa réserve, et ce qui reste aux convois de ses cibles,
+ * avec l'ordre des prochains départs et pourquoi. Sans ce volet, il ne voyait
+ * pas pourquoi aucun convoi ne partait, ni pourquoi telle planète partait en
+ * expédition plutôt qu'une autre.
+ * @param {number} now
+ * @param {object} e l'état des emplacements (`expoEtat`)
+ * @returns {string}
+ */
+export function transporteursHtml(now, e){
+  const props = e.libres > 0 ? expoPropose(now, e.libres) : [], kits = kitsReserves(now);
+  const rangs = new Map();
+  props.forEach((x, i) => { const r = rangs.get(x.p.id) || []; r.push(i + 1); rangs.set(x.p.id, r); });
+  const classes = props.length ? expoClassement(now) : [];
+  const ord = n => n === 1 ? '1er' : `${n}e`;
+  const gp = o => `${fmtLigne((o && o.lc) || 0)} GT, ${fmtLigne((o && o.sc) || 0)} PT`;
+  const lignes = S.planets.map(p => {
+    const sol = flotteAuSol(p), kit = kits.get(p.id), libre = flotteLibre(p, kit || null), r = rangs.get(p.id);
+    let exp;
+    if(r){
+      const x = props[r[0] - 1];
+      exp = `<b>${r.map(ord).join(' et ')} départ</b> · kit ${esc(gp(kit))}${x.pourquoi.length ? `<br><span class="note">${esc(x.pourquoi.join(' · '))}</span>` : ''}`;
+    } else if(!props.length){
+      exp = `<span class="note">${e.libres ? 'aucune expédition à composer' : 'emplacements d\'expédition pris'}</span>`;
+    } else {
+      const c = classes.find(x => x.p === p);
+      /* Le classement ne garde que les planètes qui tiennent le plafond de
+         points et le deutérium du vol, quand il y en a : les autres passent
+         derrière pour l'une de ces deux raisons. */
+      const raison = c ? expoDerriere(c, props[0]) : expoFleet(sol, p) ? 'plafond de points non atteint ou deut trop juste' : '';
+      exp = `<span class="note">${raison ? `derrière : ${esc(raison)}` : 'rien pour composer une expédition'}</span>`;
+    }
+    return `<tr><td>${planetTag(planetRef(p))}</td><td class="n">${esc(gp(sol))}</td><td>${exp}</td><td class="n">${fmtLigne(Math.min(sol.lc || 0, expoRes(p)))} GT</td><td class="n"><b>${esc(gp(libre))}</b></td></tr>`;
+  }).join('');
+  const tete = props.length ? `Prochain${props.length > 1 ? 's départs' : ' départ'} : ${props.map(x => planetTag(planetRef(x.p))).join(', puis ')}.`
+    : e.libres ? 'Aucune planète ne peut composer une expédition : tous les transporteurs servent les convois, hors réserve.'
+    : 'Emplacements d\'expédition pris : aucun kit n\'est gardé, tous les transporteurs servent les convois, hors réserve.';
+  return `<p class="note">${tete}</p><div class="tbl-wrap mt-2"><table class="tech transporteurs"><thead><tr><th>Planète</th><th class="n">Au sol</th><th>Expédition</th><th class="n">Réserve</th><th class="n">Pour les convois</th></tr></thead><tbody>${lignes}</tbody></table></div>`;
+}
+/** Remplit le volet des transporteurs, s'il est affiché : il suit le relevé, comme le plafond. */
+export function expoTransporteursRefresh(){
+  const el = document.getElementById('expoTransp');
+  if(!el) return;
+  const now = Date.now();
+  el.innerHTML = S.tech.astro ? transporteursHtml(now, expoEtat(now)) : '<p class="note">Aucune expédition avant <b>Astrophysique 1</b> : tous les transporteurs servent les convois, hors réserve.</p>';
 }
 /** Chiffre le plafond d'expédition dans le volet Taille d'expédition, s'il est affiché. */
 export function expoPlafondRefresh(){
