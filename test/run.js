@@ -6852,6 +6852,7 @@ require('./cartes-compactes.test')({ t, assert, loadApp, fixtureState, SOIR, lu 
 require('./livraisons-en-route.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./livraisons-page.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });
 require('./livraisons-trait.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });
+require('./livraisons-etiquettes.test')({ t, assert, runPage });
 require('./combats-page.test')({ t, assert, runPage });
 require('./empire-page.test')({ t, assert, runPage });
 require('./releve-verifie.test')({ t, ta, assert, loadApp, fixtureState, SOIR });

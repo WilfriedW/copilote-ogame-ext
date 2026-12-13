@@ -850,6 +850,29 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     /** Le camion de la tuile qui reçoit est-il effacé au profit d'un trait (ENH-561) ? */
     camionsRelies: () => tuilesPlanetes.map(sp => sp.children.find(c => c.className === 'cp-liv'))
       .filter(c => c && c.dataset.trait).map(c => c.parentNode.id.replace('planet-', '')),
+    /** Les étiquettes « → destination » des planètes qui envoient (ENH-568) : { gid: [{ a, txt, titre, rc }] }. */
+    etiquettesLiv: () => Object.fromEntries(tuilesPlanetes.map(sp => {
+      const w = sp.children.find(c => c.className === 'cp-liv-envs');
+      return [sp.id.replace('planet-', ''), w ? w.children.map(c => ({ a: c.dataset.a, txt: c.textContent, titre: c.title,
+        rc: c.style.props['--cp-rc'] })) : null];
+    }).filter(([, l]) => l)),
+    /** La pastille et la couleur des planètes qui reçoivent (ENH-568) : { gid: { txt, rc, cadre } }. */
+    pastillesLiv: () => Object.fromEntries(tuilesPlanetes.map(sp => [sp, sp.children.find(c => c.className === 'cp-liv')])
+      .filter(([, c]) => c && c.dataset.trait).map(([sp, c]) => [sp.id.replace('planet-', ''),
+        { txt: c.dataset.txt, rc: sp.style.props['--cp-rc'], cadre: sp.className.split(' ').includes('cp-liv-recoit') }])),
+    /** Passe la souris sur l'étiquette `de → a` (ou la pastille de `a` sans `de`) ; rend les traits montrés, puis la quitte. */
+    survolLiv: (de, a) => {
+      const cible = de ? (tuilesPlanetes.find(sp => sp.id === 'planet-' + de).children.find(c => c.className === 'cp-liv-envs') || { children: [] })
+        .children.find(c => c.dataset.a === a)
+        : tuilesPlanetes.find(sp => sp.id === 'planet-' + a).children.find(c => c.className === 'cp-liv');
+      const montres = () => (listePlanetes ? listePlanetes.children : []).filter(c => String(c.className).split(' ').includes('cp-vu'))
+        .map(c => c.dataset.de + '>' + c.dataset.a);
+      const avant = montres();
+      (cible.ecoutes.mouseenter || []).forEach(f => f());
+      const pendant = montres();
+      (cible.ecoutes.mouseleave || []).forEach(f => f());
+      return { avant, pendant, apres: montres() };
+    },
     /** Le nom de chaque planète tel que le jeu le relit. */
     nomsPlanetes: () => tuilesPlanetes.map(sp => sp.nom.textContent),
     /** Les tuiles de la liste des planètes surlignées comme planète ouverte (ENH-365). */
