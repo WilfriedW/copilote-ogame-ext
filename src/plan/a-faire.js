@@ -15,7 +15,7 @@ import { luneEnCarte } from './missions.js';
 import { poidsCat } from './profil.js';
 import { declasse } from './declasse.js';
 import { emplacementsPleins } from '../flotte/vaisseaux.js';
-import { fileBatimentsTourne, caseDeVieMonteLu, nanitesMontentLu } from './journee.js';
+import { fileBatimentsTourne, caseDeVieMonteLu, nanitesMontentLu, rechercheDeVieTourneLu } from './journee.js';
 
 /* Les lignes du bloc des conseils vivent ici depuis ENH-279 : la vue les
    dessine, mais le compte de ce qui se fait les lit aussi, et la vue lit ce
@@ -72,8 +72,12 @@ export function conseilFileOccupee(l){
   if(!r || !p || !Array.isArray(r.kinds)) return 0;
   const now = Date.now(), fin = f => (S.timers || []).filter(t => t && !t.done && t.end > now && t.pid === p.id && f(t)).reduce((m, t) => Math.max(m, t.end), 0);
   if(r.kinds[0] === 'b' && fileBatimentsTourne(p, now)) return fin(t => t.kind === 'b');
-  if(r.lfq === 'lfbuilding' && (caseDeVieMonteLu(p, now) || nanitesMontentLu(p, now)))
+  /* ISS-570 : un constat qui vise une case de vie précise (la ferme des
+     affamés) n'a pas de `lfq` ; sa file se lit sur la case. */
+  const lfq = r.lfq || (r.kinds[0] === 'lf' && Array.isArray(r.ids) && r.ids.length ? lfQueue(r.ids[0]) : null);
+  if(lfq === 'lfbuilding' && (caseDeVieMonteLu(p, now) || nanitesMontentLu(p, now)))
     return fin(t => t.queue === 'lfbuilding' || (t.kind === 'b' && t.k === 'nanite'));
+  if(lfq === 'lfresearch' && rechercheDeVieTourneLu(p, now)) return fin(t => t.queue === 'lfresearch');
   return 0;
 }
 /**
