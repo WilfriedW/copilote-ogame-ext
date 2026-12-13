@@ -19,12 +19,12 @@ module.exports = ({ t, assert }) => {
   };
   const flotte = g => g.expoFleet(g.S.planets[0].ships, g.S.planets[0]);
 
-  t('boosteur : sans lui, le plafond de points borne les transporteurs', () => {
+  t('boosteur : sans lui, la soute s\'arrête à 40 M (ENH-559)', () => {
     const g = charge();
     assert.equal(g.expoBoost(), 1);
     const f = flotte(g);
-    assert.ok(f.pts <= 25000 * g.EXPO_MARGE, f.pts + ' points');
-    assert.ok(f.ships.lc < 500, f.ships.lc + ' grands transporteurs');
+    assert.ok(f.cargo <= 40e6 + 50000, f.cargo + ' de soute');
+    assert.ok(f.ships.lc < 1500, f.ships.lc + ' grands transporteurs');
   });
 
   t('boosteur : actif, +40 % de trouvaille et des transporteurs au-delà du plafond', () => {
@@ -40,7 +40,7 @@ module.exports = ({ t, assert }) => {
   t('boosteur : la date de fin passée, le plan revient à la normale', () => {
     const g = charge({ expoBoostOn: true, expoBoost: 40, expoBoostFin: '2026-12-11' });
     assert.equal(g.expoBoost(), 1);
-    assert.ok(flotte(g).ships.lc < 500);
+    assert.ok(flotte(g).ships.lc < 1500);
   });
 
   t('boosteur : case décochée, le pourcentage seul ne fait rien', () => {
