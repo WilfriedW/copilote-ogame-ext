@@ -3427,6 +3427,9 @@ width:auto !important;max-width:none !important;background-image:none !important
       Math.abs(rang.get(x.de) - rang.get(x.a)) - Math.abs(rang.get(y.de) - rang.get(y.a)));
     const boite = n => (n && n.getBoundingClientRect ? n.getBoundingClientRect() : null);
     const rl = boite(liste);
+    // ENH-568 : une couleur par planète qui reçoit, dans l'ordre de la liste
+    const recoit = tuiles.map(sp => (sp.id || '').replace('planet-', '')).filter(g => ordre.some(p => p.a === g));
+    const rc = new Map(recoit.map((g, i) => [g, LIV_COULEURS[i % LIV_COULEURS.length]]));
     const vus = new Set();
     ordre.forEach((p, i) => {
       const k = p.de + '>' + p.a;
@@ -3447,7 +3450,7 @@ width:auto !important;max-width:none !important;background-image:none !important
         }
       }
       const titre = p.l.map(x => livPhrase(x, now)).join('\n');
-      const cle = JSON.stringify([geo, sens, titre]);
+      const cle = JSON.stringify([geo, sens, titre, rc.get(p.a)]);
       let e = [...liste.children].find(c => c.classList && c.classList.contains('cp-liv-trait')
         && c.dataset.de === p.de && c.dataset.a === p.a);
       // n'écrire que ce qui change : la page observe ses mutations et redessine
@@ -3457,7 +3460,8 @@ width:auto !important;max-width:none !important;background-image:none !important
         e.dataset.de = p.de; e.dataset.a = p.a;
         for (const c of ['cp-liv-point', 'cp-liv-pointe', 'cp-liv-camion']) e.appendChild(document.createElement('span')).className = c;
       }
-      e.className = ('cp-liv-trait ' + forme).trim();
+      e.className = ('cp-liv-trait ' + forme + (e.classList.contains('cp-vu') ? ' cp-vu' : '')).trim();
+      e.style.setProperty('--cp-rc', rc.get(p.a));
       e.dataset.sens = sens;
       e.dataset.cle = cle;
       for (const [n, v] of Object.entries(geo || {})) e.style.setProperty(n, v);
@@ -3467,13 +3471,69 @@ width:auto !important;max-width:none !important;background-image:none !important
       if (c.classList && c.classList.contains('cp-liv-trait') && !vus.has(c.dataset.de + '>' + c.dataset.a)) c.remove();
     }
     if (liste.classList.contains('cp-liv-relie') !== vus.size > 0) liste.classList.toggle('cp-liv-relie', vus.size > 0);
-    // le camion de la tuile qui reçoit se tait quand un trait parle pour lui
+    peintEtiquettes(tuiles, ordre, rc, liste, now);
+  }
+
+  /* ENH-568 : choix de Wilfried (2026-12-13, maquette C). Cinq livraisons dont
+     quatre vers la même planète faisaient cinq traits qui se croisent. Chaque
+     planète qui reçoit prend une couleur (cadre et pastille « ⬇ N
+     livraisons ») ; chaque planète qui envoie porte une étiquette « → nom » à
+     cette couleur. Le trait ne se montre qu'au survol d'une étiquette (le
+     sien) ou d'une pastille (tous ceux de la planète). */
+  // une couleur par planète qui reçoit, dans l'ordre de la liste ; au-delà, on reprend
+  const LIV_COULEURS = ['#8ea6ff', '#f0a050', '#6fd08c', '#e070c0', '#e0d060', '#60d0e0'];
+  function montreTraits(liste, de, a, oui) {
+    for (const c of [...liste.children]) {
+      if (!c.classList || !c.classList.contains('cp-liv-trait') || c.dataset.a !== a || (de && c.dataset.de !== de)) continue;
+      if (c.classList.contains('cp-vu') !== oui) c.classList.toggle('cp-vu', oui);
+    }
+  }
+  function peintEtiquettes(tuiles, ordre, rc, liste, now) {
+    const gidDe = sp => (sp.id || '').replace('planet-', '');
+    const nomDe = g => { const sp = tuiles.find(x => gidDe(x) === g), n = sp && sp.querySelector('.planet-name'); return n ? n.textContent.trim() : g; };
     for (const sp of tuiles) {
+      const g = gidDe(sp);
+      // la planète qui reçoit : cadre, couleur, et son camion devient la pastille
+      const couleur = rc.get(g) || '';
+      if (sp.classList.contains('cp-liv-recoit') !== !!couleur) sp.classList.toggle('cp-liv-recoit', !!couleur);
+      // n'écrire que ce qui change : la page observe ses mutations et redessine
+      const avant = sp.style.getPropertyValue ? sp.style.getPropertyValue('--cp-rc') : sp.style.props && sp.style.props['--cp-rc'];
+      if (couleur && avant !== couleur) sp.style.setProperty('--cp-rc', couleur);
+      else if (!couleur && avant) sp.style.removeProperty('--cp-rc');
       const c = [...sp.children].find(x => x.className === 'cp-liv');
-      if (!c) continue;
-      const relie = ordre.some(p => p.a === (sp.id || '').replace('planet-', ''));
-      if (relie && !c.dataset.trait) c.dataset.trait = '1';
-      else if (!relie && c.dataset.trait) delete c.dataset.trait;
+      if (c) {
+        if (couleur) {
+          const n = livsDe(g, now).length, txt = '⬇ ' + n + ' livraison' + (n > 1 ? 's' : '');
+          if (c.dataset.trait !== '1') c.dataset.trait = '1';
+          if (c.dataset.txt !== txt) c.dataset.txt = txt;
+          if (!c.dataset.survol) {
+            c.dataset.survol = '1';
+            c.addEventListener('mouseenter', () => montreTraits(liste, '', g, true));
+            c.addEventListener('mouseleave', () => montreTraits(liste, '', g, false));
+          }
+        } else if (c.dataset.trait) { delete c.dataset.trait; delete c.dataset.txt; }
+      }
+      // la planète qui envoie : une étiquette par destination
+      const vers = ordre.filter(p => p.de === g);
+      let w = [...sp.children].find(x => x.className === 'cp-liv-envs');
+      const cle = JSON.stringify(vers.map(p => [p.a, rc.get(p.a), nomDe(p.a), p.l.map(x => livPhrase(x, now))]));
+      if (!vers.length) { if (w) w.remove(); continue; }
+      // n'écrire que ce qui change : la page observe ses mutations et redessine
+      if (w && w.dataset.cle === cle) continue;
+      if (w) w.remove();
+      w = sp.appendChild(document.createElement('span'));
+      w.className = 'cp-liv-envs';
+      w.dataset.cle = cle;
+      for (const p of vers) {
+        const e = w.appendChild(document.createElement('span'));
+        e.className = 'cp-liv-env';
+        e.dataset.a = p.a;
+        e.style.setProperty('--cp-rc', rc.get(p.a));
+        e.textContent = '→ ' + nomDe(p.a);
+        e.title = p.l.map(x => livPhrase(x, now)).join('\n');
+        e.addEventListener('mouseenter', () => montreTraits(liste, g, p.a, true));
+        e.addEventListener('mouseleave', () => montreTraits(liste, g, p.a, false));
+      }
     }
   }
 
@@ -3724,24 +3784,33 @@ border-left:3px solid var(--cp-accent);background:var(--cp-surface);font:400 12p
 #planetList .smallplanet{position:relative}
 #planetList .smallplanet .cp-liv{position:absolute;right:2px;bottom:2px;z-index:3;font:12px/1 Arial,sans-serif;cursor:help}
 #planetList .smallplanet .cp-liv::before{content:"🚚"}
-#planetList .smallplanet .cp-liv[data-trait]{display:none}
+#planetList .smallplanet.cp-liv-recoit{outline:2px solid var(--cp-rc);outline-offset:-1px;border-radius:6px}
+#planetList .smallplanet .cp-liv[data-trait]{top:3px;bottom:auto;right:4px;padding:2px 6px;border-radius:9px;background:var(--cp-rc);
+color:#0b0e13;font:700 10px/1.2 Arial,sans-serif;white-space:nowrap}
+#planetList .smallplanet .cp-liv[data-trait]::before{content:attr(data-txt)}
+#planetList .smallplanet .cp-liv-envs{position:absolute;right:4px;bottom:3px;z-index:3;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+#planetList .smallplanet .cp-liv-env{padding:1px 6px;border-radius:9px;border:1px solid var(--cp-rc);background:var(--cp-surface);
+color:var(--cp-texte);font:400 10px/1.3 Arial,sans-serif;white-space:nowrap;cursor:help}
+#planetList .smallplanet .cp-liv-env::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--cp-rc);margin-right:4px}
 #planetList.cp-liv-relie{position:relative}
-#planetList .cp-liv-trait{position:absolute;z-index:4;pointer-events:none;box-sizing:border-box;border:2px solid var(--cp-accent)}
+#planetList .cp-liv-trait{position:absolute;z-index:4;pointer-events:none;box-sizing:border-box;border:2px dashed var(--cp-rc,var(--cp-accent));
+opacity:0;transition:opacity .12s}
+#planetList .cp-liv-trait.cp-vu{opacity:1}
 #planetList .cp-liv-trait.cp-liv-col{border-left:0;border-radius:0 8px 8px 0}
 #planetList .cp-liv-trait.cp-liv-rang{border-top:0;border-radius:0 0 8px 8px}
-#planetList .cp-liv-camion{position:absolute;pointer-events:auto;cursor:help;padding:2px;border-radius:50%;
-background:var(--cp-surface);box-shadow:0 0 0 1px var(--cp-accent);font:13px/1 Arial,sans-serif}
+#planetList .cp-liv-camion{position:absolute;pointer-events:none;padding:2px;border-radius:50%;
+background:var(--cp-surface);box-shadow:0 0 0 1px var(--cp-rc,var(--cp-accent));font:13px/1 Arial,sans-serif}
 #planetList .cp-liv-camion::before{content:"🚚"}
 #planetList .cp-liv-col .cp-liv-camion{right:-12px;top:50%;transform:translateY(-50%)}
 #planetList .cp-liv-rang .cp-liv-camion{bottom:-12px;left:50%;transform:translateX(-50%)}
-#planetList .cp-liv-point{position:absolute;width:6px;height:6px;border-radius:50%;background:var(--cp-accent)}
+#planetList .cp-liv-point{position:absolute;width:6px;height:6px;border-radius:50%;background:var(--cp-rc,var(--cp-accent))}
 #planetList .cp-liv-pointe{position:absolute;width:0;height:0;border:5px solid transparent}
 #planetList .cp-liv-col .cp-liv-point{left:-4px}
-#planetList .cp-liv-col .cp-liv-pointe{left:-7px;border-left:0;border-right:7px solid var(--cp-accent)}
+#planetList .cp-liv-col .cp-liv-pointe{left:-7px;border-left:0;border-right:7px solid var(--cp-rc,var(--cp-accent))}
 #planetList .cp-liv-col[data-sens="haut"] .cp-liv-pointe,#planetList .cp-liv-col[data-sens="bas"] .cp-liv-point{top:-6px}
 #planetList .cp-liv-col[data-sens="bas"] .cp-liv-pointe,#planetList .cp-liv-col[data-sens="haut"] .cp-liv-point{bottom:-6px}
 #planetList .cp-liv-rang .cp-liv-point{top:-4px}
-#planetList .cp-liv-rang .cp-liv-pointe{top:-7px;border-top:0;border-bottom:7px solid var(--cp-accent)}
+#planetList .cp-liv-rang .cp-liv-pointe{top:-7px;border-top:0;border-bottom:7px solid var(--cp-rc,var(--cp-accent))}
 #planetList .cp-liv-rang[data-sens="droite"] .cp-liv-pointe,#planetList .cp-liv-rang[data-sens="gauche"] .cp-liv-point{right:-6px}
 #planetList .cp-liv-rang[data-sens="gauche"] .cp-liv-pointe,#planetList .cp-liv-rang[data-sens="droite"] .cp-liv-point{left:-6px}
 .copilote-zone{min-width:0}
