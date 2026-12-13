@@ -304,7 +304,10 @@ export function surplusCarte(x, non){
   /* ISS-481 : l'envoi existe, seule la place manque : le dire, plutôt que « rien à faire ». */
   const vols = (x.volsEnAttente || []).map(s => gabLigne({nom:`<span class="pill info">Plus tard</span> ${esc(s.what)}`,
     echeance:x.libreA ? `place libre à ${formatTime(x.libreA)}` : 'au prochain retour de flotte'}));
-  const remedes = x.solutions.length ? x.solutions.map(s => solHtml(s, x)) : x.enCours || x.hangarPlusTard || vols.length ? []
+  const remedes = x.solutions.length ? x.solutions.map(s => solHtml(s, x))
+    /* ISS-577 : le stock est gardé pour une cible ; le dire suffit. */
+    : x.epargne ? [`<p class="note sol-etat">Gardé pour ${esc(x.epargne.map(e => String(e).replace(/\s*\([^)]*\)/g, '')).join(', '))} : ${x.plein ? 'la production reprend' : 'le plafond passe'} au lancement de la cible.</p>`]
+    : x.enCours || x.hangarPlusTard || vols.length ? []
     : [`<p class="note sol-etat" title="${esc(`Rien d'utile à financer ici, et aucune planète qui en manque n'a la place. Le hangar ne se propose qu'après ${recur} débordements en 7 jours (${n} pour l'instant) : un plafond ponctuel redescend avec la prochaine dépense.`)}">Rien à faire maintenant : la prochaine dépense le fera redescendre.</p>`];
   return `<li${gabNiv(sev)}>` + gabCarte({sev, sur:`Stock · ${esc(x.p.name)}`, titre:esc(titre), faits:`${c.vars.cause ? esc(c.vars.cause) : ''}${esc(detail)}`,
     boutons:ignBouton(ignKey(c), non),
