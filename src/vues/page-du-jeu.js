@@ -324,7 +324,8 @@ export function livData(plan, now){
   for(const l of livraisonsEnRoute(plan, now)){
     const p = S.planets[l.p], a = l.chantier;
     if(!p || !p.gid) continue;
-    (out[p.gid] = out[p.gid] || []).push({de: l.de.name || planetRef(l.de), cargo: l.cargo, arrivee: l.arrivee,
+    // ENH-561 : le gid de l'envoyeur, pour que la page relie les deux tuiles
+    (out[p.gid] = out[p.gid] || []).push({de: l.de.name || planetRef(l.de), deGid: l.de.gid || '', cargo: l.cargo, arrivee: l.arrivee,
       heure: formatTime(l.arrivee), pour: a ? (a.titre || a.what || '') : ''});
   }
   return out;
