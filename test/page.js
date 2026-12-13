@@ -212,6 +212,10 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   const colPlanetes = el('div', { id: 'rechts' });
   const listePlanetes = planetList ? el('div', { id: 'planetList' }) : null;
   if (listePlanetes) colPlanetes.appendChild(listePlanetes);
+  // la liste mesurée quand ses tuiles le sont (ENH-561) : son coin à l'origine
+  if (listePlanetes && (planetes || []).some(p => p.rect)) {
+    listePlanetes.getBoundingClientRect = () => ({ left: 10, top: 20, right: 210, bottom: 1020, width: 200, height: 1000 });
+  }
   cadre.appendChild(rangHaut);
   cadre.appendChild(colMenu);
   cadre.appendChild(milieu);
@@ -531,6 +535,8 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     if (lune) lune.getAttribute = n => (n === 'href' ? pl.lune.href : null);
     sp.querySelector = q => ({ '.planetlink': lien, '.planet-name': nom, '.planet-koords': koords, 'a.moonlink': lune })[q] || null;
     sp.nom = nom;
+    // une tuile mesurée (ENH-561) : sa boîte à l'écran, comme getBoundingClientRect
+    if (pl.rect) sp.getBoundingClientRect = () => Object.assign({}, pl.rect);
     return sp;
   });
   /* Une ligne de l'encart Événements, relevée sur la vraie page (s284-fr,
@@ -833,6 +839,17 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     /** Le camion de la liste des planètes (ENH-371) : { gid: infobulle }. */
     camions: () => Object.fromEntries(tuilesPlanetes.map(sp => [sp.id.replace('planet-', ''), sp.children.find(c => c.className === 'cp-liv')])
       .filter(([, c]) => c).map(([g, c]) => [g, c.title])),
+    /** Les traits des livraisons dans la liste des planètes (ENH-561) : envoyeur, receveur,
+        infobulle du camion, sens, et la géométrie posée (vide sans tuiles mesurées). */
+    traitsLiv: () => (listePlanetes ? listePlanetes.children : []).filter(c => String(c.className).split(' ').includes('cp-liv-trait'))
+      .map(c => {
+        const cam = c.children.find(x => x.className === 'cp-liv-camion');
+        return { de: c.dataset.de, a: c.dataset.a, sens: c.dataset.sens || '', titre: cam ? cam.title : null,
+          pointe: !!c.children.find(x => x.className === 'cp-liv-pointe'), geo: Object.assign({}, c.style.props) };
+      }),
+    /** Le camion de la tuile qui reçoit est-il effacé au profit d'un trait (ENH-561) ? */
+    camionsRelies: () => tuilesPlanetes.map(sp => sp.children.find(c => c.className === 'cp-liv'))
+      .filter(c => c && c.dataset.trait).map(c => c.parentNode.id.replace('planet-', '')),
     /** Le nom de chaque planète tel que le jeu le relit. */
     nomsPlanetes: () => tuilesPlanetes.map(sp => sp.nom.textContent),
     /** Les tuiles de la liste des planètes surlignées comme planète ouverte (ENH-365). */

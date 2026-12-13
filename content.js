@@ -3382,6 +3382,7 @@ width:auto !important;max-width:none !important;background-image:none !important
       const titre = l.map(x => livPhrase(x, now)).join('\n');
       if (c.title !== titre) c.title = titre;
     }
+    peintTraits(now);
     const l = livsDe(meta('planet-id'), now);
     const racine = document.querySelector('#middle .maincontent');
     const vieux = livsEl && racine && livsEl.parentNode === racine ? livsEl : null;
@@ -3396,6 +3397,84 @@ width:auto !important;max-width:none !important;background-image:none !important
     e.dataset.cle = cle;
     for (const x of lignes) e.appendChild(document.createElement('div')).textContent = x;
     if (racine.children[0]) racine.insertBefore(e, racine.children[0]); else racine.appendChild(e);
+  }
+
+  /* ENH-561 : demande de Wilfried (2026-12-13). Le camion seul, sur la tuile
+     qui reçoit, ne disait pas si la charge partait ou arrivait. Un trait relie
+     donc la tuile qui envoie (un point) à celle qui reçoit (une flèche), le
+     camion au milieu, et le camion de la tuile s'efface. Les tuiles se
+     mesurent à chaque dessin : l'ordre des planètes et la rangée du haut les
+     déplacent. Un trait par paire, chacune son couloir pour ne pas se couvrir. */
+  // ce que le trait mord sur les tuiles, et l'écart entre deux couloirs (px)
+  const TRAIT_RENTRE = 10, TRAIT_COULOIR = 7;
+  function peintTraits(now) {
+    const liste = document.getElementById('planetList');
+    if (!liste) return;
+    const tuiles = [...document.querySelectorAll(SEL_PLANETES)];
+    const rang = new Map(tuiles.map((sp, i) => [(sp.id || '').replace('planet-', ''), i]));
+    const paires = new Map();
+    for (const [a] of rang) {
+      for (const l of livsDe(a, now)) {
+        const de = String(l.deGid || '');
+        if (!rang.has(de) || de === a) continue;
+        const k = de + '>' + a;
+        if (!paires.has(k)) paires.set(k, { de, a, l: [] });
+        paires.get(k).l.push(l);
+      }
+    }
+    // la paire la plus courte au plus près des tuiles : les longues l'enjambent
+    const ordre = [...paires.values()].sort((x, y) =>
+      Math.abs(rang.get(x.de) - rang.get(x.a)) - Math.abs(rang.get(y.de) - rang.get(y.a)));
+    const boite = n => (n && n.getBoundingClientRect ? n.getBoundingClientRect() : null);
+    const rl = boite(liste);
+    const vus = new Set();
+    ordre.forEach((p, i) => {
+      const k = p.de + '>' + p.a;
+      vus.add(k);
+      const rd = boite(tuiles[rang.get(p.de)]), ra = boite(tuiles[rang.get(p.a)]);
+      let geo = null, sens = '', forme = '';
+      if (rl && rd && ra) {
+        const cy = r => (r.top + r.bottom) / 2 - rl.top, cx = r => (r.left + r.right) / 2 - rl.left;
+        const px = v => Math.round(v) + 'px', large = TRAIT_RENTRE + i * TRAIT_COULOIR;
+        if (Math.abs(cy(rd) - cy(ra)) >= Math.min(rd.height, ra.height) / 2) {
+          forme = 'cp-liv-col'; sens = cy(ra) < cy(rd) ? 'haut' : 'bas';
+          geo = { left: px(Math.max(rd.right, ra.right) - rl.left - TRAIT_RENTRE), top: px(Math.min(cy(rd), cy(ra))),
+            width: px(large), height: px(Math.abs(cy(rd) - cy(ra))) };
+        } else {
+          forme = 'cp-liv-rang'; sens = cx(ra) < cx(rd) ? 'gauche' : 'droite';
+          geo = { left: px(Math.min(cx(rd), cx(ra))), top: px(Math.max(rd.bottom, ra.bottom) - rl.top - TRAIT_RENTRE),
+            width: px(Math.abs(cx(rd) - cx(ra))), height: px(large) };
+        }
+      }
+      const titre = p.l.map(x => livPhrase(x, now)).join('\n');
+      const cle = JSON.stringify([geo, sens, titre]);
+      let e = [...liste.children].find(c => c.classList && c.classList.contains('cp-liv-trait')
+        && c.dataset.de === p.de && c.dataset.a === p.a);
+      // n'écrire que ce qui change : la page observe ses mutations et redessine
+      if (e && e.dataset.cle === cle) return;
+      if (!e) {
+        e = liste.appendChild(document.createElement('div'));
+        e.dataset.de = p.de; e.dataset.a = p.a;
+        for (const c of ['cp-liv-point', 'cp-liv-pointe', 'cp-liv-camion']) e.appendChild(document.createElement('span')).className = c;
+      }
+      e.className = ('cp-liv-trait ' + forme).trim();
+      e.dataset.sens = sens;
+      e.dataset.cle = cle;
+      for (const [n, v] of Object.entries(geo || {})) e.style.setProperty(n, v);
+      e.children[2].title = titre;
+    });
+    for (const c of [...liste.children]) {
+      if (c.classList && c.classList.contains('cp-liv-trait') && !vus.has(c.dataset.de + '>' + c.dataset.a)) c.remove();
+    }
+    if (liste.classList.contains('cp-liv-relie') !== vus.size > 0) liste.classList.toggle('cp-liv-relie', vus.size > 0);
+    // le camion de la tuile qui reçoit se tait quand un trait parle pour lui
+    for (const sp of tuiles) {
+      const c = [...sp.children].find(x => x.className === 'cp-liv');
+      if (!c) continue;
+      const relie = ordre.some(p => p.a === (sp.id || '').replace('planet-', ''));
+      if (relie && !c.dataset.trait) c.dataset.trait = '1';
+      else if (!relie && c.dataset.trait) delete c.dataset.trait;
+    }
   }
 
   /* ENH-378 : demande de Wilfried (2026-12-06), « je ne comprends pas les
@@ -3645,6 +3724,26 @@ border-left:3px solid var(--cp-accent);background:var(--cp-surface);font:400 12p
 #planetList .smallplanet{position:relative}
 #planetList .smallplanet .cp-liv{position:absolute;right:2px;bottom:2px;z-index:3;font:12px/1 Arial,sans-serif;cursor:help}
 #planetList .smallplanet .cp-liv::before{content:"🚚"}
+#planetList .smallplanet .cp-liv[data-trait]{display:none}
+#planetList.cp-liv-relie{position:relative}
+#planetList .cp-liv-trait{position:absolute;z-index:4;pointer-events:none;box-sizing:border-box;border:2px solid var(--cp-accent)}
+#planetList .cp-liv-trait.cp-liv-col{border-left:0;border-radius:0 8px 8px 0}
+#planetList .cp-liv-trait.cp-liv-rang{border-top:0;border-radius:0 0 8px 8px}
+#planetList .cp-liv-camion{position:absolute;pointer-events:auto;cursor:help;padding:2px;border-radius:50%;
+background:var(--cp-surface);box-shadow:0 0 0 1px var(--cp-accent);font:13px/1 Arial,sans-serif}
+#planetList .cp-liv-camion::before{content:"🚚"}
+#planetList .cp-liv-col .cp-liv-camion{right:-12px;top:50%;transform:translateY(-50%)}
+#planetList .cp-liv-rang .cp-liv-camion{bottom:-12px;left:50%;transform:translateX(-50%)}
+#planetList .cp-liv-point{position:absolute;width:6px;height:6px;border-radius:50%;background:var(--cp-accent)}
+#planetList .cp-liv-pointe{position:absolute;width:0;height:0;border:5px solid transparent}
+#planetList .cp-liv-col .cp-liv-point{left:-4px}
+#planetList .cp-liv-col .cp-liv-pointe{left:-7px;border-left:0;border-right:7px solid var(--cp-accent)}
+#planetList .cp-liv-col[data-sens="haut"] .cp-liv-pointe,#planetList .cp-liv-col[data-sens="bas"] .cp-liv-point{top:-6px}
+#planetList .cp-liv-col[data-sens="bas"] .cp-liv-pointe,#planetList .cp-liv-col[data-sens="haut"] .cp-liv-point{bottom:-6px}
+#planetList .cp-liv-rang .cp-liv-point{top:-4px}
+#planetList .cp-liv-rang .cp-liv-pointe{top:-7px;border-top:0;border-bottom:7px solid var(--cp-accent)}
+#planetList .cp-liv-rang[data-sens="droite"] .cp-liv-pointe,#planetList .cp-liv-rang[data-sens="gauche"] .cp-liv-point{right:-6px}
+#planetList .cp-liv-rang[data-sens="gauche"] .cp-liv-pointe,#planetList .cp-liv-rang[data-sens="droite"] .cp-liv-point{left:-6px}
 .copilote-zone{min-width:0}
 .copilote-zone[data-zone="tour"]{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
 .copilote-zone[data-zone="tour"]::before{flex:0 0 100%}
