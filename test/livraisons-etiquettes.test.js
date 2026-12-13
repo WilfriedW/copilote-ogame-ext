@@ -50,4 +50,20 @@ module.exports = ({ t, assert, runPage }) => {
     assert.deepEqual(r.etiquettesLiv(), {});
     assert.deepEqual(r.pastillesLiv(), {});
   });
+
+  /* ISS-578 : sur la vraie liste (capture de Wilfried, 2026-12-13), la pastille
+     posée en haut à droite recouvrait le nom de la planète. Elle se pose en bas,
+     comme les étiquettes ; une planète qui reçoit et envoie empile ses
+     étiquettes au-dessus de la pastille. Le faux DOM ne mesure rien : on lit
+     la feuille de style. */
+  t('ISS-578 : la pastille se pose en bas de la tuile, jamais sur le nom', () => {
+    const css = runPage({ skin: SKIN, planetId: '101', planetes: TUILES }).styleTxt;
+    const regle = sel => { const i = css.indexOf(sel + '{'); return i < 0 ? '' : css.slice(i, css.indexOf('}', i)); };
+    const p = regle('#planetList .smallplanet .cp-liv[data-trait]');
+    assert.ok(p, 'la règle de la pastille existe');
+    assert.match(p, /bottom:3px/, p);
+    assert.match(p, /top:auto/, p);
+    const e = regle('#planetList .smallplanet:has(.cp-liv[data-trait]) .cp-liv-envs');
+    assert.match(e, /bottom:2[0-9]px/, 'les étiquettes montent au-dessus de la pastille : ' + e);
+  });
 };

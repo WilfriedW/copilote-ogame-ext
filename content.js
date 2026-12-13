@@ -3789,9 +3789,11 @@ border-left:3px solid var(--cp-accent);background:var(--cp-surface);font:400 12p
 #planetList .smallplanet .cp-liv{position:absolute;right:2px;bottom:2px;z-index:3;font:12px/1 Arial,sans-serif;cursor:help}
 #planetList .smallplanet .cp-liv::before{content:"🚚"}
 #planetList .smallplanet.cp-liv-recoit{outline:2px solid var(--cp-rc);outline-offset:-1px;border-radius:6px}
-#planetList .smallplanet .cp-liv[data-trait]{top:3px;bottom:auto;right:4px;padding:2px 6px;border-radius:9px;background:var(--cp-rc);
+#planetList .smallplanet .cp-liv[data-trait]{top:auto;bottom:3px;right:4px;padding:2px 6px;border-radius:9px;background:var(--cp-rc);
 color:#0b0e13;font:700 10px/1.2 Arial,sans-serif;white-space:nowrap}
 #planetList .smallplanet .cp-liv[data-trait]::before{content:attr(data-txt)}
+/* ISS-578 : la pastille en haut recouvrait le nom ; en bas, les étiquettes d'envoi montent au-dessus d'elle */
+#planetList .smallplanet:has(.cp-liv[data-trait]) .cp-liv-envs{bottom:22px}
 #planetList .smallplanet .cp-liv-envs{position:absolute;right:4px;bottom:3px;z-index:3;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 #planetList .smallplanet .cp-liv-env{padding:1px 6px;border-radius:9px;border:1px solid var(--cp-rc);background:var(--cp-surface);
 color:var(--cp-texte);font:400 10px/1.3 Arial,sans-serif;white-space:nowrap;cursor:help}
