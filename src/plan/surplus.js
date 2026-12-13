@@ -19,8 +19,8 @@ import { labOkPour } from '../economie/chantiers.js';
 import { pertesParHeure, hangarSiJustifie, horizonPlein } from '../economie/debordements.js';
 import { production, mse, NOM_RES, stockNow } from '../economie/production.js';
 import { labPlanet } from '../economie/centre.js';
-import { expoRes, expoFleet, expoEtat } from '../flotte/expeditions.js';
-import { parseC, distance, shipStats, flight, shipList, flotteAuSol } from '../flotte/vaisseaux.js';
+import { kitsReserves } from '../flotte/expeditions.js';
+import { parseC, distance, shipStats, flight, shipList } from '../flotte/vaisseaux.js';
 import {
   rechercheEnCours, depensesPayables, nextResearch, livraisons,
   projectResources, cardKey, refused, chantierFlou, defSurplus, chantierBloqueLu, fileBatimentsTourne,
@@ -255,11 +255,6 @@ function besoinsDe(plan, k){
 }
 /** Ce qui se pose encore sur `q` après `at` : la place d'aujourd'hui est la place de toute la journée. */
 function livreApres(q, at, k){ return livraisons(q).filter(l => l.at > at).reduce((a, l) => a + (l.cargo[k] || 0), 0); }
-/** Les transporteurs au sol moins la réserve de GT seule, kit d'expédition compris. */
-function sansKit(p){
-  const sol = flotteAuSol(p);
-  return {lc:Math.max(0, (sol.lc || 0) - expoRes(p)), sc:sol.sc || 0};
-}
 /**
  * L'excédent de `p` envoyé à une planète qui en manque et qui a la place.
  * La quantité est le plus petit de : ce qui ramène `p` sous 90 %, le besoin
@@ -271,10 +266,10 @@ function transfertVersBesoin(p, k, plan){
   const pr = production(p), st = stockNow(p), cp = parseC(p.coords), pi = S.planets.indexOf(p);
   const exces = st[k] - regleParam('RES_STORAGE_FULL', 'vise', 0.9) * pr.cap[k];
   if(!cp || !(exces >= surplusMin())) return null;
-  /* ISS-550 : le kit d'expédition n'est gardé que pour une expédition qui
-     peut partir. Toutes en vol, il dort à quai pendant que la planète arrête
-     ses mines au plafond (D 92 11 : 13 M de métal, 426 GT tous « au kit »). */
-  const libres = expoEtat().libres > 0 ? flotteLibre(p) : sansKit(p);
+  /* ISS-550, ENH-562 : le kit d'expédition n'est gardé que sur une planète
+     d'où une expédition partira. Sinon il dort à quai pendant que la planète
+     arrête ses mines au plafond (D 92 11 : 13 M de métal, 426 GT tous « au kit »). */
+  const libres = flotteLibre(p, kitsReserves().get(p.id) || null);
   if(!libres.lc && !libres.sc) return null;
   const now = Date.now(), cands = [];
   for(const [i, b] of besoinsDe(plan, k)){

@@ -1570,6 +1570,28 @@ function* etapesJournee(o = {}){
       if(sessions.length){ S.tech = real.tech; S.planets = real.planets; yield; S.tech = sim.tech; S.planets = P; }
       advance(Tm);
       const acts=[], waits=[], soft=[];
+      /* ENH-562 : les kits des expéditions que cette session peut lancer, sur
+         les planètes que le lancement plus bas choisira, au même classement.
+         Ailleurs, les transporteurs servent les convois : garder un kit
+         partout bloquait tous les convois dès que le boosteur grossissait les
+         kits (Nanites 4, 2026-12-13 : 0 GT libre sur neuf planètes). */
+      const kits = new Map();
+      {
+        const reste = new Map(P.map(p=>[p, Object.assign({}, p.ships)])), deja = Object.assign({}, expoDeja);
+        const n = Math.max(0, expoCap(sim.tech.astro) - expoBusy.filter(e=>e>Tm).length);
+        for(let k=0; k<n; k++){
+          const x = P.map(p=>{ const f = expoFleet(reste.get(p), p), c = f ? expoCible(p, Tm, deja, f.ships) : null; return {p, f, cible:c}; })
+            .filter(x=>x.f && x.cible && x.cible.tgt)
+            .map(x=>Object.assign(x, expoScore(x.f, x.p.coords, Tm, deja, x.cible)))
+            .sort((a,b)=>b.score-a.score || b.f.cargo-a.f.cargo)[0];
+          if(!x) break;
+          const kit = kits.get(x.p) || {}, sol = reste.get(x.p);
+          for(const [j, m] of Object.entries(x.f.ships)){ kit[j] = (kit[j]||0) + m; sol[j] = Math.max(0, (sol[j]||0) - m); }
+          kits.set(x.p, kit);
+          deja[x.cible.sys] = (deja[x.cible.sys]||0) + 1;
+        }
+      }
+      const libreDe = q => flotteLibre(q, kits.get(q) || null);
       /* Tout ce qu'un bâtiment de cette planète est en train de réunir, sans
          limite de délai : ce que la production n'aura pas couvert d'ici là. */
       const softAll = p=>{ const pr=production(p), r=[pr.m,pr.c,pr.d], out=[0,0,0]; for(const x of soft){ if(x.p!==p) continue; x.cost.forEach((c,j)=>out[j]+=Math.max(0, c - r[j]*(x.eta/3600+iv))); } return out; };
@@ -1731,8 +1753,13 @@ function* etapesJournee(o = {}){
           continue;
         }
         /* Un convoi peut venir quand une autre planète a des transporteurs à
-           quai : c'est la condition pour que la cible passe avant le hangar. */
-        const livrable = but.kind === 'b' && P.some(q => q !== pp && q.coords && (flotteLibre(q).lc || flotteLibre(q).sc));
+           quai : c'est la condition pour que la cible passe avant le hangar.
+           ENH-562 : une soute sous le minimum de convoi ne compte pas. Le kit
+           n'étant plus gardé partout, un petit transporteur posé sur une
+           colonie suffisait à arrêter le hangar pour un convoi qui ne part
+           jamais (`convoiVaut`). */
+        const souteLibre = q => { const f = libreDe(q); return (f.lc||0)*shipStats('lc').cargoEff + (f.sc||0)*shipStats('sc').cargoEff; };
+        const livrable = but.kind === 'b' && P.some(q => q !== pp && q.coords && souteLibre(q) >= convoiSeuils().min);
         const pas = prioStep(pp, but, R ? levelCost(T[R.k], R.lvl) : null, enChantier, livrable);
         if(!pas){
           /* Une recherche qui tient dans les hangars n'a rien à construire ici :
@@ -2001,7 +2028,7 @@ function* etapesJournee(o = {}){
                lui-même fait partir l'occupe. */
             if(q===dst || !q.coords || ((q.transferAt||0)>Tm && q.transferAt !== q.volJeu) || recoit.has(q)) continue;
             if(refused(cardKey('transfer', (real.planets[q.i]||{}).id, dst.coords))) continue;
-            const fl0 = flotteLibre(q), soute = (fl0.lc||0)*lcC + (fl0.sc||0)*scC;
+            const fl0 = libreDe(q), soute = (fl0.lc||0)*lcC + (fl0.sc||0)*scC;
             const ships = soutePour(fl0, Math.min(soute, estime)), fl = Object.keys(ships).length ? flight(q.coords, dst.coords, ships, 100) : null;
             cands.push({q, soute:fl ? soute : 0, dist:fl ? fl.secs : Infinity, fuel:fl ? fl.fuel : 0, fl0, secs:fl ? fl.secs : 0});
           }
@@ -2132,7 +2159,7 @@ function* etapesJournee(o = {}){
           for(const q of P){
             if(q===dst || !q.coords || palRecoit.has(q) || (q.transferAt||0)>Tm || (q.liv||[]).length) continue;
             if(refused(cardKey('transfer', (real.planets[q.i]||{}).id, dst.coords))) continue;
-            const fl0 = flotteLibre(q), soute = (fl0.lc||0)*lcC + (fl0.sc||0)*scC;
+            const fl0 = libreDe(q), soute = (fl0.lc||0)*lcC + (fl0.sc||0)*scC;
             const ships = soutePour(fl0, Math.min(soute, somme(w.cost))), fl = Object.keys(ships).length ? flight(q.coords, dst.coords, ships, 100) : null;
             if(!fl) continue;
             const keep = gardeSource(q, Tm);

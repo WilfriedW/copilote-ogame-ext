@@ -58,7 +58,7 @@ import { prevuHtml, prevuResume } from './prevu.js';
 import { gameSkin, publieSkin } from './page-du-jeu.js';
 import { on } from '../../app.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
-import { expoReglagesHtml, expoPlafondRefresh } from './expeditions-reglages.js';
+import { expoReglagesHtml, expoPlafondRefresh, expoTransporteursRefresh } from './expeditions-reglages.js';
 
 /* Ce qu'une ligne de forme de vie dit d'elle-même. Cinq états, et aucun ne se
    confond avec un autre : le relevé n'a jamais vu la case (le joueur a posé
@@ -892,6 +892,7 @@ today(){
   if(eb){ const r = expoHtml(); eb.innerHTML = r.html; document.getElementById('expoSum').innerHTML = r.sum;
     RESUMES.expeditions = resumeDe(Array.from({length:r.n || 0}, ()=>({sev:'info'})), 'expeditions'); }
   expoPlafondRefresh();
+  expoTransporteursRefresh();
   /* La sécurité se calcule même en mode nuit : une attaque ne dort pas. Les
      conseils finançables maintenant, ceux de la première connexion, nourrissent
      les dépenses d'urgence ; vidés en mode nuit, le plan retombe sur le stock. */

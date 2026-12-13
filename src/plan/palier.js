@@ -116,12 +116,21 @@ export function choisirSources(besoin, cands, valeur){
 }
 
 /* Les transporteurs d'une source, partagés avec les ressources en trop (#44, #46). */
-/** Les transporteurs que `p` peut prêter : ni le kit d'expédition, ni la réserve de GT (expoRes). */
-export function flotteLibre(p){
+/**
+ * Les transporteurs que `p` peut prêter : ni la réserve de GT (expoRes), ni le
+ * kit d'expédition. ENH-562 : le plan et Ressources en trop donnent le kit de
+ * l'expédition qui partira vraiment d'elle (`kitsReserves`, ou les départs
+ * simulés), `null` si aucune ne part d'elle. Sans kit donné, celui qu'elle
+ * composerait, comme avant : garder un kit partout bloquait les convois.
+ * @param {object} p la planète
+ * @param {object|null} [kit] les vaisseaux gardés pour son expédition
+ * @returns {{lc:number, sc:number}}
+ */
+export function flotteLibre(p, kit){
   const sol = flotteAuSol(p), sh = {lc:sol.lc || 0, sc:sol.sc || 0};
   sh.lc = Math.max(0, sh.lc - expoRes(p));
-  const kit = expoFleet(sol, p);
-  if(kit) for(const k of ['lc', 'sc']) sh[k] = Math.max(0, sh[k] - (kit.ships[k] || 0));
+  if(kit === undefined){ const f = expoFleet(sol, p); kit = f && f.ships; }
+  if(kit) for(const k of ['lc', 'sc']) sh[k] = Math.max(0, sh[k] - (kit[k] || 0));
   return sh;
 }
 /** Les transporteurs libres pour lever `amount`, les grands d'abord. */

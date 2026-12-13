@@ -880,6 +880,28 @@ export function expoPropose(now, n){
   }
   return out;
 }
+/**
+ * ENH-562 : les vaisseaux gardés pour les prochaines expéditions, par
+ * planète. Seules les planètes d'où partira une des expéditions libres
+ * gardent un kit ; ailleurs, les transporteurs (hors réserve) servent les
+ * convois. Garder un kit sur chaque planète bloquait tous les convois avec
+ * le boosteur : trois expéditions possibles, neuf planètes vidées.
+ * @param {number} [now]
+ * @returns {Map<string, object>} id de planète → vaisseaux du kit
+ */
+export function kitsReserves(now){
+  now = now || Date.now();
+  const out = new Map(), e = expoEtat(now);
+  if(!S.tech.astro || !e.libres) return out;
+  for(const x of expoPropose(now, e.libres)){
+    const k = out.get(x.p.id) || {};
+    for(const [j, n] of Object.entries(x.f.ships)) k[j] = (k[j] || 0) + n;
+    out.set(x.p.id, k);
+  }
+  return out;
+}
+/** Le classement des planètes pour la prochaine expédition, la meilleure d'abord (ENH-562 : dit pourquoi une planète passe derrière). */
+export function expoClassement(now){ return expoCandidats(now); }
 /** Emplacements d'expédition : pris, libres, et le prochain retour. */
 export function expoEtat(now){
   now = now || Date.now();
