@@ -516,7 +516,10 @@ export function nextResearch(){
     if(r.lab){ labNeed = Math.max(labNeed, r.lab); if(mien) prioLab = r.lab; return; }
     const pourquoi = techWhy(r, k, l, roadmapGoal(rm, i));
     const deRegle = rid ? regleTexte(rid, 'raison', '', {style:(PROFILS.styles[S.profil.style] || {}).n || '', pct:hyperCargoPct(), cible:l}) : '';
-    if(!list.some(x=>x.k===r.k)) list.push({k:r.k, lvl:r.lvl, crit:flag==='c', prio:mien, regle:rid || undefined,
+    /* `entete` : ce que la carte d'une priorité garde quand un plafond dit, en
+       plus précis, ce que disait l'effet générique (ISS-572). */
+    const entete = mien ? `Tu as mis ${T[k].n} ${l} en priorité.${r.k === k && r.lvl < l ? ` Étape vers ${T[k].n} ${l}.` : ''}` : '';
+    if(!list.some(x=>x.k===r.k)) list.push({k:r.k, lvl:r.lvl, crit:flag==='c', prio:mien, regle:rid || undefined, entete:entete || undefined,
       why:mien ? `Tu as mis ${T[k].n} ${l} en priorité. ${pourquoi}`.trim() : deRegle ? `${deRegle} ${pourquoi}`.trim() : pourquoi});
   });
   /* Les deux plafonds que le joueur touche tous les jours ont chacun leur
@@ -529,8 +532,13 @@ export function nextResearch(){
      texte remplace l'effet générique ; les plafonds suivants le complètent. En
      économie pure le plan ne colonise pas, donc ne rien promettre ici : le
      conseil s'en charge, sans engager le plan. */
-  if(S.day.focus !== 'eco' && S.tech.astro && S.planets.length >= maxPlanets())
-    plafonds.push(['astro', `Autorisera une ${maxPlanets()+1}ᵉ planète : une production complète, soit des dizaines de fois ce qu'ajoute un niveau de Plasma, pour trois fois moins cher. D'où sa place en tête. Les expéditions simultanées, elles, n'augmenteront qu'au niveau ${astroForExpo()}.`, true]);
+  /* Une planète de plus ne vient qu'aux niveaux impairs (ISS-572) : le niveau
+     suivant d'un niveau impair n'en ajoute pas, il faut donc nommer celui qui la
+     donne. Les expéditions ne s'y disent que si leur plafond n'a pas sa phrase. */
+  if(S.day.focus !== 'eco' && S.tech.astro && S.planets.length >= maxPlanets()){
+    const need = astroForPlanet();
+    plafonds.push(['astro', `Autorisera une ${maxPlanets()+1}ᵉ planète${need === S.tech.astro+1 ? '' : ` au niveau ${need}`} : une production complète, soit des dizaines de fois ce qu'ajoute un niveau de Plasma, pour trois fois moins cher.${expoWanted() > expoCap() ? '' : astroForExpo() === S.tech.astro+1 ? ` Fait passer de ${expoCap()} à ${expoCap()+1} expéditions simultanées.` : ` Les expéditions simultanées, elles, n'augmenteront qu'au niveau ${astroForExpo()}.`}`, true]);
+  }
   if(expoWanted() > expoCap()){
     const cap = expoCap(), need = astroForExpo();
     plafonds.push(['astro', need === S.tech.astro+1
@@ -567,7 +575,11 @@ export function nextResearch(){
       // Un plafond « tête » dit déjà, en plus précis, ce que disait l'effet
       // générique de la feuille de route : il le remplace au lieu de le répéter.
       // Sauf sur la carte de la priorité, qui dit d'abord qu'elle en est une.
-      deja.why = tete && !deja.prio ? w : (deja.why ? deja.why+' '+w : w);
+      // Sur la carte d'une priorité, il garde la phrase qui dit qu'elle en est
+      // une et remplace le reste ; « sa place en tête » est celle que le joueur
+      // lui a donnée, le copilote n'a rien à en justifier.
+      if(tete && deja.prio && deja.entete && deja.k === k) deja.why = deja.entete+' '+w;
+      else deja.why = tete && !deja.prio ? w+' D\'où sa place en tête.' : (deja.why ? deja.why+' '+w : w);
       const at = list.indexOf(deja);
       if(tete && at > garde){ deja.crit = true; list.splice(at, 1); list.splice(garde, 0, deja); }
       continue;
@@ -575,7 +587,7 @@ export function nextResearch(){
     // Derrière ce que la feuille de route juge critique, et devant le reste
     // seulement quand les expéditions sont la stratégie choisie.
     const i = tete ? garde : (FOCUS_FLOTTE[S.day.focus] ? list.findIndex(x=>!x.crit) : -1);
-    list.splice(i<0 ? list.length : i, 0, {k:r.k, lvl:r.lvl, crit:!!tete, why:w});
+    list.splice(i<0 ? list.length : i, 0, {k:r.k, lvl:r.lvl, crit:!!tete, why:tete && r.k === k ? w+' D\'où sa place en tête.' : w});
   }
   /* Les recherches mises de côté sortent de la liste, jamais une priorité du
      joueur : `tryResearch` ne regarde que `list[0]`, donc une recherche écartée

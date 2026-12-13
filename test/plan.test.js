@@ -511,6 +511,23 @@ module.exports = ({ t, assert, app, lu, SOIR, prioLabo, prePlasma, POSE }) => {
     assert.ok(!/attend : tu as mis/.test(why), 'et elle ne se déplace pas elle-même : ' + why);
   });
 
+  t('ISS-572 : Astrophysique paire ne promet pas la planète que seul le niveau impair donne', () => {
+    /* Planètes = 1 + ⌈niveau/2⌉ : Astrophysique 3 en ouvre trois, 4 aussi, la
+       quatrième vient au niveau 5. La fiche d'Astrophysique 16 promettait une
+       10ᵉ planète, et disait trois fois la règle des expéditions. */
+    const g = app(s => {
+      s.planets.push(Object.assign(JSON.parse(JSON.stringify(s.planets[1])), {id:'c2', coords:'1:142:4'}));
+      s.tech.astro = 3; s.prio = [{kind:'t', k:'astro', lvl:4}];
+    });
+    assert.equal(g.maxPlanets(), g.S.planets.length, 'les emplacements sont tous pris');
+    const why = g.nextResearch().list[0].why;
+    assert.match(why, /priorité/i, why);
+    assert.match(why, /4ᵉ planète au niveau 5/, why);
+    assert.ok(!/carrés parfaits/.test(why), 'l\'effet générique ne double pas le plafond : ' + why);
+    assert.ok(!/place en tête/.test(why), 'le joueur l\'a mise en tête lui-même : ' + why);
+    assert.ok((why.match(/expédition/g) || []).length <= 1, 'les expéditions dites une fois : ' + why);
+  });
+
   t('un plafond « tête » qui n\'est pas déjà dans la liste ne passe pas devant non plus', () => {
     /* Passé le dernier palier d'Astrophysique de la feuille de route, le plafond
        des planètes n'a plus d'entrée où se fondre : il s'insère. C'est l'autre
