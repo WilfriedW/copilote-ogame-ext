@@ -12630,6 +12630,30 @@ t('ISS-532 : pas d\'Usine de robots ni de nanites pendant la montée d\'une case
   assert.ok(!d || d.kind !== 'b', JSON.stringify(d));
 });
 
+/* ISS-564 : « Lancer Extracteurs à haute performance 9 » restait dans
+   Ressources en trop pendant que cette recherche montait déjà dans le jeu :
+   la garde d'ISS-532 ne couvrait que la file des cases de bâtiment. */
+const PLAN_EXTRACTEURS = () => ({ sessions: [
+  { T: SOIR, acts: [], goals: [], waits: [{ kind: 'lf', id: 11202, lvl: 9, p: 0, what: 'Extracteurs à haute performance 9', cost: [1.59e6, 2.27e6, 1.13e6] }] }
+], constats: [] });
+const RECHERCHE_FDV_LUE = { id: 'r1', game: true, kind: 'x', k: 'other', queue: 'lfresearch', pid: 'mere', end: SOIR + 5 * 3600e3, done: false };
+t('ISS-564 : pas de recherche de forme de vie pendant qu\'une autre tourne sur la planète', () => {
+  const avant = s => { s.planets[0].stock.m = 5e6; s.planets[0].stock.c = 5e6; s.planets[0].stock.d = 5e6; };
+  const g0 = appSurplus(avant);
+  const d0 = g0.depenseSurPlace(g0.S.planets[0], 1, PLAN_EXTRACTEURS());
+  assert.ok(d0 && d0.kind === 'lf' && d0.id === 11202, 'témoin : ' + JSON.stringify(d0));
+  const g = appSurplus(s => { avant(s); s.timers = [RECHERCHE_FDV_LUE]; });
+  for (const k of [0, 1, 2]) {
+    const d = g.depenseSurPlace(g.S.planets[0], k, PLAN_EXTRACTEURS());
+    assert.ok(!d || d.kind !== 'lf', k + ' : ' + JSON.stringify(d));
+  }
+});
+t('ISS-564 : une case de bâtiment de forme de vie reste proposable pendant une recherche', () => {
+  const g = appSurplus(s => { s.planets[0].stock.m = 3e5; s.planets[0].stock.c = 3e5; s.timers = [RECHERCHE_FDV_LUE]; });
+  const d = g.depenseSurPlace(g.S.planets[0], 0, PLAN_ENCLAVE());
+  assert.ok(d && d.kind === 'lf' && d.id === 11103, JSON.stringify(d));
+});
+
 /* ENH-228 : une dépense en défense ou en vaisseaux mène à sa case, et dit au
    jeu combien en construire. Le lien porte la case (`openTech`, que le jeu
    ouvre) et la quantité (`cpnombre`, que la page pose dans le champ Nombre). */

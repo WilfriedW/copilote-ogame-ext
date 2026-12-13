@@ -144,6 +144,17 @@ export function caseDeVieMonteLu(p, now = Date.now()){
   return (S.timers || []).some(t => t && !t.done && t.end > now && t.pid === p.id && t.queue === 'lfbuilding');
 }
 /**
+ * Une recherche de forme de vie tourne sur `p`, lue dans le jeu : sa file n'en
+ * prend qu'une à la fois, et Ressources en trop reproposait celle qui montait
+ * déjà (ISS-564). Les cases de bâtiment ont leur propre file.
+ * @param {object} p planète de l'état (`id`)
+ * @param {number} [now] instant de lecture
+ * @returns {boolean}
+ */
+export function rechercheDeVieTourneLu(p, now = Date.now()){
+  return (S.timers || []).some(t => t && !t.done && t.end > now && t.pid === p.id && t.queue === 'lfresearch');
+}
+/**
  * Les Nanites qui montent sur `p`, lues : le jeu refuse alors toute case de
  * forme de vie (ISS-309), même quand le plan la range dans ses attentes
  * (ISS-532).
