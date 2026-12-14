@@ -2,7 +2,7 @@
    attendre qu'une page relise sa planète. Sans cela, elle disparaissait des
    comptes entre son arrivée et la relecture, et chaque page ouverte rebattait
    toutes les cartes de flotte. Lancé par test/run.js. */
-module.exports = ({ t, assert, fc, MIDI, chargeWorker }) => {
+module.exports = ({ t, ta, assert, fc, MIDI, chargeWorker }) => {
   const H = 3600e3;
   /** Un vol lu dans le jeu, l'heure en secondes comme le relevé l'écrit. */
   const vol = (o) => Object.assign({ camp: 'own', hostile: false, ret: false }, o, { arrival: o.at / 1000 });
@@ -37,6 +37,55 @@ module.exports = ({ t, assert, fc, MIDI, chargeWorker }) => {
     // relue après l'arrivée, la planète porte tout dans son relevé
     gasp.shipsAt = MIDI - 60e3;
     assert.deepEqual(g.posesDepuisReleve(gasp, MIDI), {});
+  });
+
+  t('ISS-581 : un vol que la liste des vols a perdu avant son arrivée ne se pose pas', () => {
+    /* Une mise à l'abri rappelée, ou une expédition dont le retour a changé :
+       la liste complète des vols, relue avant l'heure prévue, ne le montrait
+       plus. L'heure passée, il ne compte pas au sol. */
+    const g = fc(s => {
+      s.planets.forEach(p => { p.shipsAt = MIDI - 3 * H; });
+      s.listeVue = MIDI - H;
+      s.moves = [];
+      s.arrived = [
+        // vu pour la dernière fois avant la liste qui l'a perdu : il ne s'est pas posé
+        vol({ mission: 4, origin: '1:142:8', dest: '1:150:8', ships: { lc: 447, sc: 2461 }, at: MIDI - 30 * 60e3, lu: MIDI - 2 * H }),
+        // vu par cette liste-là : posé
+        vol({ mission: 15, ret: true, origin: '1:150:8', dest: '1:150:16', ships: { pr: 2 }, at: MIDI - 20 * 60e3, lu: MIDI - H })
+      ];
+    });
+    const gasp = g.S.planets.find(p => p.id === 'gasp');
+    assert.deepEqual(g.posesDepuisReleve(gasp, MIDI), { pr: 2 });
+  });
+
+  t('ISS-581 : la page Flotte sans aucun vaisseau le dit dans son relevé', () => {
+    const { runPage } = require('./page');
+    const vide = runPage({ search: '?page=ingame&component=fleetdispatch', scripts: ['var shipsOnPlanet = [];'] });
+    const d = vide.envois().find(m => m.type === 'snapshot').data;
+    assert.equal(d.flotteVide, true, 'aucun vaisseau : la page le dit');
+    assert.deepEqual(d.ships, {});
+    const averti = runPage({ search: '?page=ingame&component=fleetdispatch', avertissementFlotte: true });
+    assert.equal(averti.envois().find(m => m.type === 'snapshot').data.flotteVide, true, 'ou son avertissement');
+    const pleine = runPage({ search: '?page=ingame&component=fleetdispatch', tiles: [203], niveaux: { 203: 110 },
+      scripts: ['var shipsOnPlanet = [{"id":203,"number":110}];'] });
+    assert.ok(!pleine.envois().find(m => m.type === 'snapshot').data.flotteVide, 'des vaisseaux : rien à vider');
+    const ailleurs = runPage({ search: '?page=ingame&component=supplies', scripts: ['var shipsOnPlanet = [];'] });
+    assert.ok(!ailleurs.envois().find(m => m.type === 'snapshot').data.flotteVide, 'hors de la page Flotte : rien');
+  });
+
+  ta('ISS-581 : la page Flotte lue « aucun vaisseau » vide le compte de la planète et de la lune', async () => {
+    const H2 = 3600;
+    let stock = { game: { planets: { 101: { b: {}, ships: { sc: 2461, lc: 447 }, shipsAt: 1 } }, moons: { 901: { b: {}, ships: { lc: 5 }, shipsAt: 1 } }, tech: {} } };
+    const w = chargeWorker({ get: async () => JSON.parse(JSON.stringify(stock)), set: async o => { stock = { ...stock, ...o }; } });
+    const at = Date.now();
+    await w.merge({ planetId: '101', planetType: 'planet', page: 'fleetdispatch', ships: {}, flotteVide: true, at, planets: [{ id: '101' }] });
+    assert.deepEqual(stock.game.planets[101].ships, {}, 'la page fait foi : plus de vaisseaux');
+    assert.equal(stock.game.planets[101].shipsAt, at);
+    await w.merge({ planetId: '901', planetType: 'moon', page: 'fleetdispatch', ships: {}, flotteVide: true, at: at + H2, planets: [] });
+    assert.deepEqual(stock.game.moons[901].ships, {});
+    // une page sans vaisseaux lus qui ne dit rien : le compte reste
+    await w.merge({ planetId: '101', planetType: 'planet', page: 'supplies', ships: {}, at: at + 2 * H2, planets: [{ id: '101' }] });
+    assert.equal(stock.game.planets[101].shipsAt, at);
   });
 
   t('ISS-203 : une flotte qui se pose ne rebat pas les cartes Rééquilibrer', () => {

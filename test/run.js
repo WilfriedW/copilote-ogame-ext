@@ -11244,18 +11244,20 @@ t('garderVue dessine même sans fenêtre qui défile', () => {
 });
 
 /* Le service worker, évalué avec un navigateur factice : seul ce qui compose le badge et fusionne les mouvements nous intéresse. */
-function chargeWorker() {
+function chargeWorker(local) {
   const noop = () => {};
   const ev = { addListener: noop };
   const chrome = { runtime: { onMessage: ev, onInstalled: ev, onStartup: ev, getManifest: () => ({ version: '2.9.0' }) },
-    storage: { local: { get: async () => ({}), set: async () => {}, remove: async () => {} }, session: { get: async () => ({}) }, onChanged: ev },
+    storage: { local: Object.assign({ get: async () => ({}), set: async () => {}, remove: async () => {} }, local), session: { get: async () => ({}), set: async () => {} }, onChanged: ev },
     alarms: { create: noop, clear: noop, onAlarm: ev }, action: { setBadgeText: noop, setBadgeBackgroundColor: noop, onClicked: ev },
     notifications: { create: noop, clear: noop, getAll: noop, onClicked: ev, onButtonClicked: ev },
     tabs: { onUpdated: ev, onActivated: ev, onRemoved: ev, query: noop, update: noop, create: noop }, sidePanel: { setOptions: noop, setPanelBehavior: () => ({ catch: noop }) },
     scripting: { executeScript: noop }, windows: { update: noop } };
-  const src = fs.readFileSync(path.join(__dirname, '..', 'background.js'), 'utf8');
+  /* `merge` lit les tables d'ids.js, que le service worker charge par importScripts. */
+  const src = (local ? fs.readFileSync(path.join(__dirname, '..', 'ids.js'), 'utf8') + '\n' : '')
+    + fs.readFileSync(path.join(__dirname, '..', 'background.js'), 'utf8');
   const importScripts = () => {};
-  return new Function('chrome', 'importScripts', 'fetch', src + '\nreturn { badgeEtat, fusionneMouvements };')(chrome, importScripts, async () => ({ ok: false }));
+  return new Function('chrome', 'importScripts', 'fetch', src + '\nreturn { badgeEtat, fusionneMouvements, merge };')(chrome, importScripts, async () => ({ ok: false }));
 }
 const fs = require('fs'), path = require('path');
 
@@ -12214,7 +12216,7 @@ t('flotte cible : fonctions pures, écart et mouvements groupés par paire', () 
   assert.deepEqual(m, [{ de: 'a', vers: 'b', ships: { lc: 4, bs: 1 } }]);
 });
 
-require('./flotte-posee.test')({ t, assert, fc, MIDI, chargeWorker });
+require('./flotte-posee.test')({ t, ta, assert, fc, MIDI, chargeWorker });
 require('./vols-minuscules.test')({ t, assert, fc, MIDI, nue });
 require('./emplacements-pleins.test')({ t, assert, loadApp, fixtureState, fcEmpire, MIDI, SOIR, lu, REGLES_REEQ_JOUR });
 require('./reequilibre-soir.test')({ t, assert, fcEmpire, MIDI });

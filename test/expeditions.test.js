@@ -1104,6 +1104,18 @@ module.exports = ({ t, assert, app, lu, JOUR, SOIR, flotteDExpedition }) => {
     assert.match(lu(app(s => { FLOTTE(s); s.slots = { fleet: [9, 9], expo: [0, 3], at: JOUR }; }, JOUR).expoHtml().sum), /^<span class="pill warn">/, 'jaune quand la flotte bloque');
   });
 
+  /* ISS-581 (Geof, Poutinia Prime) : 3/4 emplacements pris, la planète vide,
+     et l'en-tête disait « Prête maintenant ». */
+  t('ISS-581 : sans flotte au sol nulle part, l\'en-tête ne dit pas « Prête maintenant »', () => {
+    const r = Math.floor(JOUR / 1000) + 15 * 60;
+    const vide = s => { FLOTTE(s); s.planets[0].ships = {}; s.slots = { fleet: [3, 15], expo: [3, 4], at: JOUR };
+      s.moves = [{ arrival: r, dest: '1:88:16', mission: 15, origin: '1:142:8', ret: true, camp: 'own', ships: { lc: 10 } }]; };
+    const e = app(vide, JOUR).expoHtml();
+    assert.doesNotMatch(lu(e.sum), /Prête maintenant/, lu(e.sum));
+    assert.match(lu(e.sum), /<span class="pill info">3\/4 · Prochain retour dans 15m/, lu(e.sum));
+    assert.equal(e.n, 0, 'aucune carte');
+  });
+
   /* ENH-483 (accord de Wilfried) : plus de lignes à ouvrir ; ce qui n'a rien
      à lancer, même la planète du jeu, ne se montre pas. */
   t('ENH-328 : une planète sans rien à lancer reste fermée, même ouverte dans le jeu', () => {
