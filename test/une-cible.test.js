@@ -134,4 +134,24 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR }) => {
     g.prioOrdonne(['b|trois|robot']);
     assert.deepEqual(g.S.prio.map(e => e.pid), ['trois', 'colo'], 'la nommée devant, les autres derrière dans leur ordre');
   });
+
+  /* ISS (2026-12-14, D 92 11 en focus) : la tête n'avait plus besoin de convoi
+     (2,7 M en route), la suivante était servie, et la planète de la tête,
+     sans garde en focus, lui envoyait le stock de sa propre cible. */
+  t('ENH-589 : la planète de la tête ne donne pas ce que sa cible attend', () => {
+    const g = scene(true, s => {
+      // la colonie a de quoi lancer Robots 7, et des transporteurs ; seule source
+      s.planets[1].stock = { m: 60000, c: 20000, d: 30000, at: JOUR };
+      s.planets[1].ships = { lc: 60 };
+      s.planets[0].ships = {};
+      s.planets.splice(3, 1);
+      // trois vise Robots 10 depuis 9 : 204 800 M, bien plus que la colonie n'a
+      s.planets[2].b.robot = 9;
+    });
+    const se = g.simulateDay().sessions[0];
+    const vol = vers(se, '1:150:8').find(a => a.p === 1);
+    assert.ok(vol, 'trois est servie par la colonie');
+    // Robots 7 : 25 600 M, 7 680 C, 12 800 D restent sur la colonie
+    assert.ok(vol.res[0] <= 60000 - 25600 && vol.res[1] <= 20000 - 7680, 'la colonie garde Robots 7 : ' + vol.res);
+  });
 };
