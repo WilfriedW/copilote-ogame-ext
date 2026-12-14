@@ -28,8 +28,9 @@ import { decouverteSystemes } from '../formes-de-vie/decouverte.js';
 import { lfMode } from './place-formes-de-vie.js';
 import {
   lfAOuvrirCase, lfCandidates, foundLifeforms, lfPourPos, lfRaisonPos,
-  lfConseilPlanete
+  lfConseilPlanete, lfCost
 } from '../formes-de-vie/formes-de-vie.js';
+import { priosSansCentre, priosLf } from './priorites.js';
 import { commandeUrl } from '../jeu/liens.js';
 import { debordeTexte, horizonPlein } from '../economie/debordements.js';
 import { constatsDe, regleParam } from '../regles/moteur.js';
@@ -189,12 +190,17 @@ export function satsRemplaceCartes(now){
     const rs = remplacementSats(p);
     if(!rs) return;
     const pas = levelCost(B[rs.k], rs.lvl), st = stockNow(p), pr = production(p), rates = [pr.m, pr.c, pr.d];
-    const manque = pas.map((x, j) => Math.max(0, x - st[j])), payable = manque.every(x => x <= 0);
+    /* ISS-583 : le soir seul faisait sortir une centrale que la planète ne
+       paie pas (« Payable dans 17h35 ») : un conseil qu'on ne peut pas suivre.
+       Et le stock gardé pour une cible de la planète (sa livraison comprise)
+       n'est pas à dépenser ici, comme pour le plafond de stock (ISS-577). */
+    const garde = gardePourCibles(p);
+    if(!pas.every((x, j) => x <= st[j] - garde[j])) return;
     /* En trop : au plafond, ou plein avant le délai où un hangar sortirait —
        la même mesure que Ressources en trop. */
     const trop = [0, 1, 2].find(j => pas[j] > 0 && (st[j] >= pr.cap[j] * plafond
       || (rates[j] > 0 && (pr.cap[j] * plafond - st[j]) / rates[j] * 3600 < horizonPlein(p, j))));
-    const enTrop = payable && trop != null;
+    const enTrop = trop != null;
     if(!soir && !enTrop) return;
     const nom = B[rs.k].n, e = Math.round(pr.eProd - pr.eCons);
     const debris = Math.floor(SAT_COST[1] * p.sats * moonDf() / 100);
@@ -204,11 +210,24 @@ export function satsRemplaceCartes(now){
     out.push({id:'sats-remplace:' + p.id, q:'Énergie · ' + planetRef(p), every:12, sev:'info', p:i,
       url:commandeUrl({kind:'b', k:rs.k, lvl:rs.lvl, p:i}),
       what:`Remplacer les ${fmt(p.sats)} satellites solaires : ${nom} ${rs.lvl}`,
-      why:`${raison} Ton énergie tient avec eux (+${fmt(e)}) ; sans eux, il manquerait ${fmt(rs.manque)}. ${nom} ${rs.vise} ${rs.couvre ? 'les couvre' : 'en comble ' + fmt(rs.gain)}.${brule} ${payable ? 'Le niveau suivant se paie ici.' : `Il manque encore ${coutTexte(manque)} ici.`}`,
+      why:`${raison} Ton énergie tient avec eux (+${fmt(e)}) ; sans eux, il manquerait ${fmt(rs.manque)}. ${nom} ${rs.vise} ${rs.couvre ? 'les couvre' : 'en comble ' + fmt(rs.gain)}.${brule} Le niveau suivant se paie ici.`,
       how:[`${nom} ${rs.lvl}${rs.n > 1 ? `, puis jusqu'au niveau ${rs.vise}` : ''}.`,
         'Le plan ne la pose pas tant que ton énergie tient avec les satellites : rien ne presse.']});
   });
   return out;
+}
+
+/* Le prochain niveau de chaque cible de bâtiment ou de forme de vie posée sur
+   la planète : ce que son stock garde avant toute autre dépense. Une case de
+   forme de vie sans prix connu ne retient rien plutôt que tout. */
+function gardePourCibles(p){
+  const g = [0, 0, 0], compte = c => c && c.forEach((x, j) => { if(j < 3) g[j] += +x || 0; });
+  for(const e of priosSansCentre()) if(e.kind === 'b' && e.pid === p.id) compte(levelCost(B[e.k], (p.b[e.k] || 0) + 1));
+  for(const e of priosLf()) if(e.pid === p.id){
+    const v = (p.lf || {})[e.k];
+    compte((lfCost(v, ((v && v.lvl) || 0) + 1) || {}).cost);
+  }
+  return g;
 }
 
 /** Context-aware to-do items that sit outside the build and research queues. */
