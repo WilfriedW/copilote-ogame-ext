@@ -68,11 +68,10 @@ export function propositionHtml(){
     const avant = propOrdre.change && l.finActuelle !== l.fin ? ` <span class="note">(dans ton ordre : ${quandOrdre(l.finActuelle)})</span>` : '';
     return `<div><b>${i + 1}.</b> ${p ? planetTag(planetRef(p)) : ''} ${esc(nomCible(c))} · ${lance} · prête ${quandOrdre(l.fin)}${avant}</div>`;
   }).join('');
-  const ecarts = propOrdre.lignes.filter(l => l.fin != null && l.finActuelle != null).map(l => l.finActuelle - l.fin);
-  const gainH = ecarts.length ? ecarts.reduce((a, b) => a + b, 0) / ecarts.length / 3600e3 : 0;
+  const gainH = propOrdre.gain / 3600e3;
   const tete = propOrdre.change
-    ? `<p class="note">Une cible à la fois, la plus proche d'être payée d'abord.${Math.abs(gainH) >= .1 ? ` En moyenne, tes cibles finissent ${Math.abs(gainH).toFixed(1).replace('.', ',')} h ${gainH > 0 ? 'plus tôt' : 'plus tard'} qu'avec ton ordre.` : ''}</p>`
-    : `<p class="note">Ton ordre est déjà celui que le copilote conseille.</p>`;
+    ? `<p class="note">Une cible à la fois, la plus proche d'être payée d'abord.${gainH >= .1 ? ` En moyenne, tes cibles finissent ${gainH.toFixed(1).replace('.', ',')} h plus tôt qu'avec ton ordre.` : ''}</p>`
+    : `<p class="note">Une cible à la fois, dans ton ordre : le copilote n'en trouve pas qui les fasse finir plus tôt.</p>`;
   const boutons = propOrdre.change
     ? `<button class="btn sm" data-ordre-applique="1">Appliquer cet ordre</button> <button class="btn sm ghost" data-ordre-ferme="1">Garder le mien</button>`
     : `<button class="btn sm ghost" data-ordre-ferme="1">OK</button>`;

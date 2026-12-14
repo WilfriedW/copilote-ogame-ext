@@ -9,7 +9,7 @@
    n'arrive pas plus tôt. Les dates viennent du plan simulé, dans les deux
    ordres, pour que le joueur voie ce qu'il gagne avant de choisir. */
 import { S } from '../core/etat.js';
-import { B, B_SHORT, T, levelCost } from '../core/formules.js';
+import { B, B_SHORT, T, levelCost, rangeCost } from '../core/formules.js';
 import { LF_NAMES } from '../formes-de-vie/cases.js';
 import { planetById } from '../core/planetes.js';
 import { mse } from '../economie/production.js';
@@ -19,17 +19,25 @@ import { projectResources, livraisons, cheminsDansLOrdre } from './journee.js';
 import { prios, priosLf, prioCle } from './priorites.js';
 
 /**
- * Ce qui manque à une cible pour lancer son niveau suivant, en équivalent
- * métal : coût, moins le stock de sa planète, moins ce qui est en route.
- * @param {{kind:string, pid:string, k:string|number}} c une cible active
+ * Ce qui manque à une cible pour atteindre le niveau visé, en équivalent
+ * métal : le coût de tous les niveaux qui restent, moins le stock de sa
+ * planète, moins ce qui est en route. Tous les niveaux, pas le seul suivant :
+ * Robots 6 → 10 coûte surtout ses deux derniers niveaux, et le seul suivant
+ * rangeait devant une cible qui finissait plus tard.
+ * @param {{kind:string, pid:string, k:string|number, lvl:number}} c une cible active
  * @param {number} now
  * @returns {number} Infinity quand le coût ne se chiffre pas
  */
 export function manqueCible(c, now){
   let p = null, cost = null;
-  if(c.kind === 'b'){ p = planetById(c.pid); if(p && B[c.k]) cost = levelCost(B[c.k], (p.b[c.k] || 0) + 1); }
-  else if(c.kind === 'lf'){ p = planetById(c.pid); const v = p && (p.lf || {})[c.k]; const x = v ? lfCost(v, (v.lvl || 0) + 1) : null; cost = x ? x.cost : null; }
-  else if(c.kind === 't'){ p = labPlanet(); if(T[c.k]) cost = levelCost(T[c.k], (S.tech[c.k] || 0) + 1); }
+  if(c.kind === 'b'){ p = planetById(c.pid); if(p && B[c.k]) cost = rangeCost(B[c.k], p.b[c.k] || 0, c.lvl); }
+  else if(c.kind === 't'){ p = labPlanet(); if(T[c.k]) cost = rangeCost(T[c.k], S.tech[c.k] || 0, c.lvl); }
+  else if(c.kind === 'lf'){
+    p = planetById(c.pid);
+    const v = p && (p.lf || {})[c.k];
+    cost = v ? [0, 0, 0] : null;
+    for(let n = ((v && v.lvl) || 0) + 1; cost && n <= c.lvl; n++){ const x = lfCost(v, n); cost = x ? cost.map((y, j) => y + x.cost[j]) : null; }
+  }
   if(!p || !cost) return Infinity;
   const st = projectResources(p, now), route = [0, 0, 0];
   for(const l of livraisons(p)) if(l.at > now) (l.cargo || []).forEach((x, j) => { route[j] += +x || 0; });
@@ -62,21 +70,32 @@ export function ordreConseille(now = Date.now()){
     .sort((a, b) => (a.m === b.m ? 0 : a.m < b.m ? -1 : 1) || a.i - b.i).map(x => x.cle);
 }
 
+/* L'écart moyen des fins, en ms : positif quand `a` finit plus tôt que `b`. */
+function gainMoyen(a, b){
+  const e = [...a.entries()].filter(([k, c]) => c.fin != null && b.get(k) && b.get(k).fin != null).map(([k, c]) => b.get(k).fin - c.fin);
+  return e.length ? e.reduce((x, y) => x + y, 0) / e.length : 0;
+}
 /**
  * La proposition entière : l'ordre conseillé, et pour chaque cible son
- * lancement et sa fin dans cet ordre et dans celui du joueur.
- * @returns {{ordre:string[], actuel:string[], change:boolean, lignes:{cle:string, cible:object,
+ * lancement et sa fin dans cet ordre et dans celui du joueur. Le tri n'est
+ * qu'une estimation : le plan simulé tranche. S'il ne fait pas finir les
+ * cibles plus tôt en moyenne, c'est l'ordre du joueur qui est proposé, tel
+ * quel — conseiller un ordre qui fait perdre du temps serait pire que rien.
+ * @returns {{ordre:string[], actuel:string[], change:boolean, gain:number, lignes:{cle:string, cible:object,
  *   lancement:number|null, enCours:boolean, fin:number|null, finActuelle:number|null}[]}}
  */
 export function proposeOrdre(){
-  const now = Date.now(), actuel = ciblesActives().map(prioCle), ordre = ordreConseille(now);
-  const change = ordre.join(',') !== actuel.join(',');
+  const now = Date.now(), actuel = ciblesActives().map(prioCle);
+  let ordre = ordreConseille(now);
   const dans = cles => new Map(cheminsDansLOrdre(cles).map(c => [prioCle(c), c]));
-  const conseille = dans(ordre), mien = change ? dans(actuel) : conseille;
+  const mien = dans(actuel);
+  let conseille = ordre.join(',') !== actuel.join(',') ? dans(ordre) : mien, gain = gainMoyen(conseille, mien);
+  if(!(gain > 0)){ ordre = actuel; conseille = mien; gain = 0; }
+  const change = ordre.join(',') !== actuel.join(',');
   const lignes = ordre.map(cle => {
     const c = conseille.get(cle) || {}, m = mien.get(cle) || {};
     const lance = (c.etapes || []).find(e => e.type === 'lancer');
     return {cle, cible:c, lancement:lance ? lance.at : null, enCours:!!(lance && lance.etat === 'en cours'), fin:c.fin == null ? null : c.fin, finActuelle:m.fin == null ? null : m.fin};
   });
-  return {ordre, actuel, change, lignes};
+  return {ordre, actuel, change, gain, lignes};
 }
