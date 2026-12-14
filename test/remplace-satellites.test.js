@@ -84,6 +84,23 @@ module.exports = ({ t, assert }) => {
     assert.equal(charge({ rules: regles({ soirH: 'x' }) }).satsReglages().soirH, 3);
   });
 
+  /* ISS-583 : signalé par Wilfried, la carte tombait le soir sur une planète
+     qui ne paie pas la centrale (« Payable dans 17h35 ») : un conseil qu'on ne
+     peut pas suivre. Le soir ne suffit plus, le niveau suivant doit se payer. */
+  t('ISS-583 : le soir, la centrale pas payable ici, pas de carte', () => {
+    assert.deepEqual(remplace(charge({ stock: { m: 1e6, c: 5e6, d: 2e6 } })).map(c => c.what), []);
+  });
+
+  /* Et payable avec le stock gardé pour la cible de la planète ne compte pas :
+     la livraison d'une cible ne doit pas partir dans la centrale. */
+  t('ISS-583 : le stock gardé pour la cible de la planète ne paie pas la centrale', () => {
+    const cible = s => { s.prio = [{ kind: 'b', pid: s.planets[1].id, k: 'terra', lvl: 6 }]; };
+    assert.deepEqual(remplace(charge({ modifier: cible })).map(c => c.what), []);
+    // témoin : une cible ailleurs ne retient rien ici
+    const ailleurs = s => { s.prio = [{ kind: 'b', pid: s.planets[0].id, k: 'terra', lvl: 6 }]; };
+    assert.equal(remplace(charge({ modifier: ailleurs })).length, 1);
+  });
+
   t('ENH-352 : satellites autorisés, pas de carte de remplacement', () => {
     assert.deepEqual(remplace(charge({ modifier: s => { s.settings.sats = true; } })), []);
   });
