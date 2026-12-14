@@ -83,12 +83,32 @@ const sommeDe = x => x[0] + x[1] + x[2];
  *    chère en carburant.
  * 2. Sinon deux au plus : la paire qui couvre le plus (au ratio du joueur), à
  *    couverture égale le moins de carburant ; la plus grosse part en premier.
+ * 3. ENH-589 : avec `max` au-dessus de deux (« Une cible à la fois »), ce qui
+ *    manque encore après la meilleure paire se prend source par source, la
+ *    plus grosse part d'abord, la plus proche à égalité.
  * @param {number[]} besoin
  * @param {{q:object, libre:number[], soute:number, dist:number, fuel:number}[]} cands
  * @param {(x:number[])=>number} valeur la valeur d'une cargaison, en équivalent métal
+ * @param {number} [max] le nombre de sources au plus, 2 par défaut
  * @returns {{q:object, charge:number[]}[]} vide quand personne n'apporte rien
  */
-export function choisirSources(besoin, cands, valeur){
+export function choisirSources(besoin, cands, valeur, max = 2){
+  const deux = choisirDeux(besoin, cands, valeur);
+  if(!(max > 2) || !deux.length) return deux;
+  const out = deux.slice();
+  let reste = besoin.map((b, j) => b - out.reduce((t, s) => t + s.charge[j], 0));
+  while(out.length < max && sommeDe(reste.map(x => Math.max(0, x))) > 0){
+    const pris = new Set(out.map(s => s.q));
+    const suite = cands.filter(c => !pris.has(c.q)).map(c => ({c, charge:partDe(c, reste.map(x => Math.max(0, x)))}))
+      .filter(x => sommeDe(x.charge) > 0)
+      .sort((a, b) => valeur(b.charge) - valeur(a.charge) || a.c.dist - b.c.dist)[0];
+    if(!suite) break;
+    out.push({q:suite.c.q, charge:suite.charge});
+    reste = reste.map((x, j) => x - suite.charge[j]);
+  }
+  return out;
+}
+function choisirDeux(besoin, cands, valeur){
   if(!(sommeDe(besoin) > 0)) return [];
   const seules = cands.filter(c => c.soute >= sommeDe(besoin) && besoin.every((b, j) => c.libre[j] >= b))
     .sort((a, b) => a.dist - b.dist || a.fuel - b.fuel);

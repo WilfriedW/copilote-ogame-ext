@@ -341,6 +341,17 @@ export function quandMemeHeures(){
   const v = REGLES.declassement && REGLES.declassement.quandMemeH;
   return v != null && Number.isFinite(+v) && +v > 0 && +v <= 168 ? +v : 24;
 }
+/**
+ * ENH-589 — « Une cible à la fois » : combien de planètes livrent ensemble la
+ * cible de tête. Deux suffisent d'ordinaire (ENH-70 : le moins de vols) ; en
+ * focus, l'empire entier se vide vers elle, dans la limite des emplacements.
+ * Lu dans `uneCible` de rules.json ; illisible ou hors bornes : 4.
+ * @returns {{sources:number}}
+ */
+export function uneCibleReglages(){
+  const f = REGLES.uneCible && typeof REGLES.uneCible === 'object' ? REGLES.uneCible : {}, v = f.sources;
+  return {sources: v != null && v !== '' && Number.isFinite(+v) && +v >= 2 && +v <= 20 ? Math.round(+v) : 4};
+}
 export function previsionnelReglages(){
   const f = REGLES.previsionnel && typeof REGLES.previsionnel === 'object' ? REGLES.previsionnel : {};
   const lit = (v, d, min, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= min && +v <= max ? +v : d;
