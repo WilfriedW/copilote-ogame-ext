@@ -3,7 +3,8 @@
    sans que les sources gardent leurs chantiers, et jusqu'à
    `uneCible.sources` planètes livrent ensemble. Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, JOUR }) => {
-  const W = ['simulateDay', 'S', 'choisirSources', 'dayValue', 'uneCibleReglages'];
+  const W = ['simulateDay', 'S', 'choisirSources', 'dayValue', 'uneCibleReglages', 'prioFocus', 'prioOrdonne', 'prioEnTete', 'prioRef',
+    'ordreConseille', 'proposeOrdre', 'prioHtml', 'veilleCibles', 'propositionHtml', 'appliqueOrdre', 'fermeOrdre'];
   const autre = (id, coords, b, stock, ships) => ({ id, name: id, coords, tmax: 40, b, sats: 0, ships, shipsAt: 0, stock: Object.assign({ at: JOUR }, stock) });
   /* Deux cibles, sur la colonie (posée d'abord) et sur « trois » ; deux
      planètes riches qui livrent, la mère et « quatre ». Sans l'option,
@@ -78,5 +79,59 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR }) => {
     const trois = g.choisirSources([250, 0, 0], [c(1), c(2), c(3)], v, 4);
     assert.equal(trois.length, 3);
     assert.equal(somme(trois), 250, 'la troisième complète');
+  });
+
+  /* ---------- l'ordre des cibles ---------- */
+
+  // « trois » a presque tout sur place : c'est elle qui peut lancer la première.
+  const troisPrete = s => { s.planets[2].stock = { m: 25000, c: 7000, d: 12000, at: JOUR }; };
+
+  t('ENH-589 : Focus place une cible en tête de toute la liste', () => {
+    const g = scene(true);
+    const ref = g.prioRef('b', 'trois', 'robot');
+    assert.ok(!g.prioEnTete(ref));
+    assert.match(g.prioHtml(g.simulateDay()), /data-prio-focus="b\|trois\|robot"/, 'le bouton, option allumée');
+    g.prioFocus(ref);
+    assert.equal(g.S.prio[0].pid, 'trois');
+    assert.ok(g.prioEnTete(ref));
+    assert.doesNotMatch(g.prioHtml(g.simulateDay()), /data-prio-focus="b\|trois\|robot"/, 'plus de bouton sur la tête');
+  });
+
+  t('ENH-589 : pas de bouton Focus option coupée', () => {
+    const g = scene(false);
+    assert.doesNotMatch(g.prioHtml(g.simulateDay()), /data-prio-focus/);
+  });
+
+  t('ENH-589 : l\'ordre conseillé met d\'abord la cible à qui il manque le moins', () => {
+    const g = scene(true, troisPrete);
+    assert.deepEqual(g.ordreConseille(JOUR), ['b|trois|robot', 'b|colo|robot']);
+    assert.deepEqual(scene(true).ordreConseille(JOUR), ['b|colo|robot', 'b|trois|robot'], 'à égalité, l\'ordre du joueur');
+  });
+
+  t('ENH-589 : la proposition date chaque cible, sans toucher l\'ordre du joueur', () => {
+    const g = scene(true, troisPrete);
+    const avant = JSON.stringify(g.S.prio);
+    const p = g.proposeOrdre();
+    assert.equal(JSON.stringify(g.S.prio), avant, 'S.prio intact');
+    assert.ok(p.change);
+    assert.equal(p.lignes[0].cle, 'b|trois|robot');
+    assert.ok(p.lignes[0].lancement != null && p.lignes[0].lancement >= JOUR, 'un lancement daté : ' + p.lignes[0].lancement);
+    assert.ok(p.lignes.every(l => 'finActuelle' in l));
+  });
+
+  t('ENH-589 : une cible posée fait proposer l\'ordre, option allumée seulement', () => {
+    const pose = g => { g.S.prio.push({ kind: 'b', pid: 'quatre', k: 'robot', lvl: 12 }); };
+    const off = scene(false); off.veilleCibles(); pose(off); off.veilleCibles();
+    assert.equal(off.propositionHtml(), '', 'option coupée : rien');
+    const on = scene(true); on.veilleCibles(); pose(on); on.veilleCibles();
+    assert.match(on.propositionHtml(), /compare l'ordre/);
+    on.fermeOrdre();
+    assert.equal(on.propositionHtml(), '');
+  });
+
+  t('ENH-589 : « Appliquer cet ordre » réordonne les cibles', () => {
+    const g = scene(true, troisPrete);
+    g.prioOrdonne(['b|trois|robot']);
+    assert.deepEqual(g.S.prio.map(e => e.pid), ['trois', 'colo'], 'la nommée devant, les autres derrière dans leur ordre');
   });
 };

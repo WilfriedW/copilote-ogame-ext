@@ -32,8 +32,9 @@ import { dayValue, styleRepose, planPlusTard } from '../plan/journee.js';
 import { nightLen, absenceJour } from '../plan/nuit.js';
 import {
   prioLvl, prioPose, posePartout, poseRetireTout, poseCoche, poseChamp,
-  prioDevant, prioRetire
+  prioDevant, prioRetire, prioFocus
 } from '../plan/priorites.js';
+import { compareOrdres, appliqueOrdre, fermeOrdre } from './proposition.js';
 import { profilConnu, poseProfilEtape, poseNiveau } from '../plan/profil.js';
 import { REGLES_PAR_ID, reglePose, ignores } from '../regles/moteur.js';
 import { aSoi } from '../regles/fichier.js';
@@ -467,6 +468,12 @@ export function brancheEcoutes(){
     const rs = e.target.closest('[data-rescan]'); if(rs){ rescanner(); save(); render(); toast('Noms oubliés : ouvre les pages Formes de vie pour les relire'); return; }
     const ig = e.target.closest('[data-ign]'); if(ig){ const t = Date.now(), cles = [ig.dataset.ign, ...JSON.parse(ig.dataset.ignPlus || '[]')]; /* ENH-490 : une dépense qui sert deux ressources se refuse pour les deux. */ S.daily.ign = Object.assign({}, ignores(), Object.fromEntries(cles.map(k => [k, t]))); effaceEtReplanifie(ig, refresh); toast('Masqué jusqu\'à ce que ça change'); return; }
     const pu = e.target.closest('[data-prio-up]'); if(pu){ prioDevant(pu.dataset.prioUp); save(); render(); publieLePlan(); return; }
+    /* ENH-589 : Focus place la cible en tête de toute la liste ; la
+       proposition d'ordre s'applique, se ferme, ou se demande dans Prévu. */
+    const pf = e.target.closest('[data-prio-focus]'); if(pf){ prioFocus(pf.dataset.prioFocus); save(); render(); publieLePlan(); return; }
+    if(e.target.closest('[data-ordre-applique]')){ appliqueOrdre(); save(); render(); publieLePlan(); toast('Ordre des cibles appliqué'); return; }
+    if(e.target.closest('[data-ordre-ferme]')){ fermeOrdre(); render(); return; }
+    if(e.target.closest('[data-ordre-compare]')){ compareOrdres(); render(); return; }
     const pd = e.target.closest('[data-prio-del]'); if(pd){ prioRetire(pd.dataset.prioDel); save(); render(); return; }
     /* « Pas avant ma cible » et « Remettre » (onglet Prévu) : la liste vit par
        planète, et le plan la relit à chaque calcul. */

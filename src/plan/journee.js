@@ -55,7 +55,7 @@ import { shipStats, flight, shipList, shipCourt, mouvements, fleetSlots, parseC,
 import { lfCandidates, lfSuspendu, lfCost, lfCaseQuiMonte } from '../formes-de-vie/formes-de-vie.js';
 import { timerLabel } from '../minuteurs/minuteurs.js';
 import { poseHeure, isNight } from './nuit.js';
-import { prios, priosLf, prioOf, prioDevant, FOCUS, FOCUS_FLOTTE } from './priorites.js';
+import { prios, priosLf, prioOf, prioDevant, prioOrdonne, FOCUS, FOCUS_FLOTTE } from './priorites.js';
 import { suisChemins } from './derive.js';
 import { cheminDe, ensuiteDe } from './chemin.js';
 import { poidsCat, catActe, placeProfil } from './profil.js';
@@ -1334,6 +1334,23 @@ export function previsionnel(){
   // ENH-446 : chaque chemin contre son chemin engagé.
   const {suivi, change} = suisChemins(chemins, Date.now(), plan.now, plan.now + previsionnelReglages().heures * 3600e3);
   return {plan, chemins, ensuite:ensuiteDe(plan, chemins, jourLocal), suivi, change};
+}
+/**
+ * ENH-589 : les chemins des cibles si l'empire les servait une à une, dans
+ * l'ordre `cles` (`prioCle`), sur l'horizon du prévisionnel. `S.prio` est
+ * remis tel quel en sortant : rien n'est réordonné tant que le joueur n'a pas
+ * choisi. Deux appels coûtent plus d'une seconde : au clic ou à la pose
+ * d'une cible seulement, jamais à chaque relevé.
+ * @param {string[]} cles
+ * @returns {object[]} les chemins (`cheminDe`)
+ */
+export function cheminsDansLOrdre(cles){
+  const garde = S.prio;
+  try{
+    prioOrdonne(cles);
+    const plan = journeeSimulee(Object.assign(optionsPrevision(previsionnelReglages().heures), {uneCible:true}));
+    return cheminDe(plan, [...prios(), ...priosLf().map(x => Object.assign({kind:'lf'}, x))], S.planets);
+  }finally{ S.prio = garde; }
 }
 /**
  * La journée elle-même, sans mémoire : `simulateDay` la garde quinze secondes.
