@@ -175,7 +175,11 @@ export function defRatio(k){ return k === 'perso' ? S.settings.defPerso : (DEF_M
 export function defAncre(r){ return r && r.pt > 0 ? 'pt' : (DEF_RATIO.find(k=>r && r[k] > 0) || 'pt'); }
 /** Le palier visé sur cette planète : le sien d'abord. `'fill'` veut dire
     « compléter autour de ce qui est déjà au sol ». */
-export function defPalierDe(p){ const v = p && p.defPalier != null ? p.defPalier : S.settings.defPalier; return v === 'fill' ? 'fill' : num(v, 20); }
+/* `'off'` (ENH-585) : une planète où le joueur ne veut plus de défense. Planète
+   seulement : pour l'empire, ce serait couper la défense, ce que le profil fait. */
+export function defPalierDe(p){ const v = p && p.defPalier != null ? p.defPalier : S.settings.defPalier; return v === 'fill' || v === 'off' ? v : num(v, 20); }
+/** La planète ne veut plus de défense (ENH-585) : ni manque, ni plancher, ni pack. */
+export const sansDefense = p => defPalierDe(p) === 'off';
 /* Les plafonds proposés pour la taille d'une carte, en heures de chantier. */
 export const DEF_DUREES = [1, 2, 4, 8, 12];
 /* Les planchers proposés, en packs du modèle. */
@@ -226,7 +230,7 @@ function defSolEtFile(p, now){
  */
 export function lotDefReste(p, now, heures){
   const l = p && p.lotDef;
-  if(!l || !l.ships || !l.base || !(now - l.at <= heures * 3600e3) || !defsOf(p)) return null;
+  if(!l || sansDefense(p) || !l.ships || !l.base || !(now - l.at <= heures * 3600e3) || !defsOf(p)) return null;
   const tot = defSolEtFile(p, now), ships = {}, fait = {};
   for(const [k, n] of Object.entries(l.ships)){
     if(!DEF[k]) continue;
@@ -291,7 +295,7 @@ export function computeDefenseGap(p, o = {}){
      rien : la planète resterait nue sans conseil. Le plus petit palier
      proposé prend le relais. */
   const ancres = num(have[ancre], 0) + num(enFile[ancre], 0);
-  const palier = vise === 'fill' ? (ancres > 0 ? ancres : DEF_PALIERS[0]) : Math.max(0, num(vise, 0));
+  const palier = vise === 'fill' ? (ancres > 0 ? ancres : DEF_PALIERS[0]) : vise === 'off' ? 0 : Math.max(0, num(vise, 0));
   const f = r[ancre] > 0 ? palier / r[ancre] : 0;
   const lignes = DEF_ORDER.map(j=>{
     const dedans = !DEF[j].un && num(r[j], 0) > 0;
@@ -364,9 +368,10 @@ function defPrereq(j, p){
     .join(', ');
 }
 /** Les paliers d'un menu, le choisi marqué. */
-export function defPalierOpts(v){
+export function defPalierOpts(v, planete){
   return DEF_PALIERS.map(x=>`<option value="${x}" ${+v===x?'selected':''}>${x}</option>`).join('')
-    + `<option value="fill" ${v==='fill'?'selected':''}>Compléter l'existant</option>`;
+    + `<option value="fill" ${v==='fill'?'selected':''}>Compléter l'existant</option>`
+    + (planete ? `<option value="off" ${v==='off'?'selected':''}>Pas de défense ici</option>` : '');
 }
 /* La défense passe par le même chantier, la même file et les mêmes wants que
    les vaisseaux : un seul endroit la nomme et la tarife. Ici, et non dans

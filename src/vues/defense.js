@@ -78,7 +78,7 @@ function defCarte(p){
   const ligne = (resume, corps, n, crit) => lignePlanete({p, cle:'def', resume, n, crit, corps});
   const menus = `<div class="grid">
       <div class="f"><span>Modèle</span>${defPicker(p.defModele && DEF_MODELES[p.defModele] ? p.defModele : '', p.id)}</div>
-      <label class="f">Palier<select data-def="palier" data-dp="${p.id}"><option value="">Comme l'empire</option>${defPalierOpts(p.defPalier)}</select></label>
+      <label class="f">Palier<select data-def="palier" data-dp="${p.id}"><option value="">Comme l'empire</option>${defPalierOpts(p.defPalier, true)}</select></label>
     </div>`;
   const d = defPlan(p);
   if(!d) return ligne('jamais relevée', `${tete}${menus}<p class="note">Défense jamais relevée ici : ouvre la page Défense de cette planète dans le jeu, ou clique Actualiser. Tant qu'elle est inconnue, annoncer un manque reviendrait à faire reconstruire ce qui est déjà au sol.</p>`, 0);
@@ -87,7 +87,7 @@ function defCarte(p){
   const manque = d.cout.some(x=>x > 0), total = d.cout.reduce((a, x) => a + (x || 0), 0);
   const resume = !manque ? 'tenu' : `manque ${fmtCourt(total)}${d.payable ? ' · payable' : ''}`;
   return ligne(resume, `${tete}${menus}
-    <p class="note">${esc(d.nom)} · ${d.palier} ${esc(DEF[d.ancre].p)}${defPalierDe(p)==='fill' ? (d.lignes.some(l=>l.k===d.ancre && l.n + l.file > 0) ? ' déjà au sol' : ' : rien à compléter, le plus petit palier sert de départ') : ''}</p>
+    <p class="note">${defPalierDe(p)==='off' ? 'Pas de défense voulue ici : ni manque, ni pack quand un hangar déborde.' : `${esc(d.nom)} · ${d.palier} ${esc(DEF[d.ancre].p)}`}${defPalierDe(p)==='fill' ? (d.lignes.some(l=>l.k===d.ancre && l.n + l.file > 0) ? ' déjà au sol' : ' : rien à compléter, le plus petit palier sert de départ') : ''}</p>
     ${p.defModele ? `<p class="note mono">${defRecetteHtml(defModele(d.modele))}</p>` : ''}
     ${d.plancherGap ? `<p class="pill warn">Sous le plancher de ton profil (${fmt(d.plancher)} ${esc(DEF[d.ancre].p)}) : ses cartes passent avant celles du palier.</p>` : ''}
     <div class="tbl-wrap"><table><thead><tr><th>Pièce</th><th class="n">Au sol</th>${enFile ? '<th class="n">En file</th>' : ''}<th class="n">Cible</th><th class="n">Manque</th><th>Coût du manque</th></tr></thead><tbody>
