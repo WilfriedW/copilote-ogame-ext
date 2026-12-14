@@ -33,7 +33,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
     assert.match(l[0].why, /groupe deutérium/);
   });
   t('ENH-464 : mine de deutérium à la hauteur de la plus haute, rien n\'est poussé', () => {
-    const g = charge({ deut: 5 });
+    /* ENH-586 : par défaut, la mine du groupe vise un niveau d'avance ;
+       à écart 0, la règle d'ENH-464 (rattraper seulement) reste. */
+    const g = charge({ deut: 5 }, null, r => { r.parametres.ecart = 0; });
     assert.equal(g.mineDuGroupeEnRetard(g.S.planets[1]), null);
   });
   t('ENH-464 : le groupe choisi dans Réglages l\'emporte sur la position', () => {
