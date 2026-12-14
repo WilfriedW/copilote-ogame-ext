@@ -71,6 +71,10 @@
     libre: 'a.planetDiscover', attente: '.planetDiscoverUnavailable' };
   /* La page Ferrailleur (Marchand, `action=scrap`), relevée le 2026-12-03 :
      son cadre, une liste de cases par onglet, l'onglet ouvert, l'offre. */
+  /* ISS-581 : une page Flotte sans aucun vaisseau n'a aucune case à lire ; le
+     jeu le dit dans son script (liste vide) ou dans son avertissement. Sans ce
+     signe, le compte d'avant restait, et Expé. proposait une flotte partie. */
+  const FLOTTE_VIDE = { avertissement: '#fleet1 #warning', script: /\bshipsOnPlanet\s*=\s*\[\s*\]/ };
   const FERRAILLE = { hote: 'div_scrap', vaisseaux: 'js_anythingSliderShips', defense: 'js_anythingSliderDefense',
     cases: '.item[data-technology-id]', ongletDefense: '.scrap_defense.selected', offre: '.js_scrap_offer_amount' };
   /** Les cases d'un onglet du Ferrailleur : identifiant du jeu et quantité à quai, ou null hors de la page. */
@@ -236,6 +240,9 @@
     } else if (surFerraille) {
       for (const c of casesFerraille('vaisseaux') || []) { const id = +c.id; if (id >= 200 && id < 300) ships[id] = c.n; }
     }
+    const flotteVide = /fleetdispatch/i.test(component) && !Object.keys(ships).length
+      && (!!document.querySelector(FLOTTE_VIDE.avertissement)
+        || [...document.querySelectorAll('script')].some(sc => FLOTTE_VIDE.script.test(sc.textContent || '')));
 
     /* La page Défense se lit comme le chantier : même balisage, identifiants
        400 à 499. Rien n'est publié tant qu'elle n'a pas été ouverte, pour que
@@ -421,6 +428,7 @@
       energy: raw('energy'),
       planets,
       ships,
+      flotteVide: flotteVide || undefined,
       def,
       defs,
       moves,

@@ -562,10 +562,13 @@ function expoHtml(){
   if(!S.tech.astro) return {sum:'Astrophysique 1 les débloque',
     html:'<p class="note">Aucune expédition avant <b>Astrophysique 1</b>.</p>'};
   const quand = e.prochain ? `Prochain retour dans ${dur((e.prochain-now)/1000)}` : '';
+  const props = e.lancables > 0 ? expoPropose(now, e.lancables) : [];
+  /* ISS-581 : un emplacement libre ne suffit pas, il faut une flotte au sol
+     qui compose une expédition ; sinon l'en-tête dit quand une flotte rentre. */
   const etat = e.flotteBloquee ? `Emplacements de flotte pleins (${e.fs[0]}/${e.fs[1]})`
     : !e.libres ? (quand || 'Tous les emplacements sont pris')
-    : 'Prête maintenant';
-  const bon = e.lancables > 0;
+    : props.length ? 'Prête maintenant' : (quand || 'Aucune flotte au sol');
+  const bon = props.length > 0;
   /* Wilfried (2026-12-02) : le compte des emplacements se lit dans l'en-tête
      de la carte, en couleur ; le redire en tête du corps, et « Rien à lancer »
      sous lui, doublait l'en-tête. Le détail reste derrière le ⓘ. */
@@ -574,7 +577,6 @@ function expoHtml(){
       : !e.libres ? 'Le jeu refuse une expédition de plus tant qu\'un emplacement ne se libère pas.' : ''];
   const parts = [];
 
-  const props = e.lancables > 0 ? expoPropose(now, e.lancables) : [];
   if(e.lancables > 0 && !props.length) parts.push('<p class="note">Aucune planète ne peut composer une expédition : il faut au moins un transporteur au sol, hors réserve.</p>');
 
   const ligne = x => {

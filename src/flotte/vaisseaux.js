@@ -204,6 +204,10 @@ export function posesDepuisReleve(p, now){
     if(!m || m.hostile || (m.camp && m.camp !== 'own') || !m.ships) continue;
     const at = +m.arrival * 1000;
     if(!Number.isFinite(at) || at > now || at <= depuis) continue;
+    /* ISS-581 : une liste complète des vols, relue après la dernière fois où
+       on l'a vu et avant son heure, ne le montrait plus : rappelé, ou retour
+       décalé. Il ne s'est pas posé à cette heure-là. */
+    if(m.lu && S.listeVue && m.lu < S.listeVue && S.listeVue < at) continue;
     if((m.ret ? m.origin : (+m.mission === 4 ? m.dest : null)) !== p.coords) continue;
     const cle = [m.mission, m.arrival, !!m.ret, m.origin, m.dest].join('|');
     if(vus.has(cle)) continue; vus.add(cle);

@@ -169,7 +169,7 @@ function fondLune(game, s) {
     lu.ships = {};
     for (const [id, n] of Object.entries(s.ships)) if (OG_SHIPS[id]) lu.ships[OG_SHIPS[id]] = n;
     lu.shipsAt = s.at;
-  }
+  } else if (s.flotteVide) { lu.ships = {}; lu.shipsAt = s.at; }
   if (s.defs) lu.defs = s.defs;
 }
 
@@ -362,6 +362,11 @@ async function merge(s) {
     if (s.ships && Object.keys(s.ships).length) {
       cur.ships = {};
       for (const [id, n] of Object.entries(s.ships)) { if (OG_SHIPS[id]) cur.ships[OG_SHIPS[id]] = n; if (id === '212') cur.sats = n; if (id === '217') cur.crawlers = n; }
+      cur.shipsAt = s.at;
+    } else if (s.flotteVide) {
+      /* ISS-581 : la page Flotte dit « aucun vaisseau » ; c'est la lecture la
+         plus fraîche, elle remplace le compte d'avant. */
+      cur.ships = {};
       cur.shipsAt = s.at;
     }
     // L'heure de lecture, pas seulement le compte : après un lot sorti du
