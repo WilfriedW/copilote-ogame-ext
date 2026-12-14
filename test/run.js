@@ -6878,6 +6878,7 @@ require('./ordre-planetes.test')({ t, assert, loadApp, fixtureState, runPage, SO
 require('./groupe-planete.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./sons.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./mine-du-groupe.test')({ t, assert, loadApp, fixtureState, SOIR });
+require('./mine-groupe-avance.test')({ t, assert, loadApp, fixtureState, SOIR });
 
 /* ---------- une carte en attente dit ce qui la retient ---------- */
 
