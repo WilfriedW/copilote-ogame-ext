@@ -2104,7 +2104,15 @@ function* etapesJournee(o = {}){
              tête, moins le carburant du vol : ses propres chantiers et
              cibles attendent que la tête soit payée. C'est le prix de
              l'option, que le joueur allume en connaissance de cause. */
-          const donne = liste => { for(const c of liste) if(!c.libre){ const keep = focus ? [0,0,0] : gardeSource(c.q, Tm); c.libre = c.q.st.map((x,j)=>Math.max(0, x-keep[j] - (j===2 ? c.fuel : 0))); } return liste; };
+          /* En focus, une source garde quand même ce qu'attendent ses propres
+             cibles mieux placées que celle-ci, moins ce qui est en route pour
+             elles : une tête qui n'a plus besoin de convoi (file occupée,
+             livraison déjà partie) laisse servir la suivante, mais pas avec
+             son propre stock (D 92 11, 2026-12-14). */
+          const devant = q => { const out = [0,0,0], route = [0,1,2].map(j=>(q.liv||[]).reduce((t,l)=>t+((l.cargo||[])[j]||0), 0));
+            for(const x of goals) if(x.p===q && x!==g && x.key.startsWith('prio:') && x.rang < g.rang) x.cost.forEach((v,j)=>{ out[j] += v; });
+            return out.map((v,j)=>Math.max(0, Math.min(v - route[j], q.st[j]))); };
+          const donne = liste => { for(const c of liste) if(!c.libre){ const keep = focus ? devant(c.q) : gardeSource(c.q, Tm); c.libre = c.q.st.map((x,j)=>Math.max(0, x-keep[j] - (j===2 ? c.fuel : 0))); } return liste; };
           const prD = production(dst), capD = prD.cap.slice();
           if(pal.hangar) capD[pal.hangar.j] = Math.max(capD[pal.hangar.j], pal.hangar.cap);
           // Au-dessus du hangar, voulu : le convoi n'est pas plafonné (choix de Wilfried).
