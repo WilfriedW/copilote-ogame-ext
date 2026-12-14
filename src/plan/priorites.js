@@ -428,6 +428,41 @@ export function prioDevant(ref){
   if(j < 0 || j >= i) return;
   S.prio.splice(j, 0, S.prio.splice(i, 1)[0]);
 }
+/**
+ * ENH-589 : faire passer une cible devant toutes les autres, toutes planètes
+ * confondues. « En tête » (`prioDevant`) ne joue que dans la file de sa
+ * planète ; avec « Une cible à la fois », c'est la première de toute la
+ * liste que l'empire sert seule.
+ * @param {string} ref la référence d'une ligne (`prioRef`)
+ */
+export function prioFocus(ref){
+  let kind, a, b;
+  try{ [kind, a, b] = String(ref).split('|').map(decodeURIComponent); }catch(e){ return; }
+  const i = kind === 't' ? prioIdx('t', null, a) : kind === 'lf' ? prioIdx('lf', a, +b) : kind === 'b' || kind === 'lune' ? prioIdx(kind, a, b) : -1;
+  if(i <= 0) return;
+  S.prio.unshift(S.prio.splice(i, 1)[0]);
+}
+/** La clé d'une entrée de `S.prio`, la même pour une ligne et sa priorité. */
+export const prioCle = e => `${e.kind}|${e.kind === 't' ? '' : e.pid}|${e.k}`;
+/** La ligne `ref` (`prioRef`) est-elle la première cible de toute la liste ? */
+export function prioEnTete(ref){
+  let kind, a, b;
+  try{ [kind, a, b] = String(ref).split('|').map(decodeURIComponent); }catch(e){ return false; }
+  const cle = kind === 't' ? `t||${a}` : `${kind}|${a}|${b}`;
+  const e = (Array.isArray(S.prio) ? S.prio : []).find(x => x && Number.isInteger(x.lvl) && x.lvl > 0);
+  return !!e && prioCle(e) === cle;
+}
+/**
+ * ENH-589 : réécrire l'ordre des cibles selon une liste de clés (`prioCle`).
+ * Les entrées que la liste ne nomme pas gardent leur ordre, derrière.
+ * @param {string[]} cles
+ */
+export function prioOrdonne(cles){
+  if(!Array.isArray(S.prio) || !Array.isArray(cles)) return;
+  const rang = new Map(cles.map((c, i) => [c, i]));
+  const r = e => e && rang.has(prioCle(e)) ? rang.get(prioCle(e)) : Infinity;
+  S.prio = S.prio.map((e, i) => [e, i]).sort((x, y) => r(x[0]) - r(y[0]) || x[1] - y[1]).map(x => x[0]);
+}
 /* Ce qu'une ligne du bloc ajoute quand un second palier attend derrière. */
 export function prioSuite(kind, pid, k, lvl){
   const e = (S.prio || []).find(x => x && x.kind === kind && x.k === k && (kind === 't' || x.pid === pid));

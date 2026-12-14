@@ -34,7 +34,7 @@ import { sousTenue, dessinEnCours, sansTenue } from '../core/tenue.js';
 import { rankUpgrades, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
   HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, enCoursPour, convoiSeuils, secoursEnergieMax,
-  regle, NIVEAUX, gardeSourceReglages, epargneHorizonH, lotDefenseHeures, previsionnelReglages, ordreChantiers, CAT_FAMILLE
+  regle, NIVEAUX, gardeSourceReglages, uneCibleReglages, epargneHorizonH, lotDefenseHeures, previsionnelReglages, ordreChantiers, CAT_FAMILLE
 } from '../regles/moteur.js';
 import { KITS, colShipAt, colSentNow, colBuilt, maxPlanets, coloTarget, coloFleet } from '../colonisation/colonisation.js';
 import { COL_SHIP_COST, SHIP_COST, shipReqOk, shipTime } from '../flotte/coques.js';
@@ -55,7 +55,7 @@ import { shipStats, flight, shipList, shipCourt, mouvements, fleetSlots, parseC,
 import { lfCandidates, lfSuspendu, lfCost, lfCaseQuiMonte } from '../formes-de-vie/formes-de-vie.js';
 import { timerLabel } from '../minuteurs/minuteurs.js';
 import { poseHeure, isNight } from './nuit.js';
-import { prios, priosLf, prioOf, prioDevant, FOCUS, FOCUS_FLOTTE } from './priorites.js';
+import { prios, priosLf, prioOf, prioDevant, prioOrdonne, FOCUS, FOCUS_FLOTTE } from './priorites.js';
 import { suisChemins } from './derive.js';
 import { cheminDe, ensuiteDe } from './chemin.js';
 import { poidsCat, catActe, placeProfil } from './profil.js';
@@ -384,7 +384,7 @@ export function researchMode(){
  * @param {*} prev valeur en place, gardée si le mot n'est pas de la liste
  */
 export function dayValue(k, v, prev){
-  if(k === 'night' || k === 'nuitAuto') return v === '1' || v === true;
+  if(k === 'night' || k === 'nuitAuto' || k === 'uneCible') return v === '1' || v === true;
   if(k === 'nuitAvance'){ const x = parseFloat(v); return Number.isFinite(x) && x >= 0 && x <= 6 ? x : prev; }
   /* Vide veut dire « je n'ai pas d'heure de retour » : le plan retombe alors
      sur la longueur de la nuit. Zéro est une heure, pas une absence. */
@@ -1336,6 +1336,23 @@ export function previsionnel(){
   return {plan, chemins, ensuite:ensuiteDe(plan, chemins, jourLocal), suivi, change};
 }
 /**
+ * ENH-589 : les chemins des cibles si l'empire les servait une à une, dans
+ * l'ordre `cles` (`prioCle`), sur l'horizon du prévisionnel. `S.prio` est
+ * remis tel quel en sortant : rien n'est réordonné tant que le joueur n'a pas
+ * choisi. Deux appels coûtent plus d'une seconde : au clic ou à la pose
+ * d'une cible seulement, jamais à chaque relevé.
+ * @param {string[]} cles
+ * @returns {object[]} les chemins (`cheminDe`)
+ */
+export function cheminsDansLOrdre(cles){
+  const garde = S.prio;
+  try{
+    prioOrdonne(cles);
+    const plan = journeeSimulee(Object.assign(optionsPrevision(previsionnelReglages().heures), {uneCible:true}));
+    return cheminDe(plan, [...prios(), ...priosLf().map(x => Object.assign({kind:'lf'}, x))], S.planets);
+  }finally{ S.prio = garde; }
+}
+/**
  * La journée elle-même, sans mémoire : `simulateDay` la garde quinze secondes.
  * @param {{heures?:number, max?:number}} [o] l'horizon et le plafond de
  *   connexions du prévisionnel ; rien pour le plan du jour.
@@ -1360,6 +1377,9 @@ function* etapesJournee(o = {}){
      introuvable — `centreIndex()` retombait en silence sur le choix
      automatique pour tout le reste de la journée simulée. */
   const now = Date.now(), real = {tech:S.tech, planets:S.planets};
+  /* ENH-589 : « Une cible à la fois », coupée par défaut. `o.uneCible` la
+     force pour la comparaison d'ordres, qui simule l'option sans l'allumer. */
+  const focus = o.uneCible != null ? !!o.uneCible : !!S.day.uneCible, focusSources = uneCibleReglages().sources;
   const target = coloTarget(), colFlight = (coloFleet().leg1||{}).secs || 0;
   /* ISS-144 : l'écart d'énergie lu dans le jeu (`eAdj`, la consommation des
      formes de vie entre autres) voyage avec la copie. Sans lui, la journée
@@ -1998,10 +2018,14 @@ function* etapesJournee(o = {}){
       const dort = (g, heures) => finFile(g) > Tm + ((heures||0) + iv)*3600e3;
       const rangDe = p => Math.min(Infinity, ...goals.filter(g=>g.p===p).map(g=>g.rang));
       const croise = (q, d) => isFinite(rangDe(q)) && rangDe(d) > rangDe(q);
+      /* ENH-589 : la cible que l'empire sert seule à cette session, quand
+         l'option est allumée ; les autres cibles ne reçoivent ni palier ni
+         rapatriement tant qu'elle manque de quelque chose. */
+      let teteFocus = null;
       const destOf = q => {
         const secours = bridees.find(d=>d!==q);
         if(secours) return secours;
-        const g = goals.filter(x=>x.p!==q && !croise(q, x.p) && !dort(x)).sort((a,b)=>a.rang-b.rang)[0];
+        const g = goals.filter(x=>x.p!==q && !croise(q, x.p) && !dort(x) && (!teteFocus || x === teteFocus || !x.key.startsWith('prio:'))).sort((a,b)=>a.rang-b.rang)[0];
         return g ? g.p : (croise(q, hubP) ? null : hubP);
       };
       /* Un rapatriement occupe un emplacement de flotte, exactement comme une
@@ -2040,6 +2064,7 @@ function* etapesJournee(o = {}){
         const recoit = palRecoit, envoie = palEnvoie;
         const aPalier = goals.filter(x=>isFinite(x.rang) && x.palier && x.p.coords).sort((a,b)=>a.rang-b.rang);
         for(const g of aPalier){
+          if(teteFocus) break;
           if(envoie.has(g.p) || recoit.has(g.p)) continue;
           const dst = g.p, pal = g.palier, nomPal = pal.nom || B_SHORT[pal.k], cible = `${pal.nom || B[pal.k].n} ${pal.de} → ${pal.a}`;
           const resD = reserveOf(dst, Tm, g), libreD = dst.st.map((x,j)=>x-resD[j]);
@@ -2075,7 +2100,11 @@ function* etapesJournee(o = {}){
              qu'elles donnent, et une source sans transporteur n'est lue que
              si aucune autre ne peut partir. Le tout calculé d'avance coûtait
              plus de la moitié du plan avec une dizaine de cibles. */
-          const donne = liste => { for(const c of liste) if(!c.libre){ const keep = gardeSource(c.q, Tm); c.libre = c.q.st.map((x,j)=>Math.max(0, x-keep[j] - (j===2 ? c.fuel : 0))); } return liste; };
+          /* ENH-589 : en focus, une source donne tout son stock à la cible de
+             tête, moins le carburant du vol : ses propres chantiers et
+             cibles attendent que la tête soit payée. C'est le prix de
+             l'option, que le joueur allume en connaissance de cause. */
+          const donne = liste => { for(const c of liste) if(!c.libre){ const keep = focus ? [0,0,0] : gardeSource(c.q, Tm); c.libre = c.q.st.map((x,j)=>Math.max(0, x-keep[j] - (j===2 ? c.fuel : 0))); } return liste; };
           const prD = production(dst), capD = prD.cap.slice();
           if(pal.hangar) capD[pal.hangar.j] = Math.max(capD[pal.hangar.j], pal.hangar.cap);
           // Au-dessus du hangar, voulu : le convoi n'est pas plafonné (choix de Wilfried).
@@ -2088,9 +2117,12 @@ function* etapesJournee(o = {}){
           /* ENH-341 : chaque convoi doit valoir le vol, comme un rapatriement.
              Seul le secours d'une planète bridée passe dessous. */
           const vaut = x => bridees.includes(dst) || convoiVaut(x.charge, (cands.find(c=>c.q===x.q)||{}).fuel || 0);
-          const choix = choisirSources(besoin, donne(avecSoute), valeur).filter(x=>somme(x.charge) >= surplusMin());
+          const choix = choisirSources(besoin, donne(avecSoute), valeur, focus ? focusSources : 2).filter(x=>somme(x.charge) >= surplusMin());
           const picks = choix.filter(vaut);
           const attente = why => { waits.push({q:'Flotte · '+planetRef(dst), what:`Transport pour ${nomPal} ${pal.a}`, why, eta:Infinity, miss:besoin, kind:'transfer', p:dst.i}); pal.etat.convoi = why; };
+          /* La tête manque de plus qu'un minimum de convoi : en focus, les
+             cibles suivantes l'attendent, qu'un convoi parte ou non. */
+          if(focus && (picks.length || !choix.length)) teteFocus = g;
           if(!picks.length && choix.length){
             pal.etat.convoi = `Pas de convoi : ce qui manque reste sous ton minimum de convoi (${fmt(convoiSeuils().min)} éq. métal), ${planetRef(dst)} le paiera sur sa production.`;
             continue;

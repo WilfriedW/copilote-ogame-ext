@@ -11,7 +11,6 @@ import { S } from '../core/etat.js';
 import { B_SHORT, T } from '../core/formules.js';
 import { esc, planetRef, planetTag } from '../core/format.js';
 import { formatTime } from '../core/temps.js';
-import { LF_NAMES } from '../formes-de-vie/cases.js';
 import { previsionnel } from '../plan/journee.js';
 import { prios, priosLf } from '../plan/priorites.js';
 import { ETAPES } from '../plan/chemin.js';
@@ -21,16 +20,8 @@ import { previsionnelReglages } from '../regles/moteur.js';
 import { chargeTexte } from './itineraire.js';
 import { lignePlanete, RESUMES, fold, choixPlanete } from './navigation.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
-
-/** Le nom court d'une cible : « Nanites 2 », « Technologie Ordinateur 14 ». */
-function nomCible(c){
-  if(c.kind === 't') return `${(T[c.k] || {}).n || c.k} ${c.lvl}`;
-  if(c.kind === 'lf'){
-    const p = S.planets.find(x => x.id === c.pid), v = ((p && p.lf) || {})[c.k] || {};
-    return `${v.nom || v.name || LF_NAMES[c.k] || 'Forme de vie ' + c.k} ${c.lvl}`;
-  }
-  return `${B_SHORT[c.k] || c.k} ${c.lvl}`;
-}
+import { nomCible } from '../plan/ordre-cibles.js';
+import { veilleCibles, propositionHtml } from './proposition.js';
 
 /** Une étape de la frise : heure, point, genre et quoi. */
 function etapeHtml(e){
@@ -156,6 +147,9 @@ export function prevuHtml(){
   const {p:choisie, barre} = choixPlanete(ps, p => { const l = de(p), r = l.filter(c => (suivi || {})[cleCible(c)] && suivi[cleCible(c)].etat === 'retard').length;
     return {n:l.length, ok:!r, txt:`${l.length} cible${l.length > 1 ? 's' : ''}${r ? ` · ${r} en retard` : ''}`}; }, {tous:`${chemins.length} cibles`});
   const cache = h => h.replace(/^(\s*<details\b[^>]*?)>/, '$1 hidden>');
-  return `<p class="note prev-tete">${chemins.length} cible${chemins.length > 1 ? 's' : ''}, dont ${avecFin} atteinte${avecFin > 1 ? 's' : ''} dans les ${previsionnelReglages().heures} h du prévisionnel. Les heures sont des estimations : les expéditions n'y comptent pas.</p>`
+  /* ENH-589 : la proposition d'ordre, ou de quoi la demander. */
+  veilleCibles();
+  const ordre = propositionHtml() || (chemins.length > 1 ? `<p class="note"><button class="btn sm ghost" data-ordre-compare="1" title="Compare les dates de tes cibles servies une à une, dans ton ordre et dans celui que le copilote conseille (la plus proche d'être payée d'abord). Rien ne change sans ton accord.">Comparer l'ordre</button></p>` : '');
+  return ordre + `<p class="note prev-tete">${chemins.length} cible${chemins.length > 1 ? 's' : ''}, dont ${avecFin} atteinte${avecFin > 1 ? 's' : ''} dans les ${previsionnelReglages().heures} h du prévisionnel. Les heures sont des estimations : les expéditions n'y comptent pas.</p>`
     + barre + chemins.map(c => !choisie || S.planets[c.p] === choisie ? cibleHtml(c, suivi) : cache(cibleHtml(c, suivi))).join('') + ensuiteHtml(ensuite, choisie);
 }

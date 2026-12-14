@@ -37,7 +37,7 @@ import { simulateDay, statutFinancement, refused, previsionPrete, previsionPlusT
 import { dailyMissions, missionKey, missionDone } from '../plan/missions.js';
 import {
   prios, priosLf, PRIO_ATTENTE, prioDemandes, prioAttend, prioOrdre,
-  prioSuite, prioRef
+  prioSuite, prioRef, prioEnTete
 } from '../plan/priorites.js';
 import {
   classeSuggeree, classeEcart, catActe, catMission, profilLigne,
@@ -55,6 +55,7 @@ import {
   uiVu, fold, foldPlanete, teteDe, plierTout, RESUMES, resumeDe, resumeAFaire, lignePlanete, unePlanete, choixPlanete, ligneOuverte, cardLayout, listeCartes, carteHtml, AU_CHOIX, carteVue
 } from './navigation.js';
 import { prevuHtml, prevuResume } from './prevu.js';
+import { veilleCibles, propositionHtml } from './proposition.js';
 import { gameSkin, publieSkin } from './page-du-jeu.js';
 import { on } from '../../app.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
@@ -102,6 +103,7 @@ const prioRangHtml = (kind, pid, k) => { const r = prioOrdre(kind, pid, k); retu
    où aller coûte trois lignes ; un joueur qui ne trouve pas le champ ne pose
    jamais rien, et tout le reste de ce travail ne sert à personne. */
 function prioHtml(plan){
+  veilleCibles();
   const l = prios(), lf = priosLf(), lu = priosLune(), at = prioDemandes(), loin = prioAttend();
   if(!l.length && !lf.length && !lu.length && !at.length && !loin.length) return carteHtml('prios', 'Tes priorités', `<p class="note">Aucune pour l'instant. Dans le jeu, fais un <b>clic droit</b> sur la case d'un bâtiment, d'une recherche ou d'une forme de vie : elle devient une priorité, et le plan la sert. Ici, dans l'onglet <b>Recherche / Cibles</b>, écris le niveau que tu vises dans le petit champ <b>→</b>, à droite du niveau actuel. Le plan épargnera pour l'atteindre, et le dira sur ses cartes.</p>`, {ouvert:true, pliable:true});
   const nuit = !!S.day.night;
@@ -111,7 +113,7 @@ function prioHtml(plan){
      un bouton qu'on essaie une fois puis qu'on cesse de croire. */
   /* Comme les cartes d'Alertes (2026-12-01) : la ligne ouvre la page de sa
      case, et sa planète porte sa couleur. */
-  const li = (pill, what, why, ref, attend, url) => `<li${goAttr(url)}>${pill}<span class="what">${what}</span>${why ? `<span class="why">${esc(why)}</span>` : ''}<span class="actes">${attend ? `<button class="btn sm ghost" data-prio-up="${esc(ref)}" title="Met cette priorité en tête de la file de sa planète. Celle qui épargnait aujourd'hui lui cède la place et passe derrière.">En tête</button>` : ''}<button class="btn sm ghost" data-prio-del="${esc(ref)}">Retirer</button></span></li>`;
+  const li = (pill, what, why, ref, attend, url) => `<li${goAttr(url)}>${pill}<span class="what">${what}</span>${why ? `<span class="why">${esc(why)}</span>` : ''}<span class="actes">${attend ? `<button class="btn sm ghost" data-prio-up="${esc(ref)}" title="Met cette priorité en tête de la file de sa planète. Celle qui épargnait aujourd'hui lui cède la place et passe derrière.">En tête</button>` : ''}${S.day.uneCible && !prioEnTete(ref) ? `<button class="btn sm ghost" data-prio-focus="${esc(ref)}" title="La place en tête de toutes tes cibles : avec « Une cible à la fois », c'est elle que l'empire sert d'abord.">Focus</button>` : ''}<button class="btn sm ghost" data-prio-del="${esc(ref)}">Retirer</button></span></li>`;
   const neutre = t => `<span class="pill">${esc(t)}</span>`;
   const attendSonTour = (kind, pid, k) => ((prioOrdre(kind, pid, k) || {}).i || 0) > 0;
   const lignes = l.map(x => {
@@ -138,7 +140,7 @@ function prioHtml(plan){
   }));
   /* Sa propre carte, sous Maintenant (ENH-75) : replier Maintenant la laisse
      voir. Ouverte par défaut, comme quand elle vivait dans Maintenant. */
-  return carteHtml('prios', 'Tes priorités', `<ul class="advice prios">${lignes.join('')}</ul>`, {ouvert:true, pliable:true, resume:{count:lignes.length, maxLevel:'info'}});
+  return carteHtml('prios', 'Tes priorités', `${propositionHtml()}<ul class="advice prios">${lignes.join('')}</ul>`, {ouvert:true, pliable:true, resume:{count:lignes.length, maxLevel:'info'}});
 }
 /**
  * La carte Ressources en trop : une entrée par ressource au plafond ou qui va
