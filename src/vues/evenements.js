@@ -242,7 +242,7 @@ export function bind(){
     const k = el.dataset.def, q = el.dataset.dp ? planetById(el.dataset.dp) : null, v = el.value;
     if(k === 'modele') defPose(q, v);
     else if(k === 'palier'){
-      const n = v === 'fill' ? 'fill' : DEF_PALIERS.includes(+v) ? +v : null;
+      const n = v === 'fill' || (q && v === 'off') ? v : DEF_PALIERS.includes(+v) ? +v : null;
       if(!q) S.settings.defPalier = n == null ? 20 : n;
       else if(n == null) delete q.defPalier; else q.defPalier = n;
     /* Le ratio du joueur : des nombres entiers, jamais négatifs. C'est la seule

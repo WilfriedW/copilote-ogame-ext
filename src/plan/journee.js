@@ -14,7 +14,7 @@
 import { planetIndexById } from '../core/planetes.js';
 import {
   DEF_ORDER, defRatio, computeDefenseGap, DEF, defPropositions, defPhrase,
-  defBloqueTexte, defsAuSol, lotDefReste
+  defBloqueTexte, defsAuSol, lotDefReste, sansDefense
 } from '../defense/defense.js';
 import {
   tournee, hubIndex, centreIndex, POURQUOI_LABO, centreNote, labPlanet,
@@ -2975,6 +2975,8 @@ export function casesBasses(p){
  *   plein:boolean, why:string}|null}
  */
 export function defSurplus(p, o = {}){
+  /* ENH-585 : le joueur n'en veut plus ici ; un hangar plein se règle autrement. */
+  if(sansDefense(p)) return null;
   /* `enFile` : un lot que l'appelant vient de poser et que le sol ne compte pas encore (ENH-439). */
   const g = computeDefenseGap(p, o.enFile ? {enFile:o.enFile} : {});
   /* Sous le palier, c'est le manque qui parle, pas le surplus. */
