@@ -1006,20 +1006,25 @@ function pickBuildingsTenu(p, ctx){
   const mg = regleActive('RES_MINE_GROUPE') && mineDuGroupeEnRetard(p);
   if(mg){
     const u = ranked.find(x => x.key === mg.k);
-    const pourquoi = regleTexte('RES_MINE_GROUPE', 'plan', "Planète du groupe {groupe} : sa mine monte jusqu'à la plus haute de la planète (niveau {max}){pourquoi}",
+    const pourquoi = regleTexte('RES_MINE_GROUPE', 'plan', "Planète du groupe {groupe} : sa mine garde un niveau d'avance sur les autres (plus haute : {max}){pourquoi}",
       {groupe:VOC_NOM[mg.k].toLowerCase(), max:mg.max, niveau:mg.niveau, mine:B[mg.k].n, pourquoi:mineWhy(p, mg.k)});
     if(u && u.extraSolar && !satsSoon) add('solar', `${regleTexte('RES_ENERGY_NEXT_MINE', 'raison', 'Énergie pour {mine}', {mine:`${B_SHORT[mg.k]} ${mg.niveau + 1}`})}. ${pourquoi}`, false, 'mine');
     else add(mg.k, pourquoi, false, 'mine');
   }
+  /* ENH-586 : tant que la mine du groupe pousse, les deux autres attendent.
+     Le plan prend le premier candidat payable : une mine de métal payable
+     passait devant le cristal qui attendait ses ressources, et la planète à
+     cristal ne prenait jamais d'avance. */
+  const autreMine = k => !!mg && k !== mg.k && ['metal', 'crystal', 'deut'].includes(k);
   const eq = regleActive('RES_MINE_BALANCE') && mineEnRetard(p);
-  if(eq && !(ranked.find(u => u.key === eq.k) || {}).extraSolar && borne(levelCost(B[eq.k], p.b[eq.k] + 1), regleParam('RES_MINE_BALANCE', 'facteurCout', 2)))
+  if(eq && !autreMine(eq.k) && !(ranked.find(u => u.key === eq.k) || {}).extraSolar && borne(levelCost(B[eq.k], p.b[eq.k] + 1), regleParam('RES_MINE_BALANCE', 'facteurCout', 2)))
     add(eq.k, regleTexte('RES_MINE_BALANCE', 'plan', 'Cible métal − cristal : {cible}, actuel : {actuel}{pourquoi}', {cible:signe(eq.cible), actuel:signe(eq.actuel), pourquoi:mineWhy(p, eq.k)}), false, 'mine');
   const rb = regleActive('INST_ROBOTS_TARGET') && robotsEnRetard(p);
   if(rb && borne(levelCost(B.robot, p.b.robot + 1), regleParam('INST_ROBOTS_TARGET', 'facteurCout', 3)))
     add('robot', regleTexte('INST_ROBOTS_TARGET', 'plan', 'Accélère toutes les constructions', rb));
   /* Des satellites déjà en chantier apportent l'énergie : la centrale, même
      bien classée, serait payée en double (même garde que le secours). */
-  for(const u of ranked.filter(u => !(u.key === 'solar' && satsSoon)).slice(0,2)){
+  for(const u of ranked.filter(u => !(u.key === 'solar' && satsSoon) && !autreMine(u.key)).slice(0,2)){
     if(u.extraSolar && satsSoon) add(u.key, `Meilleur rendement, énergie fournie par les satellites`, false, 'mine');
     else if(u.extraSolar) add('solar', regleTexte('RES_ENERGY_NEXT_MINE', 'raison', 'Énergie pour {mine}', {mine:`${B_SHORT[u.key]} ${u.lvl}`}), false, 'mine');
     else add(u.key, `Meilleur rendement : amorti en ${dur(u.payback*3600)}${mineWhy(p, u.key)}`, false, 'mine');

@@ -65,20 +65,23 @@ export function mineEnRetard(p){
   return k ? Object.assign({k}, r) : null;
 }
 /**
- * La mine du groupe de la planète (ENH-464), quand elle reste sous la plus
- * haute de ses trois mines de plus de `ecart` niveaux. Le classement par
+ * La mine du groupe de la planète (ENH-464), tant qu'elle n'a pas `-ecart`
+ * niveaux d'avance sur la plus haute des deux autres. Le classement par
  * rentabilité la laisse en arrière pour de bon : une mine de deutérium coûte
  * environ quatre fois une mine de métal du même niveau et le froid ne lui
- * rend que 10 à 20 %. Choix de Wilfried : sur une planète à deut, le deut
- * monte au moins aussi haut que le reste.
+ * rend que 10 à 20 %. Choix de Wilfried : la mine de la ressource de la
+ * planète mène (ENH-586, `ecart` −1) ; à 0, elle ne fait que rattraper, et
+ * l'égalité laissait le classement monter le métal d'une planète à cristal.
  * @param {object} p planète (réelle ou simulée, même `id`)
- * @returns {{k:string, niveau:number, max:number}|null}
+ * @returns {{k:string, niveau:number, max:number}|null} `max` : la plus
+ *   haute des deux autres mines
  */
 export function mineDuGroupeEnRetard(p){
   const k = groupesPlanetes()[p && p.id];
   if(!k || !p.b) return null;
-  const niveau = p.b[k] || 0, max = Math.max(p.b.metal || 0, p.b.crystal || 0, p.b.deut || 0);
-  return niveau < max - Math.max(0, regleParam('RES_MINE_GROUPE', 'ecart', 0)) ? {k, niveau, max} : null;
+  const niveau = p.b[k] || 0, max = Math.max(...['metal', 'crystal', 'deut'].filter(x => x !== k).map(x => p.b[x] || 0));
+  const ecart = Number(regleParam('RES_MINE_GROUPE', 'ecart', 0)) || 0;
+  return niveau < max - ecart ? {k, niveau, max} : null;
 }
 export const signe = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
 /* Ce qu'une règle d'installation pousse dans pickBuildings, calculé au même
