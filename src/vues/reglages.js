@@ -154,6 +154,7 @@ settings(){
       </div>
       <div class="bascules">
         ${bascule('dUneCible', 'data-day="uneCible"', 'Une cible à la fois', !!d.uneCible, 'Les stocks et les transporteurs de tout l\'empire vont d\'abord à ta cible de tête, jusqu\'à ce qu\'elle soit payée ; les suivantes attendent. Plus rapide pour elle, mais les mines des autres planètes s\'arrêtent pendant ce temps et le stock se concentre sur une seule planète. À chaque cible posée, le copilote te propose un ordre.')}
+        ${bascule('dLaisser', 'data-day="laisserProduire"', 'Sans priorité : laisser produire', !!d.laisserProduire, 'Quand tu n\'as posé aucune priorité, le copilote n\'épargne plus pour ses propres choix (Astrophysique au plafond des planètes…) et n\'envoie plus de convoi pour remplir une file vide : chaque planète construit avec ce qu\'elle produit. Les hangars qui débordent et une planète à court d\'énergie restent servis. Une priorité posée, et le plan reprend la main.')}
         ${bascule('dNuitAuto', 'data-day="nuitAuto"', 'Mode nuit automatique', d.nuitAuto !== false, 'Il s\'allume seul avant le coucher, une fois par nuit ; éteint à la main (bouton 🌙 en haut), il attend la nuit suivante.')}
       </div>
       <div class="grid">

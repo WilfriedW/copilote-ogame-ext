@@ -384,7 +384,7 @@ export function researchMode(){
  * @param {*} prev valeur en place, gardée si le mot n'est pas de la liste
  */
 export function dayValue(k, v, prev){
-  if(k === 'night' || k === 'nuitAuto' || k === 'uneCible') return v === '1' || v === true;
+  if(k === 'night' || k === 'nuitAuto' || k === 'uneCible' || k === 'laisserProduire') return v === '1' || v === true;
   if(k === 'nuitAvance'){ const x = parseFloat(v); return Number.isFinite(x) && x >= 0 && x <= 6 ? x : prev; }
   /* Vide veut dire « je n'ai pas d'heure de retour » : le plan retombe alors
      sur la longueur de la nuit. Zéro est une heure, pas une absence. */
@@ -480,6 +480,18 @@ function techWhy(r, k, l, goal){
   if(pb) return `${out} Amorti en ${dur(pb*3600)}.`.trim();
   const g = goal && goal[0] !== r.k ? techPayback(goal[0], S.tech[goal[0]]+1) : null;
   return g ? `${out} Son premier niveau s'amortira en ${dur(g*3600)}.`.trim() : out;
+}
+/**
+ * ENH-594 : « Sans priorité, laisser produire » est-il en vigueur ? Le joueur qui
+ * retire toutes ses priorités veut voir l'empire produire et remplir ses
+ * hangars, pas le copilote rapatrier tout vers la planète du labo pour la
+ * recherche qu'il a choisie de lui-même (Astrophysique au plafond des
+ * planètes, 12 M en un soir). Une seule priorité posée, et le plan reprend sa
+ * conduite habituelle : c'est elle qui dit où va l'épargne.
+ * @returns {boolean}
+ */
+export function laisseProduire(){
+  return !!S.day.laisserProduire && !(Array.isArray(S.prio) && S.prio.some(e => e && Number.isInteger(e.lvl) && e.lvl > 0));
 }
 export function nextResearch(){
   let labNeed = 0, prioLab = 0; const list = [];
@@ -1614,6 +1626,8 @@ function* etapesJournee(o = {}){
        second de son propre chef — la recherche critique et le vaisseau de
        colonisation attendent leur tour, et leur ligne d'attente le dit. */
     const epargnePrio = p => goals.some(g=>g.p===p && g.key.startsWith('prio:'));
+    /* Lu une fois : les priorités ne changent pas pendant la journée simulée. */
+    const laisser = laisseProduire();
     for(const Tm of sessionTimes(now, o.heures, o.max)){
       if(sessions.length){ S.tech = real.tech; S.planets = real.planets; yield; S.tech = sim.tech; S.planets = P; }
       advance(Tm);
@@ -1702,7 +1716,7 @@ function* etapesJournee(o = {}){
         /* `mine` d'abord : un objectif déjà posé se retrouve, même sous une
            priorité — et c'est lui que pose une priorité de recherche, qu'une
            règle lue trop largement tuerait. */
-        const g = (mine || ((R.crit || starving) && !epargnePrio(labP))) ? setGoal(key, `${T[R.k].n} ${R.lvl}`, c, labP, Tm) : null;
+        const g = (mine || ((R.crit || starving) && !epargnePrio(labP) && !laisser)) ? setGoal(key, `${T[R.k].n} ${R.lvl}`, c, labP, Tm) : null;
         if(phase==='pre') return;
         const held = heldByOf(labP, Tm, g);
         // `R.why` porte le « tu l'as mise en priorité » quand c'est le joueur
@@ -1963,7 +1977,7 @@ function* etapesJournee(o = {}){
              le vaisseau n'était jamais construit et sa ligne ne disait pas un
              mot de l'épargne qui le repoussait — un chantier gelé toute la
              journée en silence. */
-          const g = prioDevant(dep) ? null : setGoal(key, 'le vaisseau de colonisation', c, dep, Tm);
+          const g = prioDevant(dep) || laisser ? null : setGoal(key, 'le vaisseau de colonisation', c, dep, Tm);
           const held = heldByOf(dep, Tm, g || mine);
           waits.push({q:'Chantier spatial', what:'Vaisseau de colonisation', eta:wait(dep,c), cost:c, held:!!held, heldBy:held, miss:missOf(dep,c), kind:'ship', p:dep.i});
         }
@@ -2748,7 +2762,8 @@ function* etapesJournee(o = {}){
          la seconde moitié de la promesse de `destOf`, dite là où le joueur
          relit ses priorités. */
       const recoit = prioEtat.find(e => e.key && goals.some(g => g.key === e.key));
-      if(P.length > 1) livreFiles();
+      // Laisser produire : une file vide attend la production de sa planète.
+      if(P.length > 1 && !laisser) livreFiles();
       /* Le statut de chaque conseil en attente : finançable à quelle heure, et
          grâce à quoi — un convoi, ou la production. */
       for(const w of waits) if(w.cost && P[w.p]) w.fin = finance(P[w.p], w.cost);
@@ -2791,6 +2806,18 @@ function* etapesJournee(o = {}){
       const b = enCoursPour(c, busy, i);
       if(b){ c.enCours = {what:b.nom || b.what, end:b.end}; continue; }
       const w = chantierConseille(c, s0.waits, i);
+      /* Laisser produire : une file vide n'appelle ni convoi ni choix du
+         joueur, elle attend la production. Le constat le dit dans Conseils,
+         sans action, au niveau d'une file vide sans solution. */
+      if(laisseProduire() && c.repond && c.repond.remplit){
+        if(w){ c.vars.attenteQuoi = w.what; if(isFinite(w.eta)) c.vars.attente = formatTime(now + w.eta*1000);
+          c.chantier = {kind:w.kind, k:w.k, id:w.id, lvl:w.lvl, p:w.p, what:w.what, cost:w.cost}; }
+        const r = regle(c.regle), nv = r && r.parametres && NIVEAUX.includes(r.parametres.niveauSansSolution) ? r.parametres.niveauSansSolution : 'important';
+        if(rangNiveau(nv) > rangNiveau(c.niveau)){ c.niveau = nv; c.abaisse = true; }
+        c.why = `Aucune priorité posée : le copilote laisse produire, sans épargne ni convoi.${w ? ` Prochain chantier : ${w.what}${c.vars.attente ? ` vers ${c.vars.attente}` : ''}.` : ''}`;
+        c.action = '';
+        continue;
+      }
       if(w){
         c.vars.attenteQuoi = w.what; if(isFinite(w.eta)) c.vars.attente = formatTime(now + w.eta*1000);
         c.chantier = {kind:w.kind, k:w.k, id:w.id, lvl:w.lvl, p:w.p, what:w.what, cost:w.cost};
