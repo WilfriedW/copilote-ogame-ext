@@ -116,7 +116,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   casesIntruses = false, planetList = true, menuMuet = false, champsFlotte = false,
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
   prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [], briefing = null, fileChantier = null,
-  ferrailleur = null, combats = [], joueur = null, infobulles = {}, barreVie = null, galaxie = null, evenements = [], scripts = [], avertissementFlotte = false,
+  ferrailleur = null, combats = [], joueur = null, infobulles = {}, barreVie = null, galaxie = null, evenements = [], scripts = [], avertissementFlotte = false, statutFlotte = null,
   choixTechno = null }) {
   const html = el('html');
   const head = el('head');
@@ -516,7 +516,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     'meta[name="ogame-timestamp"]': () => metaHeure,
     '.OGameClock': () => horloge,
     '[data-arrival-time]': () => arrivees.map(c => c.parent),
-    '#slots, .fleetStatus': () => null,
+    '#slots, .fleetStatus': () => (statutFlotte != null ? el('div', { id: 'slots', textContent: statutFlotte }) : null),
     '#eventContent': () => null,
     '#attack_alert': () => null,
     '#planetList .smallplanet': () => tuilesPlanetes,

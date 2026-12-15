@@ -1198,4 +1198,55 @@ module.exports = ({ t, assert, app, lu, JOUR, SOIR, flotteDExpedition }) => {
         .concat([{ mission: 3, ret: false, camp: 'neutral', origin: '2:2:2', dest: '1:142:8', arrival: Math.floor((JOUR + 5 * 60e3) / 1000), id: 'z' }]); }, JOUR);
     assert.equal(g.expoEtat(JOUR).fs[0], 14, 'seize rangées pour huit découvertes ; le vol d\'un autre joueur ne compte pas');
   });
+
+  /* ---------- ISS-592 : « 4/4 » quand le jeu dit « 3/4 » ---------- */
+
+  /* Le relevé de Geof du 15/12 vers 01:00 : trois expéditions parties de
+     Poutinia, onze découvertes de forme de vie parties de Tourtierion (aller
+     et retour), « Expéditions 3/4 » sur la page Flotte. */
+  const decouverte = (k, ret) => ({ mission: 18, ret, camp: 'neutral', origin: '2:228:8', dest: '2:228:' + (k + 1),
+    arrival: Math.floor((JOUR + (ret ? 50 + k : 25 + k) * 60e3) / 1000), id: 'd' + k + ret });
+  /* Les minuteurs tels que content.js les publie : un retour de flotte par
+     rangée « retour », nommé d'après sa mission. */
+  const minuteursDe = moves => moves.filter(m => m.ret).map(m => ({ end: m.arrival, techId: null, type: 'fleet',
+    label: 'Retour ' + (m.mission === 15 ? "d'expédition" : '(exploration)'), mission: m.mission, planetId: null }));
+
+  t('ISS-592 : les découvertes de forme de vie en vol ne prennent pas d\'emplacement d\'expédition', () => {
+    const moves = [volExpo(1, 1), volExpo(2, 2), volExpo(3, 80)]
+      .concat([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].flatMap(k => [decouverte(k, false), decouverte(k, true)]));
+    const g = app(s => { flotteDExpedition(s); s.tech.astro = 9; s.syncAt = JOUR;
+      s.slots = { fleet: [14, 15], expo: [3, 4], at: JOUR - 2 * 60e3 }; }, JOUR);
+    g.applyGame({ meta: {}, planets: {}, moves, timers: minuteursDe(moves) });
+    const e = g.expoEtat(JOUR);
+    assert.equal(e.max, 4);
+    assert.equal(e.pris, 3, 'trois expéditions, pas les découvertes : ' + JSON.stringify(e));
+    assert.equal(e.libres, 1, 'l\'emplacement libre est proposé');
+    assert.ok(!g.S.timers.some(t => t.k === 'expo' && /exploration/.test(t.label || '')), 'un retour de découverte n\'est pas un retour d\'expédition');
+  });
+
+  t('ISS-592 : un « Lancé » d\'expédition que la liste des vols suivante ne montre pas ne compte plus', () => {
+    const g = app(s => { flotteDExpedition(s); s.tech.astro = 9; s.syncAt = JOUR;
+      s.slots = { fleet: [3, 15], expo: [3, 4], at: JOUR - 30 * 60e3 };
+      s.moves = [volExpo(1, 1), volExpo(2, 2), volExpo(3, 80)];
+      s.listeVue = JOUR - 5 * 60e3;
+      // le clic « Lancé » d'il y a 20 min : l'expédition n'est jamais partie
+      s.timers = [{ id: 'm1', kind: 'x', k: 'expo', manual: true, at: JOUR - 20 * 60e3, end: JOUR + 100 * 60e3, label: "Retour d'expédition" }]; }, JOUR);
+    const e = g.expoEtat(JOUR);
+    assert.equal(e.pris, 3, 'la liste relue après le clic fait foi : ' + JSON.stringify(e));
+    // cliqué après la dernière lecture : il compte, la liste ne l'a pas encore vu
+    const g2 = app(s => { flotteDExpedition(s); s.tech.astro = 9; s.syncAt = JOUR;
+      s.slots = { fleet: [3, 15], expo: [3, 4], at: JOUR - 30 * 60e3 };
+      s.moves = [volExpo(1, 1), volExpo(2, 2), volExpo(3, 80)];
+      s.listeVue = JOUR - 5 * 60e3;
+      s.timers = [{ id: 'm1', kind: 'x', k: 'expo', manual: true, at: JOUR - 60e3, end: JOUR + 100 * 60e3, label: "Retour d'expédition" }]; }, JOUR);
+    assert.equal(g2.expoEtat(JOUR).pris, 4, 'un lancement plus récent que la liste compte encore');
+  });
+
+  t('ISS-592 : la page Flotte d\'une planète sans vaisseau relit le compteur d\'expéditions', () => {
+    const { runPage } = require('./page');
+    const vide = runPage({ search: '?page=ingame&component=fleetdispatch', avertissementFlotte: true, scripts: ['var shipsOnPlanet = [];'],
+      statutFlotte: 'Flottes : 14/15 Expéditions : 3/4' });
+    const d = vide.envois().find(m => m.type === 'snapshot').data;
+    assert.deepEqual(d.slots, { fleet: [14, 15], expo: [3, 4] }, 'le compteur se lit aussi sans vaisseau');
+  });
 };

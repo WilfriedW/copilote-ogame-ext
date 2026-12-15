@@ -106,7 +106,10 @@ export function fondReleve(g){
     }
     if(OG_TECH[t.techId]){ tm.kind='t'; tm.k=OG_TECH[t.techId]; tm.lvl=S.tech[tm.k]+1; if(pi>=0){ tm.pid=S.planets[pi].id; if(!tm.done) S.rechPid = tm.pid; } }
     else if(OG_BUILD[t.techId] && pi>=0){ tm.kind='b'; tm.pid=S.planets[pi].id; tm.k=OG_BUILD[t.techId]; tm.lvl=S.planets[pi].b[tm.k]+1; }
-    else if(t.type==='fleet'){ tm.kind='x'; tm.k = /exp/i.test(t.label) ? 'expo' : 'fleet'; tm.label = t.label; }
+    /* La mission fait foi quand le relevé la porte : « Retour (exploration) »,
+       le retour d'une découverte de forme de vie, passait le filtre /exp/ et
+       chaque découverte prenait un emplacement d'expédition (ISS-592). */
+    else if(t.type==='fleet'){ tm.kind='x'; tm.k = (t.mission != null ? +t.mission === 15 : /exp[ée]dition/i.test(t.label)) ? 'expo' : 'fleet'; tm.label = t.label; }
     else {
       tm.kind='x'; tm.k = t.type!=='shipyard' ? 'other' : +t.techId===212 ? 'sats' : 'shipyard';
       tm.techId = t.techId || null;

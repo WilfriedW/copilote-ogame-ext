@@ -730,7 +730,11 @@ export function expoFretPropose(log, cur){
 function expoVols(now){
   now = now || Date.now();
   const fins = [];
-  for(const t of S.timers||[]) if(!t.done && t.kind==='x' && t.k==='expo' && t.end>now) fins.push(t.end);
+  /* Un « Lancé » plus ancien qu'une liste des vols relue n'a plus rien à
+     dire : partie, l'expédition y est (et compte par son retour) ; absente,
+     elle n'est jamais partie et ne doit pas tenir un emplacement (ISS-592). */
+  const vue = +S.listeVue || 0;
+  for(const t of S.timers||[]) if(!t.done && t.kind==='x' && t.k==='expo' && t.end>now && !(t.manual && t.at && t.at < vue)) fins.push(t.end);
   for(const m of S.moves||[]){
     if(m.mission !== 15 || !m.ret) continue;
     const fin = m.arrival*1000;
