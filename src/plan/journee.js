@@ -2280,6 +2280,18 @@ function* etapesJournee(o = {}){
           }
         }
       };
+      /* Les heures qu'il faut à l'empire, stock et livraisons en route
+         compris, pour réunir chaque ressource d'un prix : la plus longue. */
+      const attenteEmpire = cost => {
+        const st = [0,0,0], r = [0,0,0];
+        for(const x of P){
+          const px = production(x); r[0] += px.m||0; r[1] += px.c||0; r[2] += px.d||0;
+          for(let j = 0; j < 3; j++) st[j] += Math.max(0, x.st[j]) + (x.liv||[]).reduce((t,l)=>t+((l.cargo||[])[j]||0), 0);
+        }
+        let h = 0;
+        cost.forEach((c,j)=>{ const d = c-st[j]; if(d>0) h = Math.max(h, r[j]>0 ? d/r[j] : Infinity); });
+        return h;
+      };
       const servies = P.length > 1 ? livrePaliers() : new Set();
       if(P.length>1) for(const q of P){
         const dst = destOf(q);
@@ -2293,8 +2305,16 @@ function* etapesJournee(o = {}){
            l'univers vers une planète qui n'en manquait pas, sous le motif de
            l'objectif. */
         const pr = production(q), besoin = [0,0,0], pourRes = [[],[],[]], pourCle = [[],[],[]];
+        /* ISS-596 : la cible ne se paie qu'une fois réunie sa ressource la
+           plus lente, à l'échelle de l'empire. D'ici là, la destination
+           produit elle-même une part du reste : la faire venir privait les
+           sources de leurs chantiers (le métal d'Astrophysique 16, retenue
+           des jours par le cristal). L'intervalle des connexions sert de
+           marge : ce qui manquera encore partira à temps, plus tard. */
+        const prD = production(dst), rD = [prD.m, prD.c, prD.d].map(x=>Math.max(0, x||0));
         for(const g of goals) if(g.p===dst && !dort(g)){
-          g.cost.forEach((x,j)=>{ const d = x-dst.st[j]; if(d>0){ besoin[j]=Math.max(besoin[j], d); pourRes[j].push(g.label); pourCle[j].push(g.key); } });
+          const h = Math.max(0, attenteEmpire(g.cost) - iv), rh = isFinite(h) ? rD.map(x=>x*h) : [0,0,0];
+          g.cost.forEach((x,j)=>{ const d = x-dst.st[j]-rh[j]; if(d>0){ besoin[j]=Math.max(besoin[j], d); pourRes[j].push(g.label); pourCle[j].push(g.key); } });
         }
         /* Le manque d'une planète bridée est un besoin comme un objectif : sans
            lui ici, la destination changeait et rien ne partait. */
