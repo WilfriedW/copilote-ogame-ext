@@ -57,7 +57,7 @@
       "niveau": "critique",
       "condition": "queueEmpty",
       "effet": "marquer",
-      "parametres": {"niveauSansSolution": "important", "gainMin": 15},
+      "parametres": {"niveauSansSolution": "important", "gainMin": 15, "retardMaxMin": 30},
       "message": "File de construction vide{sur}",
       "raison": "Une file vide, c'est du temps de chantier perdu, et le plan n'a aucun bâtiment à y mettre.",
       "action": "Choisis toi-même un chantier, ou pose une priorité",
