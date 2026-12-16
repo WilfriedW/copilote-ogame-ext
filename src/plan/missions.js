@@ -37,7 +37,7 @@ import { constatsDe, regleParam } from '../regles/moteur.js';
 import { raidPlan } from '../pillage/pillage.js';
 import { astroForPlanet, nextResearch, satsOk, cardKey, simulateDay, fileBatimentsTourne } from './journee.js';
 import { remplacementSats, satsReglages, satsTiennent } from './satellites.js';
-import { goulot, goulotDeut, besoinPriorites } from './goulot.js';
+import { echangeMarchand, marchandReglages } from './goulot.js';
 import { mineurReglages } from '../flotte/surplus.js';
 import { moonDf } from '../flotte/lune.js';
 import { poseHeure, heureTxt, isNight, nightLen, absenceJour, wakeTime, nuitCoupee } from './nuit.js';
@@ -307,26 +307,45 @@ export function dailyMissions(plan){
           'Sans antimatière, fais venir la ressource manquante depuis une colonie.']});
     }
   }
-  /* ENH-352 : même geste, à l'échelle des priorités. Quand le deutérium les
-     retient et qu'une autre ressource dort au-delà de ce qu'elles demandent,
-     le Marchand rend tout de suite ce que la production mettrait des heures
-     à faire. La planète qui cède est celle qui en a le plus. */
-  const gd = goulotDeut() ? goulot() : null;
-  if(gd){
-    const r = S.settings.ratio, besoin = besoinPriorites(), tot = [0, 0, 0];
-    for(const p of S.planets) if(p && p.stock){ const st = stockNow(p); for(let j = 0; j < 3; j++) tot[j] += st[j]; }
-    const src = [0, 1].map(k => ({k, reste: tot[k] - besoin[k]})).filter(x => x.reste > 0).sort((a, b) => b.reste - a.reste)[0];
-    const chez = src && S.planets.filter(p => p && p.stock).map(p => ({p, st:stockNow(p)[src.k]})).sort((a, b) => b.st - a.st)[0];
-    if(src && chez && chez.st > 0){
-      const donne = Math.min(gd.manque * r[src.k] / r[2], src.reste, chez.st), recoit = donne * r[2] / r[src.k];
-      out.push({id:'merchant:' + chez.p.id, info:true, q:'Marchand', every:6, sev:'good', p:S.planets.indexOf(chez.p),
-        what:`Échanger du ${NOMS_RES[src.k]} contre du deutérium pour tes priorités`,
-        why:`Le deutérium retient tes priorités : il en manque ${fmt(gd.manque)}, soit ${dur(gd.heures * 3600)} de production. Ton empire a ${fmt(src.reste)} de ${NOMS_RES[src.k]} de plus qu'elles n'en demandent. Au taux ${r.join(':')}, ${fmt(donne)} de ${NOMS_RES[src.k]} depuis ${chez.p.name} rapportent ${fmt(recoit)} de deutérium.`,
-        how:[`Marchand › Échange de ressources, depuis ${chez.p.name} : cède du ${NOMS_RES[src.k]}, reçois du deutérium.`,
+  /* ENH-352, élargi par ENH-597 : même geste, à l'échelle des priorités, pour
+     toute ressource qui les retient. Wilfried, Astrophysique 16 : le cristal
+     et le deutérium la retenaient des jours, et le métal, qui serait en trop
+     bien avant, ne servait à rien. Le Marchand égalise : `echangeMarchand`
+     dit quoi céder, quoi recevoir, et ce qu'on y gagne. Les planètes qui
+     cèdent sont celles qui en ont le plus. */
+  const ech = echangeMarchand(S.settings.ratio), mr = marchandReglages();
+  let marchandPrio = false;
+  if(ech && ech.avant - ech.apres >= mr.gainMinH && ech.valeur >= mr.minimum){
+    const r = S.settings.ratio, liste = js => js.map(j => NOMS_RES[j]).reduce((t, x, i, l) => t + (i ? (i === l.length - 1 ? ' et du ' : ', du ') : 'du ') + x, '');
+    const donne = [0, 1, 2].filter(j => ech.cede[j] > 0), recoit = [0, 1, 2].filter(j => ech.recoit[j] > 0);
+    /* Qui cède : les planètes les plus riches de la ressource, jusqu'à la
+       somme, trois au plus. */
+    const chez = [];
+    for(const j of donne){
+      let reste = ech.cede[j];
+      for(const x of S.planets.filter(p => p && p.stock).map(p => ({p, st:stockNow(p)[j]})).sort((a, b) => b.st - a.st)){
+        if(reste <= 0 || chez.length >= 3) break;
+        const n = Math.min(reste, Math.floor(x.st)); if(!(n > 0)) continue;
+        chez.push({p:x.p, j, n}); reste -= n;
+      }
+    }
+    if(chez.length){
+      const lents = recoit.slice().sort((a, b) => ech.manque[b] - ech.manque[a]);
+      const retient = lents.length === 1
+        ? `Le ${NOMS_RES[lents[0]]} retient tes priorités : il en manque ${fmt(ech.manque[lents[0]])}, soit ${dur(ech.avant * 3600)} de production.`
+        : `${lents.map((j, i) => (i ? 'le ' : 'Le ') + NOMS_RES[j]).join(' et ')} retiennent tes priorités : il manque ${lents.map(j => `${fmt(ech.manque[j])} de ${NOMS_RES[j]}`).join(' et ')}, soit ${dur(ech.avant * 3600)} de production.`;
+      const cedeTxt = donne.map(j => `${fmt(ech.cede[j])} de ${NOMS_RES[j]}`).join(' et '), recoitTxt = recoit.map(j => `${fmt(ech.recoit[j])} de ${NOMS_RES[j]}`).join(' et ');
+      marchandPrio = true;
+      out.push({id:'merchant:' + chez[0].p.id, info:true, q:'Marchand', every:6, sev:'good', p:S.planets.indexOf(chez[0].p),
+        what:`Échanger ${liste(donne)} contre ${liste(recoit)} pour tes priorités`,
+        why:`${retient} Au taux ${r.join(':')}, céder ${cedeTxt} rapporte ${recoitTxt} : tes priorités payables dans ${dur(ech.apres * 3600)} au lieu de ${dur(ech.avant * 3600)}. Ce que tu cèdes dépasse ce que tes priorités demandent, et serait encore en trop à ce moment-là.`,
+        how:[...chez.map(c => `Marchand › Échange de ressources, depuis ${c.p.name} : cède ${fmt(c.n)} de ${NOMS_RES[c.j]}, reçois ${liste(recoit)}.`),
           'Le taux du Marchand dépend de ton antimatière : vérifie qu\'il reste proche de ton taux réglé avant de valider.',
-          'Envoie ensuite le deutérium là où la priorité se paie.']});
+          'Envoie ensuite ce que tu reçois là où la priorité se paie.']});
     }
   }
+  // La carte de la prochaine recherche dirait la même chose en plus petit.
+  if(marchandPrio){ const i = out.findIndex(m => m.id === 'merchant'); if(i >= 0) out.splice(i, 1); }
   /* Une découverte prend un emplacement de flotte comme n'importe quelle autre
      mission. Tous pris, le bouton Découverte de la Galaxie est gris et dit
      « Nombre maximal de flottes atteint » : proposer la carte quand même, c'est
