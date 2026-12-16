@@ -39,6 +39,15 @@ export function mineurReglages(){
   };
 }
 
+/**
+ * ENH-598 : ce que la vente d'une planète doit rendre pour faire une carte, en
+ * équivalent métal (`modeMineur.ferrailleMin` de rules.json, 500 000 sinon).
+ */
+export function ferrailleMin(){
+  const r = REGLES.modeMineur && typeof REGLES.modeMineur === 'object' ? REGLES.modeMineur : {}, v = r.ferrailleMin;
+  return v != null && v !== '' && Number.isFinite(+v) && +v >= 0 && +v <= 1e12 ? +v : 500000;
+}
+
 /** Le joueur a dit que sa flotte de combat ne sert qu'à ses expéditions. */
 export function modeMineur(){ return !!(S.profil && S.profil.flotteExpo); }
 

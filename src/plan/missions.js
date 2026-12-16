@@ -17,7 +17,7 @@ import { dur, formatTime } from '../core/temps.js';
 import { DEF, defMixList } from '../defense/defense.js';
 import { production, mse, stockNow, combustionFusion } from '../economie/production.js';
 import { labPlanet, reqOk } from '../economie/centre.js';
-import { flotteCible, reequilibreCartes, flotteAjout, retourTrouvesCartes, avantFenetreReeq } from '../flotte/cible.js';
+import { flotteCible, reequilibreCartes, flotteAjout, retourTrouvesCartes, ferrailleCartes, avantFenetreReeq } from '../flotte/cible.js';
 import { expoFleet, expoCap, astroForExpo, expoWanted, expoInFlight } from '../flotte/expeditions.js';
 import {
   SHIPS, parseC, shipStats, flight, shipList, planeteEn, fleetSlots,
@@ -454,6 +454,9 @@ export function dailyMissions(plan){
   const fcR = flotteCible(now), reeq = reequilibreCartes(now, fcR);
   out.push(...reeq);
   // ENH-239 : en mode mineur, une expédition qui ramène des vaisseaux dit où ils vont.
+  /* ENH-598 : la vente du surplus, planète par planète. La carte de retour
+     d'une expédition reste à part : elle dit ce que ce retour a rapporté. */
+  out.push(...ferrailleCartes(now, fcR));
   out.push(...retourTrouvesCartes(now, fcR));
   out.push(...satsMargeCartes(plan));
   out.push(...satsRemplaceCartes(now));
