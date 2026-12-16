@@ -18,6 +18,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   const PLEINE = s => {
     Object.assign(s.planets[0].b, { metal: 20, solar: 1, smetal: 0 });
     s.planets[0].stock = { m: 9e9, c: 0, d: 0, at: SOIR };
+    /* ENH-599 : un hangar de métal, tout en métal, serait son chantier
+       d'attente ; le joueur l'a refusé (accord de Wilfried, 2026-12-16). */
+    s.daily = Object.assign({}, s.daily, { no: Object.assign({}, (s.daily || {}).no, { 'b:mere:smetal': 1 }) });
   };
   /* La mère déborde de métal sans hangar, et sa prochaine mine coûte plus que
      sa capacité : agrandir le hangar se justifie. Le plan, lui, lui fait monter

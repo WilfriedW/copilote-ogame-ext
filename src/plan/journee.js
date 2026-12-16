@@ -2204,6 +2204,66 @@ function* etapesJournee(o = {}){
          priorités passent d'abord (`palRecoit`, `palEnvoie`) ; chaque source
          garde son prochain chantier et son épargne, comme pour un palier.
          Appelée après les chantiers : c'est là que la file se sait vide. */
+      const chantiersDAttente = Tm => {
+        const seuilMs = Math.max(0, regleParam('INST_QUEUE_EMPTY', 'retardMaxMin', 30)) * 60e3;
+        /* Ce que les objectifs de l'empire attendent encore, ressource par
+           ressource, et l'heure où le plus lent serait réuni : un chantier
+           d'attente peut puiser dans une ressource tant que l'heure où elle
+           serait réunie ne dépasse pas celle-là. */
+        const st = [0,0,0], prod = [0,0,0], besoin = [0,0,0];
+        for(const x of P){
+          const px = production(x); prod[0] += Math.max(0, px.m||0); prod[1] += Math.max(0, px.c||0); prod[2] += Math.max(0, px.d||0);
+          for(let j = 0; j < 3; j++) st[j] += Math.max(0, x.st[j]) + (x.liv||[]).reduce((t,l)=>t+((l.cargo||[])[j]||0), 0);
+        }
+        for(const g of goals) if(!dort(g)) g.cost.forEach((x,j)=>{ besoin[j] += x||0; });
+        const manque = besoin.map((b,j)=>b-st[j]);
+        const heuresDe = (x, j) => x > 0 ? (prod[j] > 0 ? x/prod[j] : Infinity) : 0;
+        const hMax = Math.max(0, ...manque.map(heuresDe));
+        const neRetardePas = c => c.every((x,j)=>!(x > 0) || heuresDe(manque[j]+x, j) <= hMax + seuilMs/3600e3);
+        const ordre = ordreChantiers();
+        const familles = ['mine', 'installation', 'hangar'].filter(f=>poidsCat(CAT_FAMILLE[f]) > 0)
+          .sort((a,b)=>((3-poidsCat(CAT_FAMILLE[a]))*100 + ordre.indexOf(a)) - ((3-poidsCat(CAT_FAMILLE[b]))*100 + ordre.indexOf(b)));
+        const POURQUOI = {mine:'la mine la plus rentable que tu peux payer tout de suite', nanite:'chaque niveau divise par deux le temps des chantiers de la planète',
+          robot:'elle accélère tous les chantiers de la planète', shipyard:'il accélère le chantier spatial', lab:'il accélère la recherche',
+          smetal:'plus de place pour le métal', scrystal:'plus de place pour le cristal', sdeut:'plus de place pour le deutérium'};
+        for(const p of P){
+          if(p.bq > Tm || p.flou || acts.some(a=>a.kind==='b' && a.p===p.i)) continue;
+          // Un convoi qui remplit la file y lance déjà le chantier prévu.
+          if(acts.some(a=>a.kind==='transfer' && a.remplit===p.i && a.remplitKind==='b')) continue;
+          const libres = casesLibres(p);
+          if(libres != null && libres <= 1) continue;
+          const w = waits.filter(x=>x.kind==='b' && x.p===p.i && x.cost && isFinite(x.eta)).sort((a,b)=>a.eta-b.eta)[0];
+          /* Un chantier retenu par l'épargne de la planète ne part pas avant
+             que l'objectif qui la tient soit payé : c'est de là qu'il repart. */
+          const tient = w && w.held ? Math.max(Tm, ...goals.filter(g=>g.p===p).map(g=>g.deadline)) : Tm;
+          const t0 = w ? Math.max(Tm + w.eta*1000, tient) : Infinity, res = reserveOf(p, Tm);
+          const cands = [];
+          for(const f of familles){
+            if(f === 'mine') for(const u of rankUpgrades(p)) if(u.payback < Infinity && !u.extraSolar && B[u.key]) cands.push({k:u.key, lvl:u.lvl, why:POURQUOI.mine});
+            if(f === 'installation') for(const k of ['nanite', 'robot', 'shipyard', 'lab']) cands.push({k, lvl:(p.b[k]||0)+1, why:POURQUOI[k]});
+            if(f === 'hangar') for(const k of ['smetal', 'scrystal', 'sdeut']) cands.push({k, lvl:(p.b[k]||0)+1, why:POURQUOI[k]});
+          }
+          for(const x of cands){
+            if(w && x.k === w.k) continue;
+            if(reqOk(B[x.k].req, p).length || refused(cardKey('b', p.id, x.k)) || chantierOccupe(p, x.k, Tm) || lfOccupe(p, x.k, Tm)) continue;
+            const c = levelCost(B[x.k], x.lvl);
+            if(!can(p, c, res) || !neRetardePas(c)) continue;
+            const d = buildTime(x.k, x.lvl, p), fin = Tm + d*1000;
+            if(w){
+              // Le chantier attendu part quand ses ressources sont là ET la file libre.
+              c.forEach((v,j)=>{ p.st[j] -= v; }); const w2 = wait(p, w.cost); c.forEach((v,j)=>{ p.st[j] += v; });
+              if(Math.max(fin, Tm + w2*1000, tient) - t0 > seuilMs) continue;
+            }
+            pay(p, c); p.bq = fin; p.bqKey = x.k;
+            const k = x.k, L = x.lvl; sim.ev.push({at:fin, fn:()=>{ p.b[k] = Math.max(p.b[k], L); }});
+            const pourquoi = w ? `File vide en attendant ${w.what} (vers ${formatTime(t0)}) : ${B[k].n} ${L} se paie avec ce que rien n'attend, sans retarder ${w.what} ni tes cibles. ${x.why[0].toUpperCase() + x.why.slice(1)}.`
+              : `File vide, et le plan n'avait rien à y mettre : ${B[k].n} ${L} se paie avec ce que rien n'attend, sans retarder tes cibles. ${x.why[0].toUpperCase() + x.why.slice(1)}.`;
+            acts.push({q:'Bâtiment · '+planetRef(p), what:`${B[k].n} ${L}`, why:pourquoi, cost:c, dur:d, end:fin, kind:'b', k, lvl:L, p:p.i, attente:true});
+            c.forEach((v,j)=>{ manque[j] += v; });
+            break;
+          }
+        }
+      };
       const livreFiles = () => {
         const somme = x => x[0]+x[1]+x[2], lcC = shipStats('lc').cargoEff, scC = shipStats('sc').cargoEff;
         const vides = [];
@@ -2784,6 +2844,14 @@ function* etapesJournee(o = {}){
       const recoit = prioEtat.find(e => e.key && goals.some(g => g.key === e.key));
       // Laisser produire : une file vide attend la production de sa planète.
       if(P.length > 1 && !laisser) livreFiles();
+      /* ENH-599 : une file de bâtiments restée vide reçoit un chantier
+         d'attente, au lieu de « Choisis toi-même ». Wilfried : « ta file est
+         vide, construis ça ». Le classement ne regardait que ses quelques
+         candidats ; un autre chantier se payait souvent avec ce que rien
+         n'attend (le métal d'une Astrophysique retenue par le cristal). Il
+         ne retarde ni le chantier attendu ni les cibles de l'empire de plus
+         de `retardMaxMin` (choix de Wilfried : 30 min). */
+      chantiersDAttente(Tm);
       /* Le statut de chaque conseil en attente : finançable à quelle heure, et
          grâce à quoi — un convoi, ou la production. */
       for(const w of waits) if(w.cost && P[w.p]) w.fin = finance(P[w.p], w.cost);
