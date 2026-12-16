@@ -23,6 +23,11 @@ paths:
   `cpvitesse=<pct>`, `poseVitesse` clique une fois la case `<pct>` de la barre `#speedPercentage` (si elle n'est pas déjà
   choisie), puis relit la case choisie ; si le jeu n'a pas suivi, le témoin dit `refusee` et rien ne recommence. Seul clic
   permis, jamais sur Envoyer.
+  **Cinquième exception** (ENH-604, choisie par Wilfried le 2026-12-16) : sur la page Ferrailleur (`#div_scrap`), au clic
+  du joueur sur le bouton « Remplir le conseil » de l'encart, `remplitFerraille` écrit la vente conseillée (bornée par le
+  stock et la place libre) dans `#ship_<id>` (valeur et attribut `data-quantity`, que lit le jeu), puis envoie un seul
+  `focusout` au dernier champ : le jeu chiffre alors son offre (sa propre demande `scraptrade`, sans vente) et rallume
+  son bouton. Jamais de `focus` (il vide le champ), jamais de clic sur « Mettre à la ferraille » ni « Négocier ».
 - Seules écritures permises : les marquages et masquages déjà prévus (classes, éléments ajoutés par le Copilote, préfixés).
   Exemple : la ligne `.copilote-vols` sous la case choisie de la barre de vitesse de la page Flotte (ENH-240), qui lit le briefing et n'écrit dans aucun champ.
 - Aucune requête `fetch`/XHR vers le serveur du jeu au nom du joueur.

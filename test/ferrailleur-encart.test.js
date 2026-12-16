@@ -104,4 +104,53 @@ module.exports = ({ t, assert }) => {
     assert.deepEqual(snap.ships, {});
     assert.equal(snap.def, null);
   });
+
+  /* ENH-604 : le bouton de l'encart remplit les champs du jeu avec la vente
+     conseillée. Le jeu (breakerObj, page du 2026-12-16) lit l'attribut
+     `data-quantity` du champ, et sa sortie de champ (`focusout`) lui fait
+     calculer l'offre et rallumer « Mettre à la ferraille ». Le Copilote ne
+     clique jamais ce bouton. */
+  const VENTE = Object.assign({}, SKIN.ferraille, { vente: { [ICI]: { 202: 30, 206: 5, 203: 400 } } });
+  const pageVente = o => page(Object.assign({ skin: { ferraille: VENTE } }, o));
+
+  t('ENH-604 : un bouton quand le panneau conseille une vente, avec le total', () => {
+    // Croiseur : 5 conseillés mais 1 seul tient (deutérium) ; Grand transporteur : 280 au plus
+    assert.equal(pageVente().boutonFerraille().txt, 'Remplir le conseil (311)');
+    assert.equal(page({ skin: { ferraille: Object.assign({}, SKIN.ferraille, { vente: {} }) } }).boutonFerraille(), null, 'sans conseil, pas de bouton');
+  });
+
+  t('ENH-604 : rien n\'est écrit avant le clic du joueur', () => {
+    assert.deepEqual(pageVente().champsFerraille(), {});
+  });
+
+  t('ENH-604 : le clic pose valeur et data-quantity, bornées par le stock et la place', () => {
+    const r = pageVente();
+    r.boutonFerraille().clique();
+    const c = r.champsFerraille();
+    assert.deepEqual(Object.keys(c).sort(), ['202', '203', '206'], 'seuls les types conseillés');
+    assert.equal(c[202].valeur, '30'); assert.equal(c[202].quantite, '30');
+    assert.equal(c[203].quantite, '280', 'pas plus que la place libre en cristal');
+    assert.equal(c[206].quantite, '1', 'pas plus que la place libre en deutérium');
+  });
+
+  t('ENH-604 : un seul focusout, sur le dernier champ, pour que le jeu chiffre son offre', () => {
+    const r = pageVente();
+    r.boutonFerraille().clique();
+    const recus = Object.values(r.champsFerraille()).flatMap(x => x.recus);
+    assert.deepEqual(recus, ['focusout']);
+    assert.deepEqual(r.champsFerraille()[206].recus, ['focusout'], 'le dernier rempli, dans l\'ordre de l\'encart');
+  });
+
+  t('ENH-604 : le conseil ne dépasse pas le stock, un champ désactivé est sauté', () => {
+    const r = page({ skin: { ferraille: Object.assign({}, SKIN.ferraille, { vente: { [ICI]: { 202: 99 } } }) },
+      ferrailleur: { ships: { 202: 40, 204: 0 }, caps: [1590000, 1590000, 140000] } });
+    r.boutonFerraille().clique();
+    assert.equal(r.champsFerraille()[202].quantite, '40');
+  });
+
+  t('ENH-604 : rien sur l\'onglet Défense quand le conseil ne porte que sur des vaisseaux', () => {
+    const r = pageVente();
+    r.ongletFerraille(true);
+    assert.equal(r.boutonFerraille(), null);
+  });
 };
