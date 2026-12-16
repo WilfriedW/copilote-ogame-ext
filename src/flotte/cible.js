@@ -20,11 +20,11 @@
    liens « Préparer » du panneau, et l'envoi reste le clic du joueur. */
 
 import { S } from '../core/etat.js';
-import { fmtLigne, fmt, esc, num, planetRef, fmtCourt } from '../core/format.js';
+import { fmtLigne, fmt, esc, num, planetRef, fmtCourt, coutTexte } from '../core/format.js';
 import { dur, formatTime } from '../core/temps.js';
 import { production, mse, stockNow } from '../economie/production.js';
 import { EXPO_GROS, EXPO_XP, expoRes, expoFleet, expoCap } from './expeditions.js';
-import { modeMineur, mineurReglages, exposPrevues, partageSurplus, valeurFerrailleur } from './surplus.js';
+import { modeMineur, mineurReglages, exposPrevues, partageSurplus, valeurFerrailleur, ferrailleMin } from './surplus.js';
 import {
   SHIPS, souteUtile, shipStats, flight, shipList, SHIP_COURT, shipCourt,
   mcd, planeteEn, mouvements, aQuai, SHIP_PLURAL
@@ -518,6 +518,33 @@ export function retourTrouvesCartes(now, r){
         F ? `Marchand › Ferrailleur, depuis ${p.name} : vends ${vente}. La vente reste ton clic. Jamais d'antimatière pour négocier.` : null,
         'Le détail, planète par planète : Outils › Flotte › Surplus de flotte.'].filter(Boolean)},
       F ? {faits: [`À vendre : ${vente}`]} : {}, url ? {url} : {}));
+  }
+  return out;
+}
+
+/**
+ * ENH-598 : une carte par planète dont les vaisseaux en trop valent la vente.
+ * Le mode mineur savait déjà, planète par planète, ce qui part au ferrailleur
+ * (Outils › Flotte › Surplus de flotte), mais seul un retour d'expédition de
+ * moins d'un jour le disait dans les cartes du jour. Le seuil, en équivalent
+ * métal, est `modeMineur.ferrailleMin` de rules.json.
+ * @returns {Array<object>} des missions du jour, au format de dailyMissions
+ */
+export function ferrailleCartes(now, r){
+  if(!r || !r.surplus) return [];
+  const M = mineurReglages(), out = [];
+  for(const p of S.planets){
+    const ships = ((r.par[p.id] || {}).ferrailleur) || {}, n = Object.values(ships).reduce((a, x) => a + x, 0);
+    if(!n) continue;
+    const v = valeurFerrailleur(ships);
+    if(v.mse < ferrailleMin()) continue;
+    const vente = nomsVaisseaux(ships), i = S.planets.indexOf(p), g = goUrl('trader', i);
+    out.push(Object.assign({id: 'ferraille:' + p.id, q: 'Flotte · ' + planetRef(p), every: 24, sev: 'info', p: i, vend: ships,
+      what: `Vendre ${fmtLigne(n)} vaisseau${n > 1 ? 'x' : ''} en trop au ferrailleur`,
+      why: `Mode mineur : ta flotte de combat ne sert qu'à tes expéditions, et leur remplissage n'en prendra pas autant d'ici ${fmt(M.jours)} jours. Le ferrailleur rend environ ${coutTexte([v.m, v.c, v.d])} (${Math.round(M.tauxFerrailleur * 100)} %).`,
+      how: [`Marchand › Ferrailleur, depuis ${p.name} : vends ${vente}. La vente reste ton clic. Jamais d'antimatière pour négocier.`,
+        'Le détail, planète par planète : Outils › Flotte › Surplus de flotte.'],
+      faits: [`À vendre : ${vente}`]}, g ? {url: g + '&action=scrap'} : {}));
   }
   return out;
 }

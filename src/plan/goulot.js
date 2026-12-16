@@ -85,3 +85,68 @@ function goulotCalcule(prodEmpire){
 }
 /** Vrai quand le deutérium retient les priorités du joueur. */
 export function goulotDeut(){ const g = goulot(); return !!g && g.k === 2; }
+
+/**
+ * Les réglages de la carte Marchand, lus dans `marchand` de rules.json :
+ * `gainMinH`, les heures qu'un échange doit faire gagner aux priorités pour
+ * valoir le détour ; `minimum`, ce qu'il doit céder au moins, en équivalent
+ * métal. Une valeur illisible ou hors bornes reprend 6 h et 500 000.
+ */
+export function marchandReglages(){
+  const r = REGLES.marchand && typeof REGLES.marchand === 'object' ? REGLES.marchand : {};
+  const lit = (v, d, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= 0 && +v <= max ? +v : d;
+  return {gainMinH: lit(r.gainMinH, 6, 24 * 30), minimum: lit(r.minimum, 500000, 1e12)};
+}
+
+/**
+ * ENH-597 — l'échange au Marchand qui rapproche le plus les priorités du
+ * joueur. Chaque ressource met un temps à se réunir à l'échelle de l'empire
+ * (stock et production) ; les priorités attendent la plus lente. Au taux
+ * réglé, l'échange égalise ces temps : il cède ce qui serait encore en trop
+ * le jour où tout serait réuni, contre ce qui manquerait. On ne cède que le
+ * stock présent au-delà de ce que les priorités en demandent.
+ * @param {number[]} ratio le taux réglé, métal:cristal:deutérium
+ * @returns {{cede:number[], recoit:number[], avant:number, apres:number, manque:number[], valeur:number}|null}
+ *   `avant` et `apres` en heures ; null sans échange utile
+ */
+export function echangeMarchand(ratio){
+  const besoin = besoinPriorites();
+  if(!besoin.some(x => x > 0)) return null;
+  const st = [0, 0, 0], prod = [0, 0, 0];
+  for(const p of S.planets || []){
+    if(!p || !p.stock) continue;
+    const s = Array.isArray(p.st) ? p.st : [p.stock.m, p.stock.c, p.stock.d], pr = production(p);
+    for(let j = 0; j < 3; j++) st[j] += Math.max(0, +s[j] || 0);
+    prod[0] += Math.max(0, pr.m || 0); prod[1] += Math.max(0, pr.c || 0); prod[2] += Math.max(0, pr.d || 0);
+  }
+  // Ce que vaut une unité de chaque ressource, en métal, au taux réglé.
+  const r = Array.isArray(ratio) && ratio.length === 3 && ratio.every(x => +x > 0) ? ratio.map(Number) : [3, 2, 1];
+  const w = r.map(x => r[0] / x);
+  const heures = d => Math.max(0, ...d.map((x, j) => x > 0 ? (prod[j] > 0 ? x / prod[j] : Infinity) : 0));
+  const manque = besoin.map((b, j) => b - st[j]);
+  const avant = heures(manque);
+  if(!(avant > 0)) return null;
+  // L'heure où tout serait réuni si l'on pouvait tout échanger.
+  const pv = w.reduce((t, x, j) => t + x * prod[j], 0);
+  const T = pv > 0 ? Math.max(0, manque.reduce((t, x, j) => t + w[j] * x, 0) / pv) : 0;
+  const reste = manque.map((x, j) => x - prod[j] * T);
+  /* Le stock que les priorités demandent elles-mêmes ne se vend pas, même
+     si la production le rendrait à temps : il sert aussi aux chantiers qui
+     tournent d'ici là (hangars, mines de métal), et le plan simulé ne sait
+     rien de l'échange. */
+  const enTrop = reste.map((x, j) => x < 0 ? Math.min(-x, Math.max(0, st[j] - besoin[j])) : 0);
+  const aRecevoir = reste.map(x => Math.max(0, x));
+  const offre = enTrop.reduce((t, x, j) => t + x * w[j], 0), demande = aRecevoir.reduce((t, x, j) => t + x * w[j], 0);
+  const valeur = Math.min(offre, demande);
+  if(!(valeur > 0)) return null;
+  // On ne cède que ce qu'il faut, les ressources les plus en trop d'abord.
+  const cede = [0, 0, 0];
+  let v = valeur;
+  for(const j of [0, 1, 2].sort((a, b) => enTrop[b] * w[b] - enTrop[a] * w[a])){
+    const x = Math.min(enTrop[j], v / w[j]);
+    if(x > 0){ cede[j] = Math.floor(x); v -= x * w[j]; }
+  }
+  const recoit = aRecevoir.map(x => Math.floor(x * valeur / demande));
+  const apres = heures(manque.map((x, j) => x + cede[j] - recoit[j]));
+  return {cede, recoit, avant, apres, manque, valeur:Math.round(valeur)};
+}

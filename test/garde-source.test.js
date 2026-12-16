@@ -20,6 +20,11 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR }) => {
     s.planets.forEach(p => { p.stock.at = JOUR; });
     const m = s.planets[0], c = s.planets[1];
     Object.assign(m.b, { lab: 12, smetal: 10, scrystal: 10, sdeut: 9, solar: 24, metal: 22, crystal: 20, deut: 18 });
+    /* ISS-596 : un rapatriement déduit ce que la mère produira d'ici la cible
+       payable. Sans mine de métal, tout le métal qui manque vient de la
+       colonie, comme ces vérifications l'attendent (accord de Wilfried,
+       2026-12-16). */
+    m.b.metal = 0;
     m.stock = { m: 500000, c: 500000, d: 3000000, at: JOUR };
     Object.assign(s.tech, { energy: 12, astro: 11, espionage: 8, impulse: 6, computer: 10 });
     s.prio = [{ kind: 't', k: 'astro', lvl: 12 }];
