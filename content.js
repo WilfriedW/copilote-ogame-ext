@@ -76,7 +76,8 @@
      signe, le compte d'avant restait, et Expé. proposait une flotte partie. */
   const FLOTTE_VIDE = { avertissement: '#fleet1 #warning', script: /\bshipsOnPlanet\s*=\s*\[\s*\]/ };
   const FERRAILLE = { hote: 'div_scrap', vaisseaux: 'js_anythingSliderShips', defense: 'js_anythingSliderDefense',
-    cases: '.item[data-technology-id]', ongletDefense: '.scrap_defense.selected', offre: '.js_scrap_offer_amount' };
+    cases: '.item[data-technology-id]', ongletDefense: '.scrap_defense.selected', offre: '.js_scrap_offer_amount',
+    champ: 'ship_' };
   /** Les cases d'un onglet du Ferrailleur : identifiant du jeu et quantité à quai, ou null hors de la page. */
   function casesFerraille(liste) {
     const ul = document.getElementById(FERRAILLE[liste]);
@@ -2566,10 +2567,43 @@ width:auto !important;max-width:none !important;background-image:none !important
       else cellule(qte(l.max) + ' au plus : ' + RES_NOMS[l.bloque] + ' plein', l.max ? 'cp-fer-limite' : 'cp-fer-bloque');
       cellule(l.conseil ? 'en vendre ' + qte(Math.min(l.conseil, l.n)) : '—', l.conseil ? 'cp-fer-conseil' : null);
     }
+    /* ENH-604 : la vente conseillée, bornée comme la colonne la dit et par
+       la place libre, pour que le jeu n'ait rien à refuser. */
+    const aVendre = lignes.map(l => [l.id, Math.min(l.conseil, l.n, l.max == null ? l.n : l.max)]).filter(([, n]) => n > 0);
+    if (aVendre.length) {
+      const b = el.appendChild(document.createElement('button'));
+      b.type = 'button';
+      b.className = 'cp-fer-remplir';
+      b.textContent = 'Remplir le conseil (' + qte(aVendre.reduce((a, [, n]) => a + n, 0)) + ')';
+      b.title = 'Remplit les champs du jeu ; « Mettre à la ferraille » reste ton clic.';
+      b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); remplitFerraille(aVendre); });
+    }
     const pied = el.appendChild(document.createElement('div'));
     pied.className = 'cp-fer-pied';
     pied.textContent = 'Tout vendre rendrait ' + somme.map((x, j) => qte(x) + ' ' + RES_NOMS[j]).join(', ')
       + '. La vente reste ton clic ; le Copilote ne négocie pas (antimatière).';
+  }
+
+  /* ENH-604 — cinquième exception d'écriture, choisie par Wilfried le
+     2026-12-16 : au clic du joueur sur « Remplir le conseil », les champs du
+     Ferrailleur reçoivent la vente conseillée. Le jeu (breakerObj) ne lit pas
+     la valeur affichée mais l'attribut `data-quantity` du champ, et c'est la
+     sortie d'un champ (`focusout`) qui lui fait chiffrer l'offre et rallumer
+     « Mettre à la ferraille » : un seul `focusout` suffit, sa demande d'offre
+     relit tous les champs. Pas de `focus`, qui viderait le champ. Le
+     Copilote ne clique ni la vente ni la négociation. */
+  let ferrailleRemplie = '-';
+  function remplitFerraille(aVendre) {
+    let dernier = null;
+    for (const [id, n] of aVendre) {
+      const champ = document.getElementById(FERRAILLE.champ + id);
+      if (!champ || champ.disabled) continue;
+      champ.value = String(n);
+      champ.setAttribute('data-quantity', String(n));
+      dernier = champ;
+    }
+    if (dernier) dernier.dispatchEvent(new Event('focusout', { bubbles: true }));
+    ferrailleRemplie = dernier ? 'posee' : 'aucun champ';
   }
 
   /* ENH-207 — la page Flotte ouverte par le bouton Livrer demande au panneau
@@ -3736,6 +3770,8 @@ font:400 12px/1.4 Arial,sans-serif;text-shadow:none}
 .copilote-ferraille .cp-fer-limite{color:var(--cp-attention);font-weight:700}
 .copilote-ferraille .cp-fer-bloque{color:var(--cp-mauvais);font-weight:700}
 .copilote-ferraille .cp-fer-conseil{font-weight:700;color:var(--cp-accent-vif)}
+.copilote-ferraille .cp-fer-remplir{margin:2px 0 6px;padding:4px 10px;border:1px solid var(--cp-accent);border-radius:4px;background:color-mix(in srgb,var(--cp-accent) 25%,transparent);color:var(--cp-accent-vif);font-weight:700;cursor:pointer}
+.copilote-ferraille .cp-fer-remplir:hover{background:color-mix(in srgb,var(--cp-accent) 40%,transparent)}
 .copilote-vols{clear:both;position:relative;z-index:2;height:30px;margin:4px 20px 0}
 .copilote-vols .cp-vol-ligne{position:absolute;top:6px;display:inline-flex;gap:10px;white-space:nowrap;padding:3px 8px;
 border:1px solid color-mix(in srgb,var(--cp-accent) 45%,transparent);border-radius:4px;background:var(--cp-surface);
@@ -3961,7 +3997,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       'expo=' + dureeEtat,
       'vitesse=' + vitesseEtat,
       'vols=' + (volsErr || (volsEl ? 'posé' : '-')),
-      'ferraille=' + (ferrailleErr || (ferrailleEl ? 'posé' : '-')),
+      'ferraille=' + (ferrailleErr || (ferrailleEl ? 'posé' : '-')) + '/' + ferrailleRemplie,
       'lfchoix=' + (lfChoixErr || lfChoixPoses),
       'livraisons=' + (livsErr || (livsEl ? 'posé' : '-')),
       // ENH-378 : combien de rapports de combat portent leur verdict

@@ -423,6 +423,17 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
       return ul;
     };
     byId.div_scrap = scrap;
+    /* Sous chaque case, le champ que lit le jeu (`#ship_<id>`, défenses
+       comprises) : le jeu prend son attribut `data-quantity`, pas la valeur
+       affichée, et désactive le champ d'un type à 0 (page du 2026-12-16). */
+    for (const [t, n] of Object.entries(Object.assign({}, ferrailleur.ships, ferrailleur.defs))) {
+      const c = el('input', { id: 'ship_' + t });
+      const attrs = { 'data-quantity': '0' };
+      Object.assign(c, { value: '', disabled: !(n > 0), recus: [],
+        getAttribute: k => (k in attrs ? attrs[k] : null), setAttribute: (k, v) => { attrs[k] = String(v); },
+        dispatchEvent: ev => { c.recus.push(ev.type + (ev.bubbles ? '' : ' sans remontée')); return true; } });
+      byId['ship_' + t] = c;
+    }
     byId.js_anythingSliderShips = liste('js_anythingSliderShips', ferrailleur.ships);
     byId.js_anythingSliderDefense = liste('js_anythingSliderDefense', ferrailleur.defs);
     if (ferrailleur.caps) ['metal', 'crystal', 'deuterium'].forEach((r, j) => {
@@ -945,6 +956,16 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
       return { tete: txt('cp-fer-tete'), place: txt('cp-fer-place'), pied: txt('cp-fer-pied'), vide: txt('cp-fer-vide'),
         lignes: tab ? tab.children.slice(1).map(tr => tr.children.map(td => ({ txt: td.textContent, cls: td.className, titre: td.title }))) : [],
         n: scrap.children.filter(c => c.className === 'copilote-ferraille').length };
+    },
+    /** Les champs du Ferrailleur que le Copilote a touchés : valeur, `data-quantity` et événements reçus. */
+    champsFerraille: () => Object.fromEntries(Object.keys(byId).filter(k => /^ship_\d+$/.test(k))
+      .map(k => [k.slice(5), byId[k]]).filter(([, c]) => c.value !== '' || c.recus.length)
+      .map(([t, c]) => [t, { valeur: c.value, quantite: c.getAttribute('data-quantity'), recus: c.recus.slice() }])),
+    /** Le bouton « Remplir » de l'encart : son texte, ou null ; `clique` le presse. */
+    boutonFerraille: () => {
+      const e = scrap && scrap.children.find(c => c.className === 'copilote-ferraille');
+      const b = e && e.children.find(c => c.className === 'cp-fer-remplir');
+      return b ? { txt: b.textContent, clique: () => (b.ecoutes.click || []).forEach(fn => fn({ target: b, preventDefault() {}, stopPropagation() {} })) } : null;
     },
     /** Le joueur passe d'un onglet du Ferrailleur à l'autre. */
     ongletFerraille: defense => { ferrailleur.defense = defense; const sel = defense ? el('div', { className: 'scrap_defense selected' }) : null;
