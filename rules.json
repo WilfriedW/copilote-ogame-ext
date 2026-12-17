@@ -399,6 +399,22 @@
       "actif_par_defaut": true
     },
     {
+      "id": "RECH_VITESSE",
+      "nom": "Vitesse de recherche",
+      "domaine": "recherche",
+      "cat": "techeco",
+      "niveau": "conseil",
+      "condition": "researchSpeed",
+      "effet": "marquer",
+      "parametres": { "gainMin": 15, "niveauNouveauLabo": 10, "dureeMinH": 0 },
+      "message": "Vitesse de recherche : {titre}",
+      "raison": "{phase}. Somme des labos {avant} → {apres}, pour {cout} en tout. {ordre} Pour en faire une cible : Réglages › Recherche › Cibles.",
+      "action": "Réseau de recherche intergalactique {irn}",
+      "source": "https://ogame.fandom.com/wiki/Intergalactic_Research_Network",
+      "statut": "heuristique",
+      "actif_par_defaut": true
+    },
+    {
       "id": "RECH_ASTRO_COLONY",
       "nom": "Colonie disponible",
       "domaine": "recherche",
