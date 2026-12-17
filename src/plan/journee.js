@@ -52,7 +52,7 @@ import {
   astroForExpo, expoWanted, expoDuree, expoScore, expoCible
 } from '../flotte/expeditions.js';
 import { shipStats, flight, shipList, shipCourt, mouvements, fleetSlots, parseC, flotteAuSol } from '../flotte/vaisseaux.js';
-import { lfCandidates, lfSuspendu, lfCost, lfCaseQuiMonte } from '../formes-de-vie/formes-de-vie.js';
+import { lfCandidates, lfSuspendu, lfCost, lfCaseQuiMonte, lfPousseePop } from '../formes-de-vie/formes-de-vie.js';
 import { timerLabel } from '../minuteurs/minuteurs.js';
 import { poseHeure, isNight } from './nuit.js';
 import { prios, priosLf, prioOf, prioDevant, prioOrdonne, FOCUS, FOCUS_FLOTTE } from './priorites.js';
@@ -2595,7 +2595,10 @@ function* etapesJournee(o = {}){
           // centrale à six heures, sinon le réglage ne protège presque rien.
           /* La case qu'une priorité finance ne bute pas sur sa propre épargne. */
           const gLf = goals.find(g=>g.p===p && g.lf===ch.id);
-          const res = devant ? reserveOf(p,Tm,gLf)
+          /* ISS-607 : la case qui débloque la population (refus du jeu,
+             affamés, logement plein) ne bute pas sur l'épargne des bâtiments
+             à venir ; celle d'une priorité, si. */
+          const res = devant || lfPousseePop(p, q, ch.id) ? reserveOf(p,Tm,gLf)
             : reserveOf(p,Tm,gLf).map((x,j)=>x+softAll(p)[j]);
           if(can(p, ch.cost, res)){
             pay(p, ch.cost); p.lfq[q] = Tm + ch.secs*1000;

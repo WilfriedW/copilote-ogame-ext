@@ -545,6 +545,21 @@
       "actif_par_defaut": true
     },
     {
+      "id": "FDV_LOGEMENT_PLEIN",
+      "nom": "Logement plein",
+      "domaine": "formes_de_vie",
+      "niveau": "important",
+      "condition": "lifeformLogement",
+      "effet": "pousser",
+      "parametres": {},
+      "message": "Logement plein{sur}",
+      "raison": "La population a rempli son logement : elle ne monte plus. {chiffres} Monter {habitat} lui rend de la place.",
+      "action": "Monter {habitat}",
+      "source": "https://ogame.fandom.com/wiki/Lifeforms",
+      "statut": "valide",
+      "actif_par_defaut": true
+    },
+    {
       "id": "FDV_BASE_FIRST",
       "nom": "La base avant les bâtiments avancés",
       "domaine": "formes_de_vie",
