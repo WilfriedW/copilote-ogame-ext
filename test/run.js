@@ -11985,6 +11985,7 @@ require('./goulot-deut.test')({ t, assert });
 require('./marchand.test')({ t, assert });
 require('./satellites-temporaires.test')({ t, assert });
 require('./decouverte.test')({ t, assert });
+require('./bonus-fdv.test')({ t, assert });
 require('./attaque-evacuation.test')({ t, assert, lu });
 require('./foreuses-energie.test')({ t, assert });
 require('./fdv-nanites.test')({ t, assert, app, SOIR, CASE_OK, vieSur, premierLf, avant143 });

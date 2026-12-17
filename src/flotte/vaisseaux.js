@@ -14,6 +14,7 @@ import { dessinEnCours } from '../core/tenue.js';
 import { fmtLigne } from '../core/format.js';
 import { API, fleetSpeed, fuelFactor, hyperCargoPct } from '../core/serveur.js';
 import { sortisDepuisSol } from './file-chantier.js';
+import { bonusVaisseau } from '../formes-de-vie/bonus.js';
 
 export const SHIPS = {
   sc:  {n:'Petit transporteur', cargo:5000, speed:5000, drive:'combustion', fuel:10, transporter:true, bou:10},
@@ -32,6 +33,11 @@ export const SHIPS = {
   pr:  {n:'Sonde d\'espionnage', cargo:0, speed:100000000, drive:'combustion', fuel:1, bou:0.01},
 };
 const DRIVE_BONUS = {combustion:.1, impulse:.2, hyperdrive:.3};
+/* L'identifiant du jeu d'un vaisseau, sous lequel la page des bonus de forme
+   de vie le range. OG_SHIPS vient d'ids.js, script classique chargé avant. */
+let ID_JEU_VAISSEAUX = null;
+const idJeuVaisseau = k => (ID_JEU_VAISSEAUX || (ID_JEU_VAISSEAUX = typeof OG_SHIPS === 'undefined' ? {}
+  : Object.fromEntries(Object.entries(OG_SHIPS).map(([id, c]) => [c, id]))))[k];
 
 /* ---------- fleet formulas ---------- */
 export function parseC(s){ const m=String(s).trim().match(/^(\d+)\s*:\s*(\d+)\s*:\s*(\d+)$/); return m ? m.slice(1).map(Number) : null; }
@@ -56,8 +62,13 @@ export function shipStats(k){
   if(k==='sc' && t.impulse>=5){ sh.speed=10000; sh.drive='impulse'; sh.fuel=20; }
   if(k==='bb' && t.hyperdrive>=8){ sh.speed=5000; sh.drive='hyperdrive'; sh.fuel=1000; }
   if(k==='rec'){ if(t.hyperdrive>=15){ sh.speed=6000; sh.drive='hyperdrive'; sh.fuel=900; } else if(t.impulse>=17){ sh.speed=4000; sh.drive='impulse'; sh.fuel=600; } }
-  sh.speedEff = sh.speed*(1 + t[sh.drive]*DRIVE_BONUS[sh.drive] + ((sh.transporter && S.settings.cls==='collector') ? 1 : 0));
-  sh.cargoEff = Math.floor(sh.cargo*(1 + hyperCargoPct()/100*t.hyper + ((sh.transporter && S.settings.cls==='collector' && S.settings.colCargo) ? .25 : 0)));
+  /* ENH-611 : les bonus de forme de vie s'ajoutent aux autres pourcentages,
+     comme le jeu les additionne ; ils valent zéro tant que leur page n'a pas
+     été lue. */
+  const lf = bonusVaisseau(idJeuVaisseau(k));
+  sh.speedEff = sh.speed*(1 + t[sh.drive]*DRIVE_BONUS[sh.drive] + ((sh.transporter && S.settings.cls==='collector') ? 1 : 0) + lf.v);
+  sh.cargoEff = Math.floor(sh.cargo*(1 + hyperCargoPct()/100*t.hyper + ((sh.transporter && S.settings.cls==='collector' && S.settings.colCargo) ? .25 : 0) + lf.f));
+  sh.fuel = sh.fuel*(1 + lf.c);
   return sh;
 }
 export function flight(from, to, ships, pct){

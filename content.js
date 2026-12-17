@@ -468,6 +468,9 @@
       srvOff: (() => { try { return decalageServeur(); } catch (e) { return null; } })(),
       slots,
       decouverte: component === 'galaxy' ? lireDecouverte() : null,
+      /* ENH-611 : les bonus de forme de vie des vaisseaux et des expéditions,
+         lus quand le joueur ouvre leur page récapitulative. */
+      bonusFdv: /^lfbonuses$/i.test(component) ? lireBonusFdv() : null,
       /* La file du chantier, avec ses quantités (ISS-246) : le minuteur seul
          dit ce qui se construit, jamais combien. */
       fileChantier: lireFileChantier(),
@@ -527,6 +530,30 @@
       galaxieLue = { cle, val: d ? { sys: g + ':' + sy, ...d } : null };
     }
     return galaxieLue.val;
+  }
+
+  /**
+   * Les bonus de forme de vie de la page « Tous les bonus forme de vie »
+   * (ENH-611), relevée sur s284-fr le 2026-12-17. Chaque vaisseau a sa ligne
+   * de titre (`h30`) que le jeu nomme par l'identifiant du vaisseau, avec six
+   * cases : structure, bouclier, attaque, vitesse, fret, carburant. « - » veut
+   * dire aucun bonus ; la case du carburant ajoute son plafond (« -30 % max. »)
+   * après le chiffre, d'où la lecture du premier pourcentage seulement.
+   * @returns {{vx:Object<string,{v:number,f:number,c:number}>, expo:number}|null}
+   *   null tant que la page n'est pas dessinée
+   */
+  function lireBonusFdv() {
+    const pct = t => { const m = /(-?\d+(?:[.,]\d+)?)\s*%/.exec(clean(t)); return m ? +m[1].replace(',', '.') : 0; };
+    const vx = {};
+    document.querySelectorAll('#lfbonusescomponent inner-bonus-item-heading[h30]').forEach(h => {
+      const id = String(h.getAttribute('data-toggable') || '');
+      if (!/^2\d\d$/.test(id)) return;
+      const c = [...h.querySelectorAll('bonus-item')].map(x => pct(x.textContent));
+      if (c.length >= 6) vx[id] = { v: c[3], f: c[4], c: c[5] };
+    });
+    const e = document.querySelector('#lfbonusescomponent inner-bonus-item-heading[data-toggable="ResultBooster"] .subCategoryBonus');
+    if (!Object.keys(vx).length && !e) return null;
+    return { vx, expo: e ? pct(e.textContent) : 0 };
   }
 
   /**

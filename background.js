@@ -387,6 +387,8 @@ async function merge(s) {
   if (s.slots) game.slots = { ...s.slots, at: s.at };
   if (s.artefacts != null) game.artefacts = s.artefacts;
   fondDecouverte(game, s.decouverte, s.at || now);
+  // ENH-611 : les bonus de forme de vie des vaisseaux, lus sur leur page ; la dernière lecture fait foi.
+  if (s.bonusFdv && s.bonusFdv.vx) game.bonusFdv = { vx: s.bonusFdv.vx, expo: +s.bonusFdv.expo || 0, at: s.at || now };
   // Les rapports d'expédition lus dans la messagerie : la dernière page ouverte suffit, le panneau les garde.
   if (Array.isArray(s.expoMsgs)) game.expoMsgs = s.expoMsgs.slice(0, 50);
   prodLu(game, s);

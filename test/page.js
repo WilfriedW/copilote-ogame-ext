@@ -109,6 +109,8 @@ function el(tag, attrs = {}) {
  *   `destType`/`originType` la classe de l'icône du jeu (`planet`, `moon`)
  * @param {object[]} choixTechno la fenêtre de choix d'une technologie de forme de vie : `{ id, titre, texte, bouton }`,
  *   `bouton` vaut 'gratuit' (Sélectionner), 'payant' (artéfacts), 'eteint' (artéfacts refusés) ou absent ; relevée sur s284-fr le 2026-12-12
+ * @param {object} bonusFdv la page « Tous les bonus forme de vie » (ENH-611) : `{ vx: { '202': ['-', …6 textes] }, expo: '0,61%' }`,
+ *   les six cases de la ligne de chaque vaisseau telles que le jeu les écrit ; relevée sur s284-fr le 2026-12-17
  * @returns {object} { html, eta, dataset }
  */
 function runPage({ skin, planetId = '33657643', planetType = null, costs = [], stock = [0, 0, 0], details = true,
@@ -117,7 +119,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
   prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [], briefing = null, fileChantier = null,
   ferrailleur = null, combats = [], joueur = null, infobulles = {}, barreVie = null, galaxie = null, evenements = [], scripts = [], avertissementFlotte = false, statutFlotte = null,
-  choixTechno = null }) {
+  choixTechno = null, bonusFdv = null }) {
   const html = el('html');
   const head = el('head');
   const body = el('body');
@@ -593,6 +595,17 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   });
   routes['.lfresearchlayer .lifeform-item'] = () => casesTechno;
   routes['.copilote-lfchoix'] = () => casesTechno.flatMap(c => c.wrap.children.filter(x => x.className.split(' ').includes('copilote-lfchoix')));
+  /* ENH-611 : une ligne de titre par vaisseau, nommée par son identifiant,
+     ses six cases en enfants ; le total d'expédition dans son propre titre. */
+  const lignesBonus = Object.entries((bonusFdv && bonusFdv.vx) || {}).map(([id, cases]) => {
+    const h = el('inner-bonus-item-heading'), items = cases.map(t => el('bonus-item', { textContent: t }));
+    h.getAttribute = n => (n === 'data-toggable' ? id : null);
+    h.querySelectorAll = q => { if (q === 'bonus-item') return items; throw new Error('sélecteur non prévu par le faux DOM : ' + q); };
+    return h;
+  });
+  routes['#lfbonusescomponent inner-bonus-item-heading[h30]'] = () => lignesBonus;
+  routes['#lfbonusescomponent inner-bonus-item-heading[data-toggable="ResultBooster"] .subCategoryBonus'] =
+    () => (bonusFdv && bonusFdv.expo != null ? el('div', { className: 'subCategoryBonus', textContent: bonusFdv.expo }) : null);
   const pick = (sel, all) => {
     if (!(sel in routes)) {
       const une = sel.match(/^li\.technology\[data-technology="(\d+)"\]$/);

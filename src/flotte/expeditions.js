@@ -18,6 +18,7 @@ import { API, ecoSpeed } from '../core/serveur.js';
 import { stockNow } from '../economie/production.js';
 import { SHIP_COST } from './coques.js';
 import { SHIPS, parseC, shipStats, flight, fleetSlots, flotteAuSol, volsSelonVitesse } from './vaisseaux.js';
+import { bonusExpedition } from '../formes-de-vie/bonus.js';
 import { wakeTime } from '../plan/nuit.js';
 import { regle } from '../regles/moteur.js';
 import { REGLES } from '../regles/fichier.js';
@@ -132,7 +133,9 @@ export function expoBoost(now){
   return 1 + pct/100;
 }
 /** Trouvaille maximale d'une expédition, en équivalent métal. Estimation. */
-export function expoFind(pf){ return EXPO_CAPS[top1Tier()][1]*ecoSpeed()*(S.settings.cls==='explorer'?1.5:1)*(pf?2:1)*expoBoost(); }
+/* ENH-611 : le bonus de forme de vie sur les ressources trouvées grossit la
+   trouvaille, donc le fret à emporter ; zéro tant que sa page n'est pas lue. */
+export function expoFind(pf){ return EXPO_CAPS[top1Tier()][1]*ecoSpeed()*(S.settings.cls==='explorer'?1.5:1)*(pf?2:1)*expoBoost()*(1 + bonusExpedition()); }
 /** Plafond de points d'une expédition, sur la tranche du n°1 de l'univers. */
 export function expoPts(){ return EXPO_PTS[top1Tier()]; }
 /** Points de la flotte envoyée. C'est ce chiffre que le plafond borne. */
@@ -146,7 +149,7 @@ function expoPoints(ships){ return Object.entries(ships||{}).reduce((a,[k,n])=>a
  * réels calibrent. D'où le réglage : tant qu'il n'est pas calé, la soute part
  * trop grande ou trop petite, et c'est le joueur qui le voit avant nous.
  */
-export function expoFret(){ return expoPts()*Math.max(1, num(S.settings.expoFret, EXPO_FRET))*ecoSpeed()*expoBoost(); }
+export function expoFret(){ return expoPts()*Math.max(1, num(S.settings.expoFret, EXPO_FRET))*ecoSpeed()*expoBoost()*(1 + bonusExpedition()); }
 /** La réserve de grands transporteurs d'une planète : ceux que les convois et
     la mise à l'abri gardent, et qu'une expédition immobiliserait des heures. */
 export function expoRes(p){ const v = p && p.expoRes != null ? p.expoRes : S.settings.expoRes; return Math.max(0, Math.round(num(v, 0))); }
