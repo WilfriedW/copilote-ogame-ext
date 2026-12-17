@@ -22,12 +22,13 @@ import { production, stockNow, upLabel, bridage, waitFor } from '../economie/pro
 import { planeteRecherche, labPlanet, reqOk } from '../economie/centre.js';
 import { rechercheEnCours, nextResearch, casesBasses, casesLibres, derniereCase, nanitesVars } from './journee.js';
 import { fmt, coutTexte } from '../core/format.js';
-import { dur } from '../core/temps.js';
+import { dur, formatTime } from '../core/temps.js';
 import { energyOptions, energyLine } from './missions.js';
 import { satsTemporaires } from './satellites.js';
 import { goulotDeut } from './goulot.js';
 import { prios } from './priorites.js';
 import { rankUpgrades, VOC_NOM } from './vocations.js';
+import { phaseVitesse } from './vitesse-recherche.js';
 import { EVAL, HANGARS, regleActive } from '../regles/moteur.js';
 import { aSoi } from '../regles/fichier.js';
 import { LUNE_B, luneCases, luneEnCours, luneNomDe, luneOrdre, luneProchain, lunePage, luneUrl } from '../lunes/lunes.js';
@@ -266,6 +267,32 @@ EVAL.labNetworkGap = p => {
   if(rechercheEnCours()) return [];
   const r = laboEnRetard(p); if(!r) return [];
   return [{valeur:`${r.niveau}:${r.centre}`, cost:levelCost(B.lab, r.niveau + 1), repond:{kinds:['b'], ks:['lab']}, vars:r}];
+};
+/* ENH-614 : une seule carte pour l'empire, portée par le centre. Elle ne fait
+   que conseiller : les priorités et le plan restent ceux du joueur. */
+EVAL.researchSpeed = (p, prm) => {
+  const c = labPlanet(); if(!c || c.id !== p.id) return [];
+  const ph = phaseVitesse(Math.max(1, +prm.niveauNouveauLabo || 10));
+  if(!ph || ph.gain * 100 < (+prm.gainMin || 0)) return [];
+  if(+prm.dureeMinH > 0 && ph.dureeAvant < prm.dureeMinH * 3600) return [];
+  const nom = id => (S.planets.find(x => x.id === id) || {}).name || id;
+  // Les niveaux d'un même labo se lisent d'un trait : « Erablis 6 → 10 ».
+  const labos = [];
+  for(const x of ph.pas.filter(x => x.kind === 'lab')){
+    const l = labos.find(y => y.pid === x.pid);
+    if(l){ l.a = x.a; l.cout = l.cout.map((v, j) => v + x.cout[j]); } else labos.push({pid:x.pid, de:x.de, a:x.a, cout:x.cout.slice()});
+  }
+  const irn = ph.pas[ph.pas.length - 1];
+  const etapes = labos.map(l => `${nom(l.pid)} : Laboratoire de recherche ${l.de} → ${l.a} (${coutTexte(l.cout)})`)
+    .concat(`Réseau de recherche intergalactique ${irn.lvl} (${coutTexte(irn.cout)})`);
+  const pct = `−${Math.round(ph.gain * 100)} %`;
+  const fin = Math.max(0, ...(S.timers || []).filter(t => t.kind === 't' && !t.done && t.end > Date.now()).map(t => t.end));
+  const creux = fin ? ` La recherche en cours finit à ${formatTime(fin)} : c'est le prochain creux.` : '';
+  const titre = ph.v && ph.dureeAvant > 0 ? `${T[ph.v.k].n} ${ph.v.lvl} en ${dur(ph.dureeApres)} au lieu de ${dur(ph.dureeAvant)} (${pct})` : `recherches ${pct}`;
+  return [{valeur:`${ph.avant}:${ph.apres}`, cost:ph.cout, repond:{kinds:['t'], tk:'irn', partout:true},
+    vars:{titre, pct, avant:ph.avant, apres:ph.apres, irn:irn.lvl, phase:etapes.join(', puis '), cout:coutTexte(ph.cout),
+      ordre:(labos.length ? 'Monte les labos dans un creux entre deux recherches : le jeu refuse toute montée de labo pendant une recherche.' + creux + ' ' : '')
+        + 'Lance l\'IRN en dernier, c\'est elle-même une recherche, puis reprends ta priorité.'}}];
 };
 EVAL.colonySlotFree = p => {
   const f = coloFrom();
