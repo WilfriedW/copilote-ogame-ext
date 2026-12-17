@@ -24,7 +24,7 @@ import {
   flotteEnVol, flotteAuSol
 } from '../flotte/vaisseaux.js';
 import { lfNom, LIFEFORMS, speciesOfPlanet } from '../formes-de-vie/cases.js';
-import { decouverteSystemes } from '../formes-de-vie/decouverte.js';
+import { decouverteSystemes, decouverteReglages } from '../formes-de-vie/decouverte.js';
 import { lfMode } from './place-formes-de-vie.js';
 import {
   lfAOuvrirCase, lfCandidates, foundLifeforms, lfPourPos, lfRaisonPos,
@@ -365,7 +365,10 @@ export function dailyMissions(plan){
        marqué sur l'id nu, il cachait la carte jusqu'à minuit alors que le
        système suivant attendait. Un système marqué fait laisse la place au suivant. */
     const fait = x => `discovery:${x.sys}`;
-    const cible = decouverteSystemes(now).find(x => !missionDone({id:'discovery', fait:fait(x), every:24}));
+    /* « Non » vaut aussi pour un système, et pour un temps : posé sur l'id nu,
+       il coupait toutes les découvertes pour toujours, et le joueur croyait
+       la carte cassée. Le système suivant prend la place. */
+    const cible = decouverteSystemes(now).find(x => !missionDone({id:'discovery', fait:fait(x), every:24}) && !decouverteRefusee(x.sys, now));
     if(cible){
       const libres = fs ? fs[1]-fs[0] : null, enVol = expoInFlight();
       /* Les expéditions rapportent plus : le bouton Découverte prend autant
@@ -376,7 +379,7 @@ export function dailyMissions(plan){
       /* La découverte part de la planète ouverte dans le jeu : le lien ouvre
          donc la Galaxie depuis la planète la plus proche du système (vol plus
          court, emplacement rendu plus vite), et non depuis la planète mère. */
-      out.push({id:'discovery', fait:fait(cible), q:'Exploration', every:24, sev:'info', coords:`${cible.sys}:1`, tags:[planetRef(cible.de)],
+      out.push({id:'discovery', fait:fait(cible), no:`${NON_DECOUVERTE}${cible.sys}`, q:'Exploration', every:24, sev:'info', coords:`${cible.sys}:1`, tags:[planetRef(cible.de)],
         what:`Découverte : système ${cible.sys}`,
         why:`${cible.lu ? `${pos} à explorer, lue${cible.left>1?'s':''} dans la Galaxie` : `${cible.muet ? 'Galaxie relue sans ses cases de découverte' : 'Jamais ouvert dans la Galaxie'} : jusqu'à ${pos} à explorer`}, ${ou}. ${toutes ? 'Tu as les quatre races : les découvertes ne rapportent plus que des artefacts.' : 'Les découvertes rapportent des artefacts et de nouvelles races.'} Chacune occupe un emplacement de flotte jusqu'à son retour.${fs?` Il t'en reste ${libres} sur ${fs[1]}.`:''}${toutes?'':` Trouvées : ${trouvees.map(k=>LIFEFORMS[k].n).join(', ')}.`}${S.artefacts!=null?` Artefacts : ${fmt(S.artefacts)}.`:''}`,
         how:[`Ouvrir mène la Galaxie sur ${cible.sys}, depuis ${planetRef(cible.de)} : clique sur <b>Découverte</b> en haut, il envoie une exploration sur chaque position libre, payée par cette planète.`,
@@ -690,6 +693,30 @@ export const MISSIONS_RETIREES = ['raid', 'inactive', 'artefacts'];
 export function noRetireesSain(){
   if(!S.daily || !S.daily.no || typeof S.daily.no !== 'object') return;
   for(const id of MISSIONS_RETIREES) delete S.daily.no['m:' + id];
+  noDecouvertesSain();
+}
+/** Préfixe du refus d'un système de découverte : `m:discovery:1:86`. */
+const NON_DECOUVERTE = 'm:discovery:';
+/**
+ * Le joueur a-t-il dit « Non » à ce système, il y a moins de
+ * `decouverte.heuresNon` heures ?
+ * @param {string} sys « g:s »
+ * @param {number} now instant, en ms
+ * @returns {boolean}
+ */
+function decouverteRefusee(sys, now){
+  const t = S.daily && S.daily.no && S.daily.no[NON_DECOUVERTE + sys];
+  return !!t && now - t < decouverteReglages().heuresNon * 3600e3;
+}
+/**
+ * Oublie les « Non » de découverte échus : le système est de nouveau proposé,
+ * sa ligne n'a plus rien à remettre dans les cartes mises de côté.
+ * @param {number} [now] instant, en ms
+ */
+export function noDecouvertesSain(now = Date.now()){
+  if(!S.daily || !S.daily.no || typeof S.daily.no !== 'object') return;
+  for(const k of Object.keys(S.daily.no))
+    if(k.startsWith(NON_DECOUVERTE) && !decouverteRefusee(k.slice(NON_DECOUVERTE.length), now)) delete S.daily.no[k];
 }
 /** Combien de cartes sont mises de côté en ce moment. */
 function noCount(){ return Object.keys(S.daily.no).length; }
@@ -715,6 +742,8 @@ function missionCourte(id, m){
   const i = id.indexOf(':'), base = (i < 0 ? id : id.slice(0, i)).replace(/^chantier-lune-.*/, 'chantier-lune');
   const pl = (i < 0 ? [] : id.slice(i + 1).split('>')).map(planetById).filter(Boolean);
   if(!pl.length && m && S.planets[m.p]) pl.push(S.planets[m.p]);
+  // Un système de découverte se nomme : la liste en garde un par « Non ».
+  if(base === 'discovery' && i >= 0) return `${MISSION_NOM.discovery} · système ${id.slice(i + 1)}`;
   return [MISSION_NOM[base] || `${NO_NOM.m} · ${base}`, pl.map(planetRef).join(' → ')].filter(Boolean).join(' · ');
 }
 /* Leur phrase du jour redit l'itinéraire entier, chargement compris : dans

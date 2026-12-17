@@ -19,7 +19,7 @@
   "declassement": {"jamais": ["RES_ENERGY_NEGATIVE", "RES_STORAGE_FULL", "RES_STORAGE_SOON", "RES_ENERGY_SATS_TEMP"], "quandMemeH": 24},
   "ordreChantiers": ["cible", "besoin", "mine", "energie", "installation", "plafond", "hangar"],
   "lotDefense": {"heures": 12},
-  "decouverte": {"rayon": 6, "joursSansLecture": 7},
+  "decouverte": {"rayon": 6, "joursSansLecture": 7, "heuresNon": 24},
   "secours": {"energieMax": 0.7},
   "meteo": {"manqueRougeH": 12},
   "lune": {"ordre": [{"k": "phalanx", "lvl": 1}, {"k": "robot", "lvl": 2}, {"k": "shipyard", "lvl": 1}, {"k": "jumpGate", "lvl": 1}]},
