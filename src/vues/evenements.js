@@ -318,6 +318,22 @@ export function allerOnglet(k){ poseScanEcran(false); poseOnglet(k); try{ LS.set
  * s'il l'avait cliqué : c'est bien lui qui a cliqué le renvoi.
  * @param {string} cible « page » ou « page:sous-onglet »
  */
+/**
+ * Ouvre Maintenant sur une carte : sa planète choisie, la carte amenée sous
+ * les yeux et marquée un instant (ENH-606). Un clic du joueur, dans le
+ * panneau seulement : rien ne s'ouvre dans le jeu.
+ * @param {string} ck la clé de la carte (`data-ck`)
+ * @param {string} [pid] la planète sous laquelle Maintenant la range
+ */
+export function montreCarte(ck, pid){
+  if(pid) poseChoixPlanete(pid);
+  allerVers('today:maintenant');
+  const sel = `[data-ck="${String(ck).replace(/["\\]/g, '\\$&')}"]`;
+  const el = document.querySelector && document.querySelector(sel);
+  if(!el) return;
+  if(el.scrollIntoView) el.scrollIntoView({block:'center'});
+  if(el.classList){ el.classList.add('repere'); setTimeout(() => el.classList.remove('repere'), 2500); }
+}
 export function allerVers(cible){
   let [t, sous] = String(cible || '').split(':');
   // Outils › Défense est devenu l'onglet Défense (ENH-75)
@@ -346,6 +362,9 @@ export function brancheEcoutes(){
     /* Un renvoi d'abord : posé dans une carte d'action, il ne doit pas ouvrir
        la page du jeu que la carte ouvre au clic. */
     const rv = e.target.closest('[data-aller]'); if(rv){ e.preventDefault(); e.stopPropagation(); allerVers(rv.dataset.aller); return; }
+    /* ENH-606 : une file à l'arrêt mène à la carte de Maintenant qui y
+       répond ; posée dans une ligne de Conseils, elle n'ouvre pas le jeu. */
+    const vr = e.target.closest('[data-voir]'); if(vr){ e.preventDefault(); e.stopPropagation(); montreCarte(vr.dataset.voir, vr.dataset.voirPl); return; }
   });
   view.addEventListener('click', e=>{
     // Le texte du ⓘ (pourquoi, « Comment faire ») se lit sans partir : seul le corps de la carte navigue.

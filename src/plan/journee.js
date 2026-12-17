@@ -2899,7 +2899,7 @@ function* etapesJournee(o = {}){
          sans action, au niveau d'une file vide sans solution. */
       if(laisseProduire() && c.repond && c.repond.remplit){
         if(w){ c.vars.attenteQuoi = w.what; if(isFinite(w.eta)) c.vars.attente = formatTime(now + w.eta*1000);
-          c.chantier = {kind:w.kind, k:w.k, id:w.id, lvl:w.lvl, p:w.p, what:w.what, cost:w.cost}; }
+          c.chantier = {kind:w.kind, k:w.k, id:w.id, lvl:w.lvl, p:w.p, pid:P[w.p] && P[w.p].id, what:w.what, cost:w.cost, pour:w.heldBy || w.pourPrio || ''}; }
         const r = regle(c.regle), nv = r && r.parametres && NIVEAUX.includes(r.parametres.niveauSansSolution) ? r.parametres.niveauSansSolution : 'important';
         if(rangNiveau(nv) > rangNiveau(c.niveau)){ c.niveau = nv; c.abaisse = true; }
         c.why = `Aucune priorité posée : le copilote laisse produire, sans épargne ni convoi.${w ? ` Prochain chantier : ${w.what}${c.vars.attente ? ` vers ${c.vars.attente}` : ''}.` : ''}`;
@@ -2908,7 +2908,7 @@ function* etapesJournee(o = {}){
       }
       if(w){
         c.vars.attenteQuoi = w.what; if(isFinite(w.eta)) c.vars.attente = formatTime(now + w.eta*1000);
-        c.chantier = {kind:w.kind, k:w.k, id:w.id, lvl:w.lvl, p:w.p, what:w.what, cost:w.cost};
+        c.chantier = {kind:w.kind, k:w.k, id:w.id, lvl:w.lvl, p:w.p, pid:P[w.p] && P[w.p].id, what:w.what, cost:w.cost, pour:w.heldBy || w.pourPrio || ''};
         /* ISS-166 : une file vide qu'aucun convoi ne remplit. Rien à lancer :
            le constat le dit, sans inviter à un clic impossible, et baisse
            d'un cran — le joueur doit le savoir, il ne peut rien y faire. */
