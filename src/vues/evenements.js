@@ -42,6 +42,7 @@ import { secu, fsRappelVu, armeRappel } from '../securite/securite.js';
 import { save } from '../synchro/synchro.js';
 import { defPersoLive } from './defense.js';
 import { boutonDeCarte } from './carte.js';
+import { noDecouvertesSain } from '../plan/missions.js';
 import {
   RELEVE_NUIT, poseScanEcran, faitLeReleve, boutonMaj, header, setTimeMode,
   modeNuit, finDeNuit, nuitAuto, masque, masqueBascule, setMasque
@@ -481,7 +482,7 @@ export function brancheEcoutes(){
     const dn = e.target.closest('[data-done]'); if(dn){ S.daily.done[dn.dataset.done] = Date.now();
       // Fait sur un espionnage : les cibles nommées sortent de la liste pour un jour.
       if(dn.dataset.mark) dn.dataset.mark.split(',').forEach(c=>{ S.raids[c] = {at:Date.now(), probe:true}; }); effaceEtReplanifie(dn, refresh); toast('Bien joué'); return; }
-    const no = e.target.closest('[data-no]'); if(no){ S.daily.no[no.dataset.no] = Date.now(); effaceEtReplanifie(no, refresh); toast('Mis de côté'); return; }
+    const no = e.target.closest('[data-no]'); if(no){ S.daily.no[no.dataset.no] = Date.now(); noDecouvertesSain(); effaceEtReplanifie(no, refresh); toast('Mis de côté'); return; }
     /* « Ignorer » ne vit que jusqu'à ce que la situation change, ou 24 h : ce
        n'est pas « Non », qui oublie une carte du plan pour toujours. */
     const rs = e.target.closest('[data-rescan]'); if(rs){ rescanner(); save(); render(); toast('Noms oubliés : ouvre les pages Formes de vie pour les relire'); return; }
