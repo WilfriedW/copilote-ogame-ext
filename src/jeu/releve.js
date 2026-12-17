@@ -30,6 +30,9 @@ export function fondReleve(g){
   S.explored = g.explored || S.explored || {};
   // ENH-394 : l'exploration des systèmes, lue dans la Galaxie
   decouvertesRecoit(g.decouvertes);
+  /* ENH-611 : les bonus de forme de vie des vaisseaux et des expéditions ; un
+     relevé plus ancien (l'autre poste) ne remplace pas le plus récent. */
+  if(g.bonusFdv && g.bonusFdv.vx && !(S.bonusFdv && S.bonusFdv.at > g.bonusFdv.at)) S.bonusFdv = g.bonusFdv;
   // le décalage du serveur, relu à chaque page : formatTime en tire l'heure serveur
   if(g.srvTz && Number.isFinite(g.srvTz.off)) S.srvTz = {off: g.srvTz.off, at: g.srvTz.at || 0, ok: g.srvTz.ok !== false};
   if(m.eco) S.settings.eco = m.eco;
