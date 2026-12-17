@@ -22,14 +22,15 @@ const DECOUVERTES_MAX = 300;
 
 /**
  * Réglages des découvertes, lus dans rules.json (`decouverte`).
- * @returns {{rayon:number, joursSansLecture:number}} rayon : systèmes de part et
- *   d'autre d'une planète ; joursSansLecture : attente supposée d'une position
- *   vue explorée dans les mouvements, quand la Galaxie n'a pas été relue.
+ * @returns {{rayon:number, joursSansLecture:number, heuresNon:number}} rayon :
+ *   systèmes de part et d'autre d'une planète ; joursSansLecture : attente
+ *   supposée d'une position vue explorée dans les mouvements, quand la Galaxie
+ *   n'a pas été relue ; heuresNon : durée d'un « Non » sur un système.
  */
 export function decouverteReglages(){
   const f = REGLES.decouverte && typeof REGLES.decouverte === 'object' ? REGLES.decouverte : {};
   const lit = (v, d, min, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= min && +v <= max ? +v : d;
-  return {rayon:Math.round(lit(f.rayon, 6, 0, 50)), joursSansLecture:lit(f.joursSansLecture, 7, 1, 30)};
+  return {rayon:Math.round(lit(f.rayon, 6, 0, 50)), joursSansLecture:lit(f.joursSansLecture, 7, 1, 30), heuresNon:lit(f.heuresNon, 24, 1, 24 * 30)};
 }
 
 /**

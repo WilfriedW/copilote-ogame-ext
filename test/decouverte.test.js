@@ -7,7 +7,7 @@ const { runPage } = require('./page');
 
 module.exports = ({ t, assert }) => {
   const SOIR = new Date(2026, 10, 8, 22, 30, 0).getTime();
-  const W = ['S', 'dailyMissions', 'missionDone', 'missionGo', 'decouverteDuJeu', 'decouverteSystemes', 'decouvertesRecoit', 'fondReleve', 'exploreSystems'];
+  const W = ['S', 'noDecouvertesSain', 'dailyMissions', 'missionDone', 'missionGo', 'decouverteDuJeu', 'decouverteSystemes', 'decouvertesRecoit', 'fondReleve', 'exploreSystems'];
   /** L'application, fixture à 1:142:8 et 1:142:6, emplacements libres. */
   const charge = mod => {
     const s = fixtureState();
@@ -181,5 +181,23 @@ module.exports = ({ t, assert }) => {
       s.planets[1].stock = { m: 90000, c: 50000, d: 20000, at: SOIR };
     });
     assert.ok(/cp=102/.test(g.missionGo(carte(g))), g.missionGo(carte(g)));
+  });
+  t('« Non » sur la carte Découverte n\'écarte que son système, un jour', () => {
+    /* Le cas de Wilfried (2026-12-17) : un « Non » posé le 15 sur l'id nu
+       avait coupé toutes les découvertes, sans qu'il le sache. */
+    const g = charge();
+    const c = carte(g);
+    assert.equal(c.no, 'm:discovery:' + c.what.split(' ').pop(), 'le refus porte le système');
+    g.S.daily.no[c.no] = SOIR - 60e3;
+    const d = carte(g);
+    assert.ok(d, 'la carte passe au système suivant');
+    assert.notEqual(d.what, c.what);
+    const h = charge(s => { s.daily.no = { [c.no]: SOIR - 25 * 3600e3 }; });
+    assert.equal(carte(h).what, c.what, 'au bout d\'un jour, le système revient');
+    h.noDecouvertesSain(SOIR);
+    assert.ok(!(c.no in h.S.daily.no), 'le refus échu quitte les cartes mises de côté');
+    const k = charge(s => { s.daily.no = { [c.no]: SOIR - 60e3 }; });
+    k.noDecouvertesSain(SOIR);
+    assert.ok(c.no in k.S.daily.no, 'un refus du jour reste');
   });
 };
