@@ -18,7 +18,7 @@ import {
 } from '../defense/defense.js';
 import {
   tournee, hubIndex, centreIndex, POURQUOI_LABO, centreNote, labPlanet,
-  labLevel, researchTime, reqOk
+  labLevel, researchTime, reqOk, laboAccelere
 } from '../economie/centre.js';
 import {
   addBuilt, mineEnRetard, mineDuGroupeEnRetard, signe, naniteRetard, naniteRentable, robotsOuNanites, laboEnRetard, robotsEnRetard,
@@ -2246,6 +2246,9 @@ function* etapesJournee(o = {}){
           for(const x of cands){
             if(w && x.k === w.k) continue;
             if(reqOk(B[x.k].req, p).length || refused(cardKey('b', p.id, x.k)) || chantierOccupe(p, x.k, Tm) || lfOccupe(p, x.k, Tm)) continue;
+            /* Le jeu refuse toute montée de labo pendant une recherche, où que
+               soit le labo, et un labo hors du Réseau n'accélère rien (ISS-613). */
+            if(x.k === 'lab' && (sim.rq > Tm || !laboAccelere(p.id, x.lvl))) continue;
             const c = levelCost(B[x.k], x.lvl);
             if(!can(p, c, res) || !neRetardePas(c)) continue;
             const d = buildTime(x.k, x.lvl, p), fin = Tm + d*1000;

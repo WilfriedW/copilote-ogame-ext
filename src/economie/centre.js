@@ -69,6 +69,23 @@ export function labEffectif(requis){
   const autres = S.planets.filter(x => x !== p).map(x => x.b.lab || 0).filter(l => l >= min).sort((a,b) => b-a);
   return mien + autres.slice(0, n).reduce((a,b) => a+b, 0);
 }
+/**
+ * Monter le labo de cette planète au niveau `lvl` accélère-t-il la recherche ?
+ * Oui pour le centre ; ailleurs, seulement si ce labo entre alors parmi les N
+ * meilleurs que le Réseau relie (labEffectif). Un labo hors du Réseau ne sert
+ * qu'à débloquer, jamais à aller plus vite (ISS-613).
+ * @param {string} id planète (id local)
+ * @param {number} lvl niveau visé
+ * @returns {boolean}
+ */
+export function laboAccelere(id, lvl){
+  const c = labPlanet();
+  if(!c || c.id === id) return true;
+  const n = Math.max(0, Math.trunc(+S.tech.irn) || 0);
+  if(!n) return false;
+  const autres = S.planets.filter(x => x.id !== c.id && x.id !== id).map(x => x.b.lab || 0).sort((a,b) => b-a);
+  return autres.length < n || lvl > autres[n-1];
+}
 /** Research time in seconds. */
 export function researchTime(key, L){
   const c = levelCost(T[key], L);
