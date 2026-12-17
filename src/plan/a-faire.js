@@ -203,3 +203,22 @@ export function aFaire(plan){
   _sansAction = sans; _avecAction = avec;
   return {alertes, surplus};
 }
+
+/** Les règles des files à l'arrêt qu'un plan peut dire « en attente » (ISS-166, ISS-368). */
+export const FILES_A_L_ARRET = {INST_QUEUE_EMPTY:'Bâtiments', RECH_LAB_IDLE:'Recherche', FDV_QUEUE_EMPTY:'Bâtiments de forme de vie', FDV_RESEARCH_IDLE:'Recherche de forme de vie'};
+/**
+ * Ce qu'une file à l'arrêt attend, en clair : le chantier que le plan y
+ * mettra, ce qui manque au stock de la planète qui le paie, l'heure où il se
+ * paiera et l'épargne qui le retient. Wilfried (2026-12-17) : « aucune
+ * recherche en cours » ne lui disait pas quelle ressource on attendait, ni
+ * pour quoi ; le plan le savait, mais derrière le ⓘ.
+ * @param {Object} l une ligne de conseilLignes
+ * @returns {{quoi:string, manque:number[], quand:string, pour:string, pid:string}|null}
+ */
+export function attenteDe(l){
+  const c = l && l.chantier;
+  if(!c || !c.what || !Array.isArray(c.cost)) return null;
+  const pid = c.pid || l.pid, p = planetById(pid), st = p ? stockNow(p) : null;
+  const manque = c.cost.map((x, j) => st ? Math.max(0, Math.ceil((+x || 0) - (+st[j] || 0))) : Math.max(0, +x || 0));
+  return {quoi:c.what, manque, quand:(l.vars && l.vars.attente) || '', pour:c.pour || '', pid:pid || ''};
+}

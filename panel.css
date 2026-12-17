@@ -831,3 +831,9 @@ table.rel-grille tr:last-child th{border-bottom:none}
 .rel-g,.rel-leg>span{display:inline-flex;align-items:center;gap:var(--sp-1);white-space:nowrap}
 .rel-leg{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-3);margin-top:var(--sp-2)}
 .rel-leg .rel-c{width:16px;height:16px;font-size:var(--fs-xs)}
+/* ENH-606 : les files à l'arrêt d'une planète, sous un même titre ; la carte
+   de Maintenant vers laquelle « Voir la carte » mène se marque un instant. */
+.files-arret{margin-top:var(--sp-1)}
+.files-arret-tete{justify-content:space-between;align-items:center}
+.files-arret .attente{white-space:normal}
+.repere{outline:2px solid var(--accent, #7aa2ff);outline-offset:2px;transition:outline-color 1s}

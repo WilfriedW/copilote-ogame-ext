@@ -864,4 +864,66 @@ module.exports = ({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_O
     assert.equal(c.enCours.end, fin);
     assert.doesNotMatch(g.conseilHtml(c, false), /payable maintenant/);
   });
+
+  /* ---------- ISS-607 : logement plein ---------- */
+  /* Wilfried sur C 88 1 (2026-12-17) : 36,85 M d'habitants pour 36,85 M de
+     logement, la population ne montait plus, et rien ne proposait l'Enclave
+     stoïque, payable. Le jeu ne refuse aucune case : FDV_POP_LIMIT se taisait. */
+  const PLEIN = { ...VIE_M798, pop: 29626998, logement: 29626998, rassasies: 29626998 };
+  const LOGE = vie => s => { FAIM(vie)(s); Object.assign(s.planets[0].lf[11101], { cost: [1, 1, 0], next: 26, secs: 60 }); };
+  const logement = g => g.constats().find(x => x.regle === 'FDV_LOGEMENT_PLEIN');
+
+  t('ISS-607 : logement plein : alerte et habitat en tête', () => {
+    const g = app(LOGE(PLEIN));
+    const c = logement(g);
+    assert.ok(c, 'l\'alerte sort');
+    assert.match(c.what, /Logement plein sur Planète mère/);
+    assert.equal(c.action, 'Monter Secteur résidentiel');
+    assert.deepEqual(c.repond.ids, [11101]);
+    assert.deepEqual(c.cost, [1, 1, 0], 'le prix du prochain niveau');
+    assert.equal(g.lfCandidates(g.S.planets[0], 'lfbuilding')[0].id, 11101, 'l\'habitat passe devant');
+  });
+
+  t('ISS-607 : logement plein et habitat payable : la carte est dans Maintenant', () => {
+    const g = app(LOGE(PLEIN));
+    const plan = g.simulateDay();
+    assert.ok(plan.sessions[0].acts.some(a => a.kind === 'lf' && a.id === 11101), plan.sessions[0].acts.map(a => a.what).join(' | '));
+    const c = plan.constats.find(x => x.regle === 'FDV_LOGEMENT_PLEIN');
+    assert.ok(c && c.servi, 'la carte du plan sert le constat');
+  });
+
+  t('ISS-607 : logement plein, l\'habitat passe devant l\'épargne d\'un bâtiment lointain', () => {
+    /* D 86 15 (save du 17/12) : Enclave stoïque 29 à 43 k, payable, retenue
+       par l'épargne de la centrale suivante (« après les bâtiments »). Une
+       population bloquée ne gagne rien à attendre la centrale. */
+    const g = app(s => { HUMAINS(s);
+      s.planets[0].stock = { m: 20000, c: 4000, d: 1000, at: SOIR };
+      Object.assign(s.planets[0].lf[11101], { ...CASE_OK, nom: 'Secteur résidentiel', lvl: 25, next: 26, cost: [20000, 0, 0], secs: 60 });
+      Object.assign(s.planets[0].lf[11102], { lvl: 25, next: 26 });
+      s.planets[0].vie = PLEIN; }, SOIR);
+    const s0 = g.simulateDay().sessions[0];
+    assert.ok(s0.acts.some(a => a.kind === 'lf' && a.id === 11101), s0.acts.map(a => a.what).join(', ') + ' / ' + s0.waits.map(w => w.what).join(', '));
+  });
+
+  t('ISS-607 : logé à 60 % : rien', () => {
+    const g = app(LOGE(VIE_M798));
+    assert.ok(!logement(g));
+  });
+
+  t('ISS-607 : une case refusée faute de population : une seule alerte', () => {
+    const g = app(POP_BLOQUEE(PLEIN));
+    assert.ok(!logement(g), 'FDV_POP_LIMIT le dit déjà');
+    assert.ok(popConstat(g));
+  });
+
+  t('ISS-607 : des affamés : la faim d\'abord, pas d\'habitat', () => {
+    const g = app(LOGE({ ...PLEIN, affames: 50000 }));
+    assert.ok(!logement(g), 'loger des affamés ne tient pas');
+    assert.ok(faim(g));
+  });
+
+  t('ISS-607 : le seuil se lit dans rules.json (logementPlein de FDV_POP_LIMIT)', () => {
+    const g = app(LOGE({ ...PLEIN, pop: Math.round(PLEIN.logement * 0.95) }));
+    assert.ok(!logement(g), 'à 95 %, sous les 98 % par défaut');
+  });
 };

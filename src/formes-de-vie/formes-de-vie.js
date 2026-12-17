@@ -307,7 +307,7 @@ export function lfCandidates(p, queue){
     const tetes = pz.ids.map(id => liste.find(c => c.id === id)).filter(Boolean);
     if(!tetes.length) continue;
     const pourquoi = regleTexte(pz.regle, 'raison', '', {bloquees:casesPop(p).map(id => lfNom(p, id)).join(', '),
-      base:tetes.map(c => `${c.nom} ${c.next - 1}`).join(' et '), ...(pz.regle === 'FDV_POP_LIMIT' ? popTextes(p, baseDe(p)) : pz.regle === 'FDV_FAMINE' ? faimTextes(p, baseDe(p)) : {})});
+      base:tetes.map(c => `${c.nom} ${c.next - 1}`).join(' et '), ...(pz.regle === 'FDV_POP_LIMIT' ? popTextes(p, baseDe(p)) : pz.regle === 'FDV_FAMINE' ? faimTextes(p, baseDe(p)) : pz.regle === 'FDV_LOGEMENT_PLEIN' ? logementTextes(p, baseDe(p)) : {})});
     for(const c of tetes) c.why = pourquoi + reste;
     liste.splice(0, liste.length, ...tetes, ...liste.filter(c => !tetes.includes(c)));
     break;
@@ -459,6 +459,23 @@ EVAL.lifeformFaim = p => {
   return [{valeur:Math.round(p.vie.affames), repond:{kinds:['lf'], ids:[b.nourriture]}, ...(prix ? {cost:prix.cost} : {}),
     vars:faimTextes(p, b)}];
 };
+/* ISS-607 : une population au ras de son logement ne monte plus, même quand
+   le jeu ne refuse encore aucune case. Wilfried, sur C 88 1 : 36,85 M pour
+   36,85 M de logement, et rien ne proposait l'Enclave stoïque, payable.
+   Affamés, la faim passe d'abord (FDV_FAMINE) ; une case refusée, FDV_POP_LIMIT
+   le dit déjà. Le seuil est `logementPlein` de FDV_POP_LIMIT. */
+const logementPlein = p => { const f = popFrein(p); return !!(f && f.logement && !f.nourriture) && !(regleActive('FDV_POP_LIMIT') && casesPop(p).length); };
+function logementTextes(p, b){
+  const v = p.vie;
+  return {habitat:lfNom(p, b.habitat), chiffres:`${fmt(v.pop)} habitants pour ${fmt(v.logement)} de logement.`};
+}
+EVAL.lifeformLogement = p => {
+  const b = baseDe(p);
+  if(!b || lfManques(p).length || !logementPlein(p)) return [];
+  const v = (p.lf || {})[b.habitat], prix = v ? lfCost(v, (+v.lvl || 0) + 1) : null;
+  return [{valeur:Math.round(p.vie.logement), repond:{kinds:['lf'], ids:[b.habitat]}, ...(prix ? {cost:prix.cost} : {}),
+    vars:logementTextes(p, b)}];
+};
 /* La base sous son palier alors qu'une case avancée (rang 6 et plus) attend. */
 function baseEnRetard(p){
   const b = baseDe(p); if(!b) return null;
@@ -504,8 +521,20 @@ function lfPousses(p, queue){
      laisse pas non plus la base sous son palier passer devant. */
   if(regleActive('FDV_POP_LIMIT') && casesPop(p).length){ const ids = popPousse(p, b); return ids.length ? [{ids, regle:'FDV_POP_LIMIT'}] : []; }
   if(regleActive('FDV_FAMINE') && enFamine(p)) return [{ids:[b.nourriture], regle:'FDV_FAMINE'}];
+  if(regleActive('FDV_LOGEMENT_PLEIN') && logementPlein(p)) return [{ids:[b.habitat], regle:'FDV_LOGEMENT_PLEIN'}];
   const sous = regleActive('FDV_BASE_FIRST') && baseEnRetard(p);
   return sous ? [{ids:sous, regle:'FDV_BASE_FIRST'}] : [];
+}
+/**
+ * La case est-elle poussée par une règle de population (refus du jeu,
+ * affamés, logement plein) ? Une population bloquée ne gagne rien à attendre
+ * l'épargne des bâtiments : le plan la laisse passer devant (ISS-607).
+ * @param {object} p planète
+ * @param {string} queue file de forme de vie
+ * @param {number} id la case
+ */
+export function lfPousseePop(p, queue, id){
+  return lfPousses(p, queue).some(pz => pz.regle !== 'FDV_BASE_FIRST' && pz.ids.includes(id));
 }
 /** Vide le cache des noms : utile après une mise à jour du jeu. La race posée
     à la main reste — c'est une décision du joueur, pas une lecture. */

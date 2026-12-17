@@ -922,7 +922,7 @@ today(){
   const dansMaint = new Set(alertesIci.map(cleLigne)), plafonds = af.surplus.filter(x => !plafondsIci.includes(x));
   RESUMES.alertes = resumeAFaire(af.alertes.filter(meteoVoit).filter(a => !dansMaint.has(cleLigne(a))).map(a=>({sev:a.sev, key:a.what, aFaire:a.aFaire}))
     .concat(plafonds.filter(x => meteoVoit({pid:x.p.id})).map(x => ({sev:NIVEAU_SEV[niveauSurplus(x)] || 'warn', key:x.c.what, aFaire:!!x.aFaire}))), 'alertes');
-  document.getElementById('tdAlerts').innerHTML = conseilsHtml(plan, {dansMaint, surplus:plafonds, surplusHtml:x => surplusCarte(x)});
+  document.getElementById('tdAlerts').innerHTML = conseilsHtml(plan, {dansMaint, surplus:plafonds, surplusHtml:x => surplusCarte(x), maint:{acts:a0, missions}});
   publieCritiques(plan.constats);
   masqueSiPerime();
 },
