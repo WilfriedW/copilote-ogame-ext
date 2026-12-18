@@ -44,7 +44,7 @@ import { poseHeure, heureTxt, isNight, nightLen, absenceJour, wakeTime, nuitCoup
 import { poidsCat, catMission } from './profil.js';
 import {
   pickCargo, FS_MISSION, FS_MISSION_N, partAbri, fleetsavePlan,
-  cargoGaps, secu, prochaineHeure, seuilAbri
+  cargoGaps, secu, prochaineHeure, seuilAbri, ralentisseursManquants
 } from '../securite/securite.js';
 import { save } from '../synchro/synchro.js';
 import { routeHtml } from '../vues/itineraire.js';
@@ -554,6 +554,24 @@ export function dailyMissions(plan){
     /* Les trous de soute sont comptés une fois pour toute la rubrique : chaque
        carte y lit le sien, et les lignes d'empire le reste. */
     const trous = cargoGaps();
+    /* ENH-617 : la planète dont la flotte se pose avant le réveil reçoit le
+       vaisseau lent qui étire son vol. Il part en Stationner : il doit encore
+       y être au coucher, et les soirs suivants. */
+    const lents = ralentisseursManquants(now);
+    for(const r of lents){
+      if(!r.don) continue;
+      const ships = {[r.k]:1}, fl = flight(r.don.coords, r.p.coords, ships, 100); if(!fl) continue;
+      const arrive = now + fl.secs*1000;
+      out.push({id:'ralentisseur:'+r.p.id, q:'Sécurité', rubrique:'Flotte', every:24, sev:'warn', tags:[planetRef(r.p)],
+        at:S.day.night ? now : nightAt,
+        what:`Ramène ${shipList(ships)} de ${planetRef(r.don)} vers ${planetRef(r.p)}`,
+        whatHtml:'Ralentir la mise à l\'abri · Stationner' + routeHtml({src:r.don, dest:r.p.coords, ships, dur:fl.secs, end:arrive}),
+        ships, dest:r.p.coords, mission:4, p:S.planets.indexOf(r.don),
+        why:`Une flotte vole à la vitesse de son vaisseau le plus lent. Sans lui, la mise à l'abri de ${planetRef(r.p)} se pose avant ton réveil et la cargaison dort au sol ; avec ${shipList(ships)} dans le lot, l'aller tient toute la nuit.`,
+        how:[`Mission <b>Stationner</b> vers ${esc(planetRef(r.p))}, avant de lancer sa mise à l'abri : ${dur(fl.secs)} de vol, arrivée vers ${formatTime(arrive)}.`,
+          'Il reste ensuite sur place : il ralentira la flotte de cette planète chaque soir.']});
+    }
+    const aConstruire = new Map(lents.filter(r => !r.don).map(r => [r.p, r.k]));
     const carteLot = (r, tete) => {
       /* Ce qui part vraiment : la soute plafonne le stock, et l'annoncer entier
          mettrait à l'abri, sur le papier, ce qui passe la nuit au sol. */
@@ -589,17 +607,18 @@ export function dailyMissions(plan){
         how:(tete ? ['Dépense d\'abord ce que tu peux : lance une construction longue et une recherche.'] : []).concat([
           `Charge ${porte < r.load ? `${fmt(porte)} sur ${fmt(r.load)}` : `<b>tout</b> le stock`} dans ${shipList(r.ships)} sur ${esc(r.from.name)}, destination ${esc(r.dest)}, mission ${FS_MISSION_N[r.mission]}. ${porte < r.load ? 'La soute ne lève pas le reste : il passe la nuit au sol. Les pastilles disent quoi charger — le deutérium d\'abord, il vaut trois métaux.' : 'Ne laisse rien de valeur au sol.'}`
         ].concat(manque > 0 ? [`${fmt(manque)} restent au sol faute de soute${don ? ` : ${fmt(don.dispo)} de soute libre dorment sur ${esc(planetRef(don.p))}, et la carte « Ramène… » plus haut l'amène ici. Fais-la avant de charger.` : `, et toute la soute libre de l'empire est déjà promise ailleurs : il faut en construire ici.`}`] : []).concat([
-          `Vitesse ${r.pct} % : la page Flotte la choisit pour toi, vérifie-la avant d'envoyer. Elle change d'un jour à l'autre exprès : une routine se chronomètre. Les ressources se posent sur ${esc(r.dest)} vers ${formatTime(r.arrive)}${r.arrive > wakeTime(now) ? ', après ton réveil' : r.court ? ', avant ton réveil' : ' (coffre-fort)'}, et la flotte rentre vers ${formatTime(r.back)}. Coût : ${fmt(r.fuel)} deutérium.`,
+          `Vitesse ${r.pct} % : la page Flotte la choisit pour toi, vérifie-la avant d'envoyer. Elle change d'un jour à l'autre exprès : une routine se chronomètre. Les ressources se posent sur ${esc(r.dest)} vers ${formatTime(r.arrive)}${r.arrive > wakeTime(now) ? ', après ton réveil' : ', avant ton réveil'}, avec toute la flotte. Coût : ${fmt(r.fuel)} deutérium.`,
           /* Le pourquoi de la méthode, et pas seulement le quoi : c'est lui qui
              évite au joueur de « simplifier » en Transporter le soir où il est
-             pressé. Il reste sur chaque carte parce que la mission, elle, change
-             d'un lot à l'autre. */
-          `Mission <b>Transport</b> : la flotte décharge à l'arrivée puis revient seule, rien ne reste stationné ailleurs. Sois en ligne <b>avant l'arrivée</b> pour dépenser ce qui se pose. Une limite : un Transport se voit à la phalange, et une fois le retour commencé il ne se rappelle plus.`
+             pressé (ENH-617 : un Transport décharge à mi-chemin). */
+          `Mission <b>Stationner</b>, <b>tous</b> les vaisseaux : un vaisseau resté au sol se fait détruire, et un Transport déchargerait à mi-chemin, en pleine nuit. Stationner garde la cargaison en vol jusqu'à l'arrivée, et se rappelle tant qu'il vole si un imprévu te réveille ; ce qu'un Transport ne permet plus une fois le retour commencé, et il se voit à la phalange.`
         ]).concat(r.court ? [
           /* ISS-505 : plus d'Expédition vers la 16 (trois emplacements seulement,
              et l'Espionner vers la 16 est refusé par le jeu). Le joueur doit
              savoir que ce vol ne couvre pas toute la nuit. */
           `Aucune de tes planètes n'est assez loin pour que le vol tienne jusqu'à ton réveil, même à ${r.pct} % : c'est le plus long possible sans expédition. Il protège le début de la nuit ; après ${formatTime(r.arrive)}, le stock dort sur ${esc(r.dest)}.`
+        ] : []).concat(r.court && aConstruire.has(r.from) ? [
+          `Construis 1 ${esc(SHIPS[aConstruire.get(r.from)].n)} sur ${esc(r.from.name)} : une flotte vole à la vitesse de son vaisseau le plus lent, et avec lui dans le lot l'aller tient jusqu'à ton réveil.`
         ] : []))};
     };
     const m = fs ? carteLot(fs, true) : {id:'night', q:'Sécurité', at:S.day.night ? now : nightAt, every:24, sev:'warn',

@@ -251,12 +251,12 @@ module.exports = ({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeW
     assert.ok(h.includes(`réveil ${g.formatTime(x.wake)}</span>`), 'le titre dit la même heure');
   });
 
-  t('les transports suggérés partent en Transport, même avec un ancien « Préférer Stationner » en sauvegarde', () => {
+  t('la mise à l\'abri du soir part en Stationner, un aller seul (ENH-617)', () => {
     const g = appSecu(s => { s.settings.secu.stationner = true; });
     const x = g.planSecurite('routine', SOIR, []).find(e => e.p.name === 'Tourtierion');
-    assert.equal(x.transport.missionNom, 'Transport');
-    assert.equal(x.transport.mission, 3);
-    assert.ok(x.transport.retour > x.transport.arrivee, 'la flotte revient à sa planète');
+    assert.equal(x.transport.missionNom, 'Stationner');
+    assert.equal(x.transport.mission, 4);
+    assert.equal(x.transport.retour, null, 'la flotte reste là-bas');
   });
 
   t('fret : hyperespace et classe comptent, les GT s’arrondissent au-dessus', () => {
