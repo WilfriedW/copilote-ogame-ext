@@ -20,13 +20,14 @@ import { debordeTexte } from '../economie/debordements.js';
 import { stockNow, production } from '../economie/production.js';
 import { labPlanet } from '../economie/centre.js';
 import {
-  parseC, distance, souteUtile, shipStats, flight, planeteEn, mouvements,
+  SHIPS, parseC, distance, souteUtile, shipStats, flight, planeteEn, mouvements,
   aQuai, flotteAuSol
 } from '../flotte/vaisseaux.js';
 import { depensesPayables, projectResources } from '../plan/journee.js';
 import { hhmmDe, wakeTime } from '../plan/nuit.js';
 import { debordeA, autreCibleAvecPlace } from '../plan/surplus.js';
 import { abriReglages } from '../regles/moteur.js';
+import { SHIP_COST } from '../flotte/coques.js';
 
 /* ---------- mise à l'abri ---------- */
 /* Vitesses proposées par le jeu, de la plus rapide à la plus lente. */
@@ -96,20 +97,30 @@ export function partAbri(st, cap, fuel){
   return out;
 }
 /**
+ * Les vaisseaux d'une planète qui partent à l'abri : tous ceux qui volent,
+ * plus `ajout`. Les sondes restent : elles ne portent rien, et ISS-505 les a
+ * sorties des vols de nuit.
+ * @param {object} p la planète
+ * @param {object} [ajout] des vaisseaux en plus, par clé
+ * @returns {object} vaisseaux par clé
+ */
+function flotteQuiVole(p, ajout){
+  const sol = flotteAuSol(p), out = {};
+  for(const [k, n] of Object.entries(sol)) if(n > 0 && SHIPS[k] && k !== 'pr') out[k] = n;
+  for(const [k, n] of Object.entries(ajout || {})) out[k] = (out[k] || 0) + n;
+  return out;
+}
+/**
  * La mise à l'abri d'une seule planète, avec ce qu'elle a sur place.
  *
- * Mission TRANSPORT, la préférence du joueur : la flotte revient d'elle-même à
- * sa planète, et rien ne reste stationné ailleurs. Le wiki préfère le
- * déploiement — un Transport se voit à la phalange et, une fois le retour
- * commencé, ne se rappelle plus — et la carte le dit, mais le choix est fait.
+ * Mission STATIONNER, toute la flotte, un aller seul (ENH-617, choix de
+ * Wilfried, qui remplace le Transport d'ISS-505) : la vitesse se cale pour
+ * qu'elle ARRIVE après le réveil, les ressources passent la nuit en vol et
+ * se posent quand le joueur est là, avec les vaisseaux. Un Stationner se
+ * rappelle tant qu'il vole. Coffre-fort d'abord, sinon une autre de tes
+ * planètes ; les convois du jour remettent la flotte en place.
  *
- * Un Transport décharge à l'arrivée : la vitesse se cale donc pour qu'il
- * ARRIVE après le réveil quand il vise une planète ordinaire : les ressources
- * passent la nuit en vol et se posent quand le joueur est là. Vers un
- * coffre-fort, fait pour garder un stock, il suffit que la flotte rentre après
- * le réveil. Coffre-fort d'abord, sinon une autre de tes planètes.
- *
- * Sans Transport qui tienne : le vol le plus long que l'empire permet, à la
+ * Sans vol qui tienne : le vol le plus long que l'empire permet, à la
  * vitesse la plus lente, marqué `court` — la carte dit qu'il se pose avant le
  * réveil. Plus d'Expédition vers la 16 (ISS-505) : le joueur n'a que trois
  * emplacements d'expédition et la carte en réclamait un par planète ; et
@@ -119,30 +130,38 @@ export function partAbri(st, cap, fuel){
  * l'extension n'en lit aucun. Le déploiement de lune à lune, que le wiki met
  * en tête, demanderait d'abord que le modèle connaisse les lunes.
  */
-function fsFor(p, now, wake){
+function fsFor(p, now, wake, ajout){
   /* En dessous du minimum (ENH-383), un vol coûte plus qu'il ne protège. On
      le juge sur ce que la soute emporte vraiment : une planète riche avec un
      seul petit transporteur ne mettrait à l'abri que sa soute. */
   const need = fsLoad(p), seuil = seuilAbri(p);
   if(need < seuil) return null;
-  const {ships, cargo} = pickCargo(p, need);
-  if(!Object.keys(ships).length || cargo < seuil) return null;
-  /* Les candidats : un Transport vers un coffre-fort, à défaut vers une autre
-     de tes planètes. */
+  const {cargo: soute} = pickCargo(p, need);
+  if(!soute) return null;
+  /* ENH-617 : toute la flotte décolle. Ne prendre que la soute utile laissait
+     au sol le reste des transporteurs et les vaisseaux de combat, et c'est
+     eux que le raid du 18 décembre a détruits. `ajout`, le ralentisseur qu'on
+     essaie d'amener d'ailleurs (ralentisseursManquants). */
+  const ships = flotteQuiVole(p, ajout);
+  const cargo = Object.entries(ships).reduce((a, [k, n]) => a + n*shipStats(k).cargoEff, 0);
+  if(cargo < seuil) return null;
+  /* Les candidats : un vol vers un coffre-fort, à défaut vers une autre de
+     tes planètes. */
   const essais = [];
   const coffres = secu().vaults.map(planetById).filter(q => q && q !== p && q.coords);
-  for(const q of (coffres.length ? coffres : S.planets)) if(q !== p && q.coords) essais.push({mode:'transport', dest:q.coords});
+  for(const q of (coffres.length ? coffres : S.planets)) if(q !== p && q.coords) essais.push({mode:'deployment', dest:q.coords});
   if(!essais.length) return null;
 
   /* Pour une destination donnée, plus lent veut dire plus tard : les crans qui
      tiennent forment la fin de la liste. On s'arrête donc aux trois premiers,
      ce qui borne aussi le nombre d'appels à flight(). */
   const bons = [];
-  /* Ce qui doit tomber après le réveil. Un Transport décharge à l'arrivée :
-     vers un coffre-fort, fait pour garder un stock, il suffit que la flotte
-     rentre après le réveil ; vers une planète ordinaire, la cargaison ne doit
-     s'y poser qu'une fois le joueur là. */
-  const finDe = fl => { const back = now + 2*fl.secs*1000; return {back, fin: coffres.length ? back : now + fl.secs*1000}; };
+  /* Ce qui doit tomber après le réveil : l'arrivée. ENH-617, choix de
+     Wilfried : Stationner, un aller seul. Le Transport d'ISS-505 déchargeait
+     à mi-chemin, vers 2 h, et la cargaison dormait au sol jusqu'au réveil ;
+     sa flotte rentrait ensuite à vide. Stationner garde la cargaison en vol
+     toute la nuit et les vaisseaux sont là au réveil, sur l'autre planète. */
+  const finDe = fl => ({back:null, fin: now + fl.secs*1000});
   for(const e of essais){
     const flotte = ships;
     let pris = 0;
@@ -150,7 +169,7 @@ function fsFor(p, now, wake){
       if(pct === 100 || pris >= 3) continue;   // 100 % : le vol le plus court, donc le plus facile à chronométrer
       const fl = flight(p.coords, e.dest, flotte, pct); if(!fl) continue;
       const {back, fin} = finDe(fl);
-      if(fin > wake){ bons.push({mode:e.mode, dest:e.dest, ships:flotte, pct, fl, fin, back, oneWay:false}); pris++; }
+      if(fin > wake){ bons.push({mode:e.mode, dest:e.dest, ships:flotte, pct, fl, fin, back, oneWay:true}); pris++; }
     }
   }
   /* Rien ne tient jusqu'au réveil — des planètes voisines, le cas ordinaire :
@@ -161,38 +180,39 @@ function fsFor(p, now, wake){
     for(const e of essais){
       const fl = flight(p.coords, e.dest, ships, pct); if(!fl) continue;
       const {back, fin} = finDe(fl);
-      bons.push({mode:e.mode, dest:e.dest, ships, pct, fl, fin, back, oneWay:false, court:true});
+      bons.push({mode:e.mode, dest:e.dest, ships, pct, fl, fin, back, oneWay:true, court:true});
     }
     if(!bons.length) return null;
     const max = Math.max(...bons.map(x => x.fin));
     bons.splice(0, bons.length, ...bons.filter(x => x.fin === max));
   }
 
-  /* On veut revenir le plus tôt possible APRÈS le réveil : plus tôt veut dire
+  /* On veut arriver le plus tôt possible APRÈS le réveil : plus tôt veut dire
      moins de matinée sans flotte, et un système proche veut dire moins de
      deutérium. Six heures de battement au-delà du réveil, sinon le « plus sûr »
      devient une flotte indisponible toute la journée. */
   const tot = x => x.fin;
   const serre = bons.filter(x=>x.fin < wake + 6*3600e3);
   const pool = serre.length ? serre : bons;
-  /* Un Transport décharge à l'arrivée : une planète qui n'a pas la place
+  /* Stationner décharge à l'arrivée : une planète qui n'a pas la place
      passe après celles qui l'ont — la livraison n'est pas plafonnée, la
      production si, et la mine d'arrivée resterait arrêtée au matin. */
   const stp = stockNow(p);
-  for(const x of pool) if(x.mode==='transport'){
-    const q = planeteEn(x.dest), ch = partAbri(stp, souteUtile(cargo, 2*x.fl.fuel), 2*x.fl.fuel);
+  for(const x of pool){
+    const q = planeteEn(x.dest), ch = partAbri(stp, souteUtile(cargo, x.fl.fuel), x.fl.fuel);
     x.deborde = debordeA(q, ch, now + x.fl.secs*1000);
   }
-  const dep = pool.filter(x=>x.mode==='transport').sort((a,b)=>(a.deborde.length>0)-(b.deborde.length>0) || tot(a)-tot(b));
+  const dep = pool.slice().sort((a,b)=>(a.deborde.length>0)-(b.deborde.length>0) || tot(a)-tot(b));
   const depOk = dep.filter(x=>!x.deborde.length);
   const choix = depOk.length ? depOk : dep;
   // « Avoid using the same speed each time you fleetsave » : le cran change avec
   // le jour, pas à chaque rafraîchissement, sinon le plan se contredirait.
   const ch = choix[new Date(now).getDate() % Math.min(3, choix.length)];
-  if(Math.min(need, souteUtile(cargo, ch.fl.fuel*2)) < seuil) return null;
+  /* Un aller seul : le carburant ne couvre qu'un trajet. */
+  if(Math.min(need, souteUtile(cargo, ch.fl.fuel)) < seuil) return null;
   return {from:p, ships:ch.ships, dest:ch.dest, mission:ch.mode, oneWay:ch.oneWay, pct:ch.pct, court:!!ch.court,
-          arrive: now + ch.fl.secs*1000, back: ch.back, fuel:ch.fl.fuel*2,
-          load:need, cargo:souteUtile(cargo, ch.fl.fuel*2), deborde:ch.deborde || []};
+          arrive: now + ch.fl.secs*1000, back: ch.back, fuel:ch.fl.fuel,
+          load:need, cargo:souteUtile(cargo, ch.fl.fuel), deborde:ch.deborde || []};
 }
 
 /**
@@ -213,6 +233,41 @@ export function fleetsavePlan(now){
     .sort((a,b)=>Math.min(b.load,b.cargo) - Math.min(a.load,a.cargo));
   if(!lots.length) return null;
   return Object.assign({}, lots[0], {rest:lots.slice(1)});
+}
+
+/**
+ * ENH-617 — les planètes dont la mise à l'abri se pose avant le réveil, et le
+ * vaisseau lent qui, ajouté à leur flotte, étirerait l'aller jusqu'au matin.
+ *
+ * Une flotte vole à la vitesse de son vaisseau le plus lent : entre planètes
+ * voisines, des grands transporteurs à 10 % se posent vers 2 h, un recycleur
+ * de plus les fait arriver après le réveil. On essaie les vaisseaux du moins
+ * cher au plus cher, et on prend le premier qui suffit et qu'une autre
+ * planète peut prêter sans perdre le sien. Sans prêteur, `don` est null : la
+ * carte de nuit dit d'en construire un.
+ * @param {number} now horodatage courant
+ * @returns {Array<{p:object, k:string, don:object|null}>}
+ */
+export function ralentisseursManquants(now){
+  const wake = wakeTime(now);
+  if(!wake) return [];
+  const prete = new Map(), out = [];
+  const cout = k => (SHIP_COST[k] || []).reduce((a, x) => a + x, 0);
+  const types = Object.keys(SHIPS).filter(k => k !== 'pr' && SHIP_COST[k]).sort((a, b) => cout(a) - cout(b));
+  for(const p of S.planets){
+    const fs = fsFor(p, now, wake);
+    if(!fs || !fs.court) continue;
+    const suffit = types.filter(k => { const x = fsFor(p, now, wake, {[k]:1}); return x && !x.court; });
+    if(!suffit.length) continue;
+    let pris = null;
+    for(const k of suffit){
+      /* Un prêteur garde toujours un exemplaire : c'est lui qui tient sa propre nuit. */
+      const don = S.planets.find(q => q !== p && (flotteAuSol(q)[k] || 0) - (prete.get(q.id + k) || 0) >= 2);
+      if(don){ prete.set(don.id + k, (prete.get(don.id + k) || 0) + 1); pris = {p, k, don}; break; }
+    }
+    out.push(pris || {p, k: suffit[0], don: null});
+  }
+  return out;
 }
 
 /**
@@ -339,10 +394,10 @@ export function transportSuggere(p, o){
   const soute0 = Object.entries(ships).reduce((a, [k, n]) => a + n*shipStats(k).cargoEff, 0);
   const vise = partAbri(stockDe(), soute0, 0);
   const dest = coffreFortPour(p, o.visees || new Set(), vise, o.mode === 'attaque' ? o.impact : o.wake); if(!dest) return null;
-  /* Toujours en Transport : c'est la préférence du joueur, et la bascule
-     « Préférer Stationner » n'existe plus. Seules les cartes qui déplacent
-     durablement des vaisseaux partent en Stationner, et elles le disent. */
-  const mission = 3, trajets = 2;
+  /* La nuit, Stationner (ENH-617, choix de Wilfried) : un aller seul, la
+     cargaison reste en vol jusqu'à l'arrivée. Face à une attaque, Transport :
+     la flotte doit revenir d'elle-même une fois l'impact passé. */
+  const mission = o.mode === 'attaque' ? 3 : 4, trajets = mission === 3 ? 2 : 1;
   const now = o.now, vols = crans().map(pct => ({pct, fl: flight(p.coords, dest.q.coords, ships, pct)})).filter(x => x.fl);
   if(!vols.length) return null;
   let choix = null, depart = now, note = '', departMax = null;

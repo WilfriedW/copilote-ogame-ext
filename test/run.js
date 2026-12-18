@@ -406,10 +406,10 @@ t('avec des transporteurs, la flotte, la destination et l\'arrivée sont nommée
   assert.ok(fs, 'un plan est proposé');
   assert.ok(fs.ships.lc > 0, 'des grands transporteurs sont choisis');
   assert.equal(fs.dest, '1:260:6', 'vers l\'autre planète');
-  // La préférence du joueur : Transport, la flotte revient seule. Sans
-  // coffre-fort, la cargaison ne se pose qu'après le réveil.
-  assert.equal(fs.mission, 'transport');
-  assert.ok(!fs.oneWay && fs.back > fs.arrive, 'aller-retour : la flotte revient');
+  // ENH-617, choix de Wilfried : Stationner, un aller seul (le Transport
+  // d'ISS-505 déchargeait à mi-chemin). La cargaison se pose après le réveil.
+  assert.equal(fs.mission, 'deployment');
+  assert.ok(fs.oneWay && fs.back == null, 'un aller seul : la flotte reste là-bas');
   assert.ok(fs.arrive > REVEIL, 'la cargaison se pose après le réveil');
 });
 
@@ -499,14 +499,14 @@ t('la carte dit ce qu\'elle emporte, pas ce qui est au sol', () => {
     'et ne demande pas l\'impossible quand la soute manque');
 });
 
-t('planètes proches : le Transport le plus long, jamais l\'Expédition (ISS-505)', () => {
+t('planètes proches : le vol le plus long, jamais l\'Expédition (ISS-505, Stationner depuis ENH-617)', () => {
   // Entre deux planètes d'un même système, aucun vol ne tient jusqu'au réveil :
   // la carte proposait une Expédition vers la 16. Elle propose désormais le vol
   // le plus long que l'empire permet, et dit quand tout se pose.
   const g = app(s => { s.planets[0].ships = { lc: 20, pr: 1 }; });
   const fs = g.fleetsavePlan(SOIR);
   assert.ok(fs, 'un plan est proposé');
-  assert.equal(fs.mission, 'transport', 'mission Transport : ' + fs.mission);
+  assert.equal(fs.mission, 'deployment', 'mission Stationner : ' + fs.mission);
   assert.equal(fs.dest, '1:142:6', 'vers l\'autre planète');
   assert.equal(fs.pct, 10, 'à la vitesse la plus lente');
   assert.ok(!fs.ships.pr, 'pas de sonde embarquée');
@@ -2943,7 +2943,7 @@ t('la mise à l\'abri du soir ouvre aussi un formulaire préparé', () => {
   assert.ok(n, 'le rappel du soir existe');
   const u = g.missionGo(n);
   assert.ok(/component=fleetdispatch/.test(u) && /am203=/.test(u), 'avec la flotte : ' + u);
-  assert.ok(/mission=3(&|$)/.test(u), 'en Transport, la préférence du joueur : ' + u);
+  assert.ok(/mission=4(&|$)/.test(u), 'en Stationner, le choix du joueur (ENH-617) : ' + u);
   assert.ok(/position=6(&|$)/.test(u), 'vers la colonie : ' + u);
 });
 
@@ -6480,14 +6480,15 @@ t('ENH-150 : « Ramène… » garde son échéance, son rappel et sa logique', (
   assert.equal(g.catMission(m), 'abri');
 });
 
-t('ENH-150 : une mise à l\'abri par planète est une carte Flotte, arrivée et retour', () => {
+t('ENH-150 : une mise à l\'abri par planète est une carte Flotte, avec son arrivée', () => {
   const g = app(s => { loin(s); s.planets[0].ships = { lc: 30, sc: 6 }; });
   const fs = g.fleetsavePlan(SOIR);
   const n = g.dailyMissions().find(m => m.id === 'night');
   assert.equal(n.rubrique, 'Flotte');
-  assert.ok(new RegExp('^Avant la nuit \\([^)]*\\) · (Transport|Expédition) à ' + fs.pct + ' %<div class="route">').test(n.whatHtml), n.whatHtml);
+  assert.ok(new RegExp('^Avant la nuit \\([^)]*\\) · (Stationner|Transport|Expédition) à ' + fs.pct + ' %<div class="route">').test(n.whatHtml), n.whatHtml);
   assert.match(n.whatHtml, new RegExp(fs.dest.replace(/:/g, ':')), 'la destination : ' + n.whatHtml);
-  assert.match(n.whatHtml, /arrivée [^<]*\d\d:\d\d · retour [^<]*\d\d:\d\d/, 'arrivée et retour : ' + n.whatHtml);
+  // ENH-617 : Stationner, un aller seul, donc pas de retour annoncé
+  assert.match(n.whatHtml, /arrivée [^<]*\d\d:\d\d/, 'l\'arrivée : ' + n.whatHtml);
   assert.match(n.sol, /^au sol : /, 'le stock au sol reste');
   const h = carteRendue(g, 'night');
   assert.match(h, /<span class="c-sur">(<span class="pill [a-z]+">[^<]+<\/span> )?Flotte/, h.slice(0, 200));
@@ -9101,13 +9102,13 @@ t('une heure de retour déjà passée vise le lendemain', () => {
 
 /* C'est le trou que l'absence de jour vient boucher : à 10 h, `wake` tombait au
    lendemain 7 h, et fsFor() ne gardait que des vols de vingt-deux heures. */
-t('sans coffre-fort, un Transport de nuit ne pose sa cargaison qu\'après le réveil', () => {
+t('un Stationner de nuit ne pose sa cargaison qu\'après le réveil (ENH-617)', () => {
   const g = app(s => { loin(s); s.planets[0].ships = { lc: 30 }; });
   const fs = g.fleetsavePlan(SOIR);
-  assert.equal(fs.mission, 'transport');
-  assert.ok(fs.arrive > REVEIL && fs.back > fs.arrive);
+  assert.equal(fs.mission, 'deployment');
+  assert.ok(fs.arrive > REVEIL);
   const n = g.dailyMissions().find(m => m.id === 'night');
-  assert.ok(n.how.some(x => /Mission <b>Transport<\/b>/.test(x) && /phalange/.test(x)), 'la carte dit Transport et sa limite');
+  assert.ok(n.how.some(x => /Mission <b>Stationner<\/b>/.test(x) && /mi-chemin/.test(x)), 'la carte dit Stationner et pourquoi pas Transport');
 });
 
 t('une absence de jour propose une mise à l\'abri qui rentre dans la journée', () => {
@@ -9115,9 +9116,10 @@ t('une absence de jour propose une mise à l\'abri qui rentre dans la journée',
   const g = app(s => { loin(s); s.planets[0].ships = { lc: 30, sc: 6 }; s.day.night = true; s.day.backHour = 19; s.settings.secu = { vaults: ['colo'] }; }, MATIN);
   const fs = g.fleetsavePlan(MATIN);
   assert.ok(fs, 'un plan est proposé');
-  assert.equal(fs.mission, 'transport');
-  assert.ok(fs.back > g.wakeTime(MATIN), 'la flotte rentre après le retour du joueur');
-  assert.ok(fs.back < MATIN + 15 * 3600e3, 'et pas le lendemain matin');
+  // ENH-617 : Stationner, la flotte se pose au coffre-fort après le retour du joueur
+  assert.equal(fs.mission, 'deployment');
+  assert.ok(fs.arrive > g.wakeTime(MATIN), 'la flotte se pose après le retour du joueur');
+  assert.ok(fs.arrive < MATIN + 15 * 3600e3, 'et pas le lendemain matin');
 });
 
 t('la carte nomme le retour, pas le coucher, quand c\'est une absence', () => {
@@ -12229,6 +12231,7 @@ t('flotte cible : fonctions pures, écart et mouvements groupés par paire', () 
 
 require('./flotte-posee.test')({ t, ta, assert, fc, MIDI, chargeWorker });
 require('./vols-minuscules.test')({ t, assert, fc, MIDI, nue });
+require('./abri-toute-la-flotte.test')({ t, assert, app, SOIR, REVEIL });
 require('./emplacements-pleins.test')({ t, assert, loadApp, fixtureState, fcEmpire, MIDI, SOIR, lu, REGLES_REEQ_JOUR });
 require('./reequilibre-soir.test')({ t, assert, fcEmpire, MIDI });
 require('./reactivite.test')({ t, assert, loadApp, fixtureState });
