@@ -33,3 +33,12 @@ les tests les lisent.
   pendant un lot de 547 grands transporteurs suivi de 7 lanceurs de missiles
   (ISS-246). Images retirées. Il prouve où le jeu écrit la pièce en cours, son
   reste, les deux comptes à rebours et les lots suivants (nom seul).
+
+## Rapports d'espionnage de la messagerie (ENH-629)
+
+- **`espionnage.json` — réel.** Les attributs `data-raw-*` du bloc caché
+  `.rawMessageData` de trois messages de s284-fr du 19 décembre 2026 : un
+  rapport complet (Breizh-Fighter, défense et flotte détaillées), un rapport
+  masqué faute de sondes (neko, `data-raw-hiddendef="1"`, valeurs « - ») et
+  une alerte « flotte étrangère repérée », qui n'a pas `data-raw-hiddendef`.
+  Pages entières dans les fichiers du projet (attaquant/).

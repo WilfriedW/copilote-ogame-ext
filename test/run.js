@@ -11994,6 +11994,7 @@ require('./decouverte.test')({ t, assert });
 require('./bonus-fdv.test')({ t, assert });
 require('./attaque-evacuation.test')({ t, assert, lu });
 require('./qui-attaque.test')({ t, assert, lu });
+require('./rapports-espionnage.test')({ t, assert, lu });
 require('./foreuses-energie.test')({ t, assert });
 require('./fdv-nanites.test')({ t, assert, app, SOIR, CASE_OK, vieSur, premierLf, avant143 });
 require('./revue-croisee.test')({ t, assert, app, SOIR, CASE_OK, vieSur, avant143, loadApp, fixtureState });

@@ -286,6 +286,26 @@ function prodLu(game, s) {
  * @param {object} s snapshot from content.js
  */
 /**
+ * ENH-629 : les rapports d'espionnage lus dans la messagerie, rangés par cible
+ * (« g:s:p|P » ou « |L » pour une lune). Seul le plus récent de chaque cible
+ * compte ; au-delà de 300 cibles, les plus anciens partent.
+ * @param {object} game l'état du jeu tenu par le worker
+ * @param {Array|null} l les rapports de la page
+ */
+function fondEspions(game, l) {
+  if (!Array.isArray(l) || !l.length) return;
+  const e = { ...(game.espions || {}) };
+  for (const r of l) {
+    if (!r || !/^\d+:\d+:\d+$/.test(r.coords) || !(r.at > 0)) continue;
+    const cle = r.coords + (r.lune ? '|L' : '|P');
+    if (!e[cle] || e[cle].at < r.at) e[cle] = r;
+  }
+  const k = Object.keys(e);
+  if (k.length > 300) k.sort((x, y) => e[x].at - e[y].at).slice(0, k.length - 300).forEach(x => delete e[x]);
+  game.espions = e;
+}
+
+/**
  * ENH-394 : l'exploration du système affiché dans la Galaxie, rangée par
  * système. Seule la dernière lecture de chacun compte ; les plus anciens
  * partent au-delà de 300 systèmes, assez pour le voisinage de tout l'empire.
@@ -391,6 +411,7 @@ async function merge(s) {
   if (s.slots) game.slots = { ...s.slots, at: s.at };
   if (s.artefacts != null) game.artefacts = s.artefacts;
   fondDecouverte(game, s.decouverte, s.at || now);
+  fondEspions(game, s.espions);
   // ENH-611 : les bonus de forme de vie des vaisseaux, lus sur leur page ; la dernière lecture fait foi.
   if (s.bonusFdv && s.bonusFdv.vx) game.bonusFdv = { vx: s.bonusFdv.vx, expo: +s.bonusFdv.expo || 0, at: s.at || now };
   // Les rapports d'expédition lus dans la messagerie : la dernière page ouverte suffit, le panneau les garde.

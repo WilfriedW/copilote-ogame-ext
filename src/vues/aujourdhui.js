@@ -489,17 +489,28 @@ const STATUT_JOUEUR = {v:'en mode vacances', o:'hors-la-loi', b:'banni', i:'inac
  * @param {{joueurs: Array, inconnus: Array}} q attaquants()
  */
 function attaquantsHtml(q){
+  const now = Date.now();
+  /* ENH-629 : ce que le dernier rapport d'espionnage dit d'une cible. Une
+     valeur masquée faute de sondes se dit masquée, jamais 0. */
+  const rap = (r, quoi) => {
+    if(!r) return `<span>${quoi}pas de rapport</span>`;
+    const age = `il y a ${dur((now - r.at) / 1000)}`;
+    if(r.def == null) return `<span>${quoi}défense masquée, renvoie plus de sondes · ${age}</span>`;
+    return `<span>${quoi}défense ${fmtK(r.def)} · flotte ${r.flotte == null ? 'masquée' : fmtK(r.flotte)} · ${age}</span>`;
+  };
   const carte = j => {
     const st = [...(j.statut || '')].map(c => STATUT_JOUEUR[c]).filter(Boolean);
     const nVols = j.vols.length, nAtt = j.vols.filter(v => v.mission !== 6).length;
     const rem = j.planetes.map(p => {
       const ou = p.proche ? (p.proche.systemes == null ? 'autre galaxie' : `${fmtLigne(p.proche.systemes)} système${p.proche.systemes > 1 ? 's' : ''} de ${esc(p.proche.nom)}`) : '';
       const dep = p.depart ? `<span class="pill bad">Départ${p.departLune ? ' (lune)' : ''}</span> ` : '';
-      return gabRemede({objet:`${dep}<b>${esc(p.nom || 'Planète')}</b> ${coordLink(p.coords)}`,
-        faits:[p.lune ? `<span>lune${p.lune.taille ? ` ${fmtLigne(p.lune.taille)} km` : ''}</span>` : '<span>sans lune</span>', ou ? `<span>${ou}</span>` : ''].join('')});
+      const f = j.faible && j.faible.coords === p.coords ? j.faible : null;
+      const faible = f ? `<span class="pill good">La plus faible${f.lune ? ' : sa lune' : ''}</span> ` : '';
+      return gabRemede({objet:`${dep}${faible}<b>${esc(p.nom || 'Planète')}</b> ${coordLink(p.coords)}`,
+        faits:[rap(p.rapport, ''), p.lune ? rap(p.rapportLune, `lune${p.lune.taille ? ` ${fmtLigne(p.lune.taille)} km` : ''} : `) : '<span>sans lune</span>', ou ? `<span>${ou}</span>` : ''].join('')});
     });
     if(!rem.length) rem.push('<p class="note">Aucune planète connue : l\'univers publié est peut-être trop ancien.</p>');
-    rem.push('<p class="note">Sans lune et plus récentes d\'abord : souvent les moins défendues, sans certitude. Seul un rapport d\'espionnage dit leur défense.</p>');
+    rem.push(`<p class="note">Sans lune et plus récentes d'abord : souvent les moins défendues, sans certitude. ${j.faible ? '« La plus faible » compare défense et flotte des rapports lus ; un rapport ancien peut avoir changé.' : 'Seul un rapport d\'espionnage dit leur défense : ouvre-le dans ta messagerie pour qu\'il soit lu.'}</p>`);
     return `<li${gabNiv('warn')}>${gabCarte({sev:'warn', sur:`${nAtt ? 'Attaque' : 'Espionnage'} de <b>${esc(j.nom)}</b>`,
       titre:`${j.planetes.length} planète${j.planetes.length > 1 ? 's' : ''} connue${j.planetes.length > 1 ? 's' : ''}, ${j.planetes.filter(p => p.lune).length} lune${j.planetes.filter(p => p.lune).length > 1 ? 's' : ''}`,
       faits:[j.rang ? `classé ${fmtLigne(j.rang)}e` : '', ...st, nVols > 1 ? `${nVols} flottes` : ''].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join(''),
