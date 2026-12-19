@@ -257,15 +257,18 @@
        percer, et savoir lequel manque demande de les distinguer. Le total
        reste publié, c'est lui que lisent les pages qui ne veulent qu'un oui
        ou non. */
-    let def = null, defs = null;
+    let def = null, defs = null, missiles = null;
     if (/defen[cs]e/i.test(component)) {
       def = 0; defs = {};
       document.querySelectorAll('[data-technology]').forEach(el => {
         const id = +el.dataset.technology;
-        if (id < 400 || id >= 500) return;
+        const mis = OG_MISSILES[id];
+        if (!mis && (id < 400 || id >= 500)) return;
         const a = el.querySelector('.amount[data-value]') || el.querySelector('.level[data-value]');
         if (!a) return;
         const n = +a.dataset.value || 0;
+        /* ENH-621 : les missiles se comptent à part, hors du total de défense. */
+        if (mis) { (missiles = missiles || {})[mis] = n; return; }
         def += n;
         const k = OG_DEF[id];
         if (k) defs[k] = n;
@@ -436,6 +439,7 @@
       flotteVide: flotteVide || undefined,
       def,
       defs,
+      missiles: missiles || undefined,
       moves,
       // La page lue, pour que le panneau sache quel arrêt de son relevé vient d'arriver.
       page: component,

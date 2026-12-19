@@ -15,6 +15,7 @@ import { planetById } from '../core/planetes.js';
 import { IS_EXT, API } from '../core/serveur.js';
 import { dur, formatTime } from '../core/temps.js';
 import { DEF, defMixList } from '../defense/defense.js';
+import { MISSILES } from '../defense/missiles.js';
 import { production, mse, stockNow, combustionFusion } from '../economie/production.js';
 import { labPlanet, reqOk } from '../economie/centre.js';
 import { flotteCible, reequilibreCartes, flotteAjout, retourTrouvesCartes, ferrailleCartes, avantFenetreReeq } from '../flotte/cible.js';
@@ -810,7 +811,7 @@ export function noLabel(key, miss){
   let nom = quoi;
   if(kind === 'b') nom = (B[quoi]||{}).n || quoi;
   else if(kind === 't') nom = (T[quoi]||{}).n || quoi;
-  else if(kind === 'def') nom = quoi === 'pack' ? 'Packs du modèle (surplus)' : quoi === 'reste' ? "Reste d'un lot de défense" : (DEF[quoi]||{}).n || quoi;
+  else if(kind === 'def') nom = quoi === 'pack' ? 'Packs du modèle (surplus)' : quoi === 'reste' ? "Reste d'un lot de défense" : (DEF[quoi] || MISSILES[quoi] || {}).n || quoi;
   else if(kind === 'shipbuild') nom = (SHIPS[quoi]||{}).n || quoi;
   else if(kind === 'lf') nom = p ? lfNom(p, quoi) : quoi;
   else if(kind === 'sats') nom = '';

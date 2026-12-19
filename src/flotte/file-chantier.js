@@ -22,12 +22,13 @@ const MEME_PAGE_MS = 60e3;
 /**
  * Ce que désigne un identifiant du jeu dans la file.
  * @param {number|null} id
- * @returns {{cat:'ships'|'defs', k:string}|null} null : le copilote ne sait pas le compter
+ * @returns {{cat:'ships'|'defs'|'missiles', k:string}|null} null : le copilote ne sait pas le compter
  */
 function piece(id){
   if(id == null) return null;
   if(typeof OG_SHIPS !== 'undefined' && OG_SHIPS[id]) return {cat:'ships', k:OG_SHIPS[id]};
   if(typeof OG_DEF !== 'undefined' && OG_DEF[id]) return {cat:'defs', k:OG_DEF[id]};
+  if(typeof OG_MISSILES !== 'undefined' && OG_MISSILES[id]) return {cat:'missiles', k:OG_MISSILES[id]};
   return null;
 }
 
@@ -72,7 +73,7 @@ export function calendrier(p, fc){
  * @param {object} fc lecture de l'encadré
  * @param {number} t1 ms
  * @param {number} t2 ms
- * @param {'ships'|'defs'} cat
+ * @param {'ships'|'defs'|'missiles'} cat
  * @returns {Object<string,number>}
  */
 export function sortisEntre(p, fc, t1, t2, cat){
@@ -90,7 +91,7 @@ export function sortisEntre(p, fc, t1, t2, cat){
 /**
  * Ce qui reste à sortir de la file à cet instant, par pièce.
  * @param {object} p planète
- * @param {'ships'|'defs'} cat
+ * @param {'ships'|'defs'|'missiles'} cat
  * @param {number} [now]
  * @returns {Object<string,number>|null} null si la file n'a jamais été lue
  */
@@ -120,14 +121,14 @@ export function suisLaFile(p, fc){
   const cc = p.chantierCompte = p.chantierCompte || {};
   /* Le sol relu remet le compte à zéro : ce qu'il montre contient tout ce
      qui est sorti avant lui. */
-  for(const [cat, g] of [['ships', p.shipsAt || 0], ['defs', p.defsAt || 0]]){
+  for(const [cat, g] of [['ships', p.shipsAt || 0], ['defs', p.defsAt || 0], ['missiles', p.missilesAt || 0]]){
     if(!cc[cat] || cc[cat].g !== g) cc[cat] = {g, a:g, n:{}, ok:true};
   }
   if(!fc || !fc.at) return;
   const prev = p.fileChantier;
   if(prev && prev.at === fc.at) return;
   const compte = calendrier(p, fc).compte;
-  for(const cat of ['ships', 'defs']){
+  for(const cat of ['ships', 'defs', 'missiles']){
     const c = cc[cat];
     if(c.a < fc.at - MEME_PAGE_MS){
       /* Le sol date d'avant cette lecture : ce qui est sorti entre les deux
@@ -144,7 +145,7 @@ export function suisLaFile(p, fc){
 /**
  * Ce qui est sorti du chantier depuis la dernière lecture du sol, à cet instant.
  * @param {object} p planète
- * @param {'ships'|'defs'} cat
+ * @param {'ships'|'defs'|'missiles'} cat
  * @param {number} [now]
  * @returns {Object<string,number>|null} null : on ne sait pas compter (le chantier est à relire)
  */

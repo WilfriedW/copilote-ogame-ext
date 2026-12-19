@@ -17,6 +17,7 @@ import {
   defRecette, packCost, defLigne, DEF_RATIO, DEF_DUREES, DEF_PLANCHERS
 } from '../defense/defense.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
+import { SILO_PLACES, siloVise, missilesAuSol, interceptionsManquantes } from '../defense/missiles.js';
 import { secu } from '../securite/securite.js';
 import { abriReglages } from '../regles/moteur.js';
 /** Une planète dans l'onglet Défense : son modèle, ses pièces, son manque.
@@ -99,7 +100,20 @@ function defCarte(p){
     ${exces.length ? `<p class="note">Au-dessus du modèle, et ça compte quand même : ${exces.map(l=>`${fmt(l.exces)} ${esc(DEF[l.k].p)}`).join(', ')}.</p>` : ''}
     ${hors.length ? `<p class="note">Hors modèle, au sol et compté, mais jamais redemandé : ${hors.map(l=>`${fmt(l.n + l.file)} ${esc(l.n + l.file > 1 ? DEF[l.k].p : DEF[l.k].o)}`).join(', ')}.</p>` : ''}
     ${bloques.length ? `<p class="pill warn mt-2">Pas encore débloqué, aucune carte en attendant : ${bloques.map(l=>esc(defBloqueTexte(l))).join(' · ')}</p>` : ''}
+    ${defPalierDe(p)==='off' ? '' : siloHtml(p)}
 `, manque && d.payable ? 1 : 0, !!d.plancherGap && manque && d.payable);
+}
+/* ENH-621 : le silo et ses missiles d'interception, une ligne sous le
+   modèle. Les missiles ne sont pas des pièces du modèle : ils ne tirent sur
+   aucune flotte, ils arrêtent les missiles interplanétaires. */
+function siloHtml(p){
+  const niveau = num(p.b && p.b.silo, 0), vise = siloVise(p), m = missilesAuSol(p), im = interceptionsManquantes(p);
+  const silo = `Silo de missiles ${niveau}${niveau < vise ? ` sur ${vise} visés` : ''}`;
+  const mis = !m ? 'missiles jamais relevés (page Défense)'
+    : niveau < 2 ? 'aucun missile d\'interception possible sous le niveau 2'
+    : `${fmt(m.abm)} missile${m.abm > 1 ? 's' : ''} d'interception sur ${fmt(im ? im.places : niveau * SILO_PLACES)} places${im && im.file ? `, ${fmt(im.file)} en file` : ''}${m.ipm ? `, ${fmt(m.ipm)} interplanétaire${m.ipm > 1 ? 's' : ''}` : ''}`;
+  const ok = niveau >= vise && im && im.manque === 0;
+  return `<p class="note mt-2"><span class="pill ${ok ? 'good' : 'warn'}">${esc(silo)}</span> ${esc(mis)}.</p>`;
 }
 export const VIEWS_DEFENSE = {
 /* ENH-462 : le modèle se règle ici, une fois pour tout l'empire, en tête de

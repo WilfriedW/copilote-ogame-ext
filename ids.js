@@ -227,9 +227,11 @@ var OG_SHIPS = {202:'sc', 203:'lc', 204:'lf', 205:'hf', 206:'cr', 207:'bs', 208:
    suffit pas : un tas d'un seul type est gratuit à percer — le croiseur a un
    tir rapide de 10 sur le lanceur de missiles, le destructeur de 10 sur le
    laser léger, et aucun des deux sur l'autre. Savoir lequel manque demande de
-   les compter séparément. Les missiles (502, 503) ont besoin d'un silo que le
-   copilote ne lit pas : ils restent dehors. */
+   les compter séparément. Les missiles (502, 503) vivent dans le silo, pas
+   au sol : ils ne protègent pas d'un pillage et restent hors de ce total. */
 var OG_DEF = {401:'rl', 402:'ll', 403:'hl', 404:'gc', 405:'ic', 406:'pt', 407:'sd', 408:'ld'};
+/* ENH-621 : missiles d'interception et interplanétaires, lus à part. */
+var OG_MISSILES = {502:'abm', 503:'ipm'};
 
 var OG_MISSIONS = {1:'attaque', 2:'attaque groupée', 3:'transport', 4:'stationnement', 5:'stationnement allié', 6:'espionnage', 7:'colonisation', 8:'recyclage', 9:'destruction de lune', 15:'expédition', 18:'exploration'};
 
@@ -289,6 +291,7 @@ var OG_DEF_NOMS = {
   'lanceur de missiles':'rl', 'artillerie laser legere':'ll', 'artillerie laser lourde':'hl', 'canon de gauss':'gc',
   'artillerie a ions':'ic', 'lanceur de plasma':'pt', 'petit bouclier':'sd', 'grand bouclier':'ld'
 };
+var OG_MISSILE_NOMS = { 'missile d interception':'abm', 'missiles d interception':'abm', 'missile interplanetaire':'ipm', 'missiles interplanetaires':'ipm' };
 function ogNorm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
 
 /**
@@ -348,7 +351,8 @@ function ogFileChantier(html){
     if (!alt || !k) continue;
     const cle = ogNorm(alt[1]);
     const ship = Object.keys(OG_SHIPS).find(i => OG_SHIPS[i] === OG_SHIP_NOMS[cle]);
-    const def = Object.keys(OG_DEF).find(i => OG_DEF[i] === OG_DEF_NOMS[cle]);
+    const def = Object.keys(OG_DEF).find(i => OG_DEF[i] === OG_DEF_NOMS[cle])
+      || Object.keys(OG_MISSILES).find(i => OG_MISSILES[i] === OG_MISSILE_NOMS[cle]);
     const sat = cle === 'satellite solaire' ? 212 : cle === 'foreuse' ? 217 : null;
     lots.push({ id: ship ? +ship : def ? +def : sat, nom: alt[1], n: +k[1].replace(/\D/g, '') });
   }

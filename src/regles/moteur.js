@@ -318,6 +318,18 @@ export function epargneHorizonH(){
  * au-delà, le joueur l'a laissé, et le plan repart de ce qui manque.
  * Lu dans `lotDefense` de rules.json ; illisible ou hors bornes : 12 h.
  */
+/**
+ * Le niveau visé du Silo de missiles (ENH-621), lu dans rules.json `silo`.
+ * Une valeur absente ou hors bornes prend celle d'origine.
+ * @returns {{niveauMin:number, plafond:number, casesParNiveau:number, heuresProd:number, facteurCout:number}}
+ */
+export function siloReglages(){
+  const f = REGLES.silo && typeof REGLES.silo === 'object' ? REGLES.silo : {};
+  const lit = (v, d, min, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= min && +v <= max ? +v : d;
+  const niveauMin = Math.round(lit(f.niveauMin, 2, 2, 20));
+  return {niveauMin, plafond:Math.max(niveauMin, Math.round(lit(f.plafond, 5, 2, 20))), casesParNiveau:lit(f.casesParNiveau, 60, 1, 1000),
+    heuresProd:lit(f.heuresProd, 24, 0, 720), facteurCout:lit(f.facteurCout, 3, 0, 100)};
+}
 export function lotDefenseHeures(){
   const f = REGLES.lotDefense && typeof REGLES.lotDefense === 'object' ? REGLES.lotDefense : {}, v = f.heures;
   return v != null && v !== '' && Number.isFinite(+v) && +v > 0 && +v <= 168 ? +v : 12;
@@ -370,12 +382,14 @@ export function deriveReglages(){
    donc sa cible d'abord ; profil mineur, donc les mines ensuite ; l'énergie,
    puis le stock au plafond et les hangars à la fin. Une famille oubliée dans
    rules.json reprend sa place par défaut, derrière celles qui sont nommées. */
-export const ORDRE_CHANTIERS = ['cible', 'besoin', 'mine', 'energie', 'installation', 'plafond', 'hangar'];
+/* ENH-621 : le silo de missiles (`defense`) vient après les hangars ; le
+   poids que le profil donne à la défense peut le faire remonter. */
+export const ORDRE_CHANTIERS = ['cible', 'besoin', 'mine', 'energie', 'installation', 'plafond', 'hangar', 'defense'];
 /* La catégorie du profil (profils.js, `cats`) dont relève chaque famille :
    c'est par elle que le profil du joueur range les familles (2026-12-09,
    « le profil du joueur va prioriser les cartes »). La cible et les besoins
    (colonie, labo d'une recherche) servent un but posé : ils n'en ont pas. */
-export const CAT_FAMILLE = {mine:'mines', energie:'mines', installation:'infra', plafond:'mines', hangar:'stock'};
+export const CAT_FAMILLE = {mine:'mines', energie:'mines', installation:'infra', plafond:'mines', hangar:'stock', defense:'def'};
 export function ordreChantiers(){
   const f = Array.isArray(REGLES.ordreChantiers) ? REGLES.ordreChantiers.filter(x => ORDRE_CHANTIERS.includes(x)) : [];
   return [...new Set([...f, ...ORDRE_CHANTIERS])];
