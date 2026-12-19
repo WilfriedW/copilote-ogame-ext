@@ -73,8 +73,8 @@ export function planeteVue(p){
   for(const l of lunesEnnemies()){
     const d = parseC(l.coords);
     if(!d || d[0] !== c[0]) continue;
-    const distance = sysDiff(c[1], d[1]);
-    if(distance <= l.portee) par.push({coords: l.coords, joueur: l.joueur, nom: l.nom, distance, niveau: l.niveau, suppose: l.suppose});
+    const ecart = sysDiff(c[1], d[1]);
+    if(ecart <= l.portee) par.push({coords: l.coords, joueur: l.joueur, nom: l.nom, distance: ecart, niveau: l.niveau, suppose: l.suppose});
   }
   par.sort((a, b) => a.distance - b.distance);
   return {vue: par.length > 0, par};
