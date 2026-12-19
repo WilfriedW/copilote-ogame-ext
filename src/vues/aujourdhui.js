@@ -46,6 +46,7 @@ import {
 import { livraisonsEnRoute } from '../plan/livraisons.js';
 import { NIVEAU_SEV, regleParam, publieCritiques, ignKey, abriReglages } from '../regles/moteur.js';
 import { FS_MISSION, secu, espionnagesEntrants, planSecurite, fsRappelActif } from '../securite/securite.js';
+import { attaquants } from '../securite/attaquant.js';
 import {
   copyChips, whyParts, actHtml, rebours, noBtn, noListe, coteN, rubrique
 } from './carte-action.js';
@@ -479,6 +480,37 @@ function attaqueHtml(att, now){
     <ul class="advice cartes">${att.map(carte).join('')}</ul>`;
 }
 
+// les statuts de players.xml qui changent ce qu'on peut faire du joueur
+const STATUT_JOUEUR = {v:'en mode vacances', o:'hors-la-loi', b:'banni', i:'inactif', I:'inactif depuis longtemps'};
+/**
+ * ENH-623 — qui m'attaque : une carte par joueur hostile, ses planètes et ses
+ * lunes, chacune ouvrant son système dans la Galaxie. La sonde reste le clic
+ * du joueur ; la carte ne dit pas quelle planète est faible, elle n'en sait rien.
+ * @param {{joueurs: Array, inconnus: Array}} q attaquants()
+ */
+function attaquantsHtml(q){
+  const carte = j => {
+    const st = [...(j.statut || '')].map(c => STATUT_JOUEUR[c]).filter(Boolean);
+    const nVols = j.vols.length, nAtt = j.vols.filter(v => v.mission !== 6).length;
+    const rem = j.planetes.map(p => {
+      const ou = p.proche ? (p.proche.systemes == null ? 'autre galaxie' : `${fmtLigne(p.proche.systemes)} système${p.proche.systemes > 1 ? 's' : ''} de ${esc(p.proche.nom)}`) : '';
+      const dep = p.depart ? `<span class="pill bad">Départ${p.departLune ? ' (lune)' : ''}</span> ` : '';
+      return gabRemede({objet:`${dep}<b>${esc(p.nom || 'Planète')}</b> ${coordLink(p.coords)}`,
+        faits:[p.lune ? `<span>lune${p.lune.taille ? ` ${fmtLigne(p.lune.taille)} km` : ''}</span>` : '<span>sans lune</span>', ou ? `<span>${ou}</span>` : ''].join('')});
+    });
+    if(!rem.length) rem.push('<p class="note">Aucune planète connue : l\'univers publié est peut-être trop ancien.</p>');
+    rem.push('<p class="note">Sans lune et plus récentes d\'abord : souvent les moins défendues, sans certitude. Seul un rapport d\'espionnage dit leur défense.</p>');
+    return `<li${gabNiv('warn')}>${gabCarte({sev:'warn', sur:`${nAtt ? 'Attaque' : 'Espionnage'} de <b>${esc(j.nom)}</b>`,
+      titre:`${j.planetes.length} planète${j.planetes.length > 1 ? 's' : ''} connue${j.planetes.length > 1 ? 's' : ''}, ${j.planetes.filter(p => p.lune).length} lune${j.planetes.filter(p => p.lune).length > 1 ? 's' : ''}`,
+      faits:[j.rang ? `classé ${fmtLigne(j.rang)}e` : '', ...st, nVols > 1 ? `${nVols} flottes` : ''].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join(''),
+      remedes:rem})}</li>`;
+  };
+  const inc = [...new Set(q.inconnus.map(v => v.origine.coords).filter(Boolean))];
+  if(!q.joueurs.length && !inc.length) return '';
+  return `<p class="attaque-tete"><b>Qui t'attaque</b></p><ul class="advice cartes">${q.joueurs.map(carte).join('')}</ul>`
+    + (inc.length ? `<p class="note">Départ absent de l'univers publié (colonie trop récente ?) : ${inc.map(coordLink).join(', ')}.</p>` : '');
+}
+
 /**
  * Le bloc Sécurité d'Aujourd'hui : l'alerte d'attaque en tête, l'espionnage,
  * le plan de la nuit, et les flottes en vol.
@@ -487,7 +519,7 @@ function attaqueHtml(att, now){
 function securiteHtml(acts){
   const now = Date.now();
   const att = planSecurite('attaque', now, acts), esp = espionnagesEntrants(now);
-  const alerte = attaqueHtml(att, now) + esp.map(e => `<div class="card"><p><span class="pill warn">Important</span> Espionnage en cours sur ${esc(e.p.name)}, attaque possible <span class="note">(arrivée ${formatTime(e.v.arrivee)})</span>.</p></div>`).join('');
+  const alerte = attaqueHtml(att, now) + attaquantsHtml(attaquants(now)) + esp.map(e => `<div class="card"><p><span class="pill warn">Important</span> Espionnage en cours sur ${esc(e.p.name)}, attaque possible <span class="note">(arrivée ${formatTime(e.v.arrivee)})</span>.</p></div>`).join('');
 
   const r = planSecurite('routine', now, acts);
   const on = fsRappelActif();
