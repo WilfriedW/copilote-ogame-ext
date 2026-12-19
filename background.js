@@ -587,6 +587,19 @@ const SRV_FLAG = ['donutGalaxy', 'donutSystem', 'acs', 'rapidFire', 'defToTF', '
 const SRV_TXT = ['name', 'language', 'version', 'domain', 'timezone', 'timezoneOffset'];
 const tag = (x, name) => { const m = x.match(new RegExp(`<${name}>([^<]*)</${name}>`)); return m ? m[1] : null; };
 
+/* ENH-623 : pour lister les planètes d'un attaquant, chaque planète garde son
+   id (le plus grand est la plus récente), son nom et sa lune, que le même
+   fichier publie dans une balise `<moon>` imbriquée. Les deux premières
+   cases ne bougent pas : les lecteurs d'avant (`occupied`) les lisent seules. */
+function planetesUnivers(x) {
+  const out = [];
+  for (const m of x.matchAll(/<planet\s([^>]*?)(?:\/>|>([\s\S]*?)<\/planet>)/g)) {
+    const a = attrs(m[1]), l = m[2] && m[2].match(/<moon\s([^>]*?)\/?>/), lu = l ? attrs(l[1]) : null;
+    out.push([a.coords, a.player, a.id || '', a.name || '', lu ? lu.name || '' : null, lu ? +lu.size || 0 : 0]);
+  }
+  return out;
+}
+
 /**
  * Downloads the universe's public statistics files (official OGame API) when stale.
  * @param {boolean} force ignore cache durations
@@ -615,9 +628,8 @@ async function apiRefresh(force) {
       out.players = players; out.at.players = now;
     }
     if (stale('universe')) {
-      const x = await get('universe.xml'), planets = [];
-      for (const m of x.matchAll(/<planet\s([^>]*?)\/?>/g)) { const a = attrs(m[1]); planets.push([a.coords, a.player]); }
-      out.planets = planets; out.at.universe = now; out.uniTs = +(attrs((x.match(/<universe\s([^>]*)>/) || ['', ''])[1]).timestamp || 0) * 1000 || now;
+      const x = await get('universe.xml');
+      out.planets = planetesUnivers(x); out.at.universe = now; out.uniTs = +(attrs((x.match(/<universe\s([^>]*)>/) || ['', ''])[1]).timestamp || 0) * 1000 || now;
     }
     if (stale('scores')) {
       const x = await get('highscore.xml?category=1&type=0'), scores = {};
