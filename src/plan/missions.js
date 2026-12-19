@@ -38,7 +38,7 @@ import { constatsDe, regleParam } from '../regles/moteur.js';
 import { raidPlan } from '../pillage/pillage.js';
 import { astroForPlanet, nextResearch, satsOk, cardKey, simulateDay, fileBatimentsTourne } from './journee.js';
 import { remplacementSats, satsReglages, satsTiennent } from './satellites.js';
-import { echangeMarchand, marchandReglages } from './goulot.js';
+import { echangeMarchand, echangePourCible, marchandReglages } from './goulot.js';
 import { mineurReglages } from '../flotte/surplus.js';
 import { moonDf } from '../flotte/lune.js';
 import { poseHeure, heureTxt, isNight, nightLen, absenceJour, wakeTime, nuitCoupee } from './nuit.js';
@@ -344,6 +344,34 @@ export function dailyMissions(plan){
           'Le taux du Marchand dépend de ton antimatière : vérifie qu\'il reste proche de ton taux réglé avant de valider.',
           'Envoie ensuite ce que tu reçois là où la priorité se paie.']});
     }
+  }
+  /* ISS-624 : la cible que le Marchand rend payable tout de suite, sur sa
+     propre planète. Elle dit le geste exact ; celle de la prochaine recherche,
+     plus vague, s'efface devant elle quand elle parle de la même recherche. La
+     carte de l'empire reste : elle sert toutes les priorités à la fois. */
+  const cibles = [];
+  for(const e of priosSansCentre()){
+    const p = e.kind === 't' ? labPlanet() : planetById(e.pid);
+    if(!p || !p.stock) continue;
+    const lvl = e.kind === 't' ? (S.tech[e.k] || 0) + 1 : (p.b[e.k] || 0) + 1;
+    const c = levelCost(e.kind === 't' ? T[e.k] : B[e.k], lvl), nom = `${(e.kind === 't' ? T : B)[e.k].n} ${lvl}`;
+    const x = echangePourCible(c, stockNow(p), S.settings.ratio);
+    if(!x) continue;
+    const r = S.settings.ratio || [3, 2, 1], val = x.recoit.reduce((t, v, j) => t + v * r[0] / r[j], 0);
+    if(val < mr.minimum || cibles.some(y => y.p === p)) continue;
+    const donne = [0, 1, 2].filter(j => x.cede[j] > 0), recoit = [0, 1, 2].filter(j => x.recoit[j] > 0);
+    const txt = (l, q) => l.map(j => `${fmt(q[j])} de ${NOMS_RES[j]}`).join(' et ');
+    cibles.push({p, k:e.k});
+    out.push({id:`merchant-cible:${p.id}:${e.k}`, info:true, q:'Marchand', every:6, sev:'good', p:S.planets.indexOf(p),
+      what:`Échanger ${txt(donne, x.cede)} contre ${txt(recoit, x.recoit)} sur ${p.name} pour lancer ${nom}`,
+      why:`Il manque ${txt(recoit, x.recoit)} sur ${p.name} pour ${nom}, et ${txt(donne, x.cede)} y dépassent ce qu'elle coûte. Au taux ${r.join(':')}, l'échange la rend payable tout de suite, au lieu d'attendre la production et les convois.`,
+      how:[`Marchand › Échange de ressources, depuis ${p.name} : cède ${txt(donne, x.cede)}, reçois ${txt(recoit, x.recoit)}.`,
+        'Le taux du Marchand dépend de ton antimatière : vérifie qu\'il reste proche de ton taux réglé avant de valider.',
+        `Puis lance ${nom}.`]});
+  }
+  if(cibles.length){
+    const i = out.findIndex(m => m.id === 'merchant');
+    if(i >= 0 && cibles.some(y => y.k === nr0.k)) out.splice(i, 1);
   }
   // La carte de la prochaine recherche dirait la même chose en plus petit.
   if(marchandPrio){ const i = out.findIndex(m => m.id === 'merchant'); if(i >= 0) out.splice(i, 1); }

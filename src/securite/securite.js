@@ -298,7 +298,7 @@ export function cargoGaps(){
 }
 /* ---------- les missions qui frappent ---------- */
 /** Missions qui frappent la planète visée. */
-const MISSIONS_ATTAQUE = [1, 2, 9];
+export const MISSIONS_ATTAQUE = [1, 2, 9];
 
 /** Mes réglages de sécurité, toujours complets : une sauvegarde d'avant ne les porte pas. */
 export function secu(){

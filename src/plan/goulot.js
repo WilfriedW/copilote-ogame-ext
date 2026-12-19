@@ -150,3 +150,35 @@ export function echangeMarchand(ratio){
   const apres = heures(manque.map((x, j) => x + cede[j] - recoit[j]));
   return {cede, recoit, avant, apres, manque, valeur:Math.round(valeur)};
 }
+
+/**
+ * ISS-624 — l'échange qui rend une cible payable tout de suite sur sa
+ * planète. `echangeMarchand` raisonne sur l'empire et toutes les priorités
+ * ensemble : le métal de M 79 8 y restait réservé aux autres cibles, et la
+ * carte ne sortait pas, alors qu'Astrophysique 16 n'attendait que 3 M de
+ * cristal et 1,7 M de deutérium à côté de 14 M de métal en trop sur place.
+ * Ici, seule la planète qui paie compte : ce qui dépasse le coût de la cible
+ * s'échange contre ce qui lui manque, au taux réglé.
+ * @param {number[]} cout le coût de la cible
+ * @param {number[]} stock le stock de sa planète
+ * @param {number[]} ratio le taux réglé, métal:cristal:deutérium
+ * @returns {{cede:number[], recoit:number[]}|null} null si rien ne manque ou
+ *   si le surplus de la planète ne couvre pas tout le manque
+ */
+export function echangePourCible(cout, stock, ratio){
+  const r = Array.isArray(ratio) && ratio.length === 3 && ratio.every(x => +x > 0) ? ratio.map(Number) : [3, 2, 1];
+  const w = r.map(x => r[0] / x);
+  const manque = [0, 1, 2].map(j => Math.max(0, (+cout[j] || 0) - (+stock[j] || 0)));
+  if(!manque.some(x => x > 0)) return null;
+  const enTrop = [0, 1, 2].map(j => Math.max(0, (+stock[j] || 0) - (+cout[j] || 0)));
+  let v = manque.reduce((t, x, j) => t + x * w[j], 0);
+  if(enTrop.reduce((t, x, j) => t + x * w[j], 0) < v) return null;
+  // On cède d'abord ce dont la planète a le plus en trop, en valeur.
+  const cede = [0, 0, 0];
+  for(const j of [0, 1, 2].sort((a, b) => enTrop[b] * w[b] - enTrop[a] * w[a])){
+    if(!(v > 0)) break;
+    const x = Math.min(enTrop[j], v / w[j]);
+    if(x > 0){ cede[j] = Math.ceil(x); v -= x * w[j]; }
+  }
+  return {cede, recoit:manque.map(x => Math.ceil(x))};
+}
