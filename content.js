@@ -404,6 +404,14 @@
       });
     }
 
+    /* ENH-629 : les rapports d'espionnage du joueur, quand il ouvre sa
+       messagerie. Chacun porte un bloc caché dont les attributs disent la
+       planète visée, son joueur, la valeur de sa défense et de sa flotte, et
+       si le jeu les a masquées faute de sondes (relevé sur s284-fr le
+       2026-12-19). Les alertes « flotte étrangère repérée » n'ont pas
+       `data-raw-hiddendef` : elles ne sont pas prises. */
+    const espions = component === 'messages' ? lireEspionnages() : null;
+
     const unique = [];
     for (const t of timers) {
       const i = unique.findIndex(u => u.type === t.type && Math.abs(u.end - t.end) <= 5);
@@ -449,6 +457,7 @@
       artefacts,
       prodPanel,
       expoMsgs,
+      espions,
       /* Le lien que le jeu affiche vers « Paramétrage de la production ». Le
          relevé ne devine pas cette adresse — selon la version elle s'ouvre par
          `component=` ou par `page=` — il reprend celle du jeu. Mais le DOM
@@ -485,6 +494,43 @@
       fileChantier: lireFileChantier(),
       timers: unique
     };
+  }
+
+  /**
+   * Les rapports d'espionnage affichés dans la messagerie, un par cible (la
+   * plus récente lecture), au plus 100.
+   * @returns {Array<{coords:string, lune:boolean, joueur:string, nom:string, at:number,
+   *   def:number|null, flotte:number|null, defense:object|null, vaisseaux:object|null}>}
+   */
+  function lireEspionnages() {
+    const out = new Map();
+    // une valeur que le jeu a cachée faute de sondes reste inconnue, jamais 0
+    const val = (el, cache, attr) => el.getAttribute(cache) === '1' ? null
+      : /^\d+$/.test(el.getAttribute(attr) || '') ? +el.getAttribute(attr) : null;
+    // un détail par unité : des nombres entiers sous des identifiants du jeu
+    const unites = (el, cache, attr) => {
+      if (el.getAttribute(cache) === '1') return null;
+      let o = null; try { o = JSON.parse(el.getAttribute(attr) || 'null'); } catch (e) { o = null; }
+      if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+      const r = {};
+      for (const [k, v] of Object.entries(o)) if (/^\d+$/.test(k) && Number.isFinite(+v) && +v > 0) r[k] = Math.round(+v);
+      return r;
+    };
+    for (const el of document.querySelectorAll('.rawMessageData[data-raw-hiddendef]')) {
+      const coords = String(el.getAttribute('data-raw-coordinates') || '').trim();
+      const at = +el.getAttribute('data-raw-timestamp') * 1000;
+      if (!/^\d+:\d+:\d+$/.test(coords) || !Number.isFinite(at) || at <= 0) continue;
+      const r = { coords, lune: el.getAttribute('data-raw-targetplanettype') === '3',
+        joueur: String(el.getAttribute('data-raw-targetplayerid') || '').replace(/\D/g, '').slice(0, 12),
+        nom: clean(el.getAttribute('data-raw-playername')).slice(0, 40), at,
+        def: val(el, 'data-raw-hiddendef', 'data-raw-defensevalue'),
+        flotte: val(el, 'data-raw-hiddenships', 'data-raw-fleetvalue'),
+        defense: unites(el, 'data-raw-hiddendef', 'data-raw-defense'),
+        vaisseaux: unites(el, 'data-raw-hiddenships', 'data-raw-fleet') };
+      const cle = coords + (r.lune ? '|L' : '|P'), avant = out.get(cle);
+      if (!avant || avant.at < at) out.set(cle, r);
+    }
+    return [...out.values()].sort((a, b) => b.at - a.at).slice(0, 100);
   }
 
   /**

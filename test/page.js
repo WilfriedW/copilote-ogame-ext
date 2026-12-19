@@ -111,6 +111,8 @@ function el(tag, attrs = {}) {
  *   `bouton` vaut 'gratuit' (Sélectionner), 'payant' (artéfacts), 'eteint' (artéfacts refusés) ou absent ; relevée sur s284-fr le 2026-12-12
  * @param {object} bonusFdv la page « Tous les bonus forme de vie » (ENH-611) : `{ vx: { '202': ['-', …6 textes] }, expo: '0,61%' }`,
  *   les six cases de la ligne de chaque vaisseau telles que le jeu les écrit ; relevée sur s284-fr le 2026-12-17
+ * @param {object[]} espionnages blocs cachés des rapports d'espionnage de la messagerie (ENH-629), attributs `data-raw-*`
+ *   tels que relevés sur s284-fr le 2026-12-19 (test/rapports/espionnage.json)
  * @returns {object} { html, eta, dataset }
  */
 function runPage({ skin, planetId = '33657643', planetType = null, costs = [], stock = [0, 0, 0], details = true,
@@ -119,7 +121,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
   prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [], briefing = null, fileChantier = null,
   ferrailleur = null, combats = [], joueur = null, infobulles = {}, barreVie = null, galaxie = null, evenements = [], scripts = [], avertissementFlotte = false, statutFlotte = null,
-  choixTechno = null, bonusFdv = null }) {
+  choixTechno = null, bonusFdv = null, espionnages = [] }) {
   const html = el('html');
   const head = el('head');
   const body = el('body');
@@ -481,6 +483,13 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     hote.appendChild(el('div', { className: c.ou === 'detail' ? 'messageDetails' : 'msgContent' }));
     return raw;
   });
+  /* ENH-629 : seuls les rapports d'espionnage portent `data-raw-hiddendef` ;
+     le faux DOM ne rend que ceux-là, comme le sélecteur du jeu. */
+  const espionsEls = espionnages.filter(a => 'data-raw-hiddendef' in a).map(a => {
+    const raw = el('div', { className: 'rawMessageData' });
+    raw.getAttribute = n => (n in a ? a[n] : null);
+    return raw;
+  });
   const metaJoueur = joueur ? { id: el('meta', { content: String(joueur.id) }), nom: el('meta', { content: joueur.nom }) } : {};
 
   /* La Galaxie, relevée sur s284-fr le 2026-12-07 : ses deux champs, puis une
@@ -504,6 +513,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     '#system_input': () => (galaxie ? { value: String(galaxie.s) } : null),
     '#middle .maincontent': () => principal,
     '.rawMessageData[data-raw-messagetype="25"]': () => combatsEls,
+    '.rawMessageData[data-raw-hiddendef]': () => espionsEls,
     'meta[name="ogame-player-id"]': () => metaJoueur.id || null,
     'meta[name="ogame-player-name"]': () => metaJoueur.nom || null,
     'meta[name="ogame-planet-id"]': () => metaEl,

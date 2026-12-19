@@ -13,6 +13,7 @@ import { envoisSuivis } from '../flotte/envois.js';
 import { suisLaFile } from '../flotte/file-chantier.js';
 import { lfMetEnCommun, lfMerge, lfNomsRetiens } from '../formes-de-vie/formes-de-vie.js';
 import { decouvertesRecoit } from '../formes-de-vie/decouverte.js';
+import { espionsRecoit } from '../securite/attaquant.js';
 import { casesSaines, dernierPlan } from '../plan/journee.js';
 import { retiensLotsDef } from '../defense/defense.js';
 import { lotDefenseHeures } from '../regles/moteur.js';
@@ -30,6 +31,8 @@ export function fondReleve(g){
   S.explored = g.explored || S.explored || {};
   // ENH-394 : l'exploration des systèmes, lue dans la Galaxie
   decouvertesRecoit(g.decouvertes);
+  // ENH-629 : les rapports d'espionnage du joueur, lus dans la messagerie
+  espionsRecoit(g.espions);
   /* ENH-611 : les bonus de forme de vie des vaisseaux et des expéditions ; un
      relevé plus ancien (l'autre poste) ne remplace pas le plus récent. */
   if(g.bonusFdv && g.bonusFdv.vx && !(S.bonusFdv && S.bonusFdv.at > g.bonusFdv.at)) S.bonusFdv = g.bonusFdv;
