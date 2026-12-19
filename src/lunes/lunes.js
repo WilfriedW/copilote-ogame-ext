@@ -17,6 +17,7 @@
 import { S } from '../core/etat.js';
 import { B } from '../core/formules.js';
 import { REGLES, aSoi } from '../regles/fichier.js';
+import { ennemiAPortee } from '../securite/phalanges.js';
 
 /** Les installations d'une lune. Robots, chantier et hangars reprennent les
     coûts d'une planète ; seul le chantier y garde son prérequis. */
@@ -135,13 +136,34 @@ export function priosLune(){
   return out;
 }
 
-/** L'ordre par défaut des chantiers lunaires, lu dans rules.json (`lune.ordre`).
-    Une entrée inconnue est sautée ; un fichier sans cette clé garde l'ordre
-    validé par Wilfried le 29 novembre 2026. */
-export function luneOrdre(){
-  const f = REGLES.lune && Array.isArray(REGLES.lune.ordre) ? REGLES.lune.ordre : null;
+/** L'ordre des chantiers lunaires, lu dans rules.json (`lune.ordre`). ENH-639 :
+    un objet par style de profil (`mineur`, `defaut`…) ; l'ancien tableau vaut
+    pour tous. Un pas peut porter une condition `si` (voir LUNE_SI). Une
+    entrée inconnue est sautée ; un fichier sans cette clé garde l'ordre
+    validé par Wilfried le 29 novembre 2026.
+    @param {string} [style] style du profil ; par défaut celui du joueur
+    @returns {Array<{k:string, lvl:number, si?:string}>} */
+export function luneOrdre(style){
+  const st = style != null ? style : (S.profil && S.profil.set ? S.profil.style : '');
+  const o = REGLES.lune && REGLES.lune.ordre;
+  const f = Array.isArray(o) ? o : o && typeof o === 'object' ? (Array.isArray(o[st]) ? o[st] : Array.isArray(o.defaut) ? o.defaut : null) : null;
   const brut = f || [{k:'phalanx', lvl:1}, {k:'robot', lvl:2}, {k:'shipyard', lvl:1}, {k:'jumpGate', lvl:1}];
-  return brut.filter(e => e && aSoi(LUNE_B, e.k) && Number.isInteger(e.lvl) && e.lvl > 0).map(e => ({k:e.k, lvl:e.lvl}));
+  return brut.filter(e => e && aSoi(LUNE_B, e.k) && Number.isInteger(e.lvl) && e.lvl > 0)
+    .map(e => typeof e.si === 'string' && e.si ? {k:e.k, lvl:e.lvl, si:e.si} : {k:e.k, lvl:e.lvl});
+}
+
+/* ENH-639 : les conditions d'un pas de l'ordre. Chacune rend null quand le pas
+   vaut la peine, sinon la raison de le sauter, que la carte dit au survol.
+   Une condition inconnue saute le pas : mieux vaut ne rien conseiller que
+   conseiller ce que la règle voulait peut-être écarter. */
+const LUNE_SI = {
+  ennemiAPortee: (p, e) => ennemiAPortee(p.coords, e.lvl) ? null : 'aucune planète ennemie active à portée',
+  deuxLunes: () => (S.planets || []).filter(q => q && q.lune).length >= 2 ? null : 'une seule lune, rien à relier'
+};
+function luneSaute(p, e){
+  if(!e.si) return null;
+  const f = Object.prototype.hasOwnProperty.call(LUNE_SI, e.si) ? LUNE_SI[e.si] : null;
+  return f ? f(p, e) : `condition inconnue (${e.si})`;
 }
 
 /** Ce qui manque pour monter `k` : la première installation de la lune en
@@ -161,7 +183,7 @@ function luneManque(k, b){
  * fait : la lune n'en monte qu'un à la fois, le conseil dit le suivant.
  * @param {object} p la planète
  * @param {number} seuil cases libres à partir desquelles la base passe devant
- * @returns {{k:string, lvl:number, source:string, cible:number, cases:object, enCours:object|null}|null}
+ * @returns {{k:string, lvl:number, source:string, cible:number, cases:object, enCours:object|null, sautes:Array<{k:string, lvl:number, raison:string}>}|null} `sautes` : les pas de l'ordre écartés par leur condition (ENH-639)
  */
 export function luneProchain(p, seuil, now = Date.now()){
   const L = p && p.lune;
@@ -172,7 +194,8 @@ export function luneProchain(p, seuil, now = Date.now()){
   const cases = luneCases(p, b);
   // des niveaux en retard sur le jeu : conseiller serait deviner (ISS-220)
   if(cases.perime) return null;
-  const pas = (k, cible, source, pour) => ({k, lvl:(b[k] || 0) + 1, cible, source, pour:pour || null, cases, enCours:ec});
+  const sautes = [];
+  const pas = (k, cible, source, pour) => ({k, lvl:(b[k] || 0) + 1, cible, source, pour:pour || null, cases, enCours:ec, sautes});
   if(cases.libres <= seuil) return pas('lunarBase', (b.lunarBase || 0) + 1, 'cases');
   /* Une installation qui attend un prérequis de la lune fait monter le
      prérequis ; une recherche qui manque ne se règle pas ici, on passe. */
@@ -183,6 +206,11 @@ export function luneProchain(p, seuil, now = Date.now()){
     return m ? pas(m.k, m.lvl, source, {k, lvl:cible}) : pas(k, cible, source);
   };
   for(const e of priosLune()) if(e.pid === p.id){ const x = essaie(e.k, e.lvl, 'prio'); if(x) return x; }
-  for(const e of luneOrdre()){ const x = essaie(e.k, e.lvl, 'ordre'); if(x) return x; }
+  for(const e of luneOrdre()){
+    if((b[e.k] || 0) >= e.lvl) continue;
+    const raison = luneSaute(p, e);
+    if(raison){ sautes.push({k:e.k, lvl:e.lvl, raison}); continue; }
+    const x = essaie(e.k, e.lvl, 'ordre'); if(x) return x;
+  }
   return null;
 }

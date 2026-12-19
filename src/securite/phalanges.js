@@ -79,3 +79,28 @@ export function planeteVue(p){
   par.sort((a, b) => a.distance - b.distance);
   return {vue: par.length > 0, par};
 }
+
+/**
+ * ENH-639 : une planète ennemie active est-elle à portée d'une phalange de
+ * niveau L posée sur la lune en `coords` ? Ce que la phalange du joueur
+ * verrait : les planètes (pas les lunes) des joueurs actifs, hors les
+ * miennes et celles de mon alliance (selon `rules.json` › phalange).
+ * @param {string} coords la planète qui porte la lune
+ * @param {number} L niveau de phalange envisagé
+ * @returns {boolean}
+ */
+export function ennemiAPortee(coords, L){
+  const c = parseC(coords);
+  if(!c || !API || !Array.isArray(API.planets)) return false;
+  const R = phalangeReglages(), joueurs = API.players || {};
+  const monAlliance = (joueurs[S.me] || [])[2] || '', portee = porteePhalange(L);
+  return API.planets.some(x => {
+    if(!x || String(x[1]) === String(S.me)) return false;
+    const [, statut = '', alliance = ''] = joueurs[x[1]] || [];
+    // vacances et bannis ne jouent pas : rien à surveiller chez eux
+    if(/[iIvb]/.test(statut)) return false;
+    if(R.ignorerAllies && monAlliance && String(alliance) === String(monAlliance)) return false;
+    const d = parseC(x[0]);
+    return !!d && d[0] === c[0] && sysDiff(c[1], d[1]) <= portee;
+  });
+}
