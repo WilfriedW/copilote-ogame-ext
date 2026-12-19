@@ -1559,7 +1559,28 @@ function* etapesJournee(o = {}){
        quand son échéance entre dans l'horizon. Ce qu'un convoi lui a livré
        reste à elle. */
     const horizonEpargne = epargneHorizonH();
-    const reserveOf = (p, Tm, skip, only)=>{ const pr=production(p), r=[pr.m,pr.c,pr.d], out=[0,0,0]; for(const g of goals){ if(g.p!==p || g===skip || (only && g!==only)) continue; const h=Math.max(0,(g.deadline-Tm)/3600e3), livre = g.palier && sim.paliers.has(g.palier.id); if(g.lf && !livre) continue; if(h > horizonEpargne && !livre) continue; g.cost.forEach((x,j)=>{ const pas = Math.max(0, x - r[j]*h); out[j] += livre ? Math.max(pas, Math.min(g.palier.cost[j], p.st[j])) : pas; }); } return out; };
+    /* ISS-625 : les heures qu'il faut à l'empire entier, stock et livraisons
+       en route compris, pour réunir le prix d'une cible du joueur. Les
+       rapatriements la servent depuis tout l'empire (ISS-596) : l'horizon
+       d'ISS-555 se compte donc sur cette horloge, pas sur la seule
+       production de sa planète. Astrophysique 16 sur M 79 8 (19/12) : 3 M de
+       cristal y manquaient, plus de 24 h de production locale, et la cible ne
+       gardait rien ; les cases de forme de vie mangeaient ce que les convois
+       venaient d'apporter. Choix de Wilfried : garder dès que l'empire la
+       réunit dans l'horizon. Lu une fois par session et par cible. */
+    const heuresEmpire = (g, Tm)=>{
+      if(g.empT === Tm) return g.empH;
+      const st = [0,0,0], r = [0,0,0];
+      for(const x of P){
+        const px = production(x); r[0] += Math.max(0, px.m||0); r[1] += Math.max(0, px.c||0); r[2] += Math.max(0, px.d||0);
+        for(let j = 0; j < 3; j++) st[j] += Math.max(0, x.st[j]) + (x.liv||[]).reduce((t,l)=>t+((l.cargo||[])[j]||0), 0);
+      }
+      let h = 0;
+      g.cost.forEach((c,j)=>{ const d = c-st[j]; if(d>0) h = Math.max(h, r[j]>0 ? d/r[j] : Infinity); });
+      g.empT = Tm; g.empH = h;
+      return h;
+    };
+    const reserveOf = (p, Tm, skip, only)=>{ const pr=production(p), r=[pr.m,pr.c,pr.d], out=[0,0,0]; for(const g of goals){ if(g.p!==p || g===skip || (only && g!==only)) continue; let h=Math.max(0,(g.deadline-Tm)/3600e3); const livre = g.palier && sim.paliers.has(g.palier.id); if(g.lf && !livre) continue; if(h > horizonEpargne && !livre){ const he = isFinite(g.rang) ? heuresEmpire(g, Tm) : Infinity; if(!(he <= horizonEpargne)) continue; h = he; } g.cost.forEach((x,j)=>{ const pas = Math.max(0, x - r[j]*h); out[j] += livre ? Math.max(pas, Math.min(g.palier.cost[j], p.st[j])) : pas; }); } return out; };
     /* Une priorité de forme de vie ne retient rien tant qu'aucun convoi ne
        l'a servie : les mines ne ralentissent pas pour une case en attente
        (choix d'ENH-143). Ce qu'un convoi lui a livré, en revanche, lui reste. */

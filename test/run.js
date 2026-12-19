@@ -11997,6 +11997,7 @@ require('./qui-attaque.test')({ t, assert, lu });
 require('./foreuses-energie.test')({ t, assert });
 require('./fdv-nanites.test')({ t, assert, app, SOIR, CASE_OK, vieSur, premierLf, avant143 });
 require('./revue-croisee.test')({ t, assert, app, SOIR, CASE_OK, vieSur, avant143, loadApp, fixtureState });
+require('./epargne-empire.test')({ t, assert, app, SOIR });
 require('./fdv-portee.test')({ t, assert, app, SOIR, avant143 });
 require('./formes-de-vie-releve.test')({ t, assert, app, appRegles, SOIR });
 require('./colonie-kit.test')({ t, assert, app, lu });

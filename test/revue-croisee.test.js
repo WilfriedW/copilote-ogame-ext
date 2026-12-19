@@ -99,7 +99,10 @@ module.exports = ({ t, assert, app, SOIR, CASE_OK, vieSur, avant143, loadApp, fi
   };
 
   t('ISS-555 : une priorité à plus de 24 h ne retient pas les chantiers de sa planète', () => {
-    const r = retenus(app(plasma(40000)));
+    /* ISS-625 : l'horizon se compte sur l'empire ; la colonie, vidée de son
+       cristal, ne réunit plus la priorité dans les 24 h (décor ajusté avec
+       l'accord de Wilfried, 19/12). */
+    const r = retenus(app(s => { plasma(40000)(s); s.planets[1].stock.c = 0; }));
     assert.ok(r.h > 24, 'préalable : échéance au-delà de 24 h (' + r.h + ')');
     assert.deepEqual(r.held, []);
   });
