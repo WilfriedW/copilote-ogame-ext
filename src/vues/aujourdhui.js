@@ -17,7 +17,7 @@ import {
 } from '../core/format.js';
 import { B, B_SHORT, T } from '../core/formules.js';
 import { planetById } from '../core/planetes.js';
-import { IS_EXT } from '../core/serveur.js';
+import { IS_EXT, API } from '../core/serveur.js';
 import { dur, formatTime } from '../core/temps.js';
 import { surplusNote, surplusCompte } from '../economie/debordements.js';
 import { NOM_RES } from '../economie/production.js';
@@ -47,6 +47,7 @@ import { livraisonsEnRoute } from '../plan/livraisons.js';
 import { NIVEAU_SEV, regleParam, publieCritiques, ignKey, abriReglages } from '../regles/moteur.js';
 import { FS_MISSION, secu, espionnagesEntrants, planSecurite, fsRappelActif } from '../securite/securite.js';
 import { attaquants } from '../securite/attaquant.js';
+import { planeteVue } from '../securite/phalanges.js';
 import {
   copyChips, whyParts, actHtml, rebours, noBtn, noListe, coteN, rubrique
 } from './carte-action.js';
@@ -581,7 +582,26 @@ function securiteHtml(acts){
      abri proposé. Le jour, rien à mettre à l'abri, rien à compter. */
   const nuit = r[0] && now >= r[0].rappel && now < r[0].wake;
   const abri = nuit ? r.filter(x => x.transport).length : 0;
-  return {alerte, bloc: routine + vol, items, rappel: on, abri};
+  return {alerte, bloc: routine + phalangesHtml() + vol, items, rappel: on, abri};
+}
+
+/**
+ * ENH-635 — qui te voit à la phalange : pour chaque planète, les lunes
+ * ennemies dont la phalange porte jusqu'à elle. Le niveau est supposé (aucune
+ * API ne le dit) ; le lien ouvre la Galaxie au système de la lune, la sonde
+ * reste le clic du joueur. Rien sans univers lu.
+ * @returns {string}
+ */
+function phalangesHtml(){
+  if(!API || !Array.isArray(API.planets) || !API.planets.length) return '';
+  const vues = planetesEnOrdre().map(p => ({p, v: planeteVue(p)})).filter(x => x.v.vue);
+  const ligne = ({p, v}) => gabRemede({objet:`<b>${esc(p.name)}</b> <span class="note">${esc(p.coords || '')}</span>`,
+    faits:v.par.map(l => `<span>${esc(l.nom)} · lune ${coordLink(l.coords)} · ${l.distance ? `${fmtLigne(l.distance)} système${l.distance > 1 ? 's' : ''}` : 'même système'} · ${l.suppose ? `phalange supposée niveau ${l.niveau}, espionne la lune pour savoir` : `phalange niveau ${l.niveau}`}</span>`).join('')});
+  const corps = vues.length
+    ? `<ul class="advice cartes"><li${gabNiv('warn')}>${gabCarte({sev:'warn', sur:'Phalange ennemie', titre:`${vues.length} planète${vues.length > 1 ? 's' : ''} vue${vues.length > 1 ? 's' : ''}`,
+        remedes:vues.map(ligne).concat(`<p class="note">Une flotte qui part d'une planète vue, ou y revient, se lit à la phalange ; une flotte qui part de la lune, non.</p>`)})}</li></ul>`
+    : '<p class="note">Aucune lune ennemie à portée de phalange d\'une de tes planètes (niveau supposé, univers publié).</p>';
+  return `<details class="card"${fold('phalange', false)}><summary data-fold="phalange">Qui te voit à la phalange <span class="note">${vues.length}</span></summary>${corps}</details>`;
 }
 
 /**
