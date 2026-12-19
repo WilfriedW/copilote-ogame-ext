@@ -349,12 +349,13 @@ async function merge(s) {
       if (OG_BUILD[id]) cur.b[OG_BUILD[id]] = lvl;
       else if (id === '212') cur.sats = lvl;
     }
-    // Les formes de vie s'apprennent au fil des visites : on complète sans
-    // jamais effacer ce qu'une autre page avait déjà appris sur cette planète.
-    if (s.lf && Object.keys(s.lf).length) {
-      cur.lf = { ...(cur.lf || {}) };
-      for (const [id, v] of Object.entries(s.lf)) cur.lf[id] = { ...(cur.lf[id] || {}), ...v, at: s.at };
+    /* Les formes de vie s'apprennent au fil des visites : on complète ce
+       qu'une autre page avait appris. Seule une page de forme de vie lue en
+       entier efface, dans sa file, les cases qu'elle ne montre plus (ISS-619). */
+    if ((s.lf && Object.keys(s.lf).length) || s.lfComplet) {
+      cur.lf = lfFondPage(cur.lf, s.lf, s.lfComplet, s.at);
     }
+    if (s.lfComplet) cur.lfComplet = { ...(cur.lfComplet || {}), ...s.lfComplet };
     if (s.vie) cur.vie = { ...s.vie, at: s.at };
     if (s.lfSeen) cur.lfSeen = { ...(cur.lfSeen || {}), ...s.lfSeen };
     if (s.stock.m != null) cur.stock = { ...s.stock, at: s.at };

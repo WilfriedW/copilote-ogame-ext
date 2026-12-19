@@ -50,6 +50,34 @@ function hms(secs){
 function lfQueue(id){ return Math.floor(+id / 100) % 2 ? 'lfbuilding' : 'lfresearch'; }
 
 /**
+ * Fond le relevé d'une page dans les cases de forme de vie connues d'une
+ * planète (ISS-619). Une case lue complète ce qu'on savait d'elle. Une page de
+ * forme de vie lue en entier fait foi pour sa file : une case de cette file
+ * qu'elle ne montre plus a été réinitialisée, ou appartient à l'ancienne forme
+ * de vie, et passe à 0. Ses prix vus restent : ils valent pour les autres
+ * planètes. Une lecture partielle (panneau de détail seul) n'efface rien.
+ * @param {object} prev cases connues, par identifiant
+ * @param {object} lu cases lues sur la page, par identifiant
+ * @param {object|null} complet files lues en entier (`{ lfresearch: true }`)
+ * @param {number} at heure du relevé
+ * @returns {object} nouvelles cases
+ */
+function lfFondPage(prev, lu, complet, at){
+  const out = { ...(prev || {}) };
+  for (const [id, v] of Object.entries(lu || {})) out[id] = { ...(out[id] || {}), ...v, at };
+  for (const file of Object.keys(complet || {})) {
+    if (!complet[file]) continue;
+    for (const id of Object.keys(out)) {
+      if (lfQueue(id) !== file || (lu && lu[id])) continue;
+      const v = { ...out[id], lvl: 0, at };
+      delete v.monte;
+      out[id] = v;
+    }
+  }
+  return out;
+}
+
+/**
  * Durée ISO-8601 affichée par le jeu (« PT30M34S »), en secondes.
  * @param {string|null} iso attribut datetime
  * @returns {number} secondes, 0 si rien n'est affiché
