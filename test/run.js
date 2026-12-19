@@ -11988,6 +11988,7 @@ require('./marge-satellites.test')({ t, assert });
 require('./remplace-satellites.test')({ t, assert });
 require('./goulot-deut.test')({ t, assert });
 require('./marchand.test')({ t, assert });
+require('./marchand-cible.test')({ t, assert });
 require('./satellites-temporaires.test')({ t, assert });
 require('./decouverte.test')({ t, assert });
 require('./bonus-fdv.test')({ t, assert });
