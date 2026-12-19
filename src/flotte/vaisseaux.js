@@ -15,6 +15,7 @@ import { fmtLigne } from '../core/format.js';
 import { API, fleetSpeed, fuelFactor, hyperCargoPct } from '../core/serveur.js';
 import { sortisDepuisSol } from './file-chantier.js';
 import { bonusVaisseau } from '../formes-de-vie/bonus.js';
+import { REGLES } from '../regles/fichier.js';
 
 export const SHIPS = {
   sc:  {n:'Petit transporteur', cargo:5000, speed:5000, drive:'combustion', fuel:10, transporter:true, bou:10},
@@ -328,8 +329,7 @@ export function aQuai(p, now){ return Object.fromEntries(Object.entries(flotteAu
 export function fleetSlots(){
   if(!(S.slots && S.slots.fleet && S.syncAt && Date.now()-(S.slots.at||S.syncAt) < 3*3600e3)) return null;
   const [pris, max] = S.slots.fleet, lu = S.slots.at || S.syncAt, now = Date.now();
-  const lancees = depuis => (S.timers||[]).filter(t=>t.kind==='x' && (t.k==='fleet' || t.k==='expo')
-    && t.manual && !t.done && t.end>now && t.at>depuis).length;
+  const lancees = depuis => lanceesNonLues(depuis, now);
   let n = pris + lancees(lu);
   /* Le compteur ne se relit que sur la page Flotte, alors qu'une flotte qui
      rentre libère sa place sans qu'il le dise : lu plein, il restait plein des
@@ -359,13 +359,45 @@ export function fleetSlots(){
    Coloniser). Une expédition s'étale sur trois rangées, un transport sur
    deux : compter les rangées comptait deux fois la même flotte. Rend, pour
    chacune, l'heure où sa place se libère. */
-function flottesListees(now){
+function flottesListees(now){ return rangeesDeFlotte(now).map(m => m.arrival*1000); }
+function rangeesDeFlotte(now){
   const miennes = new Set((S.planets||[]).map(p => p && p.coords).filter(Boolean));
   const vols = (S.moves||[]).filter(m => m && !m.hostile && m.arrival*1000 > now
     && (m.camp === 'own' || (m.camp === 'neutral' && miennes.has(m.origin))));
   const cle = m => `${m.origin}>${m.dest}>${+m.mission}`, avecRetour = new Set(vols.filter(m => m.ret).map(cle));
-  return vols.filter(m => m.ret || !avecRetour.has(cle(m))).map(m => m.arrival*1000);
+  return vols.filter(m => m.ret || !avecRetour.has(cle(m)));
 }
+/**
+ * ISS-633 : les flottes lancées d'un clic sur « Lancé » qu'une lecture faite à `depuis`
+ * ne contient pas encore. Le clic vient APRÈS l'envoi dans le jeu, et la page
+ * rechargée par l'envoi a souvent déjà relu la liste des vols : le minuteur,
+ * plus récent que la lecture, comptait alors une seconde fois une flotte
+ * listée (17/17 affiché pour 16 flottes en vol). Une flotte listée avant le
+ * clic, partie de la même planète pour la même mission et qui se libère à
+ * l'heure prévue par le minuteur (à `flotte.lanceEcartMin` près), est la
+ * sienne : chaque flotte listée n'en couvre qu'un.
+ * @param {number} depuis ms, heure de la lecture
+ * @param {number} now ms
+ * @param {string[]} [genres] `k` des minuteurs comptés
+ * @returns {Object[]} les minuteurs
+ */
+export function minuteursNonLus(depuis, now, genres = ['fleet', 'expo']){
+  const ts = (S.timers||[]).filter(t => t && t.kind==='x' && genres.includes(t.k) && t.manual && !t.done && t.end > now && t.at > depuis);
+  if(!ts.length) return ts;
+  const r = REGLES.flotte && typeof REGLES.flotte === 'object' ? REGLES.flotte : {};
+  const ecart = (Number.isFinite(+r.lanceEcartMin) && +r.lanceEcartMin >= 0 ? +r.lanceEcartMin : 30) * 60e3;
+  const listees = rangeesDeFlotte(now).filter(m => +m.lu && +m.lu <= depuis);
+  const out = [];
+  for(const t of ts){
+    const p = (S.planets||[]).find(x => x && x.id === t.pid);
+    const memeMission = m => t.k === 'expo' ? +m.mission === 15 : t.mission ? +m.mission === +t.mission : +m.mission !== 15;
+    const i = p ? listees.findIndex(m => m.origin === p.coords && m.lu < t.at && memeMission(m) && Math.abs(m.arrival*1000 - t.end) <= ecart) : -1;
+    if(i < 0) out.push(t); else listees.splice(i, 1);
+  }
+  return out;
+}
+/** Combien de minuteurs `minuteursNonLus` laisse compter. */
+export function lanceesNonLues(depuis, now, genres){ return minuteursNonLus(depuis, now, genres).length; }
 /**
  * ISS-481 : tous les emplacements de flotte pris ? Un envoi proposé alors
  * serait refusé par le jeu (« Nombre maximal de flottes atteint ») : la carte

@@ -17,7 +17,7 @@ import { num } from '../core/format.js';
 import { API, ecoSpeed } from '../core/serveur.js';
 import { stockNow } from '../economie/production.js';
 import { SHIP_COST } from './coques.js';
-import { SHIPS, parseC, shipStats, flight, fleetSlots, flotteAuSol, volsSelonVitesse } from './vaisseaux.js';
+import { SHIPS, parseC, shipStats, flight, fleetSlots, flotteAuSol, volsSelonVitesse, lanceesNonLues, minuteursNonLus } from './vaisseaux.js';
 import { bonusExpedition } from '../formes-de-vie/bonus.js';
 import { wakeTime } from '../plan/nuit.js';
 import { regle } from '../regles/moteur.js';
@@ -288,7 +288,7 @@ export function expoInFlight(){
   if(at && vue > at && now - vue < EXPO_READ_TTL){
     const rangs = (S.moves||[]).filter(m => m && +m.mission === 15 && !m.hostile && m.camp !== 'hostile' && m.arrival*1000 > now);
     const vols = Math.max(rangs.filter(m => m.ret).length, Math.ceil(rangs.length / 3));
-    const lancees = (S.timers||[]).filter(t => t.kind==='x' && t.k==='expo' && t.manual && !t.done && t.end > now && t.at > vue).length;
+    const lancees = lanceesNonLues(vue, now, ['expo']);
     n = Math.min(n, vols + lancees);
   }
   return at && now-at < EXPO_READ_TTL ? {n, at} : null;
@@ -737,7 +737,10 @@ function expoVols(now){
      dire : partie, l'expédition y est (et compte par son retour) ; absente,
      elle n'est jamais partie et ne doit pas tenir un emplacement (ISS-592). */
   const vue = +S.listeVue || 0;
-  for(const t of S.timers||[]) if(!t.done && t.kind==='x' && t.k==='expo' && t.end>now && !(t.manual && t.at && t.at < vue)) fins.push(t.end);
+  /* Un « Lancé » cliqué après une liste qui montrait déjà sa flotte compte
+     par le retour listé, pas une seconde fois par son minuteur. */
+  const nonLus = new Set(minuteursNonLus(vue, now, ['expo']));
+  for(const t of S.timers||[]) if(!t.done && t.kind==='x' && t.k==='expo' && t.end>now && !(t.manual && t.at && (t.at < vue || !nonLus.has(t)))) fins.push(t.end);
   for(const m of S.moves||[]){
     if(m.mission !== 15 || !m.ret) continue;
     const fin = m.arrival*1000;
