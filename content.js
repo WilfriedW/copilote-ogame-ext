@@ -208,6 +208,10 @@
     // bâtiment que le joueur n'a pas, il n'y a rien à relever.
     const lfPage = /lfbuildings/i.test(component) ? 'lfbuilding'
       : /lfresearch/i.test(component) ? 'lfresearch' : null;
+    /* ISS-619 : la grille de la page lue, sa file fait foi. Une case que la
+       page ne montre plus a été réinitialisée, ou vient de l'ancienne forme
+       de vie. Sans tuile de la file (panneau de détail seul), rien n'est complet. */
+    const lfComplet = lfPage && Object.keys(lf).some(id => lfQueue(id) === lfPage) ? { [lfPage]: true } : null;
 
     const det = document.getElementById('technologydetails');
     const detId = det ? +det.dataset.technologyId : 0;
@@ -455,6 +459,7 @@
       vie: (() => { const tip = id => document.getElementById(id)?.getAttribute('data-tooltip-title') || '';
         return vieDuJeu(tip('population_box'), tip('food_box')); })(),
       lfSeen: lfPage ? { [lfPage]: Date.now() } : null,
+      lfComplet,
       /* Le menu du jeu dit, sur n'importe quelle page, si cet univers a des
          formes de vie. C'est un fait du compte, pas du poste : sans lui, un
          deuxième ordinateur devait rouvrir une page de forme de vie à la main
