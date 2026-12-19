@@ -25,8 +25,9 @@ export const GO_KIND = {t:'research', ship:'shipyard', shipbuild:'shipyard', sat
 export const GO_MISSION = {lfb:'lfbuildings', lfr:'lfresearch', artefacts:'lfresearch',
   discovery:'galaxy', raid:'galaxy', inactive:'galaxy', 'raid-go':'galaxy', 'colo-taken':'galaxy',
   expomax:'research', expocargo:'shipyard', fleetslots:'movement', 'colo-fly':'movement', 'colo-eval':'overview', night:'fleetdispatch'};
-/* Les bâtiments se répartissent sur deux pages ; les hangars sont côté Ressources. */
-export const GO_FACILITIES = new Set(['robot','shipyard','lab','nanite']);
+/* Les bâtiments se répartissent sur deux pages ; les hangars sont côté Ressources.
+   ISS-631 : silo, terraformeur, dépôt et dock sont côté Installations. */
+export const GO_FACILITIES = new Set(['robot','shipyard','lab','nanite','silo','terra','depot','dock']);
 
 /** URL d'une page du jeu sur une planète, ou null tant que le serveur est inconnu. */
 export function goUrl(comp, pi){
