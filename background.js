@@ -224,6 +224,8 @@ function fondEmpire(game, s) {
     let def = 0, vu = false;
     for (const [id, n] of Object.entries(lv)) if (OG_DEF[id]) { defs[OG_DEF[id]] = n; def += n; vu = true; }
     if (vu) { cur.def = def; cur.defs = defs; cur.defsAt = s.at; }
+    /* ENH-621 : la page Empire porte aussi les deux missiles du silo. */
+    if (lv[502] != null || lv[503] != null) { cur.missiles = { abm: +lv[502] || 0, ipm: +lv[503] || 0 }; cur.missilesAt = s.at; }
     /* Les formes de vie : le niveau seul. Une case jamais vue sur cette
        planète n'est créée que si elle y a un niveau — la page liste les
        cases des quatre espèces, à zéro pour les trois autres. */
@@ -374,6 +376,7 @@ async function merge(s) {
     // chantier, c'est elle qui dit si la défense affichée est encore la vraie.
     if (s.def != null) { cur.def = s.def; cur.defsAt = s.at; }
     if (s.defs) cur.defs = s.defs;
+    if (s.missiles) { cur.missiles = { abm: +s.missiles.abm || 0, ipm: +s.missiles.ipm || 0 }; cur.missilesAt = s.at; }
     /* L'encadré du chantier, sur les pages qui le portent (ISS-246). Une page
        sans encadré ne dit rien de la file : on garde la lecture d'avant. */
     if (s.fileChantier) cur.fileChantier = { ...s.fileChantier, at: s.at };

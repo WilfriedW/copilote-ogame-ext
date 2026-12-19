@@ -10,6 +10,7 @@
    et le moteur de règles : le plan du jour l'importe, il n'importe pas le
    plan. */
 import { DEF, defsOf } from '../defense/defense.js';
+import { MISSILES } from '../defense/missiles.js';
 import { S } from '../core/etat.js';
 import { B, T } from '../core/formules.js';
 import { buildTime } from '../core/serveur.js';
@@ -166,6 +167,8 @@ export function addBuilt(p, ships){
        connaissait que le total, poser {ll:2} effacerait les lanceurs déjà au
        sol et le plan les redemanderait un par un. */
     else if(DEF[k]){ const d = Object.assign({}, defsOf(p)); d[k] = (d[k]||0)+n; p.def=(p.def||0)+n; p.defs = d; }
+    /* ENH-621 : un missile entre au silo, pas dans la défense au sol. */
+    else if(MISSILES[k]){ const m = Object.assign({abm:0, ipm:0}, p.missiles); m[k] += n; p.missiles = m; }
     else { p.ships=p.ships||{}; p.ships[k]=(p.ships[k]||0)+n; }
   }
 }

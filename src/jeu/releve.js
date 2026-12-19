@@ -85,6 +85,7 @@ export function fondReleve(g){
     if(gp.def != null) p.def = gp.def;
     if(gp.defs) p.defs = Object.assign({}, gp.defs);
     if(gp.defsAt) p.defsAt = gp.defsAt;
+    if(gp.missiles){ p.missiles = Object.assign({}, gp.missiles); p.missilesAt = gp.missilesAt || 0; }
     if(gp.energy != null){ p.eAdj = 0; p.eAdj = gp.energy - production(p).eBal; }
     if(gp.ships){ p.ships = Object.assign({}, gp.ships); p.shipsAt = gp.shipsAt || 0; }
     /* Après le sol : une lecture du sol remet le compte du chantier à zéro. */

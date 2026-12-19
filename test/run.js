@@ -6132,6 +6132,7 @@ t('la ligne de vocation se remet à jour sans tout redessiner', () => {
 require('./defense.test')({ t, assert, app, relie, lu, SOIR });
 require('./lot-defense.test')({ t, assert, app, relie, SOIR });
 require('./pas-de-defense.test')({ t, assert, app, relie, SOIR });
+require('./silo-missiles.test')({ t, assert, loadApp, fixtureState, relie, SOIR });
 require('./chantier-bloque.test')({ t, assert, app, relie, SOIR });
 require('./chantier-bloque-depense.test')({ t, assert, app, relie, SOIR });
 require('./lf-bloque-usines.test')({ t, assert, app, loadApp, fixtureState, JOUR });

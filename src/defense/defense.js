@@ -27,8 +27,8 @@ import { sortisDepuisSol, enFileLue, dansFileLue } from '../flotte/file-chantier
    OGame, rapportées à une unité de chair à canon (`per`) ; `un` marque ce qui
    ne se construit qu'une fois, à partir de tant de chair à canon au sol.
    Coûts, prérequis et tirs rapides relevés sur le wiki.
-   ponytail: pas de missiles — ils demandent un silo que le copilote ne lit
-   pas ; et les proportions restent celles du début de partie, celles de la fin
+   Les missiles n'en sont pas : ils vivent dans le silo et ne tirent sur
+   aucune flotte (src/defense/missiles.js, ENH-621). Les proportions restent celles du début de partie, celles de la fin
    supposeraient que le joueur voie passer des étoiles de la mort. */
 export const DEF = {
   rl: {n:'Lanceur de missiles', o:'lanceur de missiles',   p:'lanceurs de missiles',  c:[2000,0,0], a:80,    per:'fodder', r:{b:{shipyard:1}, t:{}}},

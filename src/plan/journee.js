@@ -16,6 +16,7 @@ import {
   DEF_ORDER, defRatio, computeDefenseGap, DEF, defPropositions, defPhrase,
   defBloqueTexte, defsAuSol, lotDefReste, sansDefense
 } from '../defense/defense.js';
+import { MISSILES, SILO_PLACES, siloVise, interceptionsManquantes, missilesAuSol } from '../defense/missiles.js';
 import {
   tournee, hubIndex, centreIndex, POURQUOI_LABO, centreNote, labPlanet,
   labLevel, researchTime, reqOk, laboAccelere
@@ -34,7 +35,7 @@ import { sousTenue, dessinEnCours, sansTenue } from '../core/tenue.js';
 import { rankUpgrades, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
   HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, enCoursPour, convoiSeuils, secoursEnergieMax,
-  regle, NIVEAUX, gardeSourceReglages, uneCibleReglages, epargneHorizonH, lotDefenseHeures, previsionnelReglages, ordreChantiers, CAT_FAMILLE
+  regle, NIVEAUX, gardeSourceReglages, uneCibleReglages, epargneHorizonH, lotDefenseHeures, previsionnelReglages, ordreChantiers, CAT_FAMILLE, siloReglages
 } from '../regles/moteur.js';
 import { KITS, colShipAt, colSentNow, colBuilt, maxPlanets, coloTarget, coloFleet } from '../colonisation/colonisation.js';
 import { COL_SHIP_COST, SHIP_COST, shipReqOk, shipTime } from '../flotte/coques.js';
@@ -829,6 +830,17 @@ export function pasAvantDe(p){
   const vise = prios().some(x => x.kind === 'b' && x.pid === p.id && (p.b[x.k]||0) < x.lvl);
   return vise ? new Set(l) : new Set();
 }
+/**
+ * Le silo sous son niveau visé (ENH-621), sur une planète qui veut une
+ * défense et que le profil ne coupe pas de la défense.
+ * @param {object} p planète (réelle ou simulée)
+ * @returns {{niveau:number, vise:number}|null}
+ */
+export function siloAMonter(p){
+  if(!p || sansDefense(p) || poidsCat('def') === 0 || reqOk(B.silo.req, p).length) return null;
+  const niveau = num(p.b.silo, 0), vise = siloVise(p);
+  return niveau < vise ? {niveau, vise} : null;
+}
 function pickBuildings(p, ctx){ return sousTenue(() => pickBuildingsTenu(p, ctx)); }
 function pickBuildingsTenu(p, ctx){
   /* Planète pleine : le jeu refuse tout, y compris la montée d'une mine — un
@@ -1034,6 +1046,12 @@ function pickBuildingsTenu(p, ctx){
   const rb = regleActive('INST_ROBOTS_TARGET') && robotsEnRetard(p);
   if(rb && borne(levelCost(B.robot, p.b.robot + 1), regleParam('INST_ROBOTS_TARGET', 'facteurCout', 3)))
     add('robot', regleTexte('INST_ROBOTS_TARGET', 'plan', 'Accélère toutes les constructions', rb));
+  /* ENH-621 : le silo de missiles, pour des missiles d'interception, sur une
+     planète qui garde une défense. Borné en prix comme les robots, et rangé
+     derrière les hangars sauf si le profil pousse la défense. */
+  const sv = siloAMonter(p);
+  if(sv && borne(levelCost(B.silo, sv.niveau + 1), siloReglages().facteurCout))
+    add('silo', `Silo de missiles ${sv.niveau + 1} sur ${sv.vise} visés : ${sv.vise * SILO_PLACES} missiles d'interception arrêtent autant de missiles interplanétaires avant qu'ils ne touchent la défense`, false, 'defense');
   /* Des satellites déjà en chantier apportent l'énergie : la centrale, même
      bien classée, serait payée en double (même garde que le secours). */
   for(const u of ranked.filter(u => !(u.key === 'solar' && satsSoon) && !autreMine(u.key)).slice(0,2)){
@@ -1397,7 +1415,7 @@ function* etapesJournee(o = {}){
      formes de vie entre autres) voyage avec la copie. Sans lui, la journée
      simulée recalculait un bilan positif sur une planète que le jeu montre en
      négatif, et proposait une mine au lieu de la centrale. */
-  const P = S.planets.map((p,i)=>({i, id:p.id, name:p.name, coords:p.coords, tmax:p.tmax, cases:p.cases, sats:p.sats, eAdj:p.eAdj, b:Object.assign({},p.b), ships:flotteAuSol(p, now), st:projectResources(p, now), liv:livraisons(p).filter(l=>l.at>now), bq:now, bqKey:null, sq:now, flou:chantierFlou(p), lf:Object.assign({},p.lf||{}), lfq:{lfbuilding:now, lfresearch:now}, vie:p.vie, gid:p.gid, crawlers:p.crawlers, overload:p.overload, satsOk:p.satsOk, def:p.def, defs:p.defs ? Object.assign({},defsAuSol(p, now)) : p.defs, defModele:p.defModele, defPalier:p.defPalier, regOff:p.regOff, race:p.race}));
+  const P = S.planets.map((p,i)=>({i, id:p.id, name:p.name, coords:p.coords, tmax:p.tmax, cases:p.cases, sats:p.sats, eAdj:p.eAdj, b:Object.assign({},p.b), ships:flotteAuSol(p, now), st:projectResources(p, now), liv:livraisons(p).filter(l=>l.at>now), bq:now, bqKey:null, sq:now, flou:chantierFlou(p), lf:Object.assign({},p.lf||{}), lfq:{lfbuilding:now, lfresearch:now}, vie:p.vie, gid:p.gid, crawlers:p.crawlers, overload:p.overload, satsOk:p.satsOk, def:p.def, defs:p.defs ? Object.assign({},defsAuSol(p, now)) : p.defs, missiles:missilesAuSol(p, now) || undefined, defModele:p.defModele, defPalier:p.defPalier, regOff:p.regOff, race:p.race}));
   /* ISS-411 : le reste d'un lot de défense commencé, lu sur les vraies
      planètes avant que la copie ne les remplace. */
   const restesLot = S.planets.map(p => lotDefReste(p, now, lotDefenseHeures()));
@@ -2755,6 +2773,13 @@ function* etapesJournee(o = {}){
              lot rejoint `p.defs` à la fin : la file est comptée.
              def valant null, la page Défense n'a jamais été lue : proposer
              reviendrait à doubler ce qui existe déjà. dailyMissions le réclame. */
+          /* ENH-621 : remplir le silo de missiles d'interception, avant la
+             croissance vers le palier (le plancher et la planète nue passent
+             encore devant) : sans eux, une salve de missiles interplanétaires
+             rase la défense sans rien perdre. */
+          const im = !sansDefense(p) && shipReqOk('abm', p) ? interceptionsManquantes(p, Tm, {}) : null;
+          if(im && im.manque > 0)
+            wants.push({k:'abm', n:im.manque, why:`${fmt(im.abm)} missile${im.abm > 1 ? 's' : ''} d'interception pour ${fmt(im.places)} places au silo : chacun arrête un missile interplanétaire avant qu'il ne touche la défense.`});
           const props = defPropositions(p);
           if(props && props.ordre.length){
             const dureeMax = Math.max(1, num(S.settings.defDuree, 4)) * 3600;
@@ -2771,9 +2796,10 @@ function* etapesJournee(o = {}){
           }
           const res = reserveOf(p,Tm).map((x,j)=>x+softRes(p)[j]);
           for(const w of wants){
-            if(refused(cardKey(DEF[w.k] ? 'def' : 'shipbuild', p.id, w.k))) continue;
+            const enDef = !!(DEF[w.k] || MISSILES[w.k]);
+            if(refused(cardKey(enDef ? 'def' : 'shipbuild', p.id, w.k))) continue;
             // ENH-467 : défense ou flotte que le profil dit « Non » : aucune carte.
-            if(poidsCat(DEF[w.k] ? 'def' : catActe({kind:'shipbuild', ships:{[w.k]:1}})) === 0) continue;
+            if(poidsCat(enDef ? 'def' : catActe({kind:'shipbuild', ships:{[w.k]:1}})) === 0) continue;
             const c = SHIP_COST[w.k], afford = Math.min(...c.map((x,j)=>x>0 ? Math.floor((p.st[j]-res[j])/x) : Infinity));
             const n = Math.min(w.n, afford, w.nMax || Infinity); if(n<1) continue;
             const cost = c.map(x=>x*n), d = shipTime(w.k,n,p), k=w.k;
@@ -2785,18 +2811,18 @@ function* etapesJournee(o = {}){
                plein peut payer moins qu'une tournée de production, et la carte
                ne sortirait jamais. Un lot vaut alors au moins la moitié de ce
                qu'un hangar plein paierait. */
-            const plein = DEF[k] ? Math.min(...c.map((x,j)=>x>0 ? Math.floor(production(p).cap[j]/x) : Infinity)) : 0;
-            if(DEF[k] ? n < Math.min(w.n, Math.ceil(plein/2)) : (n < w.n && mse(...cost) < tournee(p))) continue;
+            const plein = enDef ? Math.min(...c.map((x,j)=>x>0 ? Math.floor(production(p).cap[j]/x) : Infinity)) : 0;
+            if(enDef ? n < Math.min(w.n, Math.ceil(plein/2)) : (n < w.n && mse(...cost) < tournee(p))) continue;
             // La foreuse se compte à part, comme le fait la lecture du jeu :
             // production() et rankUpgrades() lisent p.crawlers, jamais la flotte.
-            const estDef = !!DEF[k];
+            const estDef = enDef;
             /* ENH-439 : le lot qui termine le palier, sur une planète dont une
                ressource déborde, prend aussi les packs que defSurplus aurait
                proposés juste après. Seul, il faisait « 3 lasers lourds » avec
                1,5 M de métal au-dessus du hangar : un clic toutes les deux
                minutes pour ne rien vider. */
             let ships = {[k]:n}, cout = cost, duree = d, why = w.why;
-            if(estDef && props && props.vise.lignes.every(l=>l.k===k ? n>=l.manque : !(l.manque>0))){
+            if(DEF[k] && props && props.vise.lignes.every(l=>l.k===k ? n>=l.manque : !(l.manque>0))){
               /* Le stock passé est celui d'après les dépenses de la session :
                  une centrale à 20 k de métal ne vide pas 1,5 M en trop, et
                  l'excédent qui reste se compte tel quel, sans `servies`. */

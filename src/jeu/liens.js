@@ -185,7 +185,7 @@ export function planHints(acts){
 /* Les cases qui se comptent, rangées par clé du moteur. OG_SHIPS ignore la
    foreuse et le satellite, que le moteur ne range pas parmi les coques : on
    les ajoute ici plutôt que de changer une table que d'autres lisent. */
-const CASE_ID = {...SHIP_ID, ...Object.fromEntries(Object.entries(OG_DEF).map(([id,k])=>[k,id])), crawl:'217', sat:'212'};
+const CASE_ID = {...SHIP_ID, ...Object.fromEntries(Object.entries({...OG_DEF, ...OG_MISSILES}).map(([id,k])=>[k,id])), crawl:'217', sat:'212'};
 /**
  * ENH-214 : ce que les cartes de chantier demandent de construire, rangé comme
  * `planHints` mais avec une quantité et non un niveau : { [planète du jeu]:
