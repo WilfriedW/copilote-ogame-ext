@@ -142,10 +142,19 @@ export function trieAuSol(missions, acts, now){
  */
 export function noteEcartFlotte(p, lu, at, page){
   if(!p || !(+p.shipsAt > 0) || !(+at > +p.shipsAt)) return;
-  const est = flotteAuSol(p, at), e = {}, l = {};
+  const est = Object.assign({}, flotteAuSol(p, at)), e = {}, l = {};
+  /* ISS-652 : un envoi préparé par une carte, pas encore vu partir, explique
+     la baisse jusqu'à ses vaisseaux : c'est le joueur qui vient d'envoyer. */
+  for(const x of Array.isArray(S.envois) ? S.envois : []){
+    if(!x || x.parti || x.de !== p.coords || !(+x.at < +at)) continue;
+    for(const [k, n] of Object.entries(x.ships || {})) est[k] = (+est[k] || 0) - Math.min(+n || 0, Math.max(0, (+est[k] || 0) - (+(lu || {})[k] || 0)));
+  }
+  /* Sur la page Ferrailleur, une baisse est la vente que le joueur vient de
+     faire : seule une hausse y dit que l'estimation se trompait. */
+  const vente = page === 'trader';
   for(const k of Object.keys(SHIPS)){
     const a = +est[k] || 0, b = +(lu || {})[k] || 0;
-    if(a !== b){ e[k] = a; l[k] = b; }
+    if(a !== b && !(vente && b < a)){ e[k] = a; l[k] = b; }
   }
   if(!Object.keys(e).length) return;
   const journal = Array.isArray(S.ecarts) ? S.ecarts : [];
