@@ -68,7 +68,8 @@ export function fleetUrl(a){
   const gid = a.gid || (S.planets[a.p] || {}).gid;
   const q = ['page=ingame', 'component=fleetdispatch'];
   if(gid) q.push('cp='+gid);
-  q.push('galaxy='+c[0], 'system='+c[1], 'position='+c[2], 'type=1', 'mission='+a.mission);
+  /* La lune visée (ENH-636) : mêmes coordonnées que sa planète, `type=3`. */
+  q.push('galaxy='+c[0], 'system='+c[1], 'position='+c[2], 'type='+(a.destLune ? 3 : 1), 'mission='+a.mission);
   for(const [k,n] of Object.entries(a.ships||{})) if(n>0 && SHIP_ID[k]) q.push('am'+SHIP_ID[k]+'='+n);
   const charge = chargeParam(a.res);
   if(charge) q.push(charge);

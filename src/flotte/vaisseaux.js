@@ -205,12 +205,14 @@ function mouvementsLus(){
  * repart, et son retour est compté à son tour.
  * @returns {object} les vaisseaux posés, type par type
  */
-export function posesDepuisReleve(p, now){
+export function posesDepuisReleve(p, now){ return posesSur(p, now, false); }
+/* `lune` : les poses sur la lune de la planète, depuis le relevé de la lune. */
+function posesSur(p, now, lune){
   now = now || Date.now();
-  const out = {}, vus = new Set(), depuis = (p && p.shipsAt) || 0;
+  const out = {}, vus = new Set(), depuis = ((lune ? p && p.lune : p) || {}).shipsAt || 0;
   /* Une copie de planète (la journée simulée) porte déjà sa flotte complète :
      seule une planète de l'état a un relevé à compléter. */
-  if(!p || !p.coords || !S.planets.includes(p)) return out;
+  if(!p || !p.coords || !S.planets.includes(p) || (lune && !p.lune)) return out;
   const vols = (S.moves || []).concat(envoisEnVol(), Array.isArray(S.arrived) ? S.arrived : []);
   for(const m of vols){
     if(!m || m.hostile || (m.camp && m.camp !== 'own') || !m.ships) continue;
@@ -221,11 +223,27 @@ export function posesDepuisReleve(p, now){
        décalé. Il ne s'est pas posé à cette heure-là. */
     if(m.lu && S.listeVue && m.lu < S.listeVue && S.listeVue < at) continue;
     if((m.ret ? m.origin : (+m.mission === 4 ? m.dest : null)) !== p.coords) continue;
+    /* Lot 0 de la lune (ENH-636) : la lune a les coordonnées de sa planète.
+       Un retour ou un Stationner vers la lune s'y pose, pas sur la planète. */
+    if(!!(m.ret ? m.originLune : m.destLune) !== lune) continue;
     const cle = [m.mission, m.arrival, !!m.ret, m.origin, m.dest].join('|');
     if(vus.has(cle)) continue; vus.add(cle);
     for(const [k, n] of Object.entries(m.ships)) if(SHIPS[k] && +n > 0) out[k] = (out[k] || 0) + +n;
   }
   return out;
+}
+/**
+ * La flotte posée sur la lune d'une planète : le dernier relevé de la lune,
+ * plus ce qui s'y est posé depuis. Vide sans lune.
+ * @param {object} p planète de l'état
+ * @param {number} [now] ms
+ * @returns {object} vaisseaux par clé
+ */
+export function flotteLune(p, now){
+  if(!p || !p.lune) return {};
+  const o = Object.assign({}, p.lune.ships || {});
+  for(const [k, n] of Object.entries(posesSur(p, now, true))) o[k] = (o[k] || 0) + n;
+  return o;
 }
 /**
  * La flotte au sol d'une planète : son dernier relevé, plus ce qui s'y est
