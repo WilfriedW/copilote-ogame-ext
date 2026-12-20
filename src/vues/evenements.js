@@ -216,6 +216,14 @@ export function bind(){
     setMasque(Object.assign({}, masque, {[el.dataset.masque]: el.checked}));
   }));
   view.querySelectorAll('[data-masque-tout]').forEach(el=>el.addEventListener('click',()=>setMasque(masqueBascule(masque))));
+  /* ENH-642 : l'escorte favorite, un objet à part dans les réglages pour que
+     la synchro la fusionne comme les autres saisies. */
+  view.querySelectorAll('[data-escorte]').forEach(el=>el.addEventListener(el.type==='checkbox'?'change':'input',()=>{
+    const e = Object.assign({actif:false, ships:{}}, S.settings.expoEscorte), k = el.dataset.escorte;
+    if(k==='actif') e.actif = el.checked;
+    else e.ships = Object.assign({}, e.ships, {[k]: Math.max(0, Math.floor(parseFloat(el.value)||0))});
+    S.settings.expoEscorte = e; changed();
+  }));
   view.querySelectorAll('[data-expo]').forEach(el=>el.addEventListener('change',()=>{ S.expo.pf=el.checked; changed(); }));
   view.querySelectorAll('[data-mc]').forEach(el=>el.addEventListener(el.tagName==='SELECT'?'change':'input',()=>{ const k=el.dataset.mc; S.moonCalc[k] = (k==='pid'||k==='ship') ? el.value : Math.max(0, parseInt(el.value, 10)||0); changed(); }));
   /* Le modèle de défense passe tout entier par ici : le réglage global, le
