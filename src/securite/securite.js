@@ -126,9 +126,9 @@ function flotteQuiVole(p, ajout){
  * emplacements d'expédition et la carte en réclamait un par planète ; et
  * l'Espionner vers la 16, son ancien contournement, le jeu le refuse.
  *
- * ponytail: pas de lune, pas de champ de débris, pas de portée de phalange —
- * l'extension n'en lit aucun. Le déploiement de lune à lune, que le wiki met
- * en tête, demanderait d'abord que le modèle connaisse les lunes.
+ * ponytail: pas de champ de débris, et le départ reste la planète même quand
+ * une phalange ennemie la voit (`planeteVue`, ENH-635) : le déploiement de
+ * lune à lune, que le wiki met en tête, est l'objet d'ENH-637.
  */
 function fsFor(p, now, wake, ajout){
   /* En dessous du minimum (ENH-383), un vol coûte plus qu'il ne protège. On

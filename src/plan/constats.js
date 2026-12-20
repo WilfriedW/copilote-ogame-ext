@@ -238,8 +238,10 @@ EVAL.luneProchain = (p, par) => {
     : x.source === 'prio' ? `Ta priorité sur cette lune : ${LUNE_B[x.k].n} ${x.cible}.`
     : `Ordre par défaut des lunes : ${luneOrdre().map(nomDe).join(', ')}. Une priorité posée sur la lune passe devant.`;
   const encours = x.enCours ? ` Après ${nomDe(x.enCours)}, en cours.` : '';
+  // ENH-639 : ce que l'ordre a écarté, et pourquoi
+  const sautes = (x.sautes || []).map(e => ` ${nomDe(e)} sautée : ${e.raison}.`).join('');
   return [{valeur:x.k + x.lvl, cost:levelCost(def, x.lvl),
-    vars:{lune:luneNomDe(p), quoi:def.n, niveau:x.lvl, detail:pourquoi + encours,
+    vars:{lune:luneNomDe(p), quoi:def.n, niveau:x.lvl, detail:pourquoi + sautes + encours,
       stock:L.stock ? [L.stock.m, L.stock.c, L.stock.d] : null, go:luneUrl(p, lunePage(x.k))}}];
 };
 /* Le jeu dit son énergie libre mines bridées ; le moteur les compte à 100 %.

@@ -17,7 +17,7 @@ import { num } from '../core/format.js';
 import { API, ecoSpeed } from '../core/serveur.js';
 import { stockNow } from '../economie/production.js';
 import { SHIP_COST } from './coques.js';
-import { SHIPS, parseC, shipStats, flight, fleetSlots, flotteAuSol, volsSelonVitesse } from './vaisseaux.js';
+import { SHIPS, parseC, shipStats, flight, fleetSlots, flotteAuSol, volsSelonVitesse, lanceesNonLues, minuteursNonLus } from './vaisseaux.js';
 import { bonusExpedition } from '../formes-de-vie/bonus.js';
 import { wakeTime } from '../plan/nuit.js';
 import { regle } from '../regles/moteur.js';
@@ -155,6 +155,21 @@ export function expoFret(){ return expoPts()*Math.max(1, num(S.settings.expoFret
 export function expoRes(p){ const v = p && p.expoRes != null ? p.expoRes : S.settings.expoRes; return Math.max(0, Math.round(num(v, 0))); }
 
 /**
+ * L'escorte favorite du joueur (ENH-642), un seul modèle pour l'empire,
+ * coupée par défaut : le modèle du copilote reste celui de tous.
+ * @returns {object|null} vaisseaux par clé, ou null quand elle est coupée ou vide
+ */
+export function escorteActive(){
+  const e = S.settings.expoEscorte;
+  if(!e || !e.actif || !e.ships) return null;
+  const out = {};
+  for(const [k, n] of Object.entries(e.ships)){
+    const v = Math.floor(Number(n) || 0);
+    if(v > 0 && EXPO_XP[k] && k !== 'lc' && k !== 'sc') out[k] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+/**
  * La flotte d'une expédition, composée dans l'ordre du framework : une sonde,
  * un éclaireur, un gros vaisseau, des grands transporteurs jusqu'au fret visé,
  * puis des vaisseaux de combat jusqu'au plafond de points.
@@ -194,18 +209,37 @@ export function expoFleet(avail, p){
   const prendre = (k, n) => { n = Math.min(n, libre(k)); if(n>0) ships[k] = (ships[k]||0) + n; return n>0; };
   const soute = () => Object.keys(ships).reduce((a,k)=>a+ships[k]*shipStats(k).cargoEff, 0);
 
-  if(libre('pr') > 0) prendre('pr', 1);
-  const pf = prendre('pf', 1) ? 1 : 0;
-  const gros = EXPO_GROS.find(k => libre(k) > 0);
-  if(gros) prendre(gros, 1);
+  /* ENH-642 : l'escorte du joueur remplace la sonde, les éclaireurs, le gros
+     et le combat ; les soutes restent celles du copilote. */
+  const escorte = escorteActive();
+  const plafond = ptsCap*EXPO_MARGE;
+  let horsSoute = {}, notes = null;
+  if(escorte){
+    notes = {manque:{}, ajoutes:[], auDessus:0};
+    for(const [k, n] of Object.entries(escorte)){
+      const pris = Math.max(0, Math.min(n, libre(k)));
+      if(pris) prendre(k, pris);
+      if(pris < n) notes.manque[k] = n - pris;
+    }
+    /* Sans éclaireur, pas de bonus de trouvaille ; sans sonde, pas de
+       rapport : on les ajoute quand le modèle les oublie, et on le dit. */
+    for(const k of ['pr','pf']) if(!(escorte[k] > 0) && prendre(k, 1)) notes.ajoutes.push(k);
+    horsSoute = Object.assign({}, ships);
+  } else {
+    if(libre('pr') > 0) prendre('pr', 1);
+    prendre('pf', 1);
+    const gros = EXPO_GROS.find(k => libre(k) > 0);
+    if(gros) prendre(gros, 1);
+  }
+  const pf = ships.pf ? 1 : 0;
   /* ISS-247 : au-delà du plafond, l'expédition ne trouve rien de plus, et
      pirates et aliens se mesurent à la flotte envoyée. Le combat ne le
-     dépasse jamais ; les transporteurs, si (ENH-559, plus bas). */
-  const plafond = ptsCap*EXPO_MARGE;
-  const sous = k => Math.max(0, Math.floor((plafond - expoPoints(ships))/EXPO_XP[k]));
+     dépasse jamais ; les transporteurs, si (ENH-559, plus bas). Une escorte
+     ne se compte pas ici : les kits gardent leurs soutes comme sans elle. */
+  const sous = k => Math.max(0, Math.floor((plafond - expoPoints(ships) + expoPoints(horsSoute))/EXPO_XP[k]));
   /* « Au moins un éclaireur, de préférence plusieurs » : les suivants passent
      avant le fret, jusqu'au nombre visé. */
-  if(pf) prendre('pf', Math.min(Math.max(1, expoReglages().eclaireursVises) - 1, sous('pf')));
+  if(pf && !escorte) prendre('pf', Math.min(Math.max(1, expoReglages().eclaireursVises) - 1, sous('pf')));
 
   /* Le fret d'abord : c'est lui qui ramène, borné par le plafond de points.
      ISS-247 : on le croyait toujours sous le plafond ; c'est vrai à la vitesse
@@ -229,6 +263,11 @@ export function expoFleet(avail, p){
     if(n>0 && prendre(k, n)) cargo += n*u;
   }
   if(!ships.lc && !ships.sc) return null;
+  if(escorte){
+    const pts = expoPoints(ships), ptsEsc = expoPoints(horsSoute);
+    notes.auDessus = Math.max(0, ptsEsc - Math.floor(plafond));
+    return {ships, cargo:soute(), cap:expoFind(pf), fret, pts, ptsCap, plein: !Object.keys(notes.manque).length, depasse:0, escorte:notes};
+  }
 
   /* ENH-239 : en mode mineur, la flotte cible compose ses kits sans
      remplissage. Le combat est alors du surplus, et la place restante sous le
@@ -288,7 +327,7 @@ export function expoInFlight(){
   if(at && vue > at && now - vue < EXPO_READ_TTL){
     const rangs = (S.moves||[]).filter(m => m && +m.mission === 15 && !m.hostile && m.camp !== 'hostile' && m.arrival*1000 > now);
     const vols = Math.max(rangs.filter(m => m.ret).length, Math.ceil(rangs.length / 3));
-    const lancees = (S.timers||[]).filter(t => t.kind==='x' && t.k==='expo' && t.manual && !t.done && t.end > now && t.at > vue).length;
+    const lancees = lanceesNonLues(vue, now, ['expo']);
     n = Math.min(n, vols + lancees);
   }
   return at && now-at < EXPO_READ_TTL ? {n, at} : null;
@@ -737,7 +776,10 @@ function expoVols(now){
      dire : partie, l'expédition y est (et compte par son retour) ; absente,
      elle n'est jamais partie et ne doit pas tenir un emplacement (ISS-592). */
   const vue = +S.listeVue || 0;
-  for(const t of S.timers||[]) if(!t.done && t.kind==='x' && t.k==='expo' && t.end>now && !(t.manual && t.at && t.at < vue)) fins.push(t.end);
+  /* Un « Lancé » cliqué après une liste qui montrait déjà sa flotte compte
+     par le retour listé, pas une seconde fois par son minuteur. */
+  const nonLus = new Set(minuteursNonLus(vue, now, ['expo']));
+  for(const t of S.timers||[]) if(!t.done && t.kind==='x' && t.k==='expo' && t.end>now && !(t.manual && t.at && (t.at < vue || !nonLus.has(t)))) fins.push(t.end);
   for(const m of S.moves||[]){
     if(m.mission !== 15 || !m.ret) continue;
     const fin = m.arrival*1000;

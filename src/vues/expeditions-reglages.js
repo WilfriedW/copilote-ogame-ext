@@ -19,11 +19,23 @@ import {
   expoFretPropose, expoBoost, EXPO_XP, EXPO_MARGE,
   expoEtat, expoPropose, kitsReserves, expoClassement, expoDerriere, expoFleet
 } from '../flotte/expeditions.js';
-import { shipStats, planeteEn, flotteAuSol } from '../flotte/vaisseaux.js';
+import { shipStats, planeteEn, flotteAuSol, SHIP_PLURAL } from '../flotte/vaisseaux.js';
 import { flotteLibre } from '../plan/palier.js';
 import { bascule, gauge, infoBulle } from './commun.js';
 import { foldVolet } from './navigation.js';
 
+/* ENH-642 : les vaisseaux qu'une escorte peut porter. Les soutes (PT, GT)
+   n'y sont pas : elles restent calculées par le copilote. */
+export const ESCORTE_TYPES = ['pr','pf','lf','hf','cr','bs','bc','bb','ds','rp'];
+/** Le volet « Escorte favorite » : un seul modèle pour l'empire, coupé par défaut. */
+function escorteHtml(){
+  const e = S.settings.expoEscorte || {}, ships = e.ships || {};
+  const champs = ESCORTE_TYPES.map(k => `<label class="f"><span>${esc(SHIP_PLURAL[k] || k)}</span><input type="number" min="0" step="1" data-escorte="${k}" value="${Math.max(0, Math.floor(num(ships[k], 0)))}"></label>`).join('');
+  return `<details class="card"${foldVolet('fl:escorte')}><summary data-fold="fl:escorte">Escorte favorite ${infoBulle('Ta propre escorte contre les pirates et les aliens. Activée, elle remplace la sonde, les éclaireurs, le gros vaisseau et le remplissage de combat du copilote ; les transporteurs restent calculés pour le fret visé. Une sonde et un éclaireur sont ajoutés si elle n\'en a pas. Ce qui manque au sol est signalé sur la carte, et rien n\'est retiré si elle dépasse le plafond de points. Elle compte aussi dans les kits gardés par planète et le ferrailleur.', 'Comment l\'escorte s\'applique')}</summary>
+      <div class="bascules">${bascule('expoEscorteOn','data-escorte="actif"','Utiliser mon escorte', !!e.actif)}</div>
+      <div class="grid bas">${champs}</div>
+    </details>`;
+}
 /** La carte de calibrage, ou rien. */
 function expoCalibHtml(){
   const p = expoFretPropose(S.expoLog, S.settings.expoFret);
@@ -87,6 +99,7 @@ export function expoReglagesHtml(){
       </div>
       <div class="res" id="expoOut"></div>
     </details>
+    ${escorteHtml()}
     <details class="card"${foldVolet('fl:transp')}><summary data-fold="fl:transp">Transporteurs : expéditions et convois ${infoBulle('Seules les planètes d\'où partent les prochaines expéditions gardent un kit d\'expédition. Partout ailleurs, les transporteurs servent les convois de tes cibles, hors « GT en réserve ». L\'ordre des départs suit un score : éclaireur à bord, plafond de points atteint, soute au fret visé, proximité de la position 16, système déjà visé dans les 24 h, deutérium du vol en caisse.', 'Comment les transporteurs se partagent')}</summary><div id="expoTransp"></div></details>
     ${expoCalibHtml()}
     ${expoStatsHtml()}`;

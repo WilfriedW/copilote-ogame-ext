@@ -17,7 +17,7 @@ import {
 } from '../core/format.js';
 import { B, B_SHORT, T } from '../core/formules.js';
 import { planetById } from '../core/planetes.js';
-import { IS_EXT } from '../core/serveur.js';
+import { IS_EXT, API } from '../core/serveur.js';
 import { dur, formatTime } from '../core/temps.js';
 import { surplusNote, surplusCompte } from '../economie/debordements.js';
 import { NOM_RES } from '../economie/production.js';
@@ -47,6 +47,7 @@ import { livraisonsEnRoute } from '../plan/livraisons.js';
 import { NIVEAU_SEV, regleParam, publieCritiques, ignKey, abriReglages } from '../regles/moteur.js';
 import { FS_MISSION, secu, espionnagesEntrants, planSecurite, fsRappelActif } from '../securite/securite.js';
 import { attaquants } from '../securite/attaquant.js';
+import { planeteVue } from '../securite/phalanges.js';
 import {
   copyChips, whyParts, actHtml, rebours, noBtn, noListe, coteN, rubrique
 } from './carte-action.js';
@@ -581,7 +582,26 @@ function securiteHtml(acts){
      abri proposé. Le jour, rien à mettre à l'abri, rien à compter. */
   const nuit = r[0] && now >= r[0].rappel && now < r[0].wake;
   const abri = nuit ? r.filter(x => x.transport).length : 0;
-  return {alerte, bloc: routine + vol, items, rappel: on, abri};
+  return {alerte, bloc: routine + phalangesHtml() + vol, items, rappel: on, abri};
+}
+
+/**
+ * ENH-635 — qui te voit à la phalange : pour chaque planète, les lunes
+ * ennemies dont la phalange porte jusqu'à elle. Le niveau est supposé (aucune
+ * API ne le dit) ; le lien ouvre la Galaxie au système de la lune, la sonde
+ * reste le clic du joueur. Rien sans univers lu.
+ * @returns {string}
+ */
+function phalangesHtml(){
+  if(!API || !Array.isArray(API.planets) || !API.planets.length) return '';
+  const vues = planetesEnOrdre().map(p => ({p, v: planeteVue(p)})).filter(x => x.v.vue);
+  const ligne = ({p, v}) => gabRemede({objet:`<b>${esc(p.name)}</b> <span class="note">${esc(p.coords || '')}</span>`,
+    faits:v.par.map(l => `<span>${esc(l.nom)} · lune ${coordLink(l.coords)} · ${l.distance ? `${fmtLigne(l.distance)} système${l.distance > 1 ? 's' : ''}` : 'même système'} · ${l.suppose ? `phalange supposée niveau ${l.niveau}, espionne la lune pour savoir` : `phalange niveau ${l.niveau}`}</span>`).join('')});
+  const corps = vues.length
+    ? `<ul class="advice cartes"><li${gabNiv('warn')}>${gabCarte({sev:'warn', sur:'Phalange ennemie', titre:`${vues.length} planète${vues.length > 1 ? 's' : ''} vue${vues.length > 1 ? 's' : ''}`,
+        remedes:vues.map(ligne).concat(`<p class="note">Une flotte qui part d'une planète vue, ou y revient, se lit à la phalange ; une flotte qui part de la lune, non.</p>`)})}</li></ul>`
+    : '<p class="note">Aucune lune ennemie à portée de phalange d\'une de tes planètes (niveau supposé, univers publié).</p>';
+  return `<details class="card"${fold('phalange', false)}><summary data-fold="phalange">Qui te voit à la phalange <span class="note">${vues.length}</span></summary>${corps}</details>`;
 }
 
 /**
@@ -633,7 +653,15 @@ function expoHtml(){
     const lance = {kind:'expo', pid:x.p.id, ships:x.f.ships, cost:[0,0,x.fuel],
       dur:Math.round(2*x.fl.secs + x.heures*3600), what:`Expédition depuis ${planetRef(x.p)}`};
     const ennuis = [];
-    if(!x.f.plein) ennuis.push(`plafond non atteint : ${fmt(x.f.pts)} points sur ${fmt(x.f.ptsCap)}, il manque des vaisseaux au sol`);
+    const ec = x.f.escorte, infos = [];
+    /* ENH-642 : l'escorte est le choix du joueur ; la carte dit ce qui en
+       manque au sol et ce qui a été ajouté, sans rien retirer. */
+    if(ec){
+      const manque = Object.entries(ec.manque).map(([k, n]) => `${fmtLigne(n)} ${SHIP_COURT[k] || k}`);
+      if(manque.length) ennuis.push(`escorte incomplète : ${manque.join(', ')} manque${manque.length > 1 || Object.values(ec.manque)[0] > 1 ? 'nt' : ''}`);
+      if(ec.auDessus) ennuis.push(`escorte au-dessus du plafond de ${fmt(ec.auDessus)} points : pas plus de trouvaille, plus de carburant`);
+      for(const k of ec.ajoutes) infos.push(k === 'pf' ? 'l\'escorte n\'a pas d\'éclaireur : 1 ajouté' : 'l\'escorte n\'a pas de sonde : 1 ajoutée');
+    } else if(!x.f.plein) ennuis.push(`plafond non atteint : ${fmt(x.f.pts)} points sur ${fmt(x.f.ptsCap)}, il manque des vaisseaux au sol`);
     if(!x.deut) ennuis.push(`deutérium trop juste : ${fmt(x.fuel)} demandés pour l'aller-retour`);
     const alts = x.alts.map(a=>`${planetRef(a.p)} (${fmt(a.f.pts)} pts, soute ${fmt(a.f.cargo)}${a.derriere ? ` — ${a.derriere}` : ''})`).join(', ');
     /* ENH-328 : gabarit A. Le titre dit avec quoi et vers où, une ligne de
@@ -658,7 +686,7 @@ function expoHtml(){
     const boutons = `${url ? `<button class="btn sm primary" data-prep="${esc(url)}" data-expoprep="${esc(JSON.stringify({de:x.p.coords, dest:x.tgt, ships:x.f.ships}))}">Préparer</button>` : ''}<button class="btn sm" data-launch='${esc(JSON.stringify(lance))}'>Lancé</button>`;
     return `<li data-niv="info" data-ck="expo:${esc(x.p.id)}">${gabCarte({sev:'info', sur:`Expédition depuis ${planetTag(planetRef(x.p))} · exploration visée ${x.heures} h`, wi, boutons,
       titre:`${esc(titre)} <span class="fl">→</span> ${coordLink(x.tgt)}`, faits,
-      remedes:[ennuis.length ? `<p class="note c-alerte">⚠ ${esc(ennuis.join(' · '))}</p>` : ''], wb})}</li>`;
+      remedes:[ennuis.length ? `<p class="note c-alerte">⚠ ${esc(ennuis.join(' · '))}</p>` : '', infos.length ? `<p class="note">${esc(infos.join(' · '))}</p>` : ''], wb})}</li>`;
   };
   /* La durée, le fret et la réserve se règlent juste dessous (ENH-384) : le
      ⓘ rappelle que ces chiffres sont des réglages, pas des lois du jeu. */
