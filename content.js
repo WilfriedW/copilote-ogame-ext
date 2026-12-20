@@ -75,6 +75,22 @@
      jeu le dit dans son script (liste vide) ou dans son avertissement. Sans ce
      signe, le compte d'avant restait, et Expé. proposait une flotte partie. */
   const FLOTTE_VIDE = { avertissement: '#fleet1 #warning', script: /\bshipsOnPlanet\s*=\s*\[\s*\]/ };
+  /** Les vaisseaux que montrent les cases de la page Flotte ou du chantier, par identifiant du jeu. */
+  function vaisseauxLus() {
+    const o = {};
+    document.querySelectorAll('[data-technology]').forEach(el => {
+      const id = +el.dataset.technology;
+      if (id < 200 || id >= 300) return;
+      const a = el.querySelector('.amount[data-value]') || el.querySelector('.level[data-value]');
+      if (a) o[id] = +a.dataset.value || 0;
+    });
+    return o;
+  }
+  /** La page Flotte dit qu'il n'y a aucun vaisseau (ISS-581) : son avertissement, ou la liste vide de ses scripts. */
+  function flotteVideLue() {
+    return !!document.querySelector(FLOTTE_VIDE.avertissement)
+      || [...document.querySelectorAll('script')].some(sc => FLOTTE_VIDE.script.test(sc.textContent || ''));
+  }
   const FERRAILLE = { hote: 'div_scrap', vaisseaux: 'js_anythingSliderShips', defense: 'js_anythingSliderDefense',
     cases: '.item[data-technology-id]', ongletDefense: '.scrap_defense.selected', offre: '.js_scrap_offer_amount',
     champ: 'ship_' };
@@ -236,18 +252,11 @@
        vaisseaux vendus tant que la page Flotte n'était pas rouverte. */
     const surFerraille = !!document.getElementById(FERRAILLE.hote);
     if (/fleetdispatch|shipyard/i.test(component)) {
-      document.querySelectorAll('[data-technology]').forEach(el => {
-        const id = +el.dataset.technology;
-        if (id < 200 || id >= 300) return;
-        const a = el.querySelector('.amount[data-value]') || el.querySelector('.level[data-value]');
-        if (a) ships[id] = +a.dataset.value || 0;
-      });
+      Object.assign(ships, vaisseauxLus());
     } else if (surFerraille) {
       for (const c of casesFerraille('vaisseaux') || []) { const id = +c.id; if (id >= 200 && id < 300) ships[id] = c.n; }
     }
-    const flotteVide = /fleetdispatch/i.test(component) && !Object.keys(ships).length
-      && (!!document.querySelector(FLOTTE_VIDE.avertissement)
-        || [...document.querySelectorAll('script')].some(sc => FLOTTE_VIDE.script.test(sc.textContent || '')));
+    const flotteVide = /fleetdispatch/i.test(component) && !Object.keys(ships).length && flotteVideLue();
 
     /* La page Défense se lit comme le chantier : même balisage, identifiants
        400 à 499. Rien n'est publié tant qu'elle n'a pas été ouverte, pour que
@@ -2362,7 +2371,7 @@ width:auto !important;max-width:none !important;background-image:none !important
      le jeu affiche (durée, consommation, case choisie, temps d'expédition ou
      de stationnement), rien n'est écrit dans ses champs : une ligne à nous,
      refaite quand le briefing change. */
-  let volsErr = '', volsEl = null;
+  let volsErr = '', volsEl = null, gesteErr = '';
   const VOLS = { duree: 'duration', conso: 'consumption', barre: 'speedPercentage',
     expo: 'expeditiontime', tenue: 'holdingtime' };
   const MISSIONS_JEU = [1, 2, 3, 4, 5, 6, 7, 8, 9, 14, 15];
@@ -2454,6 +2463,49 @@ width:auto !important;max-width:none !important;background-image:none !important
       });
     }
     placeVols(volsEl, volsEl.children[0], b);
+  }
+
+  /* ENH-644 : une page lue fait foi. Une page Flotte ouverte par une carte
+     porte dans son lien les vaisseaux demandés (`am<id>=n`) ; quand ses cases
+     en montrent moins, l'encart le dit avant que le joueur ne cherche, et le
+     panneau recompose la carte sur ce relevé. Une page à moitié chargée (ni
+     case ni avertissement) ne dit rien. Un marquage : aucun champ touché. */
+  const NOM_VAISSEAU = {};
+  for (const [nom, k] of Object.entries(OG_SHIP_NOMS)) if (!NOM_VAISSEAU[k]) NOM_VAISSEAU[k] = nom;
+  let gesteEl = null;
+  function demandeDuLien() {
+    const o = {};
+    for (const [k, v] of new URLSearchParams(location.search)) {
+      const m = /^am(2\d\d)$/.exec(k);
+      if (m && /^\d+$/.test(v) && +v > 0) o[m[1]] = +v;
+    }
+    return o;
+  }
+  function gesteTexte() {
+    if (pageCourante() !== 'fleetdispatch') return '';
+    const dem = demandeDuLien();
+    if (!Object.keys(dem).length) return '';
+    const sol = vaisseauxLus(), vide = !Object.keys(sol).length && flotteVideLue();
+    if (!Object.keys(sol).length && !vide) return '';
+    const manque = Object.keys(dem).filter(id => dem[id] > (sol[id] || 0));
+    if (!manque.length) return '';
+    const nom = id => NOM_VAISSEAU[OG_SHIPS[id]] || ('vaisseau ' + id);
+    const lignes = manque.map(id => nom(id) + ' : ' + (sol[id] || 0) + ' au sol, ' + dem[id] + ' demandés');
+    return (vide ? 'Il n\'y a aucun vaisseau sur cette planète. ' : 'La page ne montre pas ce que la carte demandait. ')
+      + lignes.join(' · ') + '. Le copilote recalcule la carte.';
+  }
+  function peintGeste() {
+    const txt = gesteTexte();
+    const hote = txt ? document.querySelector('#middle .maincontent') : null;
+    if (!hote) { if (gesteEl) { gesteEl.remove(); gesteEl = null; } return; }
+    if (gesteEl && gesteEl.parentNode === hote && gesteEl.dataset.cle === txt) return;
+    if (gesteEl) gesteEl.remove();
+    const el = gesteEl = document.createElement('div');
+    el.className = 'copilote-geste';
+    el.dataset.cle = txt;
+    el.textContent = txt;
+    el.title = 'Copilote : la page Flotte lue fait foi';
+    hote.insertBefore(el, hote.children[0] || null);
   }
 
   /* Page Ferrailleur (demande de Wilfried, 2026-12-03). Le jeu refuse un lot
@@ -3854,6 +3906,7 @@ font:400 12px/1.4 Arial,sans-serif;text-shadow:none}
 .copilote-ferraille .cp-fer-conseil{font-weight:700;color:var(--cp-accent-vif)}
 .copilote-ferraille .cp-fer-remplir{margin:2px 0 6px;padding:4px 10px;border:1px solid var(--cp-accent);border-radius:4px;background:color-mix(in srgb,var(--cp-accent) 25%,transparent);color:var(--cp-accent-vif);font-weight:700;cursor:pointer}
 .copilote-ferraille .cp-fer-remplir:hover{background:color-mix(in srgb,var(--cp-accent) 40%,transparent)}
+.copilote-geste{margin:6px 10px;padding:6px 10px;border-radius:6px;border:1px solid var(--cp-attention,#ffc95c);color:var(--cp-attention,#ffc95c);font-size:12px;line-height:1.4}
 .copilote-vols{clear:both;position:relative;z-index:2;height:30px;margin:4px 20px 0}
 .copilote-vols .cp-vol-ligne{position:absolute;top:6px;display:inline-flex;gap:10px;white-space:nowrap;padding:3px 8px;
 border:1px solid color-mix(in srgb,var(--cp-accent) 45%,transparent);border-radius:4px;background:var(--cp-surface);
@@ -4054,6 +4107,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
     try { demandePrioLivree(); } catch (e) { prioLivEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     try { demandeLotLivre(); } catch (e) { lotLivEtat = 'erreur ' + String((e && e.message) || e).slice(0, 40); }
     try { peintVols(); volsErr = ''; } catch (e) { volsErr = String((e && e.message) || e).slice(0, 40); }
+    try { peintGeste(); gesteErr = ''; } catch (e) { gesteErr = String((e && e.message) || e).slice(0, 40); }
     try { peintFerraille(); ferrailleErr = ''; } catch (e) { ferrailleErr = String((e && e.message) || e).slice(0, 40); }
     try { peintChoixTechno(); lfChoixErr = ''; } catch (e) { lfChoixErr = String((e && e.message) || e).slice(0, 40); }
     try { peintLivraisons(); livsErr = ''; } catch (e) { livsErr = String((e && e.message) || e).slice(0, 40); }
@@ -4079,6 +4133,7 @@ font-size:11px;letter-spacing:.08em;color:var(--cp-accent)}
       'expo=' + dureeEtat,
       'vitesse=' + vitesseEtat,
       'vols=' + (volsErr || (volsEl ? 'posé' : '-')),
+      'geste=' + (gesteErr || (gesteEl ? 'posé' : '-')),
       'ferraille=' + (ferrailleErr || (ferrailleEl ? 'posé' : '-')) + '/' + ferrailleRemplie,
       'lfchoix=' + (lfChoixErr || lfChoixPoses),
       'livraisons=' + (livsErr || (livsEl ? 'posé' : '-')),

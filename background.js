@@ -168,8 +168,8 @@ function fondLune(game, s) {
   if (s.ships && Object.keys(s.ships).length) {
     lu.ships = {};
     for (const [id, n] of Object.entries(s.ships)) if (OG_SHIPS[id]) lu.ships[OG_SHIPS[id]] = n;
-    lu.shipsAt = s.at;
-  } else if (s.flotteVide) { lu.ships = {}; lu.shipsAt = s.at; }
+    lu.shipsAt = s.at; lu.shipsPage = s.page || '';
+  } else if (s.flotteVide) { lu.ships = {}; lu.shipsAt = s.at; lu.shipsPage = s.page || ''; }
   if (s.defs) lu.defs = s.defs;
 }
 
@@ -193,7 +193,7 @@ function fondLuneEmpire(game, p, at) {
   if (st.m != null && st.c != null && st.d != null) lu.stock = { m: st.m, c: st.c, d: st.d, at };
   const ships = {};
   for (const [id, n] of Object.entries(lv)) if (OG_SHIPS[id]) ships[OG_SHIPS[id]] = n;
-  if (Object.keys(ships).length) { lu.ships = ships; lu.shipsAt = at; }
+  if (Object.keys(ships).length) { lu.ships = ships; lu.shipsAt = at; lu.shipsPage = 'empire'; }
 }
 
 /**
@@ -219,7 +219,7 @@ function fondEmpire(game, s) {
     if (lv[217] != null) cur.crawlers = lv[217];
     const ships = {};
     for (const [id, n] of Object.entries(lv)) if (OG_SHIPS[id]) ships[OG_SHIPS[id]] = n;
-    if (Object.keys(ships).length) { cur.ships = ships; cur.shipsAt = s.at; }
+    if (Object.keys(ships).length) { cur.ships = ships; cur.shipsAt = s.at; cur.shipsPage = 'empire'; }
     const defs = {};
     let def = 0, vu = false;
     for (const [id, n] of Object.entries(lv)) if (OG_DEF[id]) { defs[OG_DEF[id]] = n; def += n; vu = true; }
@@ -386,11 +386,13 @@ async function merge(s) {
       cur.ships = {};
       for (const [id, n] of Object.entries(s.ships)) { if (OG_SHIPS[id]) cur.ships[OG_SHIPS[id]] = n; if (id === '212') cur.sats = n; if (id === '217') cur.crawlers = n; }
       cur.shipsAt = s.at;
+      cur.shipsPage = s.page || '';
     } else if (s.flotteVide) {
       /* ISS-581 : la page Flotte dit « aucun vaisseau » ; c'est la lecture la
          plus fraîche, elle remplace le compte d'avant. */
       cur.ships = {};
       cur.shipsAt = s.at;
+      cur.shipsPage = s.page || '';
     }
     // L'heure de lecture, pas seulement le compte : après un lot sorti du
     // chantier, c'est elle qui dit si la défense affichée est encore la vraie.
