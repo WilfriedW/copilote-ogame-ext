@@ -1415,7 +1415,7 @@ function* etapesJournee(o = {}){
      formes de vie entre autres) voyage avec la copie. Sans lui, la journée
      simulée recalculait un bilan positif sur une planète que le jeu montre en
      négatif, et proposait une mine au lieu de la centrale. */
-  const P = S.planets.map((p,i)=>({i, id:p.id, name:p.name, coords:p.coords, tmax:p.tmax, cases:p.cases, sats:p.sats, eAdj:p.eAdj, b:Object.assign({},p.b), ships:flotteAuSol(p, now), st:projectResources(p, now), liv:livraisons(p).filter(l=>l.at>now), bq:now, bqKey:null, sq:now, flou:chantierFlou(p), lf:Object.assign({},p.lf||{}), lfq:{lfbuilding:now, lfresearch:now}, vie:p.vie, gid:p.gid, crawlers:p.crawlers, overload:p.overload, satsOk:p.satsOk, def:p.def, defs:p.defs ? Object.assign({},defsAuSol(p, now)) : p.defs, missiles:missilesAuSol(p, now) || undefined, defModele:p.defModele, defPalier:p.defPalier, regOff:p.regOff, race:p.race}));
+  const P = S.planets.map((p,i)=>({i, id:p.id, name:p.name, coords:p.coords, tmax:p.tmax, cases:p.cases, sats:p.sats, eAdj:p.eAdj, energyAt:p.energyAt, b:Object.assign({},p.b), ships:flotteAuSol(p, now), st:projectResources(p, now), liv:livraisons(p).filter(l=>l.at>now), bq:now, bqKey:null, sq:now, flou:chantierFlou(p), lf:Object.assign({},p.lf||{}), lfq:{lfbuilding:now, lfresearch:now}, vie:p.vie, gid:p.gid, crawlers:p.crawlers, overload:p.overload, satsOk:p.satsOk, def:p.def, defs:p.defs ? Object.assign({},defsAuSol(p, now)) : p.defs, missiles:missilesAuSol(p, now) || undefined, defModele:p.defModele, defPalier:p.defPalier, regOff:p.regOff, race:p.race}));
   /* ISS-411 : le reste d'un lot de défense commencé, lu sur les vraies
      planètes avant que la copie ne les remplace. */
   const restesLot = S.planets.map(p => lotDefReste(p, now, lotDefenseHeures()));
@@ -2765,7 +2765,7 @@ function* etapesJournee(o = {}){
              référence qui gardait cette ligne n'était jamais vraie et aucune
              foreuse n'a jamais été proposée. */
           const rk = rankUpgrades(p), cw = rk[0] && rk[0].key==='crawl' ? rk[0] : null;
-          if(cw) wants.unshift({k:'crawl', n:cw.n, why:`Meilleur amortissement de cette planète : ${dur(cw.payback*3600)}. ${fmt(cw.eLibre)} d'énergie sûre en trop, hors réserve des mines et hors satellites`});
+          if(cw) wants.unshift({k:'crawl', n:cw.n, garde:cw.garde, parE:cw.parE, why:`Meilleur amortissement de cette planète : ${dur(cw.payback*3600)}. ${fmt(cw.eLibre)} d'énergie sûre en trop, hors réserve des mines et hors satellites`});
           if(estHub && shipReqOk(big,p) && cargoNow < cargoTarget){ const miss = Math.ceil((cargoTarget-cargoNow)/unitC); wants.push({k:big, n:Math.max(1, Math.ceil(miss/4)), why:`Soute pour expéditions et pillages : ${fmt(cargoNow)} sur ${fmt(cargoTarget)} visés`}); }
           /* L'Éclaireur est donné pour exclusif à l'Explorateur par les pages
              Gameforge : le proposer à un Collectionneur envoyait vers un
@@ -2856,7 +2856,7 @@ function* etapesJournee(o = {}){
               }
             }
             pay(p,cout); const fin = Tm+duree*1000; p.sq = fin; sim.ev.push({at:fin, fn:()=>addBuilt(p, ships)});
-            acts.push({q:(estDef?'Défense · ':'Chantier spatial · ')+planetRef(p), what:'Construire '+shipList(ships), why, cost:cout, dur:duree, end:fin, kind:estDef?'def':'shipbuild', ships, p:p.i});
+            acts.push({q:(estDef?'Défense · ':'Chantier spatial · ')+planetRef(p), what:'Construire '+shipList(ships), why, cost:cout, dur:duree, end:fin, kind:estDef?'def':'shipbuild', ships, p:p.i, ...(k === 'crawl' ? {garde:w.garde, parE:w.parE} : {})});
             break;
           }
           if(p.sq<=Tm && props && !props.vise.lignes.some(l=>l.manque>0)) surplusApres.push(p);

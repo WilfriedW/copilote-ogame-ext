@@ -90,7 +90,9 @@ export function fondReleve(g){
     if(gp.defs) p.defs = Object.assign({}, gp.defs);
     if(gp.defsAt) p.defsAt = gp.defsAt;
     if(gp.missiles){ p.missiles = Object.assign({}, gp.missiles); p.missilesAt = gp.missilesAt || 0; }
-    if(gp.energy != null){ p.eAdj = 0; p.eAdj = gp.energy - production(p).eBal; }
+    if(gp.energy != null){ p.eAdj = 0; p.eAdj = gp.energy - production(p).eBal;
+      // ISS-650 : l'âge de cette énergie borne ce qu'on ose lui demander (foreuses)
+      if(Number.isFinite(+gp.energyAt) && +gp.energyAt > 0) p.energyAt = +gp.energyAt; }
     if(gp.ships){
       /* ENH-644 : avant d'écraser le compte, ce que le copilote croyait au sol
          face à ce que la page montre ; l'écart va au journal. */
