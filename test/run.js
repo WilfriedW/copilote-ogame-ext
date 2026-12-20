@@ -12002,6 +12002,7 @@ require('./qui-attaque.test')({ t, assert, lu });
 require('./phalanges.test')({ t, assert });
 require('./rapports-espionnage.test')({ t, assert, lu });
 require('./foreuses-energie.test')({ t, assert });
+require('./foreuses-page.test')({ t, assert, runPage });
 require('./fdv-nanites.test')({ t, assert, app, SOIR, CASE_OK, vieSur, premierLf, avant143 });
 require('./revue-croisee.test')({ t, assert, app, SOIR, CASE_OK, vieSur, avant143, loadApp, fixtureState });
 require('./epargne-empire.test')({ t, assert, app, SOIR });

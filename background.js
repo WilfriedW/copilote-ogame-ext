@@ -234,7 +234,7 @@ function fondEmpire(game, s) {
     cur.lf = lf;
     const st = p.stock || {};
     if (st.m != null && st.c != null && st.d != null) cur.stock = { m: st.m, c: st.c, d: st.d, at: s.at };
-    if (p.energy != null) { cur.energy = p.energy; cur.energyLevels = JSON.stringify(cur.b); }
+    if (p.energy != null) { cur.energy = p.energy; cur.energyLevels = JSON.stringify(cur.b); cur.energyAt = s.at || Date.now(); }
     if (!tech) { tech = {}; for (const [id, n] of Object.entries(lv)) if (OG_TECH[id]) tech[OG_TECH[id]] = n; }
   }
   if (tech && Object.keys(tech).length) game.tech = { ...(game.tech || {}), ...tech };
@@ -381,7 +381,7 @@ async function merge(s) {
     if (s.vie) cur.vie = { ...s.vie, at: s.at };
     if (s.lfSeen) cur.lfSeen = { ...(cur.lfSeen || {}), ...s.lfSeen };
     if (s.stock.m != null) cur.stock = { ...s.stock, at: s.at };
-    if (s.energy != null) { cur.energy = s.energy; cur.energyLevels = JSON.stringify(cur.b); }
+    if (s.energy != null) { cur.energy = s.energy; cur.energyLevels = JSON.stringify(cur.b); cur.energyAt = s.at || Date.now(); }
     if (s.ships && Object.keys(s.ships).length) {
       cur.ships = {};
       for (const [id, n] of Object.entries(s.ships)) { if (OG_SHIPS[id]) cur.ships[OG_SHIPS[id]] = n; if (id === '212') cur.sats = n; if (id === '217') cur.crawlers = n; }

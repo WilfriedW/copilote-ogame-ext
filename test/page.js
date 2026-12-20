@@ -114,6 +114,7 @@ function el(tag, attrs = {}) {
  * @param {object[]} espionnages blocs cachés des rapports d'espionnage de la messagerie (ENH-629), attributs `data-raw-*`
  *   tels que relevés sur s284-fr le 2026-12-19 (test/rapports/espionnage.json)
  * @param {boolean} solFlotte les cases de vaisseaux se lisent par `[data-technology]`, comme sur la vraie page Flotte (ENH-644)
+ * @param {number} energie l'énergie de la barre du jeu (`#resources_energy`, `data-raw`) ; absente, la barre n'en a pas
  * @returns {object} { html, eta, dataset }
  */
 function runPage({ skin, planetId = '33657643', planetType = null, costs = [], stock = [0, 0, 0], details = true,
@@ -122,7 +123,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
   prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [], briefing = null, fileChantier = null,
   ferrailleur = null, combats = [], joueur = null, infobulles = {}, barreVie = null, galaxie = null, evenements = [], scripts = [], avertissementFlotte = false, statutFlotte = null, solFlotte = false,
-  choixTechno = null, bonusFdv = null, espionnages = [] }) {
+  choixTechno = null, bonusFdv = null, espionnages = [], energie = null }) {
   const html = el('html');
   const head = el('head');
   const body = el('body');
@@ -166,6 +167,8 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     resources_crystal: el('div', { id: 'resources_crystal', dataset: { raw: String(stock[1]) } }),
     resources_deuterium: el('div', { id: 'resources_deuterium', dataset: { raw: String(stock[2]) } })
   };
+  // ISS-650 : l'énergie de la barre du jeu, absente si le test ne la donne pas
+  if (energie != null) res.resources_energy = el('div', { id: 'resources_energy', dataset: { raw: String(energie) } });
 
   // Les tuiles du jeu, rangées dans leur liste : c'est devant cette liste que
   // la barre de tournée se pose.
@@ -1016,6 +1019,8 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
       clics: cadreVitesse.steps.reduce((a, x) => a + x.clics, 0) }),
     /** Le champ Nombre du panneau de détail : valeur et événements reçus. */
     nombre: () => ({ valeur: nombre.value, recus: nombre.recus.slice() }),
+    /** ISS-650 : l'encart posé sous le champ Nombre quand des foreuses sont retirées, ou null. */
+    noteForeuses: () => { const n = nombre && nombre.parentNode && nombre.parentNode.children.find(c => c.className === 'copilote-foreuses'); return n ? n.textContent : null; },
     /** La fenêtre revient au premier plan : le champ qui avait le focus le
         reprend, et le jeu le vide (`clearInput`). */
     revientSurLaPage: () => { if (document.activeElement === nombre) nombre.value = ''; },

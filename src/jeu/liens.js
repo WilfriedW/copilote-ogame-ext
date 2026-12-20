@@ -234,7 +234,11 @@ export function commandeUrl(a){
   const l = a && a.kind === 'sats' ? (a.n >= 1 ? [['sat', a.n]] : [])
     : Object.entries((a && a.ships) || {}).filter(([k, n]) => CASE_ID[k] && n >= 1);
   if(!url || !a || !['def', 'shipbuild', 'sats'].includes(a.kind) || l.length !== 1) return url;
-  return `${url}&openTech=${CASE_ID[l[0][0]]}&cpnombre=${Math.floor(l[0][1])}`;
+  const base = `${url}&openTech=${CASE_ID[l[0][0]]}&cpnombre=${Math.floor(l[0][1])}`;
+  /* ISS-650 : une foreuse dit à la page ce que la planète garde d'énergie et
+     ce qu'elle consomme ; sans eux, la page ne la remplit pas. */
+  if(l[0][0] === 'crawl' && Number.isFinite(a.garde) && a.parE > 0) return `${base}&cpgarde=${Math.max(0, Math.ceil(a.garde))}&cpe=${Math.ceil(a.parE)}`;
+  return base;
 }
 /* Demande de Wilfried (2026-12-01) : une carte d'Alertes ouvre la page où se
    fait ce qu'elle dit, et plus la Vue d'ensemble. Une règle qui ne dit pas à

@@ -2336,7 +2336,37 @@ width:auto !important;max-width:none !important;background-image:none !important
     if (!/^\d+$/.test(id) || !/^\d{1,9}$/.test(n) || !(+n > 0)) return null;
     // le lien nomme sa planète : changer de planète garde l'URL, pas la commande
     if (cp != null && String(cp) !== String(meta('planet-id'))) return null;
+    /* ISS-650 : une foreuse porte ce que la planète doit garder d'énergie
+       (satellites, prochaines mines) et ce qu'elle consomme. Illisibles, la
+       foreuse ne se remplit pas : sans eux, rien ne la borne. */
+    if (id === ID_FOREUSE) {
+      const garde = q.get('cpgarde') || '', parE = q.get('cpe') || '';
+      if (!/^\d{1,9}$/.test(garde) || !/^\d{1,4}$/.test(parE) || !(+parE > 0)) return null;
+      return { id, n: +n, garde: +garde, parE: +parE };
+    }
     return { id, n: +n };
+  }
+  const ID_FOREUSE = '217';
+  /* ISS-650 : le nombre de foreuses que la carte a calculé part d'une énergie
+     relue plus tôt ; le jeu, lui, dit celle de maintenant. Le champ n'en
+     reçoit jamais plus que ce que l'énergie paie au-delà de ce que la planète
+     garde, et un encart le dit quand il en retire. */
+  function foreusesPayees(l) {
+    const e = document.getElementById('resources_energy');
+    const brut = e && e.dataset && e.dataset.raw;
+    if (brut == null || !/^-?\d+$/.test(String(brut))) return { n: 0, pourquoi: "énergie du jeu illisible : aucune foreuse remplie" };
+    const libre = +brut - l.garde, n = Math.max(0, Math.min(l.n, Math.floor(libre / l.parE)));
+    if (n >= l.n) return { n };
+    const qte = x => Math.round(x).toLocaleString('fr-FR');
+    return { n, pourquoi: `Énergie du jeu ${qte(+brut)}, dont ${qte(l.garde)} à garder (satellites et prochaines mines) : `
+      + (n ? `${n} foreuse${n > 1 ? 's' : ''} au plus, pas ${l.n}.` : `aucune foreuse, pas ${l.n}.`) };
+  }
+  function ditForeuses(champ, txt) {
+    const hote = champ.parentNode;
+    if (!hote) return;
+    let note = hote.children ? Array.from(hote.children).find(c => c.className === 'copilote-foreuses') : null;
+    if (!note) { note = document.createElement('div'); note.className = 'copilote-foreuses'; hote.appendChild(note); }
+    note.textContent = txt;
   }
   let nombreEtat = '-';
   function poseNombre() {
@@ -2350,7 +2380,14 @@ width:auto !important;max-width:none !important;background-image:none !important
     const champ = document.getElementById(CHAMP_NOMBRE);
     if (!det || String(det.dataset.technologyId) !== l.id || !champ || champ.offsetParent === null) { nombreEtat = 'attend'; return; }
     if (+String(champ.value || '').replace(/\D/g, '') > 0) { nombreEtat = 'au joueur'; return; }
-    champ.value = String(l.n);
+    let n = l.n;
+    if (l.id === ID_FOREUSE) {
+      const f = foreusesPayees(l);
+      if (f.pourquoi) ditForeuses(champ, f.pourquoi);
+      if (!(f.n >= 1)) { nombreEtat = 'sans-energie'; return; }
+      n = f.n;
+    }
+    champ.value = String(n);
     champ.dispatchEvent(new Event('input', { bubbles: true }));
     champ.dispatchEvent(new Event('change', { bubbles: true }));
     /* ISS-272 : le jeu vide ce champ dès qu'il reprend le focus
@@ -3907,6 +3944,7 @@ font:400 12px/1.4 Arial,sans-serif;text-shadow:none}
 .copilote-ferraille .cp-fer-remplir{margin:2px 0 6px;padding:4px 10px;border:1px solid var(--cp-accent);border-radius:4px;background:color-mix(in srgb,var(--cp-accent) 25%,transparent);color:var(--cp-accent-vif);font-weight:700;cursor:pointer}
 .copilote-ferraille .cp-fer-remplir:hover{background:color-mix(in srgb,var(--cp-accent) 40%,transparent)}
 .copilote-geste{margin:6px 10px;padding:6px 10px;border-radius:6px;border:1px solid var(--cp-attention,#ffc95c);color:var(--cp-attention,#ffc95c);font-size:12px;line-height:1.4}
+.copilote-foreuses{clear:both;margin:6px 0 0;padding:4px 8px;border-left:3px solid #e0a030;color:#f0d8a0;font-size:12px;line-height:1.35}
 .copilote-vols{clear:both;position:relative;z-index:2;height:30px;margin:4px 20px 0}
 .copilote-vols .cp-vol-ligne{position:absolute;top:6px;display:inline-flex;gap:10px;white-space:nowrap;padding:3px 8px;
 border:1px solid color-mix(in srgb,var(--cp-accent) 45%,transparent);border-radius:4px;background:var(--cp-surface);

@@ -5,7 +5,7 @@ const { loadApp, fixtureState } = require('./harness');
 
 module.exports = ({ t, assert }) => {
   const SOIR = new Date(2026, 10, 8, 22, 30, 0).getTime();
-  const WANT = ['S', 'rankUpgrades', 'production', 'foreusesReglages', 'simulateDay', 'crawlerMax'];
+  const WANT = ['S', 'rankUpgrades', 'production', 'foreusesReglages', 'simulateDay', 'crawlerMax', 'commandeUrl', 'foreusesEnergieLueMaxH'];
   const MINES = ['metal', 'crystal', 'deut'];
   /* Poutinia Prime de l'issue : 130 satellites autorisés, et environ +1 120
      d'énergie sans eux (`net` règle cette marge). */
@@ -74,5 +74,33 @@ module.exports = ({ t, assert }) => {
     const c = g.simulateDay().sessions.flatMap(x => x.acts).find(a => a.p === 1 && a.ships && a.ships.crawl);
     assert.ok(c, 'une carte de foreuses');
     assert.match(c.why, /d'énergie sûre en trop, hors réserve des mines et hors satellites/, c.why);
+  });
+
+  /* ISS-650 : une énergie relue il y a longtemps (calage d'avant une montée
+     de forme de vie) ne justifie plus de foreuse ; et la carte dit à la page
+     ce que la planète garde, pour qu'elle borne sur l'énergie du jeu. */
+  t('ISS-650 : énergie relue depuis plus de energieLueMaxH heures, pas de foreuse', () => {
+    const res = reserve(charge(1120), 2);
+    const g = charge(res + 1100);
+    assert.equal(g.foreusesEnergieLueMaxH(), 2, 'deux heures dans rules.json');
+    g.S.planets[1].energyAt = SOIR - 30 * 60e3;
+    assert.ok(foreuse(g), 'relue il y a 30 min : la carte sort');
+    g.S.planets[1].energyAt = SOIR - 3 * 36e5;
+    assert.ok(!foreuse(g), 'relue il y a 3 h : plus de foreuse');
+    const cartes = g.simulateDay().sessions.flatMap(x => x.acts).filter(a => a.p === 1 && a.ships && a.ships.crawl);
+    assert.deepEqual(cartes, [], 'ni de carte');
+  });
+
+  t('ISS-650 : la carte de foreuses porte la garde d\'énergie jusqu\'au lien de la page', () => {
+    const g = charge(60000, s => { Object.assign(s.planets[1].b, { metal: 34, crystal: 32, deut: 30 });
+      s.planets[1].stock = { m: 9e7, c: 9e7, d: 9e7, at: SOIR }; s.planets[1].gid = '33701'; s.host = 's1-fr.ogame.gameforge.com'; });
+    const q = g.S.planets[1], f = foreuse(g);
+    const sats = g.production(q).eProd - g.production(Object.assign({}, q, { sats: 0 })).eProd;
+    assert.ok(sats > 0 && f.garde >= sats, `la garde compte l'énergie des satellites : ${f.garde} ≥ ${sats}`);
+    assert.equal(f.parE, 50);
+    const c = g.simulateDay().sessions.flatMap(x => x.acts).find(a => a.p === 1 && a.ships && a.ships.crawl);
+    assert.ok(c, 'une carte de foreuses');
+    const url = g.commandeUrl(c) || '';
+    assert.match(url, /openTech=217&cpnombre=\d+&cpgarde=\d+&cpe=50/, url);
   });
 };

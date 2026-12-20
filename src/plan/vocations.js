@@ -229,6 +229,16 @@ export function groupesPlanetes(){
  * que l'énergie sans satellites, même autorisés. Une valeur illisible reprend
  * celle de l'issue.
  */
+/**
+ * ISS-650 : l'âge maximal, en heures, de l'énergie relue dans le jeu pour
+ * qu'une carte de foreuses sorte (`foreuses.energieLueMaxH` de rules.json).
+ * Le calage d'énergie ne suit pas une forme de vie montée depuis : passé cet
+ * âge, l'énergie libre calculée peut être fausse de plusieurs centaines.
+ */
+export function foreusesEnergieLueMaxH(){
+  const v = REGLES.foreuses && REGLES.foreuses.energieLueMaxH;
+  return Number.isFinite(+v) && v !== '' && v !== null && +v > 0 ? +v : 2;
+}
 export function foreusesReglages(){
   const r = REGLES.foreuses && typeof REGLES.foreuses === 'object' ? REGLES.foreuses : {};
   const n = r.reserveMinesN;
@@ -274,7 +284,10 @@ export function rankUpgrades(p, besoin){
      satellites, qu'un raid emporte, même autorisés) qui reste une fois réservée
      celle des prochains niveaux de mine. */
   const cmax = crawlerMax(p.b.metal, p.b.crystal, p.b.deut), have = p.crawlers||0;
-  if(have < cmax && shipReqOk('crawl', p)){
+  /* ISS-650 : une énergie relue il y a longtemps ne justifie pas de foreuse.
+     Sans date (sauvegarde d'avant), le calcul reste celui d'ENH-301. */
+  const energieVieille = Number.isFinite(p.energyAt) && Date.now() - p.energyAt > foreusesEnergieLueMaxH() * 36e5;
+  if(have < cmax && !energieVieille && shipReqOk('crawl', p)){
     const rg = foreusesReglages();
     const sure = rg.energieSure ? production(Object.assign({}, p, {sats:0})) : base;
     const reserve = out.filter(u => ['metal','crystal','deut'].includes(u.key) && u.score < Infinity)
@@ -290,7 +303,10 @@ export function rankUpgrades(p, besoin){
       // Comme pour une mine, la centrale qu'elles obligent à monter fait partie de leur prix.
       while(pr.factor<1 && extra<15){ extra++; ov.solar = p.b.solar+extra; const sc=levelCost(B.solar, p.b.solar+extra); cost=cost.map((x,i)=>x+sc[i]); pr=production(p,ov); }
       const gain = mse(pr.m,pr.c,pr.d)-baseV;
-      pousse({key:'crawl', n, lvl:have+n, extraSolar:extra, cost, gain, eLibre, time:shipTime('crawl', n, p)}, pr);
+      /* ISS-650 : ce que la planète garde d'énergie voyage avec la carte, pour
+         que la page du jeu borne le nombre sur l'énergie qu'elle affiche. */
+      const garde = Math.max(0, Math.ceil(base.eProd - sure.eProd + reserve));
+      pousse({key:'crawl', n, lvl:have+n, extraSolar:extra, cost, gain, eLibre, garde, parE:parForeuse, time:shipTime('crawl', n, p)}, pr);
     }
   }
   return out.sort((a,b)=>a.score-b.score);
