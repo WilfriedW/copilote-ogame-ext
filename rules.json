@@ -9,7 +9,7 @@
   "goulot": {"heuresMin": 6},
   "marchand": {"gainMinH": 6, "minimum": 500000},
   "foreuses": {"reserveMinesN": 2, "energieSure": true},
-  "abri": {"minimum": 10000, "heuresProduction": 3, "margeDepartMin": 2, "depensesAttaque": 3},
+  "abri": {"minimum": 10000, "heuresProduction": 3, "margeDepartMin": 2, "depensesAttaque": 3, "rappelLune": true},
   "rapatriement": {"convoiMin": 500000, "carburantMax": 0.05, "placeMax": 0.95},
   "reequilibre": {"avantAbriH": 3},
   "gardeSource": {"chantiers": 3, "heures": 12},
