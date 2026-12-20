@@ -43,7 +43,7 @@ import { mineurReglages } from '../flotte/surplus.js';
 import { moonDf } from '../flotte/lune.js';
 import { quaiAGarer, retourVu } from '../lunes/quai.js';
 import { luneNomDe } from '../lunes/lunes.js';
-import { poseHeure, heureTxt, isNight, nightLen, absenceJour, wakeTime, nuitCoupee } from './nuit.js';
+import { poseHeure, heureTxt, isNight, nightLen, absenceJour, wakeTime, nuitCoupee, nuitCle } from './nuit.js';
 import { poidsCat, catMission } from './profil.js';
 import {
   pickCargo, FS_MISSION, FS_MISSION_N, partAbri, fleetsavePlan,
@@ -619,6 +619,9 @@ export function dailyMissions(plan){
          prépare pas, et elle change d'un soir à l'autre. */
       return {id: tete ? 'night' : 'night:' + r.from.id, q:'Sécurité', rubrique:'Flotte', at:S.day.night ? now : nightAt,
         every:24, sev:'warn', tags:[planetRef(r.from)],
+        /* Une mise à l'abri ne vaut que pour sa nuit, et seulement en l'air au
+           coucher : `missionDone` et `flotteEnVol` le lisent. */
+        abri:true, couche:(isNight(now) || abs) ? 0 : nightAt + 3600e3,
         what:`${quand} : envoie ${shipList(r.ships)} de ${planetRef(r.from)} en mission ${FS_MISSION_N[r.mission]} vers ${r.dest}`,
         whatHtml:`${esc(quand)} · ${esc(FS_MISSION_N[r.mission])} à ${r.pct} %` + routeHtml({src:r.from, dest:r.dest, ships:r.ships,
           res:partAbri(st, porte, r.fuel), dur:(r.arrive - now)/1000, end:r.arrive, retour:r.back, pct:r.pct}),
@@ -960,7 +963,14 @@ export function missionDone(m){
   /* La journée civile ne borne que les cartes quotidiennes : une carte plus
      rare, marquée faite hier, revenait quand même à minuit — sa période ne
      servait à rien. Au-delà de 24 h, seule la durée compte. */
-  const vivante = d => !!d && (Date.now() - d) < m.every*3600e3 && (m.every!==24 || new Date(d).toDateString()===new Date().toDateString());
+  /* Une mise à l'abri appartient à sa nuit. La flotte de la veille, encore
+     en l'air au réveil, posait un « Fait » vers 10 h ; la journée civile le
+     gardait jusqu'au soir, et la carte de la nuit suivante ne sortait plus,
+     sur la planète la plus chargée. Dans la soirée, seule une marque de la
+     même soirée compte. */
+  const soiree = m.abri ? nuitCle(Date.now()) : null;
+  const vivante = d => !!d && (Date.now() - d) < m.every*3600e3 && (m.every!==24 || new Date(d).toDateString()===new Date().toDateString())
+    && (!soiree || nuitCle(d) === soiree);
   /* `fait` : la clé de la marque quand elle est plus fine que l'id (une
      découverte se marque par système). */
   const k = m.fait || m.id;

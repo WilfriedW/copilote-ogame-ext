@@ -464,6 +464,10 @@ export function flotteEnVol(m){
      destination : sans regarder d'où part le mouvement, un seul envoi éteignait
      les cartes des voisines, et leur stock passait la nuit au sol. */
   const de = S.planets[m.p];
-  return (S.moves || []).some(v => !v.ret && v.dest === m.dest && vaut(v.mission, m.mission)
+  /* Une mise à l'abri, elle, n'est faite que par une flotte encore en l'air
+     au coucher, partie dans la mission demandée : le convoi de journée qui
+     va vers la même planète se pose avant la nuit, et l'éteignait. */
+  const ok = m.abri ? v => v.mission === m.mission && !(+m.couche && v.arrival * 1000 <= +m.couche) : v => vaut(v.mission, m.mission);
+  return (S.moves || []).some(v => !v.ret && v.dest === m.dest && ok(v)
     && (de && de.coords ? v.origin === de.coords : S.planets.some(p => p.coords === v.origin)));
 }
