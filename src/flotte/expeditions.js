@@ -866,23 +866,39 @@ export function expoScore(f, coords, now, deja, cible){
 function expoCandidats(now, flottes, deja){
   now = now || Date.now();
   const sol = flottes || expoAuSol(now), out = [];
-  for(const [i,p] of S.planets.entries()){
-    /* ENH-638 : une planète vue part de sa lune quand la lune compose une
-       expédition ; le retour s'y pose, invisible. Sinon elle part de la
-       planète, et la carte dit que le retour se verra (choix de Wilfried). */
-    const lune = !!(sol.lune && sol.lune[i]);
-    const f = expoFleet(lune ? sol.lune[i] : sol[i], p); if(!f) continue;
-    const cible = expoCible(p, now, deja, f.ships); if(!cible) continue;
+  const candidat = (i, p, lune) => {
+    const f = expoFleet(lune ? sol.lune[i] : sol[i], p); if(!f) return null;
+    const cible = expoCible(p, now, deja, f.ships); if(!cible) return null;
     const {tgt, sys} = cible;
-    const fl = flight(p.coords, tgt, f.ships, 100); if(!fl) continue;
+    const fl = flight(p.coords, tgt, f.ships, 100); if(!fl) return null;
     const heures = expoDuree(fl.secs, now), fuel = Math.round(fl.fuel*2);
     const pos = (parseC(p.coords)||[0,0,16])[2];
     // Une lune ne produit rien : son deutérium est celui de sa dernière lecture.
     const deut = (lune ? +((p.lune.stock || {}).d) || 0 : stockNow(p)[2]) >= fuel;
     const vue = lune ? null : (p.lune && planeteVue(p).vue ? planeteVue(p) : null);
     const {score, pourquoi} = expoScore(f, p.coords, now, deja, cible);
-    out.push({p, i, f, fl, tgt, sys, fuel, heures, deut, score, pourquoi, pos, deplace:cible.deplace, lune, vue,
-      retour: now + (2*fl.secs + heures*3600)*1000});
+    return {p, i, f, fl, tgt, sys, fuel, heures, deut, score, pourquoi, pos, deplace:cible.deplace, lune, vue,
+      retour: now + (2*fl.secs + heures*3600)*1000};
+  };
+  /* Les trois conditions plus bas, en un rang : sous le plafond, plafond
+     atteint, deutérium en caisse. */
+  const rang = x => x.f.depasse ? 0 : 1 + (x.deut ? 1 : 0) + (x.f.plein && x.deut ? 1 : 0);
+  for(const [i,p] of S.planets.entries()){
+    /* ENH-638 : une planète vue part de sa lune ; le retour s'y pose,
+       invisible. Sinon elle part de la planète, et la carte dit que le retour
+       se verra (choix de Wilfried). ISS-658 : la planète et sa lune sont deux
+       départs possibles, comparés plus bas. Une lune sans deutérium laissait la planète et ses kits hors
+       de la liste, et passer devant une expédition à 7 865 points sur
+       25 000 ; une flotte restée garée sur la lune après la menace n'était
+       plus vue du tout. */
+    const aLune = !!(sol.lune && sol.lune[i]), lu = aLune ? candidat(i, p, true) : null, pl = candidat(i, p, false);
+    let x;
+    /* Vue : la lune d'abord, tant qu'elle compose ; la planète ne la
+       remplace que si elle remplit une condition de plus. */
+    if(aLune && planeteVue(p).vue) x = lu && pl && rang(pl) > rang(lu) ? pl : lu;
+    // Non vue : la meilleure des deux, comme deux planètes.
+    else x = [pl, lu].filter(Boolean).sort((a, b) => rang(b) - rang(a) || b.score - a.score || b.f.cargo - a.f.cargo)[0];
+    if(x) out.push(x);
   }
   /* ISS-247 : tenir le plafond sans le dépasser est la troisième condition ;
      une flotte au-dessus ne sort que si aucune autre ne le tient. */
@@ -902,10 +918,11 @@ function expoCandidats(now, flottes, deja){
 function expoAuSol(now){
   now = now || Date.now();
   const out = S.planets.map(p=>flotteAuSol(p, now));
-  /* ENH-638 : la flotte de la lune d'une planète vue, quand elle compose une
-     expédition à elle seule. `out.lune[i]` vide : départ de la planète. */
+  /* ENH-638 : la flotte de la lune, quand elle compose une expédition à
+     elle seule. ISS-658 : vue ou non, une flotte garée sur la lune y reste
+     après la menace, et c'est souvent la plus grosse de l'empire. */
   out.lune = S.planets.map(p => {
-    if(!p.lune || !planeteVue(p).vue) return null;
+    if(!p.lune) return null;
     const l = flotteLune(p, now);
     return expoFleet(l, p) ? l : null;
   });

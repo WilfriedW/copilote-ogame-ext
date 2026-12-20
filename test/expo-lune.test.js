@@ -17,8 +17,8 @@ module.exports = ({ t, assert }) => {
     s.tech.astro = 9; s.tech.hyperdrive = 6; s.tech.impulse = 6; s.tech.combustion = 6;
     s.settings.top1 = 5e9;
     const p = s.planets[0];
-    p.ships = { lc: 300, pr: 1, pf: 1 }; p.shipsAt = MIDI - H;
-    p.lune = { gid: '9001', nom: 'Lune', b: {}, ships: o.luneVide ? { pr: 1 } : { lc: 250, pr: 1, pf: 1 }, shipsAt: MIDI - H, stock: { m: 0, c: 0, d: 5e6, at: MIDI - H } };
+    p.ships = o.planete || { lc: 300, pr: 1, pf: 1 }; p.shipsAt = MIDI - H;
+    p.lune = { gid: '9001', nom: 'Lune', b: {}, ships: o.luneVide ? { pr: 1 } : o.lune || { lc: 250, pr: 1, pf: 1 }, shipsAt: MIDI - H, stock: { m: 0, c: 0, d: o.deutLune != null ? o.deutLune : 5e6, at: MIDI - H } };
     s.planets[1].ships = {};
     s.planets.forEach(q => { q.stock.at = MIDI; q.stock.d = 5e6; });
     return loadApp(s, MIDI, W, api(o.ennemi !== false));
@@ -54,5 +54,32 @@ module.exports = ({ t, assert }) => {
     g.expoJournal([{ mission: 15, ret: false, camp: 'own', origin: '1:142:8', originLune: true, dest: '1:142:16', arrival: (MIDI + H) / 1000, ships: { lc: 10 } }], MIDI, 0);
     assert.ok(g.S.expoLog.length >= 1, 'entrée créée');
     assert.equal(g.S.expoLog[0].lune, true);
+  });
+
+  /* ISS-658 : la flotte garée sur la lune y reste une fois la phalange partie.
+     Ignorée hors phalange, elle laissait partir une expédition à moitié vide
+     d'une autre planète (7 865 points sur 25 000, 2026-12-20). */
+  t('ISS-658 : non vue, planète presque vide et lune pleine, l\'expédition part de la lune', () => {
+    const g = charge({ ennemi: false, planete: { lc: 5, pr: 1 }, lune: { lc: 600, pr: 1, pf: 1, bc: 1 } });
+    const [x] = g.expoPropose(MIDI, 1);
+    assert.ok(x, 'une expédition');
+    assert.equal(x.lune, true, 'départ de la lune : ' + JSON.stringify(x.f.ships));
+    assert.ok(x.f.ships.lc > 5, 'les transporteurs de la lune');
+  });
+
+  t('ISS-658 : non vue, planète sans transporteur, la lune compose l\'expédition', () => {
+    const g = charge({ ennemi: false, planete: {}, lune: { lc: 600, pr: 1, pf: 1 } });
+    const [x] = g.expoPropose(MIDI, 1);
+    assert.ok(x, 'une expédition depuis la lune');
+    assert.equal(x.lune, true);
+  });
+
+  t('ISS-658 : vue, lune sans deutérium, l\'expédition part de la planète qui le paie', () => {
+    const g = charge({ deutLune: 0 });
+    const [x] = g.expoPropose(MIDI, 1);
+    assert.ok(x, 'une expédition');
+    assert.equal(x.lune, false, 'la lune ne paie pas le carburant');
+    assert.ok(x.deut, 'carburant en caisse');
+    assert.ok(x.vue && x.vue.vue, 'la carte dit que le retour se verra');
   });
 };
