@@ -11986,6 +11986,7 @@ require('./soute-expedition.test')({ t, assert });
 require('./escorte-expedition.test')({ t, assert });
 require('./lune-socle.test')({ t, assert });
 require('./lune-quai.test')({ t, assert });
+require('./expo-lune.test')({ t, assert });
 require('./seuils-satellites.test')({ t, assert, app, SOIR });
 require('./pont-satellites.test')({ t, assert });
 require('./marge-satellites.test')({ t, assert });

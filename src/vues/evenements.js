@@ -575,7 +575,7 @@ export function brancheEcoutes(){
       else if(a.kind==='b'){ tm.kind='b'; tm.pid=a.pid; tm.k=a.k; tm.lvl=a.lvl; }
       else if(a.kind==='shipbuild' || a.kind==='def'){ tm.kind='x'; tm.k='shipyard'; tm.ships=a.ships; tm.pid=a.pid; tm.label=a.what; }
       else if(a.kind==='transfer' || a.kind==='raid'){ tm.kind='x'; tm.k='fleet'; tm.ships=a.ships; tm.pid=a.pid; if(a.dest){ tm.dest=a.dest; tm.mission=a.mission; } tm.label=a.kind==='raid' ? `Retour du pillage ${a.coords}` : 'Arrivée du rapatriement'; }
-      else if(a.kind==='expo'){ tm.kind='x'; tm.k='expo'; tm.ships=a.ships; tm.pid=a.pid; tm.label="Retour d'expédition"; }
+      else if(a.kind==='expo'){ tm.kind='x'; tm.k='expo'; tm.ships=a.ships; tm.pid=a.pid; tm.label="Retour d'expédition"; if(a.lune) tm.lune = true; }
       else if(a.kind==='sats'){ tm.kind='x'; tm.k='sats'; tm.n=a.n; tm.pid=a.pid; tm.label=a.what; }
       else if(a.kind==='lf'){ tm.kind='x'; tm.k='other'; tm.queue=lfQueue(a.id); tm.pid=a.pid; tm.label=a.what; }
       else { tm.kind='x'; tm.k='colship'; tm.label='Vaisseau de colonisation'; }
@@ -584,7 +584,9 @@ export function brancheEcoutes(){
          quand même — le joueur a bien lancé quelque chose. */
       const p = planetById(a.pid);
       const cost = a.cost || COL_SHIP_COST;
-      if(p){ const st = stockNow(p); p.stock = {m:Math.max(0,st[0]-cost[0]), c:Math.max(0,st[1]-cost[1]), d:Math.max(0,st[2]-cost[2]), at:Date.now()}; }
+      /* ENH-638 : une expédition partie de la lune brûle le deutérium de la lune. */
+      if(p && a.lune && p.lune && p.lune.stock){ const l = p.lune.stock; p.lune.stock = Object.assign({}, l, {m:Math.max(0,(+l.m||0)-cost[0]), c:Math.max(0,(+l.c||0)-cost[1]), d:Math.max(0,(+l.d||0)-cost[2])}); }
+      else if(p && !a.lune){ const st = stockNow(p); p.stock = {m:Math.max(0,st[0]-cost[0]), c:Math.max(0,st[1]-cost[1]), d:Math.max(0,st[2]-cost[2]), at:Date.now()}; }
       if(a.kind==='raid'){ S.raids[a.coords] = {at:Date.now()}; S.raid = null; }
       S.timers.push(tm); save(); a.kind==='raid' ? render() : refresh(); toast(`Suivi : ${a.what}`);
     }
