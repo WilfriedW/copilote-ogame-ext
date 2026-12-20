@@ -142,9 +142,17 @@ export function speciesOfPlanet(p){
  */
 export function raceDe(p){
   if(p && p.race && aSoi(LIFEFORMS, p.race)) return {race:p.race, src:'main', conflit:false};
-  const ids = [...new Set(lfIds(p).map(raceDeSerie).filter(Boolean))], nom = p ? speciesOfPlanet(p) : null;
-  if(ids.length > 1 || (ids.length && nom && nom !== ids[0])) return {race:null, src:'ids', conflit:true, ids, nom};
-  if(ids.length) return {race:ids[0], src:'ids', conflit:false};
+  /* Les recherches ne disent pas la race : un emplacement peut prendre, contre
+     des artéfacts, la technologie d'une autre espèce (ENH-541). Seuls les
+     bâtiments sont propres à la race de la planète. */
+  const races = ids => [...new Set(ids.map(raceDeSerie).filter(Boolean))];
+  const tous = lfIds(p), bat = races(tous.filter(id => Math.floor(id / 100) % 2 === 1));
+  const nom = p ? speciesOfPlanet(p) : null;
+  if(bat.length > 1 || (bat.length && nom && nom !== bat[0])) return {race:null, src:'ids', conflit:true, ids:bat, nom};
+  if(bat.length) return {race:bat[0], src:'ids', conflit:false};
   if(nom) return {race:nom, src:'nom', conflit:false};
+  /* Sans bâtiment ni tableau : les recherches seulement si elles s'accordent. */
+  const rech = races(tous);
+  if(rech.length === 1) return {race:rech[0], src:'ids', conflit:false};
   return {race:null, src:'', conflit:false};
 }
