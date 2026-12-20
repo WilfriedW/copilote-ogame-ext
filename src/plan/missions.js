@@ -903,6 +903,29 @@ function partentBientot(plan, i, now, delaiMs){
   return garde;
 }
 /**
+ * ENH-660 : le deutérium que le garage emporte sur la lune. La flotte garée
+ * repart en expédition de la lune, qui ne produit rien : sans carburant, ses
+ * expéditions passaient derrière toutes les autres (ISS-658). Le Stationner
+ * porte donc l'aller-retour d'autant d'expéditions que d'emplacements, vers la
+ * position 16 de son système, moins ce que la lune a déjà. Borné par le
+ * stock de la planète, une fois payé le vol vers la lune, et par la soute.
+ * @param {object} p planète
+ * @param {object} ships flotte garée
+ * @param {number} volFuel carburant du Stationner
+ * @param {number} now
+ * @returns {number} deutérium à charger, 0 si rien
+ */
+function deutPourLune(p, ships, volFuel, now){
+  const f = expoFleet(ships, p), c = parseC(p.coords);
+  if(!f || !c) return 0;
+  const fl = flight(p.coords, `${c[0]}:${c[1]}:16`, f.ships, 100);
+  if(!fl) return 0;
+  const voulu = Math.ceil(2*fl.fuel) * expoCap() - (+((p.lune.stock || {}).d) || 0);
+  const soute = Object.entries(ships).reduce((a, [k, n]) => a + n*((shipStats(k) || {}).cargoEff || 0), 0);
+  const dispo = Math.floor(stockNow(p)[2] - volFuel);
+  return Math.max(0, Math.min(voulu, dispo, soute));
+}
+/**
  * ENH-636 : garer la flotte d'une planète vue sur sa lune (Stationner, vol
  * court), et signaler le prochain retour qui se pose sur la planète.
  * @param {object} [plan] le plan du jour, pour les transports qui partent bientôt
@@ -917,14 +940,16 @@ export function missionsQuai(plan, now){
     const x = quaiAGarer(p, now, partentBientot(plan, i, now, delaiMs));
     if(x){
       const fl = flight(p.coords, p.coords, x.ships, 100);
+      const deut = deutPourLune(p, x.ships, fl ? fl.fuel : 0, now);
       const joueurs = x.vue.par.map(v => v.nom).filter((j, n, a) => j && a.indexOf(j) === n).join(', ') || 'un voisin';
       out.push({id:`quai:${p.id}`, q:'Flotte', rubrique:'Flotte', every:12, sev:'warn', tags:[planetRef(p)],
         what:`Gare ${shipList(x.ships)} de ${planetRef(p)} sur ${luneNomDe(p)}`,
         whatHtml:'Garer la flotte sur la lune · Stationner' + (fl ? routeHtml({src:p, dest:p.coords, ships:x.ships, dur:fl.secs, end:now + fl.secs*1000}) : ''),
-        ships:x.ships, dest:p.coords, destLune:true, mission:4, p:i,
+        ships:x.ships, dest:p.coords, destLune:true, mission:4, p:i, ...(deut > 0 ? {res:[0, 0, deut]} : {}),
         why:`${planetRef(p)} est à portée de la phalange de ${joueurs} : chaque départ et chaque retour s'y voit, et une frappe peut se caler sur l'arrivée. Posée sur la lune, la flotte ne se voit plus.`,
         how:[`Mission <b>Stationner</b> vers ${esc(luneNomDe(p))}${fl ? ` : ${dur(fl.secs)} de vol, ${fmt(fl.fuel)} deutérium` : ''}.`,
-          'Restent sur la planète : le kit de la prochaine expédition, les grands transporteurs en réserve et ceux d\'un transport prévu dans l\'heure.']});
+          'Restent sur la planète : le kit de la prochaine expédition, les grands transporteurs en réserve et ceux d\'un transport prévu dans l\'heure.',
+          ...(deut > 0 ? [`Emporte ${fmt(deut)} deutérium : le carburant des prochaines expéditions depuis la lune, qui n'en produit pas. Préparer le met dans les soutes.`] : [])]});
     }
     const r = retourVu(p, now, S.moves);
     if(r) out.push({id:`retour-vu:${p.id}:${Math.round(r.at/1000)}`, info:true, q:'Flotte', rubrique:'Flotte', every:3, sev:'warn', tags:[planetRef(p)],
