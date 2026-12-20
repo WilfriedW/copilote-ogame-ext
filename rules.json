@@ -385,6 +385,22 @@
       "actif_par_defaut": true
     },
     {
+      "id": "LUNE_QUAI",
+      "nom": "Flotte à garer sur la lune (planète vue à la phalange)",
+      "domaine": "installations",
+      "cat": "infra",
+      "niveau": "important",
+      "condition": "luneQuai",
+      "effet": "signaler",
+      "parametres": { "garageDelaiMin": 60 },
+      "message": "{titre}",
+      "raison": "{detail}",
+      "action": "Stationner vers la lune",
+      "source": "https://ogame.fandom.com/wiki/Sensor_Phalanx",
+      "statut": "heuristique",
+      "actif_par_defaut": true
+    },
+    {
       "id": "INST_LAB_NETWORK",
       "nom": "Labo en retard dans le réseau",
       "domaine": "installations",

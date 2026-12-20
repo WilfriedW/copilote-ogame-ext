@@ -1,0 +1,47 @@
+/* ---------- le quai de jour sur la lune (ENH-636) ----------
+   Une planète vue par une phalange ennemie expose chaque départ et chaque
+   retour de sa flotte : un attaquant cale sa frappe sur l'arrivée. Posée sur
+   la lune, la flotte ne se voit plus. Le plan validé par Wilfried
+   (docs/superpowers/plans/2026-12-20-lune-port-d-attache.md) garde sur la
+   planète ce qui doit en partir : le kit d'expédition et les grands
+   transporteurs en réserve (convois, mise à l'abri du soir). Un transport
+   chargé part forcément de la planète : le jeu charge là où la flotte décolle. */
+import { aQuai } from '../flotte/vaisseaux.js';
+import { kitsReserves, expoRes } from '../flotte/expeditions.js';
+import { planeteVue } from '../securite/phalanges.js';
+
+/**
+ * Ce que la planète peut garer sur sa lune, ou null quand rien ne change :
+ * pas de lune, aucune phalange ennemie ne la voit, ou rien à garer.
+ * @param {object} p planète de l'état
+ * @param {number} [now] ms
+ * @param {object} [garde] vaisseaux qui doivent rester en plus (transports prévus)
+ * @returns {{ships:object, vue:object}|null}
+ */
+export function quaiAGarer(p, now, garde){
+  if(!p || !p.lune) return null;
+  const vue = planeteVue(p);
+  if(!vue.vue) return null;
+  const reste = Object.assign({}, kitsReserves(now).get(p.id) || {});
+  reste.lc = (reste.lc || 0) + expoRes(p);
+  for(const [k, n] of Object.entries(garde || {})) reste[k] = (reste[k] || 0) + n;
+  const ships = {};
+  for(const [k, n] of Object.entries(aQuai(p, now))){
+    const g = n - (reste[k] || 0);
+    if(g > 0) ships[k] = g;
+  }
+  return Object.keys(ships).length ? {ships, vue} : null;
+}
+
+/**
+ * Le prochain retour de ma flotte qui se pose sur la planète (pas sur sa
+ * lune), quand une phalange la voit : c'est l'heure qu'un attaquant guette.
+ * @returns {{at:number, ships:object, mission:number}|null}
+ */
+export function retourVu(p, now, moves){
+  if(!p || !p.coords || !planeteVue(p).vue) return null;
+  const r = (moves || []).filter(m => m && m.ret && !m.hostile && (m.camp || 'own') === 'own'
+      && m.origin === p.coords && !m.originLune && +m.arrival * 1000 > now)
+    .sort((a, b) => a.arrival - b.arrival)[0];
+  return r ? {at: +r.arrival * 1000, ships: r.ships || {}, mission: +r.mission} : null;
+}
