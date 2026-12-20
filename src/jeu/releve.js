@@ -20,6 +20,7 @@ import { lotDefenseHeures } from '../regles/moteur.js';
 import { prioRecoit } from '../plan/priorites.js';
 import { LUNE_B, luneFond, luneNomDe, planeteDeLune } from '../lunes/lunes.js';
 import { prioIn, save } from '../synchro/synchro.js';
+import { noteEcartFlotte } from '../plan/confronte.js';
 /** Fond dans l'état du panneau ce que content.js a relevé sur les pages du
     jeu, et l'enregistre. Faux quand il n'y avait rien à fondre : le panneau
     n'a alors rien à redessiner. */
@@ -90,7 +91,13 @@ export function fondReleve(g){
     if(gp.defsAt) p.defsAt = gp.defsAt;
     if(gp.missiles){ p.missiles = Object.assign({}, gp.missiles); p.missilesAt = gp.missilesAt || 0; }
     if(gp.energy != null){ p.eAdj = 0; p.eAdj = gp.energy - production(p).eBal; }
-    if(gp.ships){ p.ships = Object.assign({}, gp.ships); p.shipsAt = gp.shipsAt || 0; }
+    if(gp.ships){
+      /* ENH-644 : avant d'écraser le compte, ce que le copilote croyait au sol
+         face à ce que la page montre ; l'écart va au journal. */
+      try{ noteEcartFlotte(p, gp.ships, gp.shipsAt, gp.shipsPage); }catch(e){ console.error('Copilote : journal des écarts', e); }
+      p.ships = Object.assign({}, gp.ships); p.shipsAt = gp.shipsAt || 0;
+      if(gp.shipsPage) p.shipsPage = gp.shipsPage; else delete p.shipsPage;
+    }
     /* Après le sol : une lecture du sol remet le compte du chantier à zéro. */
     suisLaFile(p, gp.fileChantier || null);
     if(gp.stock && gp.stock.m != null && gp.stock.at !== p.stockGameAt){ p.stock = {...gp.stock}; p.stockGameAt = gp.stock.at; }

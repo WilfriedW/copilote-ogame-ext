@@ -280,6 +280,10 @@ export function bind(){
     }
   });
   on('ioLoad','click',()=>document.getElementById('ioFile').click());
+  /* ENH-644 : le journal entier, en JSON, à coller dans une issue. */
+  on('ecartsCopie','click',()=>{ const m = document.getElementById('ecartsMsg'), dit = t => { if(m) m.textContent = t; };
+    (navigator.clipboard ? navigator.clipboard.writeText(JSON.stringify(S.ecarts || [], null, 1)) : Promise.reject())
+      .then(()=>dit('Copié')).catch(()=>dit('Copie impossible : passe par « Enregistrer dans un fichier »')); });
   on('ioFile','change',e=>{ const f=e.target.files && e.target.files[0]; e.target.value=''; if(!f) return;
     f.text().then(t=>{ if(appliqueSauvegarde(t)) toast('Données importées'); else msg('Fichier invalide : choisis le save.json du dépôt'); })
       .catch(()=>msg('Lecture du fichier impossible')); });

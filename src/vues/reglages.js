@@ -32,6 +32,7 @@ import { MASQUE_CLES, masque, toutMasque, RELEVE_CONFIANCE } from './entete.js';
 import { fold, cardLayout, carteHtml, affichageCard, HABILLAGES, habillage } from './navigation.js';
 import { VERSIONS, MAJ, plusRecente } from './version.js';
 import { SONS } from '../minuteurs/sons.js';
+import { SHIP_COURT } from '../flotte/vaisseaux.js';
 import { APP_VERSION } from '../../app.js';
 import { ORDRES_PLANETES, ordrePlanetesChoisi, planetesEnOrdre } from './ordre-planetes.js';
 import { specialites, VOC_KEYS, VOC_NOM } from '../plan/vocations.js';
@@ -222,11 +223,23 @@ settings(){
       <p class="note" id="syncTemoin">${syncTemoin()}</p>
       <div class="row"><button class="btn" id="ioSave">Enregistrer dans un fichier</button><button class="btn" id="ioLoad">Charger un fichier…</button><input type="file" id="ioFile" accept="application/json,.json" hidden><button class="btn ghost" id="ioReset">Réinitialiser…</button><span class="note" id="ioMsg"></span></div>
       <textarea id="ioText" aria-label="Données JSON" placeholder="Ou colle ici une sauvegarde pour l'importer"></textarea>
-      <div class="row"><button class="btn" id="ioImport">Importer le texte collé</button></div>`)}
+      <div class="row"><button class="btn" id="ioImport">Importer le texte collé</button></div>
+      <h3 class="mt-2">Journal des écarts ${infoBulle('<p class="note">Chaque fois qu\'une page du jeu montre autre chose que ce que le copilote croyait (par exemple des vaisseaux au sol), une ligne s\'ajoute ici : la page, la planète, l\'estimé et le lu. Copie-le dans une issue pour corriger la cause. Il reste sur ce poste et part dans la sauvegarde.</p>')}</h3>
+      ${ecartsHtml()}`)}
     ${versionCard()}`,
   });
 },
 };
+/* ENH-644 : les dernières lignes d'abord ; le reste se lit dans la copie. */
+function ecartsHtml(){
+  const j = Array.isArray(S.ecarts) ? S.ecarts : [];
+  if(!j.length) return `<p class="note">Aucun écart noté : les pages lues disent ce que le copilote croyait.</p>`;
+  const nom = pid => (S.planets.find(p => p.id === pid) || {}).name || '?';
+  const vx = (e, l) => Object.keys(e || {}).map(k => `${SHIP_COURT[k] || k} ${fmt(e[k])} → ${fmt((l || {})[k] || 0)}`).join(', ');
+  const lignes = j.slice(-20).reverse().map(x => `<li><span class="mono">${esc(formatTime(x.at))}</span> ${esc(nom(x.pid))} · page ${esc(x.page || '?')} · ${esc(vx(x.estime, x.lu))}</li>`).join('');
+  return `<p class="note">${fmt(j.length)} écart${j.length > 1 ? 's' : ''} noté${j.length > 1 ? 's' : ''}, estimé → lu.</p><ul class="ecarts">${lignes}</ul>
+      <div class="row"><button class="btn" id="ecartsCopie">Copier le journal</button><span class="note" id="ecartsMsg"></span></div>`;
+}
 export const REFRESH_REGLAGES = {
 /* Le seul retour de l'écran Réglages. Sans lui, changer la priorité, l'horizon
    ou l'intervalle n'affichait rien du tout : la valeur partait bien au

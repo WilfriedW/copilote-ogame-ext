@@ -65,6 +65,7 @@ export function luneFond(l, m){
   if(lu.stock && Number.isFinite(lu.stock.m)) out.stock = {m:+lu.stock.m || 0, c:+lu.stock.c || 0, d:+lu.stock.d || 0, at:+lu.stock.at || 0};
   if(lu.ships && typeof lu.ships === 'object') out.ships = Object.assign({}, lu.ships);
   if(Number.isFinite(+lu.shipsAt) && +lu.shipsAt > 0) out.shipsAt = +lu.shipsAt;
+  if(typeof lu.shipsPage === 'string') out.shipsPage = lu.shipsPage;
   return out;
 }
 

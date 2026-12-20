@@ -29,6 +29,7 @@ import { finisHtml } from '../minuteurs/minuteurs.js';
 import { LF_NAMES } from '../formes-de-vie/cases.js';
 import { LUNE_B, luneNomDe, priosLune } from '../lunes/lunes.js';
 import { routeHtml, vitessesHtml, vaisseauxTexte } from './itineraire.js';
+import { trieAuSol } from '../plan/confronte.js';
 import { gabCarte, gabRemede, gabPuces, gabNiv, gabLigne, SEV_LABEL } from './carte.js';
 import { fleetUrl, missionGo, coordLink, goAttr, actGo, goUrl, commandeUrl, prioUrl } from '../jeu/liens.js';
 import { meteoVoit } from '../meteo.js';
@@ -796,6 +797,23 @@ today(){
 },
 };
 
+/* ENH-644 : une carte recomposée sur la page lue dit ses nouveaux vaisseaux
+   dans son itinéraire, pas ceux que le plan avait comptés. */
+export function vaisseauxRecomposes(x){
+  return x.recomposee && x.whatHtml ? Object.assign({}, x, {whatHtml: x.whatHtml.replace(/<span class="vx">[^<]*<\/span>/, `<span class="vx">${esc(vaisseauxTexte(x.ships))}</span>`)}) : x;
+}
+/**
+ * ENH-644 : une carte que la page Flotte refuse se lit comme une attente : ce
+ * que la page a montré, et le premier vol qui ramène ce qui manque.
+ * @param {{x:object, v:{raison:string, libreA?:number}}} r
+ * @returns {{crit:boolean, p:number, html:string}}
+ */
+export function attenteAuSol({x, v}){
+  const quand = v.libreA ? formatTime(v.libreA) : '';
+  const [wi, wb] = whyParts([v.raison + ` La carte revient dans À faire quand la page montrera ces vaisseaux${quand ? `, au plus tôt au retour de ${quand}` : ''}.`], 'sol:' + (x.id || x.p + ':' + x.dest), {complet:true});
+  return {crit:false, p:x.p, html:`<li class="wait">` + gabLigne({nom:`<span class="note">Page Flotte</span> ${esc(x.what)}`, echeance:quand ? `vers ${quand}` : 'à la prochaine lecture', wi, wb}) + `</li>`};
+}
+
 export const REFRESH_AUJOURDHUI = {
 today(){
   /* L'historique des débordements avance avec le relevé : c'est lui qui dit,
@@ -818,7 +836,13 @@ today(){
       const dst = S.planets.find(p => p.coords === a.dest), aj = flotteAjout(fcR, S.planets[a.p], dst);
       if(aj) a0[i] = Object.assign({}, a, {why: [a.why, aj].filter(Boolean).join(' ')}); });
   }
-  const toutes = dailyMissions(night ? undefined : plan), lesMissions = toutes.filter(m=>!missionDone(m) && !refused('m:'+m.id));
+  const toutes = dailyMissions(night ? undefined : plan);
+  /* ENH-644 : la page Flotte que le joueur vient d'ouvrir fait foi. Une carte
+     qui demande plus de vaisseaux qu'elle n'en montrait est recomposée, ou
+     attend avec ce que la page a dit, au lieu de rester dans À faire. */
+  const sol = trieAuSol(toutes.filter(m=>!missionDone(m) && !refused('m:'+m.id)), a0, plan.now);
+  const lesMissions = sol.missions.map(vaisseauxRecomposes), refuseesSol = sol.refusees;
+  a0.splice(0, a0.length, ...sol.acts);
   /* ISS-481 : tous les emplacements de flotte pris, un envoi proposé serait
      refusé par le jeu. Il attend, et revient au premier retour : le plan est
      recalculé à chaque relevé. La bande de la page du jeu ne le montre pas
@@ -942,7 +966,7 @@ today(){
     .concat(a0.filter(attendVol).map(a => volAttente(a.p, a.what, 'a:' + a.p + ':' + a.dest)))
     .concat(night ? [] : [].concat(...af.surplus.filter(x => x.volsEnAttente && niveauCompte(x.c.niveau) && meteoVoit({pid:x.p.id}))
       .map(x => x.volsEnAttente.map(v => volAttente(S.planets.indexOf(x.p), v.what, 's:' + x.p.id + ':' + x.k)))));
-  const lignesAttente = waits0.map(w=>({crit:false, p:w.p, html:attente(w)})).concat(vols);
+  const lignesAttente = waits0.map(w=>({crit:false, p:w.p, html:attente(w)})).concat(vols, refuseesSol.filter(r => meteoVoit(r.x)).map(attenteAuSol));
   vues.attente = {n: lignesAttente.length, html: lignesAttente.length ? rangeParPlanete('attente', lignesAttente, 'en attente') : ''};
   const ligneEnCours = b => `<li class="busy">` + gabLigne({nom:`<span class="note">${rubrique(b.q, !!S.planets[b.p])}</span> ${esc(b.what)}`, echeance:`fin ${formatTime(b.end)}`}) + `</li>`;
   /* Une info sans planète parle de l'empire : un constat (gabarit B). */

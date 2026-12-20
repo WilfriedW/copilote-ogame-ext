@@ -113,6 +113,7 @@ function el(tag, attrs = {}) {
  *   les six cases de la ligne de chaque vaisseau telles que le jeu les écrit ; relevée sur s284-fr le 2026-12-17
  * @param {object[]} espionnages blocs cachés des rapports d'espionnage de la messagerie (ENH-629), attributs `data-raw-*`
  *   tels que relevés sur s284-fr le 2026-12-19 (test/rapports/espionnage.json)
+ * @param {boolean} solFlotte les cases de vaisseaux se lisent par `[data-technology]`, comme sur la vraie page Flotte (ENH-644)
  * @returns {object} { html, eta, dataset }
  */
 function runPage({ skin, planetId = '33657643', planetType = null, costs = [], stock = [0, 0, 0], details = true,
@@ -120,7 +121,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   casesIntruses = false, planetList = true, menuMuet = false, champsFlotte = false,
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
   prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [], briefing = null, fileChantier = null,
-  ferrailleur = null, combats = [], joueur = null, infobulles = {}, barreVie = null, galaxie = null, evenements = [], scripts = [], avertissementFlotte = false, statutFlotte = null,
+  ferrailleur = null, combats = [], joueur = null, infobulles = {}, barreVie = null, galaxie = null, evenements = [], scripts = [], avertissementFlotte = false, statutFlotte = null, solFlotte = false,
   choixTechno = null, bonusFdv = null, espionnages = [] }) {
   const html = el('html');
   const head = el('head');
@@ -534,7 +535,8 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     '.copilote-bande': () => page.children.find(estBande) || principal.children.find(estBande) || null,
     '[data-msg-id]': () => msgs,
     '[data-end]': () => [],
-    '[data-technology]': () => [],
+    // `solFlotte` : les cases de la page Flotte se lisent comme sur la vraie page (ENH-644)
+    '[data-technology]': () => (solFlotte ? tuiles : []),
     '[data-mission-type][data-arrival-time]': () => lignesEvenements,
     'meta[name="ogame-timestamp"]': () => metaHeure,
     '.OGameClock': () => horloge,
@@ -993,6 +995,8 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     /** Le joueur passe d'un onglet du Ferrailleur à l'autre. */
     ongletFerraille: defense => { ferrailleur.defense = defense; const sel = defense ? el('div', { className: 'scrap_defense selected' }) : null;
       const avant = scrap.querySelector; scrap.querySelector = q => q === '.scrap_defense.selected' ? sel : avant(q); secousse && secousse(); },
+    /** L'encart « la page ne montre pas ce que la carte demandait » (ENH-644) : son texte, et combien sont posés. */
+    geste: () => { const l = principal.children.filter(c => c.className === 'copilote-geste'); return { txt: l.length ? l[0].textContent : null, n: l.length, premier: principal.children[0] === l[0] }; },
     /** La ligne du vol sous la case choisie (ENH-240) : ses morceaux, et combien d'encarts sont posés. */
     vols: () => {
       const e = cadreVitesse && cadreVitesse.children.find(c => c.className === 'copilote-vols');
