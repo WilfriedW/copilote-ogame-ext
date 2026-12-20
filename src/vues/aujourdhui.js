@@ -645,13 +645,13 @@ function expoHtml(){
   if(e.lancables > 0 && !props.length) parts.push('<p class="note">Aucune planète ne peut composer une expédition : il faut au moins un transporteur au sol, hors réserve.</p>');
 
   const ligne = x => {
-    const url = fleetUrl({dest:x.tgt, mission:FS_MISSION.expedition, ships:x.f.ships, p:x.i, heures:x.heures});
+    const url = fleetUrl({dest:x.tgt, mission:FS_MISSION.expedition, ships:x.f.ships, p:x.i, heures:x.heures, ...(x.lune ? {gid:x.p.lune.gid} : {})});
     /* « Lancé » pose le minuteur du retour et débite le carburant, comme le
        faisait la carte du plan. C'est la seule façon pour le panneau de savoir
        qu'un emplacement vient d'être pris quand le joueur n'ouvre pas la page
        des mouvements de flotte. */
     const lance = {kind:'expo', pid:x.p.id, ships:x.f.ships, cost:[0,0,x.fuel],
-      dur:Math.round(2*x.fl.secs + x.heures*3600), what:`Expédition depuis ${planetRef(x.p)}`};
+      dur:Math.round(2*x.fl.secs + x.heures*3600), what:`Expédition depuis ${x.lune ? luneNomDe(x.p) : planetRef(x.p)}`, ...(x.lune ? {lune:true} : {})};
     const ennuis = [];
     const ec = x.f.escorte, infos = [];
     /* ENH-642 : l'escorte est le choix du joueur ; la carte dit ce qui en
@@ -662,7 +662,10 @@ function expoHtml(){
       if(ec.auDessus) ennuis.push(`escorte au-dessus du plafond de ${fmt(ec.auDessus)} points : pas plus de trouvaille, plus de carburant`);
       for(const k of ec.ajoutes) infos.push(k === 'pf' ? 'l\'escorte n\'a pas d\'éclaireur : 1 ajouté' : 'l\'escorte n\'a pas de sonde : 1 ajoutée');
     } else if(!x.f.plein) ennuis.push(`plafond non atteint : ${fmt(x.f.pts)} points sur ${fmt(x.f.ptsCap)}, il manque des vaisseaux au sol`);
-    if(!x.deut) ennuis.push(`deutérium trop juste : ${fmt(x.fuel)} demandés pour l'aller-retour`);
+    if(!x.deut) ennuis.push(`deutérium trop juste : ${fmt(x.fuel)} demandés pour l'aller-retour${x.lune ? ', sur le stock de la lune' : ''}`);
+    /* ENH-638 : partie de la planète vue, l'expédition y revient sous les yeux
+       de la phalange ; la carte du quai propose de garer la flotte avant. */
+    if(x.vue) ennuis.push(`le retour se posera sur ${planetRef(x.p)}, vue à la phalange de ${[...new Set(x.vue.par.map(v => v.nom))].join(', ')} : gare d'abord la flotte sur ${luneNomDe(x.p)} pour partir de la lune`);
     const alts = x.alts.map(a=>`${planetRef(a.p)} (${fmt(a.f.pts)} pts, soute ${fmt(a.f.cargo)}${a.derriere ? ` — ${a.derriere}` : ''})`).join(', ');
     /* ENH-328 : gabarit A. Le titre dit avec quoi et vers où, une ligne de
        faits dit quand et combien ; la flotte complète, les points, le pourquoi,
@@ -684,7 +687,7 @@ function expoHtml(){
       x.pourquoi.length ? x.pourquoi.join(' · ') + '.' : '', alts ? `Sinon ${alts}` : ''], 'expo:' + x.p.id, {complet:true});
     if(wb && v.length) wb = wb.replace(/<\/div>$/, vitessesHtml(v) + '</div>');
     const boutons = `${url ? `<button class="btn sm primary" data-prep="${esc(url)}" data-expoprep="${esc(JSON.stringify({de:x.p.coords, dest:x.tgt, ships:x.f.ships}))}">Préparer</button>` : ''}<button class="btn sm" data-launch='${esc(JSON.stringify(lance))}'>Lancé</button>`;
-    return `<li data-niv="info" data-ck="expo:${esc(x.p.id)}">${gabCarte({sev:'info', sur:`Expédition depuis ${planetTag(planetRef(x.p))} · exploration visée ${x.heures} h`, wi, boutons,
+    return `<li data-niv="info" data-ck="expo:${esc(x.p.id)}">${gabCarte({sev:'info', sur:`Expédition depuis ${planetTag(planetRef(x.p))}${x.lune ? ', partie de sa lune' : ''} · exploration visée ${x.heures} h`, wi, boutons,
       titre:`${esc(titre)} <span class="fl">→</span> ${coordLink(x.tgt)}`, faits,
       remedes:[ennuis.length ? `<p class="note c-alerte">⚠ ${esc(ennuis.join(' · '))}</p>` : '', infos.length ? `<p class="note">${esc(infos.join(' · '))}</p>` : ''], wb})}</li>`;
   };

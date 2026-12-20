@@ -17,7 +17,8 @@ import { num } from '../core/format.js';
 import { API, ecoSpeed } from '../core/serveur.js';
 import { stockNow } from '../economie/production.js';
 import { SHIP_COST } from './coques.js';
-import { SHIPS, parseC, shipStats, flight, fleetSlots, flotteAuSol, volsSelonVitesse, lanceesNonLues, minuteursNonLus } from './vaisseaux.js';
+import { SHIPS, parseC, shipStats, flight, fleetSlots, flotteAuSol, flotteLune, volsSelonVitesse, lanceesNonLues, minuteursNonLus } from './vaisseaux.js';
+import { planeteVue } from '../securite/phalanges.js';
 import { bonusExpedition } from '../formes-de-vie/bonus.js';
 import { wakeTime } from '../plan/nuit.js';
 import { regle } from '../regles/moteur.js';
@@ -582,6 +583,8 @@ export function expoJournal(moves, now, listeVue){
       e = tenue.sort((x,y)=>ec(x)-ec(y) || y.aller-x.aller)[0];
     }
     if(!e){ e = {cle:`${m.origin}>${m.dest}@${m.arrival}`, at:a, sys:sysDe(m.dest), de:m.origin, dest:m.dest, aller:a, envoi:null}; log.push(e); }
+    // ENH-638 : partie de la lune, elle y revient (même système, même position 16)
+    if(m.originLune) e.lune = true;
     if(!e.aller || a < e.aller) e.aller = a;
     const ships = m.ships && Object.keys(m.ships).length && m.detailConnu !== false ? m.ships : null;
     if(ships && (!e.envoi || e.envoi.src !== 'aller')) e.envoi = {ships: Object.assign({}, ships), at: a, src: 'aller'};
@@ -606,6 +609,7 @@ export function expoJournal(moves, now, listeVue){
       e = enVol.sort((x,y)=>ec(x)-ec(y) || proche(x)-proche(y) || (y.aller||0)-(x.aller||0))[0];
     }
     if(!e){ e = {cle:`${m.dest}@${m.arrival}`, at:r, sys:sysDe(m.dest), de:m.origin, dest:m.dest, envoi:null}; log.push(e); }
+    if(m.originLune) e.lune = true;
     if(!e.dest) e.dest = m.dest;
     e.retourVu = Math.max(e.retourVu || 0, +m.lu || 0);
     const connu = m.detailConnu !== false && m.ships && Object.keys(m.ships).length;
@@ -863,15 +867,21 @@ function expoCandidats(now, flottes, deja){
   now = now || Date.now();
   const sol = flottes || expoAuSol(now), out = [];
   for(const [i,p] of S.planets.entries()){
-    const f = expoFleet(sol[i], p); if(!f) continue;
+    /* ENH-638 : une planète vue part de sa lune quand la lune compose une
+       expédition ; le retour s'y pose, invisible. Sinon elle part de la
+       planète, et la carte dit que le retour se verra (choix de Wilfried). */
+    const lune = !!(sol.lune && sol.lune[i]);
+    const f = expoFleet(lune ? sol.lune[i] : sol[i], p); if(!f) continue;
     const cible = expoCible(p, now, deja, f.ships); if(!cible) continue;
     const {tgt, sys} = cible;
     const fl = flight(p.coords, tgt, f.ships, 100); if(!fl) continue;
     const heures = expoDuree(fl.secs, now), fuel = Math.round(fl.fuel*2);
     const pos = (parseC(p.coords)||[0,0,16])[2];
-    const deut = stockNow(p)[2] >= fuel;
+    // Une lune ne produit rien : son deutérium est celui de sa dernière lecture.
+    const deut = (lune ? +((p.lune.stock || {}).d) || 0 : stockNow(p)[2]) >= fuel;
+    const vue = lune ? null : (p.lune && planeteVue(p).vue ? planeteVue(p) : null);
     const {score, pourquoi} = expoScore(f, p.coords, now, deja, cible);
-    out.push({p, i, f, fl, tgt, sys, fuel, heures, deut, score, pourquoi, pos, deplace:cible.deplace,
+    out.push({p, i, f, fl, tgt, sys, fuel, heures, deut, score, pourquoi, pos, deplace:cible.deplace, lune, vue,
       retour: now + (2*fl.secs + heures*3600)*1000});
   }
   /* ISS-247 : tenir le plafond sans le dépasser est la troisième condition ;
@@ -892,10 +902,18 @@ function expoCandidats(now, flottes, deja){
 function expoAuSol(now){
   now = now || Date.now();
   const out = S.planets.map(p=>flotteAuSol(p, now));
+  /* ENH-638 : la flotte de la lune d'une planète vue, quand elle compose une
+     expédition à elle seule. `out.lune[i]` vide : départ de la planète. */
+  out.lune = S.planets.map(p => {
+    if(!p.lune || !planeteVue(p).vue) return null;
+    const l = flotteLune(p, now);
+    return expoFleet(l, p) ? l : null;
+  });
   for(const t of S.timers||[]){
     if(t.done || t.kind!=='x' || t.k!=='expo' || !t.manual || !t.ships || t.end<=now) continue;
     const i = S.planets.findIndex(p=>p.id === t.pid);
-    if(i >= 0) for(const [k,n] of Object.entries(t.ships)) out[i][k] = Math.max(0, (out[i][k]||0) - n);
+    const de = i >= 0 ? (t.lune && out.lune[i] ? out.lune[i] : out[i]) : null;
+    if(de) for(const [k,n] of Object.entries(t.ships)) de[k] = Math.max(0, (de[k]||0) - n);
   }
   return out;
 }
@@ -924,7 +942,8 @@ export function expoPropose(now, n){
     if(!cands.length) break;
     const b = cands[0];
     out.push(Object.assign({alts: cands.slice(1,3).map(a=>Object.assign({derriere:expoDerriere(a, b)}, a))}, b));
-    for(const [j,c] of Object.entries(b.f.ships)) flottes[b.i][j] = Math.max(0, (flottes[b.i][j]||0) - c);
+    const de = b.lune ? flottes.lune[b.i] : flottes[b.i];
+    for(const [j,c] of Object.entries(b.f.ships)) de[j] = Math.max(0, (de[j]||0) - c);
     deja[b.sys] = (deja[b.sys]||0) + 1;
   }
   return out;
@@ -943,6 +962,8 @@ export function kitsReserves(now){
   const out = new Map(), e = expoEtat(now);
   if(!S.tech.astro || !e.libres) return out;
   for(const x of expoPropose(now, e.libres)){
+    // ENH-638 : un kit qui part de la lune n'est pas gardé sur la planète.
+    if(x.lune) continue;
     const k = out.get(x.p.id) || {};
     for(const [j, n] of Object.entries(x.f.ships)) k[j] = (k[j] || 0) + n;
     out.set(x.p.id, k);
