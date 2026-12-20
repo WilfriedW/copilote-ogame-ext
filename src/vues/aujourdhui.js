@@ -653,7 +653,15 @@ function expoHtml(){
     const lance = {kind:'expo', pid:x.p.id, ships:x.f.ships, cost:[0,0,x.fuel],
       dur:Math.round(2*x.fl.secs + x.heures*3600), what:`Expédition depuis ${planetRef(x.p)}`};
     const ennuis = [];
-    if(!x.f.plein) ennuis.push(`plafond non atteint : ${fmt(x.f.pts)} points sur ${fmt(x.f.ptsCap)}, il manque des vaisseaux au sol`);
+    const ec = x.f.escorte, infos = [];
+    /* ENH-642 : l'escorte est le choix du joueur ; la carte dit ce qui en
+       manque au sol et ce qui a été ajouté, sans rien retirer. */
+    if(ec){
+      const manque = Object.entries(ec.manque).map(([k, n]) => `${fmtLigne(n)} ${SHIP_COURT[k] || k}`);
+      if(manque.length) ennuis.push(`escorte incomplète : ${manque.join(', ')} manque${manque.length > 1 || Object.values(ec.manque)[0] > 1 ? 'nt' : ''}`);
+      if(ec.auDessus) ennuis.push(`escorte au-dessus du plafond de ${fmt(ec.auDessus)} points : pas plus de trouvaille, plus de carburant`);
+      for(const k of ec.ajoutes) infos.push(k === 'pf' ? 'l\'escorte n\'a pas d\'éclaireur : 1 ajouté' : 'l\'escorte n\'a pas de sonde : 1 ajoutée');
+    } else if(!x.f.plein) ennuis.push(`plafond non atteint : ${fmt(x.f.pts)} points sur ${fmt(x.f.ptsCap)}, il manque des vaisseaux au sol`);
     if(!x.deut) ennuis.push(`deutérium trop juste : ${fmt(x.fuel)} demandés pour l'aller-retour`);
     const alts = x.alts.map(a=>`${planetRef(a.p)} (${fmt(a.f.pts)} pts, soute ${fmt(a.f.cargo)}${a.derriere ? ` — ${a.derriere}` : ''})`).join(', ');
     /* ENH-328 : gabarit A. Le titre dit avec quoi et vers où, une ligne de
@@ -678,7 +686,7 @@ function expoHtml(){
     const boutons = `${url ? `<button class="btn sm primary" data-prep="${esc(url)}" data-expoprep="${esc(JSON.stringify({de:x.p.coords, dest:x.tgt, ships:x.f.ships}))}">Préparer</button>` : ''}<button class="btn sm" data-launch='${esc(JSON.stringify(lance))}'>Lancé</button>`;
     return `<li data-niv="info" data-ck="expo:${esc(x.p.id)}">${gabCarte({sev:'info', sur:`Expédition depuis ${planetTag(planetRef(x.p))} · exploration visée ${x.heures} h`, wi, boutons,
       titre:`${esc(titre)} <span class="fl">→</span> ${coordLink(x.tgt)}`, faits,
-      remedes:[ennuis.length ? `<p class="note c-alerte">⚠ ${esc(ennuis.join(' · '))}</p>` : ''], wb})}</li>`;
+      remedes:[ennuis.length ? `<p class="note c-alerte">⚠ ${esc(ennuis.join(' · '))}</p>` : '', infos.length ? `<p class="note">${esc(infos.join(' · '))}</p>` : ''], wb})}</li>`;
   };
   /* La durée, le fret et la réserve se règlent juste dessous (ENH-384) : le
      ⓘ rappelle que ces chiffres sont des réglages, pas des lois du jeu. */
