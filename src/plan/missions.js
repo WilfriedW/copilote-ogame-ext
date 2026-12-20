@@ -41,6 +41,8 @@ import { remplacementSats, satsReglages, satsTiennent } from './satellites.js';
 import { echangeMarchand, echangePourCible, marchandReglages } from './goulot.js';
 import { mineurReglages } from '../flotte/surplus.js';
 import { moonDf } from '../flotte/lune.js';
+import { quaiAGarer, retourVu } from '../lunes/quai.js';
+import { luneNomDe } from '../lunes/lunes.js';
 import { poseHeure, heureTxt, isNight, nightLen, absenceJour, wakeTime, nuitCoupee } from './nuit.js';
 import { poidsCat, catMission } from './profil.js';
 import {
@@ -685,6 +687,7 @@ export function dailyMissions(plan){
     for(const r of (fs && fs.rest) || []) out.push(carteLot(r, false));
   }
   out.push(...missionsLune());
+  out.push(...missionsQuai(plan, now));
   /* Le profil décide ici aussi de ce qui sort : une carte de défense n'a rien
      à dire à un raideur, un focus Expéditions remonte les siennes. */
   const tri = out.filter(m => poidsCat(catMission(m)) > 0)
@@ -860,6 +863,50 @@ export function luneEnCarte(c){
   if(c.regle === 'LUNE_A_LIRE') return true;
   if(c.regle !== 'LUNE_PROCHAIN' || !Array.isArray(c.vars.stock) || !Array.isArray(c.cost)) return false;
   return c.cost.every((x, j) => x <= (+c.vars.stock[j] || 0));
+}
+/* ENH-636 : les transporteurs qu'un transport du plan fait partir de cette
+   planète dans le délai de la règle restent au sol : le jeu charge là où la
+   flotte décolle. */
+function partentBientot(plan, i, now, delaiMs){
+  const garde = {};
+  for(const s of (plan && plan.sessions) || []){
+    if(!(s.T - now <= delaiMs)) continue;
+    for(const a of s.acts || []) if(a.kind === 'transfer' && a.p === i)
+      for(const [k, n] of Object.entries(a.ships || {})) garde[k] = (garde[k] || 0) + n;
+  }
+  return garde;
+}
+/**
+ * ENH-636 : garer la flotte d'une planète vue sur sa lune (Stationner, vol
+ * court), et signaler le prochain retour qui se pose sur la planète.
+ * @param {object} [plan] le plan du jour, pour les transports qui partent bientôt
+ * @param {number} now
+ */
+export function missionsQuai(plan, now){
+  const out = [];
+  now = now || Date.now();
+  const delaiMs = regleParam('LUNE_QUAI', 'garageDelaiMin', 60) * 60e3;
+  S.planets.forEach((p, i) => {
+    if(!p.lune || !constatsDe(p, 'LUNE_QUAI').length) return;
+    const x = quaiAGarer(p, now, partentBientot(plan, i, now, delaiMs));
+    if(x){
+      const fl = flight(p.coords, p.coords, x.ships, 100);
+      const joueurs = x.vue.par.map(v => v.nom).filter((j, n, a) => j && a.indexOf(j) === n).join(', ') || 'un voisin';
+      out.push({id:`quai:${p.id}`, q:'Flotte', rubrique:'Flotte', every:12, sev:'warn', tags:[planetRef(p)],
+        what:`Gare ${shipList(x.ships)} de ${planetRef(p)} sur ${luneNomDe(p)}`,
+        whatHtml:'Garer la flotte sur la lune · Stationner' + (fl ? routeHtml({src:p, dest:p.coords, ships:x.ships, dur:fl.secs, end:now + fl.secs*1000}) : ''),
+        ships:x.ships, dest:p.coords, destLune:true, mission:4, p:i,
+        why:`${planetRef(p)} est à portée de la phalange de ${joueurs} : chaque départ et chaque retour s'y voit, et une frappe peut se caler sur l'arrivée. Posée sur la lune, la flotte ne se voit plus.`,
+        how:[`Mission <b>Stationner</b> vers ${esc(luneNomDe(p))}${fl ? ` : ${dur(fl.secs)} de vol, ${fmt(fl.fuel)} deutérium` : ''}.`,
+          'Restent sur la planète : le kit de la prochaine expédition, les grands transporteurs en réserve et ceux d\'un transport prévu dans l\'heure.']});
+    }
+    const r = retourVu(p, now, S.moves);
+    if(r) out.push({id:`retour-vu:${p.id}:${Math.round(r.at/1000)}`, info:true, q:'Flotte', rubrique:'Flotte', every:3, sev:'warn', tags:[planetRef(p)],
+      what:`Retour sur ${planetRef(p)} à ${formatTime(r.at)}, vu à la phalange`,
+      why:`${shipList(r.ships)} se posent sur la planète, pas sur ${luneNomDe(p)} : un voisin à phalange voit l'heure d'arrivée.`,
+      how:['Sois là au retour et repars dans la seconde, ou garde la flotte en l\'air.']});
+  });
+  return out;
 }
 /** Les cartes de lune de l'empire, une par lune au plus. */
 export function missionsLune(){

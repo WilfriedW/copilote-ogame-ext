@@ -27,7 +27,7 @@ import { EXPO_GROS, EXPO_XP, expoRes, expoFleet, expoCap } from './expeditions.j
 import { modeMineur, mineurReglages, exposPrevues, partageSurplus, valeurFerrailleur, ferrailleMin } from './surplus.js';
 import {
   SHIPS, souteUtile, shipStats, flight, shipList, SHIP_COURT, shipCourt,
-  mcd, planeteEn, mouvements, aQuai, SHIP_PLURAL
+  mcd, planeteEn, mouvements, aQuai, SHIP_PLURAL, flotteLune
 } from './vaisseaux.js';
 import { goUrl } from '../jeu/liens.js';
 import { projectResources } from '../plan/journee.js';
@@ -328,7 +328,10 @@ function suggestMoves(gaps){
  * sa planète (ISS-203).
  */
 function fcActuels(now){
-  const out = new Map(S.planets.map(p => [p.id, Object.assign({}, aQuai(p, now))]));
+  /* ENH-636 : la flotte garée sur la lune reste celle de sa planète. Sans
+     elle, chaque garage ferait proposer de ramener des vaisseaux. Elle ne
+     compte pas « au sol » : rien ne part de la planète avec elle. */
+  const out = new Map(S.planets.map(p => [p.id, fcPlus(aQuai(p, now), fcNet(flotteLune(p, now)))]));
   for(const v of mouvements()){
     if(v.hostile || v.camp !== 'own' || v.arrivee <= now) continue;
     let q;

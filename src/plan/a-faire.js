@@ -30,7 +30,7 @@ export function conseilLignes(plan){
   /* Les débordements ont leur carte, Ressources en trop, qui dit la perte et
      les solutions : les répéter ici ferait deux listes des mêmes choses. */
   /* Un constat de lune porté par une carte de Maintenant n'est pas redit ici. */
-  const cs = constatsVus(plan.constats || []).filter(c => !c.servi && !SURPLUS_REGLES.includes(c.regle) && !luneEnCarte(c));
+  const cs = constatsVus(plan.constats || []).filter(c => !c.servi && !SURPLUS_REGLES.includes(c.regle) && !luneEnCarte(c) && c.regle !== 'LUNE_QUAI');
   const autres = (plan.alerts || []).filter(a => !a.regle).map(a => ({
     niveau:SEV_NIVEAU[a.sev] || 'conseil', sev:a.sev, what:a.what, why:a.why, pid:a.pid, domaine:'', cat:'', rang:Infinity}));
   const pi = new Map((S.planets || []).map((p, i) => [p.id, i]));
