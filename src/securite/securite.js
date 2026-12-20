@@ -21,8 +21,9 @@ import { stockNow, production } from '../economie/production.js';
 import { labPlanet } from '../economie/centre.js';
 import {
   SHIPS, parseC, distance, souteUtile, shipStats, flight, planeteEn, mouvements,
-  aQuai, flotteAuSol
+  aQuai, flotteAuSol, flotteLune
 } from '../flotte/vaisseaux.js';
+import { planeteVue } from './phalanges.js';
 import { depensesPayables, projectResources } from '../plan/journee.js';
 import { hhmmDe, wakeTime } from '../plan/nuit.js';
 import { debordeA, autreCibleAvecPlace } from '../plan/surplus.js';
@@ -142,15 +143,31 @@ function fsFor(p, now, wake, ajout){
      au sol le reste des transporteurs et les vaisseaux de combat, et c'est
      eux que le raid du 18 décembre a détruits. `ajout`, le ralentisseur qu'on
      essaie d'amener d'ailleurs (ralentisseursManquants). */
-  const ships = flotteQuiVole(p, ajout);
+  /* ENH-637 : une planète vue par une phalange ennemie part de sa lune. La
+     flotte et le stock y montent d'abord (Stationner, vol court), puis la
+     mise à l'abri décolle de la lune : le départ ne se voit plus. */
+  const vue = p.lune && planeteVue(p).vue ? planeteVue(p) : null;
+  const monte = flotteQuiVole(p, ajout);
+  const ships = vue ? Object.assign({}, monte) : monte;
+  if(vue) for(const [k, n] of Object.entries(flotteLune(p))) if(n > 0 && SHIPS[k] && k !== 'pr') ships[k] = (ships[k] || 0) + n;
   const cargo = Object.entries(ships).reduce((a, [k, n]) => a + n*shipStats(k).cargoEff, 0);
   if(cargo < seuil) return null;
   /* Les candidats : un vol vers un coffre-fort, à défaut vers une autre de
      tes planètes. */
-  const essais = [];
+  let essais = [];
   const coffres = secu().vaults.map(planetById).filter(q => q && q !== p && q.coords);
-  for(const q of (coffres.length ? coffres : S.planets)) if(q !== p && q.coords) essais.push({mode:'deployment', dest:q.coords});
+  for(const q of (coffres.length ? coffres : S.planets)) if(q !== p && q.coords) essais.push({mode:'deployment', dest:q.coords, q});
   if(!essais.length) return null;
+  /* ENH-637 : depuis la lune, une destination qui ne se voit pas d'abord :
+     une autre de mes lunes, puis une planète qu'aucune phalange ne voit. */
+  let arriveeVue = null;
+  if(vue){
+    const lunes = S.planets.filter(q => q !== p && q.lune && q.coords).map(q => ({mode:'deployment', dest:q.coords, q, destLune:true}));
+    const cachees = essais.filter(e => !planeteVue(e.q).vue);
+    if(lunes.length) essais = lunes;
+    else if(cachees.length) essais = cachees;
+    else arriveeVue = [...new Set(essais.flatMap(e => planeteVue(e.q).par.map(v => v.nom)))];
+  }
 
   /* Pour une destination donnée, plus lent veut dire plus tard : les crans qui
      tiennent forment la fin de la liste. On s'arrête donc aux trois premiers,
@@ -169,7 +186,7 @@ function fsFor(p, now, wake, ajout){
       if(pct === 100 || pris >= 3) continue;   // 100 % : le vol le plus court, donc le plus facile à chronométrer
       const fl = flight(p.coords, e.dest, flotte, pct); if(!fl) continue;
       const {back, fin} = finDe(fl);
-      if(fin > wake){ bons.push({mode:e.mode, dest:e.dest, ships:flotte, pct, fl, fin, back, oneWay:true}); pris++; }
+      if(fin > wake){ bons.push({mode:e.mode, dest:e.dest, destLune:!!e.destLune, ships:flotte, pct, fl, fin, back, oneWay:true}); pris++; }
     }
   }
   /* Rien ne tient jusqu'au réveil — des planètes voisines, le cas ordinaire :
@@ -180,7 +197,7 @@ function fsFor(p, now, wake, ajout){
     for(const e of essais){
       const fl = flight(p.coords, e.dest, ships, pct); if(!fl) continue;
       const {back, fin} = finDe(fl);
-      bons.push({mode:e.mode, dest:e.dest, ships, pct, fl, fin, back, oneWay:true, court:true});
+      bons.push({mode:e.mode, dest:e.dest, destLune:!!e.destLune, ships, pct, fl, fin, back, oneWay:true, court:true});
     }
     if(!bons.length) return null;
     const max = Math.max(...bons.map(x => x.fin));
@@ -210,9 +227,19 @@ function fsFor(p, now, wake, ajout){
   const ch = choix[new Date(now).getDate() % Math.min(3, choix.length)];
   /* Un aller seul : le carburant ne couvre qu'un trajet. */
   if(Math.min(need, souteUtile(cargo, ch.fl.fuel)) < seuil) return null;
-  return {from:p, ships:ch.ships, dest:ch.dest, mission:ch.mode, oneWay:ch.oneWay, pct:ch.pct, court:!!ch.court,
+  const lot = {from:p, ships:ch.ships, dest:ch.dest, mission:ch.mode, oneWay:ch.oneWay, pct:ch.pct, court:!!ch.court,
           arrive: now + ch.fl.secs*1000, back: ch.back, fuel:ch.fl.fuel,
           load:need, cargo:souteUtile(cargo, ch.fl.fuel), deborde:ch.deborde || []};
+  if(vue){
+    const joueurs = [...new Set(vue.par.map(v => v.nom))];
+    lot.lune = {gid:p.lune.gid, monte, joueurs, destLune:!!ch.destLune, arriveeVue};
+    /* Aucune destination cachée : un aller rappelé à mi-nuit revient se
+       poser sur la lune au réveil, invisible aux deux bouts. Il faut un aller
+       au moins aussi long que la moitié de la nuit. */
+    if(arriveeVue && abriReglages().rappelLune && ch.fl.secs*1000 >= (wake - now)/2)
+      lot.lune.rappel = now + Math.round((wake - now)/2);
+  }
+  return lot;
 }
 
 /**

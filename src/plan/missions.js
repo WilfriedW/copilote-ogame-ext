@@ -652,6 +652,29 @@ export function dailyMissions(plan){
           `Construis 1 ${esc(SHIPS[aConstruire.get(r.from)].n)} sur ${esc(r.from.name)} : une flotte vole à la vitesse de son vaisseau le plus lent, et avec lui dans le lot l'aller tient jusqu'à ton réveil.`
         ] : []))};
     };
+    /* ENH-637 : une planète vue part de sa lune. La carte du lot décolle de
+       la lune (son gid), et une carte la précède : monter la flotte et le
+       stock sur la lune, Stationner, vol court. */
+    const avecLune = (r, c) => {
+      if(!r.lune) return [c];
+      const L = r.lune, nomL = luneNomDe(r.from), st = stockNow(r.from);
+      Object.assign(c, {gid:L.gid, destLune:L.destLune});
+      const dest = L.destLune ? `la lune de ${esc(r.dest)}` : esc(r.dest);
+      c.how = [`${esc(r.from.name)} est à portée de la phalange de ${esc(L.joueurs.join(', '))} : la flotte décolle de ${esc(nomL)}, pas de la planète. Fais d'abord la carte « Monter sur ${esc(nomL)} ».`]
+        .concat(L.arriveeVue ? [L.rappel
+          ? `Aucune destination n'échappe à la phalange (${esc(L.arriveeVue.join(', '))}) : rappelle la flotte à <b>${formatTime(L.rappel)}</b>, elle revient se poser sur ${esc(nomL)} vers ton réveil, sans être vue.`
+          : `L'arrivée sur ${dest} se verra à la phalange de ${esc(L.arriveeVue.join(', '))}.`] : [])
+        .concat(c.how || []);
+      const fl = flight(r.from.coords, r.from.coords, L.monte, 100);
+      const monte = {id:'nuit-lune:' + r.from.id, q:'Sécurité', rubrique:'Flotte', at:c.at, every:24, sev:'warn', tags:[planetRef(r.from)],
+        what:`Monte la flotte et le stock de ${planetRef(r.from)} sur ${nomL}`,
+        whatHtml:'Monter sur la lune · Stationner' + (fl ? routeHtml({src:r.from, dest:r.from.coords, ships:L.monte, res:partAbri(st, Math.min(r.load, r.cargo), fl.fuel), dur:fl.secs, end:now + fl.secs*1000}) : ''),
+        ships:L.monte, dest:r.from.coords, destLune:true, mission:4, p:S.planets.indexOf(r.from),
+        res:fl ? partAbri(st, Math.min(r.load, r.cargo), fl.fuel) : undefined,
+        why:`Avant la mise à l'abri : posés sur la lune, la flotte et le stock en repartent sans que la phalange de ${L.joueurs.join(', ')} voie le départ.`,
+        how:[`Mission <b>Stationner</b> vers ${esc(nomL)}, avec le stock${fl ? ` : ${dur(fl.secs)} de vol, ${fmt(fl.fuel)} deutérium` : ''}. Puis lance la mise à l'abri depuis la lune.`]};
+      return Object.keys(L.monte).length ? [monte, c] : [c];
+    };
     const m = fs ? carteLot(fs, true) : {id:'night', q:'Sécurité', at:S.day.night ? now : nightAt, every:24, sev:'warn',
       what:`${quand} : mettre tes ressources à l'abri`,
       why:'Une planète pleine pendant ton sommeil est une cible.',
@@ -683,8 +706,8 @@ export function dailyMissions(plan){
     if(aides.length) m.how.push(`Sans soute pour les lever : ${aides.map(ligne).join(', ')}. Les cartes « Ramène… » disent d'où la faire venir.`);
     if(seules.length) m.how.push(`Sans soute pour les lever, et plus rien à emprunter : ${seules.map(ligne).join(', ')}. Toute la soute libre de l'empire est déjà promise ailleurs — il faut en construire sur place.`);
     if(exposees.length) m.how.push(`Resteront exposés au matin : ${exposees.map(x=>`${esc(planetRef(x.p))} (~${fmt(x.eq)} éq.)`).join(', ')}. ${exposees[0].p.def == null ? 'Clique Actualiser pour que le copilote lise sa défense et que le plan monte ce qu\'il faut.' : `Le plan monte ${esc(planetRef(exposees[0].p))} vers son modèle de défense : ${esc(defMixList(exposees[0].p))}.`}`);
-    out.push(m);
-    for(const r of (fs && fs.rest) || []) out.push(carteLot(r, false));
+    out.push(...(fs ? avecLune(fs, m) : [m]));
+    for(const r of (fs && fs.rest) || []) out.push(...avecLune(r, carteLot(r, false)));
   }
   out.push(...missionsLune());
   out.push(...missionsQuai(plan, now));

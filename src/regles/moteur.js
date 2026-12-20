@@ -289,7 +289,9 @@ export function abriReglages(){
   /* ENH-400 : `margeDepart`, en minutes, le dernier départ conseillé avant
      un impact ; `depenses`, les constructions qu'une carte d'attaque montre. */
   return {minimum:lit(f.minimum, 10000, 1e12), heures:lit(s.abriHeures, lit(f.heuresProduction, 3, 168), 168),
-    margeDepart:lit(f.margeDepartMin, 2, 60), depenses:Math.floor(lit(f.depensesAttaque, 3, 20))};
+    margeDepart:lit(f.margeDepartMin, 2, 60), depenses:Math.floor(lit(f.depensesAttaque, 3, 20)),
+    // ENH-637 : l'aller rappelé depuis la lune, quand aucune destination n'échappe à la phalange
+    rappelLune:f.rappelLune !== false};
 }
 /**
  * ISS-372 — ce qu'une planète qui livre garde pour ses propres chantiers :

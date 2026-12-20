@@ -12244,6 +12244,7 @@ t('flotte cible : fonctions pures, écart et mouvements groupés par paire', () 
 require('./flotte-posee.test')({ t, ta, assert, fc, MIDI, chargeWorker });
 require('./vols-minuscules.test')({ t, assert, fc, MIDI, nue });
 require('./abri-toute-la-flotte.test')({ t, assert, app, SOIR, REVEIL });
+require('./nuit-lune.test')({ t, assert, app, SOIR, REVEIL });
 require('./emplacements-pleins.test')({ t, assert, loadApp, fixtureState, fcEmpire, MIDI, SOIR, lu, REGLES_REEQ_JOUR });
 require('./emplacements-lance-apres.test')({ t, assert, loadApp, fixtureState, MIDI });
 require('./reequilibre-soir.test')({ t, assert, fcEmpire, MIDI });
