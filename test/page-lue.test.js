@@ -149,4 +149,31 @@ module.exports = ({ t, assert, lu }) => {
     assert.match(h, /Planète mère · page fleetdispatch · GT 14 → 0/);
     assert.match(h, /id="ecartsCopie"/);
   });
+
+  t('ISS-652 : un convoi préparé puis parti n\'est pas un écart, le reste de la baisse l\'est', () => {
+    const g = charge({ ships: { lc: 1126 }, age: MIN });
+    const p = g.S.planets[0];
+    g.S.envois = [{ de: p.coords, dest: '1:142:6', mission: 3, ships: { lc: 326 }, avant: { lc: 1126 }, charge: [1, 0, 0], at: MIDI - 30e3, parti: 0 }];
+    g.noteEcartFlotte(p, { lc: 800 }, MIDI, 'fleetdispatch');
+    assert.equal((g.S.ecarts || []).length, 0, 'le départ du convoi : ' + JSON.stringify(g.S.ecarts));
+    g.noteEcartFlotte(p, { lc: 700 }, MIDI + 1, 'fleetdispatch');
+    assert.deepEqual(g.S.ecarts[0].estime, { lc: 800 }, '100 GT de plus que le convoi : noté');
+    assert.deepEqual(g.S.ecarts[0].lu, { lc: 700 });
+    const autre = charge({ ships: { lc: 1126 }, age: MIN });
+    autre.S.envois = [{ de: '1:142:6', dest: '1:142:8', mission: 3, ships: { lc: 326 }, avant: {}, charge: [1, 0, 0], at: MIDI - 30e3, parti: 0 }];
+    autre.noteEcartFlotte(autre.S.planets[0], { lc: 800 }, MIDI, 'fleetdispatch');
+    assert.equal(autre.S.ecarts.length, 1, 'un envoi d\'une autre planète ne couvre rien');
+  });
+
+  t('ISS-652 : une baisse lue sur la page Ferrailleur est une vente, une hausse reste un écart', () => {
+    const g = charge({ ships: { bs: 92, pf: 62, lc: 10 }, age: MIN });
+    const p = g.S.planets[0];
+    g.noteEcartFlotte(p, { pf: 2, lc: 10 }, MIDI, 'trader');
+    assert.equal((g.S.ecarts || []).length, 0, 'la vente de 92 VB et 60 éclaireurs : ' + JSON.stringify(g.S.ecarts));
+    g.noteEcartFlotte(p, { bs: 92, pf: 62, lc: 40 }, MIDI + 1, 'trader');
+    assert.deepEqual(g.S.ecarts[0].estime, { lc: 10 }, 'des GT de plus que prévu : noté');
+    const flotte = charge({ ships: { bs: 92 }, age: MIN });
+    flotte.noteEcartFlotte(flotte.S.planets[0], { bs: 0 }, MIDI, 'fleetdispatch');
+    assert.equal(flotte.S.ecarts.length, 1, 'ailleurs que chez le ferrailleur, la baisse reste notée');
+  });
 };
