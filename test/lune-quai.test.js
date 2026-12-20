@@ -18,7 +18,9 @@ module.exports = ({ t, assert }) => {
     s.settings.expoRes = 20;
     const p = s.planets[0];
     p.ships = { bs: 50, lc: 100, pr: 2 }; p.shipsAt = MIDI - H;
-    if (o.lune !== false) p.lune = { gid: '9001', nom: 'Lune', b: {}, ships: { rp: 5 }, shipsAt: MIDI - H };
+    if (o.lune !== false) p.lune = Object.assign({ gid: '9001', nom: 'Lune', b: {}, ships: { rp: 5 }, shipsAt: MIDI - H }, o.luneStock ? { stock: o.luneStock } : {});
+    if (o.astro != null) { s.tech.astro = o.astro; s.tech.combustion = 6; s.tech.impulse = 6; s.tech.hyperdrive = 6; p.ships = { lc: 600, pr: 2, pf: 1, bc: 1 }; }
+    if (o.deut != null) p.stock.d = o.deut;
     if (o.moves) s.moves = o.moves;
     s.planets.forEach(q => { q.stock.at = MIDI; });
     return loadApp(s, MIDI, W, api(o.ennemi !== false));
@@ -64,5 +66,32 @@ module.exports = ({ t, assert }) => {
     const a = g.flotteCible(MIDI).actuels.get('mere');
     assert.equal(a.rp, 5);
     assert.equal(a.bs, 50);
+  });
+
+  /* ENH-660 : la flotte garée part en expédition de la lune, et une lune ne
+     produit pas de deutérium : le Stationner emporte le carburant des
+     prochaines expéditions, sans vol de plus (choix de Wilfried, 2026-12-20). */
+  t('ENH-660 : le garage emporte le deut des expéditions depuis la lune', () => {
+    const g = charge({ astro: 9, deut: 5e6 });
+    const c = g.missionsQuai(undefined, MIDI).find(m => m.id === 'quai:mere');
+    assert.ok(c, 'carte de garage');
+    assert.ok(Array.isArray(c.res) && c.res[2] > 0, 'du deut dans les soutes : ' + JSON.stringify(c.res));
+    assert.equal(c.res[0] + c.res[1], 0, 'ni métal ni cristal');
+    assert.match(g.fleetUrl(c), /[?&]cpcharge=0-0-\d+/);
+    assert.match(c.how.join(' '), /expéditions/);
+  });
+
+  t('ENH-660 : une lune qui a déjà son carburant ne reçoit rien de plus', () => {
+    const g = charge({ astro: 9, deut: 5e6, luneStock: { m: 0, c: 0, d: 5e6, at: MIDI } });
+    const c = g.missionsQuai(undefined, MIDI).find(m => m.id === 'quai:mere');
+    assert.ok(c, 'carte de garage');
+    assert.ok(!c.res || !c.res[2], 'rien à porter : ' + JSON.stringify(c.res));
+  });
+
+  t('ENH-660 : le deut porté ne dépasse pas ce que la planète a', () => {
+    const g = charge({ astro: 9, deut: 40 });
+    const c = g.missionsQuai(undefined, MIDI).find(m => m.id === 'quai:mere');
+    assert.ok(c, 'carte de garage');
+    assert.ok(!c.res || c.res[2] <= 40, 'borné au stock : ' + JSON.stringify(c.res));
   });
 };
