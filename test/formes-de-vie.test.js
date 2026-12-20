@@ -525,6 +525,17 @@ module.exports = ({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_O
     assert.equal(g.raceDe(g.S.planets[1]).race, 'mechas');
   });
 
+  t('ISS-656 : des recherches d\'autres espèces (artéfacts) ne contredisent pas la race des bâtiments', () => {
+    const g = app(s => { s.planets[0].lf = { 12101: { lvl: 20 }, 12102: { lvl: 18 }, 12201: { lvl: 1 }, 13202: { lvl: 0 }, 14203: { lvl: 0 } }; });
+    assert.deepEqual(g.raceDe(g.S.planets[0]), { race: 'rocktal', src: 'ids', conflit: false });
+    assert.ok(!g.constats().some(x => x.regle === 'FDV_DATA_MISSING' && /contradictoire/.test(x.why || '')));
+  });
+
+  t('sans bâtiment ni tableau, des recherches de plusieurs espèces ne donnent pas de race', () => {
+    const g = app(s => { s.planets[0].lf = { 12201: { lvl: 1 }, 13202: { lvl: 0 } }; });
+    assert.equal(g.raceDe(g.S.planets[0]).race, null);
+  });
+
   t('la race posée à la main l\'emporte, et déplace habitat et nourriture', () => {
     const g = app(s => { HUMAINS(s); s.planets[0].race = 'rocktal'; });
     assert.deepEqual(g.raceDe(g.S.planets[0]), { race: 'rocktal', src: 'main', conflit: false });
