@@ -133,4 +133,14 @@ module.exports = ({ t, assert, loadApp, fixtureState, relie, SOIR }) => {
     assert.match(h, /Silo de missiles 2 sur 4 visés/);
     assert.match(h, /5 missiles d&#39;interception sur 20 places|5 missiles d'interception sur 20 places/);
   });
+
+  /* ISS-631 : la carte du silo ouvrait la page Ressources ; il est sur Installations. */
+  t('ISS-631 : silo, terraformeur, dépôt et dock ouvrent la page Installations', () => {
+    const g = decor(s => { s.planets[0].b.silo = 0; });
+    for (const k of ['silo', 'terra', 'depot', 'dock', 'robot']) {
+      const url = g.commandeUrl({ kind: 'b', k, lvl: 1, p: 0 });
+      assert.match(url, /component=facilities/, k + ' : ' + url);
+    }
+    for (const k of ['metal', 'solar', 'smetal']) assert.match(g.commandeUrl({ kind: 'b', k, lvl: 1, p: 0 }), /component=supplies/, k);
+  });
 };
