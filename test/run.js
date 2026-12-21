@@ -11989,6 +11989,7 @@ require('./escorte-expedition.test')({ t, assert });
 require('./lune-socle.test')({ t, assert });
 require('./lune-quai.test')({ t, assert });
 require('./lune-stock.test')({ t, assert });
+require('./lune-stock.test').convois({ t, assert, loadApp, fixtureState, JOUR });
 require('./expo-lune.test')({ t, assert });
 require('./seuils-satellites.test')({ t, assert, app, SOIR });
 require('./pont-satellites.test')({ t, assert });
