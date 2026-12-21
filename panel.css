@@ -293,6 +293,8 @@ summary.plsum .mono{margin-left:auto;color:var(--muted);font-size:var(--fs-sm)}
 summary.plsum:has(>.lune-resume:not(:empty)){flex-wrap:wrap;row-gap:0}
 summary.plsum:has(>.lune-resume:not(:empty))>.mono{flex:1 1 0;min-width:0;text-align:right}
 summary.plsum .lune-resume{order:9;flex-basis:100%;text-align:right;color:var(--muted);font:var(--fs-xs) var(--f-mono)}
+/* Wilfried ne la distinguait pas du stock de la planète (2026-12-21) : une pastille à la couleur de la planète la signale comme la lune. */
+summary.plsum .lune-resume>span{display:inline-block;margin-top:var(--sp-05);padding:0 var(--sp-2);border:1px solid color-mix(in srgb, var(--pc, var(--accent)) 55%, transparent);border-radius:999px;background:color-mix(in srgb, var(--pc, var(--accent)) 14%, transparent);color:var(--pc, var(--accent));font-weight:600}
 summary.plsum .lune-resume:empty{display:none}
 summary.plsum .st-warn{color:var(--warn)} summary.plsum .st-bad{color:var(--bad);font-weight:600}
 /* ENH-488 : ressources presque pleines dans l'en-tête d'une ligne de planète (pleinResume). */

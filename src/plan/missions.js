@@ -714,7 +714,7 @@ export function dailyMissions(plan){
   }
   out.push(...missionsLune());
   out.push(...missionsQuai(plan, now));
-  out.push(...missionsLuneStock(now));
+  out.push(...missionsLuneStock(now, plan));
   /* Le profil décide ici aussi de ce qui sort : une carte de défense n'a rien
      à dire à un raideur, un focus Expéditions remonte les siennes. */
   const tri = out.filter(m => poidsCat(catMission(m)) > 0)
@@ -743,7 +743,9 @@ export const NO_KINDS = {transfer:1, fleet:1, b:1, t:1, lf:1, sats:1, shipbuild:
    le labo ramenait une carte écartée. */
 export function actKey(a){
   const quoi = a.dest || a.k || a.id || Object.keys(a.ships||{})[0] || '';
-  return cardKey(a.kind, a.kind === 't' ? '' : (S.planets[a.p]||{}).id, quoi);
+  /* Un vol qui part d'une lune a sa clé à lui : « Non » sur la lune ne
+     refuse pas le même transport depuis la planète. */
+  return cardKey(a.kind, a.kind === 't' ? '' : a.actId || (S.planets[a.p]||{}).id, quoi);
 }
 /** Un morceau de clé : minuscules sans accents, `2:430:16` devient `2-430-16`. */
 function cleBout(s){ return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
@@ -901,7 +903,7 @@ function partentBientot(plan, i, now, delaiMs){
   const garde = {};
   for(const s of (plan && plan.sessions) || []){
     if(!(s.T - now <= delaiMs)) continue;
-    for(const a of s.acts || []) if(a.kind === 'transfer' && a.p === i)
+    for(const a of s.acts || []) if(a.kind === 'transfer' && a.p === i && !a.depuisLune)
       for(const [k, n] of Object.entries(a.ships || {})) garde[k] = (garde[k] || 0) + n;
   }
   return garde;
@@ -965,15 +967,22 @@ export function missionsQuai(plan, now){
 }
 /**
  * Le stock d'une lune rentre sur sa planète (demande de Wilfried,
- * 2026-12-21). Transporter, pas Stationner : la flotte garée revient d'elle-
+ * 2026-12-21), quand le plan ne le livre pas déjà à des cibles. Transporter, pas Stationner : la flotte garée revient d'elle-
  * même sur la lune, où la phalange ne la voit pas (ENH-636). Sans
  * transporteur sur la lune, la carte y monte d'abord ceux de la planète.
  * @param {number} [now]
+ * @param {object} [plan] le plan du jour, pour ses livraisons depuis une lune
  */
-export function missionsLuneStock(now){
+export function missionsLuneStock(now, plan){
   const out = [];
   now = now || Date.now();
+  /* Une lune que le plan fait déjà livrer à des cibles garde son stock pour
+     elles : le redescendre sur sa planète l'éloignait de ceux qui en ont
+     besoin, sur une planète dont la flotte est garée sur la lune. */
+  const livre = new Set();
+  for(const s of (plan && plan.sessions) || []) for(const a of s.acts || []) if(a.depuisLune) livre.add(a.p);
   for(const p of S.planets || []){
+    if(livre.has(S.planets.indexOf(p))) continue;
     const x = p.lune ? stockARapatrier(p, now) : null;
     if(!x) continue;
     const nomL = luneNomDe(p), st = p.lune.stock, ref = planetRef(p);

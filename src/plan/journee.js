@@ -11,6 +11,7 @@
    Module du plan du jour (issue #49). Il emprunte encore à app.js quelques outils
    de planète : ce cycle-là est toléré tant qu'app.js existe, et rien n'y est lu au
    chargement. */
+import { luneNomDe } from '../lunes/lunes.js';
 import { planetIndexById } from '../core/planetes.js';
 import {
   DEF_ORDER, defRatio, computeDefenseGap, DEF, defPropositions, defPhrase,
@@ -1416,6 +1417,18 @@ function* etapesJournee(o = {}){
      simulée recalculait un bilan positif sur une planète que le jeu montre en
      négatif, et proposait une mine au lieu de la centrale. */
   const P = S.planets.map((p,i)=>({i, id:p.id, name:p.name, coords:p.coords, tmax:p.tmax, cases:p.cases, sats:p.sats, eAdj:p.eAdj, energyAt:p.energyAt, b:Object.assign({},p.b), ships:flotteAuSol(p, now), st:projectResources(p, now), liv:livraisons(p).filter(l=>l.at>now), bq:now, bqKey:null, sq:now, flou:chantierFlou(p), lf:Object.assign({},p.lf||{}), lfq:{lfbuilding:now, lfresearch:now}, vie:p.vie, gid:p.gid, crawlers:p.crawlers, overload:p.overload, satsOk:p.satsOk, def:p.def, defs:p.defs ? Object.assign({},defsAuSol(p, now)) : p.defs, missiles:missilesAuSol(p, now) || undefined, defModele:p.defModele, defPalier:p.defPalier, regOff:p.regOff, race:p.race}));
+  /* Les lunes qui ont du stock, comme sources des convois de palier
+     (demande de Wilfried, 2026-12-21) : 40 M de butin d'expédition sur une
+     lune, et des cibles qui attendaient ce qu'elle a. Une lune ne produit
+     rien et ne reçoit pas de convoi ici : seuls son stock et ses
+     transporteurs comptent. Son deutérium reste, carburant de ses
+     expéditions (ENH-660), sauf celui du vol. */
+  const LUNES = S.planets.map((p, i) => {
+    const L = p.lune, st = L && L.stock;
+    if(!st || !p.coords || !L.gid) return null;
+    const ships = {}; for(const k of ['lc', 'sc']) if(+(L.ships || {})[k] > 0) ships[k] = +L.ships[k];
+    return {i, id:p.id + ':lune', lune:true, gid:String(L.gid), nom:luneNomDe(p), coords:p.coords, st:[+st.m || 0, +st.c || 0, +st.d || 0], ships, liv:[]};
+  }).filter(Boolean);
   /* ISS-411 : le reste d'un lot de défense commencé, lu sur les vraies
      planètes avant que la copie ne les remplace. */
   const restesLot = S.planets.map(p => lotDefReste(p, now, lotDefenseHeures()));
@@ -2126,16 +2139,18 @@ function* etapesJournee(o = {}){
              flotte libre : un petit transporteur de trop ralentit le convoi. */
           const estime = somme(pal.cost.map((x,j)=>Math.max(0, x-libreD[j]-enRoute[j])));
           const cands = [];
-          for(const q of P){
+          for(const q of P.concat(LUNES)){
             /* Un vol lu dans le jeu (`volJeu`) ne retient pas la source : ce
                qu'il porte vers la destination est déjà dans `enRoute`, et un
                Stationner de chasseurs ailleurs ne dit rien de ses
                transporteurs à quai (ISS-154). Seul un convoi que ce plan a
                lui-même fait partir l'occupe. */
             if(q===dst || !q.coords || ((q.transferAt||0)>Tm && q.transferAt !== q.volJeu) || recoit.has(q)) continue;
-            if(refused(cardKey('transfer', (real.planets[q.i]||{}).id, dst.coords))) continue;
-            const fl0 = libreDe(q), soute = (fl0.lc||0)*lcC + (fl0.sc||0)*scC;
+            if(refused(cardKey('transfer', q.lune ? q.id : (real.planets[q.i]||{}).id, dst.coords))) continue;
+            const fl0 = q.lune ? q.ships : libreDe(q), soute = (fl0.lc||0)*lcC + (fl0.sc||0)*scC;
             const ships = soutePour(fl0, Math.min(soute, estime)), fl = Object.keys(ships).length ? flight(q.coords, dst.coords, ships, 100) : null;
+            /* Une lune ne paie son vol qu'avec le deutérium qu'elle a. */
+            if(q.lune && (!fl || fl.fuel > q.st[2])) continue;
             cands.push({q, soute:fl ? soute : 0, dist:fl ? fl.secs : Infinity, fuel:fl ? fl.fuel : 0, fl0, secs:fl ? fl.secs : 0});
           }
           const avecSoute = cands.filter(c=>c.soute>0);
@@ -2165,7 +2180,7 @@ function* etapesJournee(o = {}){
           const devant = q => { const out = [0,0,0], route = [0,1,2].map(j=>(q.liv||[]).reduce((t,l)=>t+((l.cargo||[])[j]||0), 0));
             for(const x of goals) if(x.p===q && x!==g && x.key.startsWith('prio:') && x.rang < g.rang) x.cost.forEach((v,j)=>{ out[j] += v; });
             return out.map((v,j)=>Math.max(0, Math.min(v - route[j], q.st[j]))); };
-          const donne = liste => { for(const c of liste) if(!c.libre){ const keep = focus ? devant(c.q) : gardeSource(c.q, Tm); c.libre = c.q.st.map((x,j)=>Math.max(0, x-keep[j] - (j===2 ? c.fuel : 0))); } return liste; };
+          const donne = liste => { for(const c of liste) if(!c.libre){ const keep = c.q.lune ? [0, 0, c.q.st[2]] : focus ? devant(c.q) : gardeSource(c.q, Tm); c.libre = c.q.st.map((x,j)=>Math.max(0, x-keep[j] - (j===2 ? c.fuel : 0))); } return liste; };
           const prD = production(dst), capD = prD.cap.slice();
           if(pal.hangar) capD[pal.hangar.j] = Math.max(capD[pal.hangar.j], pal.hangar.cap);
           // Au-dessus du hangar, voulu : le convoi n'est pas plafonné (choix de Wilfried).
@@ -2225,10 +2240,13 @@ function* etapesJournee(o = {}){
             const avis = (pal.avantNuit ? ` La nuit approche : seul le niveau suivant part, pour ne pas laisser tout le palier à quai sur ${planetRef(dst)} pendant la nuit.` : '')
               + (plafond.length ? ` Le palier dépasse ce que les hangars de ${planetRef(dst)} logent en ${plafond.map(j=>noms[j]).join(' et ')} : la livraison s'arrête à leur capacité, le reste suivra.` : '')
               + (dernier && somme(reste) >= surplusMin() ? ` Il restera ${fmt(reste[0])} M, ${fmt(reste[1])} C, ${fmt(reste[2])} D à réunir par la production de ${planetRef(dst)}.` : '');
-            acts.push({q:'Flotte · '+planetRef(q), what:`Transporter ${fmt(sent[0])} M, ${fmt(sent[1])} C, ${fmt(sent[2])} D vers ${planetRef(dst)}`,
-              why:`De quoi monter ${cible}${pal.a < pal.vise ? `, vers ta cible ${pal.vise}` : ''}. ${shipList(ships)} · mission Transporter · arrivée vers ${formatTime(arrive)}.${avis}`,
-              dur:fl.secs, end:arrive, kind:'transfer', ships, p:q.i, dest:dst.coords, res:sent, mission:3, titre:'Livrer le palier · Transporter', livrePrio:true, pour:[g.key]});
-            parts.push(planetRef(q)); envoie.add(q);
+            const nomQ = q.lune ? q.nom : planetRef(q);
+            acts.push({q:'Flotte · '+nomQ, what:`Transporter ${fmt(sent[0])} M, ${fmt(sent[1])} C, ${fmt(sent[2])} D ${q.lune ? `de ${nomQ} ` : ''}vers ${planetRef(dst)}`,
+              why:`De quoi monter ${cible}${pal.a < pal.vise ? `, vers ta cible ${pal.vise}` : ''}. ${q.lune ? `Depuis ${nomQ} : ` : ''}${shipList(ships)} · mission Transporter · arrivée vers ${formatTime(arrive)}.${q.lune ? ' La flotte revient se poser sur la lune.' : ''}${avis}`,
+              dur:fl.secs, end:arrive, kind:'transfer', ships, p:q.i, dest:dst.coords, res:sent, mission:3, titre:q.lune ? 'Livrer le palier depuis la lune · Transporter' : 'Livrer le palier · Transporter', livrePrio:true, pour:[g.key],
+              /* Le lien part de la lune (`gid`, ENH-400). */
+              ...(q.lune ? {gid:q.gid, depuisLune:true, actId:q.id} : {})});
+            parts.push(nomQ); envoie.add(q);
             libres--;
           }
           if(parts.length){ servies.add(dst); recoit.add(dst); sim.paliers.add(pal.id); pal.etat.convoi = `Transport depuis ${parts.join(' et ')} : de quoi monter ${cible}.`; }
@@ -2340,13 +2358,13 @@ function* etapesJournee(o = {}){
           if(place() <= 0) continue;
           if((dst.liv||[]).length) continue;
           const cands = [];
-          for(const q of P){
+          for(const q of P.concat(LUNES)){
             if(q===dst || !q.coords || palRecoit.has(q) || (q.transferAt||0)>Tm || (q.liv||[]).length) continue;
-            if(refused(cardKey('transfer', (real.planets[q.i]||{}).id, dst.coords))) continue;
-            const fl0 = libreDe(q), soute = (fl0.lc||0)*lcC + (fl0.sc||0)*scC;
+            if(refused(cardKey('transfer', q.lune ? q.id : (real.planets[q.i]||{}).id, dst.coords))) continue;
+            const fl0 = q.lune ? q.ships : libreDe(q), soute = (fl0.lc||0)*lcC + (fl0.sc||0)*scC;
             const ships = soutePour(fl0, Math.min(soute, somme(w.cost))), fl = Object.keys(ships).length ? flight(q.coords, dst.coords, ships, 100) : null;
-            if(!fl) continue;
-            const keep = gardeSource(q, Tm);
+            if(!fl || (q.lune && fl.fuel > q.st[2])) continue;
+            const keep = q.lune ? [0, 0, q.st[2]] : gardeSource(q, Tm);
             cands.push({q, fl0, soute, dist:fl.secs, fuel:fl.fuel, secs:fl.secs, libre:q.st.map((x,j)=>Math.max(0, x-keep[j]-(j===2 ? fl.fuel : 0)))});
           }
           /* Le vol le plus lent des deux décide de l'arrivée : il doit battre
@@ -2375,9 +2393,10 @@ function* etapesJournee(o = {}){
             const l = {at:arrive, cargo:sent}; (dst.liv = dst.liv || []).push(l);
             sim.ev.push({at:arrive, fn:()=>{ sent.forEach((x,j)=>dst.st[j]+=x); dst.liv = dst.liv.filter(e=>e!==l); }});
             sim.ev.push({at:back, fn:()=>{ for(const [kk,nn] of Object.entries(ships)) q.ships[kk]=(q.ships[kk]||0)+nn; }});
-            acts.push({q:'Flotte · '+planetRef(q), what:`Transporter ${fmt(sent[0])} M, ${fmt(sent[1])} C, ${fmt(sent[2])} D vers ${planetRef(dst)}`,
+            acts.push({q:'Flotte · '+(q.lune ? q.nom : planetRef(q)), what:`Transporter ${fmt(sent[0])} M, ${fmt(sent[1])} C, ${fmt(sent[2])} D ${q.lune ? `de ${q.nom} ` : ''}vers ${planetRef(dst)}`,
+              ...(q.lune ? {gid:q.gid, depuisLune:true, actId:q.id} : {}),
               why:`De quoi lancer ${w.what} sur ${planetRef(dst)}, ${kind === 't' ? 'dont le labo' : kind === 'lfresearch' ? 'dont la recherche de forme de vie' : kind === 'lfbuilding' ? 'dont la file de forme de vie' : 'dont la file'} est vide : seule, la planète le paierait vers ${formatTime(Tm + w.eta*1000)}. ${shipList(ships)} · mission Transporter · arrivée vers ${formatTime(arrive)}.`,
-              dur:fl.secs, end:arrive, kind:'transfer', ships, p:q.i, dest:dst.coords, res:sent, mission:3, titre:'Remplir la file · Transporter', remplit:dst.i, remplitKind:kind});
+              dur:fl.secs, end:arrive, kind:'transfer', ships, p:q.i, dest:dst.coords, res:sent, mission:3, titre:q.lune ? 'Remplir la file depuis la lune · Transporter' : 'Remplir la file · Transporter', remplit:dst.i, remplitKind:kind});
             libres--;
           }
         }

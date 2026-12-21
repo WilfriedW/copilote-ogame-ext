@@ -87,3 +87,54 @@ module.exports = ({ t, assert }) => {
     assert.equal(parti.missionDone(carte(parti)), true, 'le transport depuis la lune éteint la carte');
   });
 };
+
+/* La lune livre les cibles (demande de Wilfried, 2026-12-21) : « 40 M sur ma
+   lune ; sur HQ je dois en déposer 6, sur M 79 8, 15 ». Redescendre le
+   stock sur la planète de la lune, dont la flotte est garée sur la lune,
+   l'éloignait des cibles. La lune devient une source des convois de palier. */
+module.exports.convois = ({ t, assert, loadApp, fixtureState, JOUR }) => {
+  /** La colonie vise Robots 9 ; la mère n'a rien à donner, sa lune a tout. */
+  const scene = (o = {}) => {
+    const s = fixtureState();
+    s.planets.forEach(p => { p.stock.at = JOUR; });
+    const m = s.planets[0], c = s.planets[1];
+    m.stock = { m: 1000, c: 1000, d: 1000, at: JOUR };
+    m.ships = { lc: 0 };
+    m.lune = { gid: '9001', nom: 'Lune', b: {}, bLu: true, ships: o.luneShips || { lc: 2000 }, shipsAt: JOUR,
+      stock: { m: 40e6, c: 2e6, d: o.deut != null ? o.deut : 50000, at: JOUR } };
+    c.stock = { m: 1000, c: 1000, d: 0, at: JOUR };
+    Object.assign(c.b, { robot: 8, smetal: 9, scrystal: 9, sdeut: 7 });
+    s.prio = [{ kind: 'b', pid: 'colo', k: 'robot', lvl: 9 }];
+    s.host = 's284-fr.ogame.gameforge.com';
+    s.settings.convoiMin = 10000;
+    s.day.nightStart = 4; s.day.nightEnd = 5;
+    const g = loadApp(s, JOUR, ['simulateDay', 'S', 'fleetUrl', 'missionsLuneStock', 'actKey']);
+    return { g, plan: g.simulateDay() };
+  };
+  const depuisLune = plan => plan.sessions[0].acts.filter(a => a.kind === 'transfer' && a.dest === '1:142:6' && a.livrePrio && a.depuisLune);
+
+  t('Lune : la lune livre la cible d\'une autre planète', () => {
+    const { g, plan } = scene();
+    const a = depuisLune(plan)[0];
+    assert.ok(a, 'un convoi part de la lune : ' + plan.sessions[0].acts.map(x => x.what).join(' ; '));
+    assert.equal(a.gid, '9001');
+    assert.equal(a.mission, 3);
+    assert.ok(a.res[0] > 0, 'du métal : ' + JSON.stringify(a.res));
+    assert.equal(a.res[2], 0, 'le deut de la lune reste pour ses expéditions');
+    assert.match(g.fleetUrl(a), /[?&]cp=9001&/);
+    assert.match(a.titre, /depuis la lune/);
+    assert.notEqual(g.actKey(a), g.actKey(Object.assign({}, a, { actId: undefined })), '« Non » sur la lune ne refuse pas la planète');
+  });
+
+  t('Lune : quand elle livre des cibles, pas de carte pour redescendre son stock', () => {
+    const { g, plan } = scene();
+    assert.ok(depuisLune(plan).length, 'convoi depuis la lune');
+    assert.equal(g.missionsLuneStock(JOUR, plan).filter(m => m.id === 'lune-stock:mere').length, 0);
+    assert.equal(g.missionsLuneStock(JOUR).filter(m => m.id === 'lune-stock:mere').length, 1, 'sans plan, la carte reste');
+  });
+
+  t('Lune : sans transporteur ni deut pour le vol, la lune ne livre pas', () => {
+    assert.equal(depuisLune(scene({ luneShips: { rp: 3 } }).plan).length, 0);
+    assert.equal(depuisLune(scene({ deut: 0 }).plan).length, 0);
+  });
+};

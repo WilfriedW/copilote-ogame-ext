@@ -135,7 +135,7 @@ export function sansDoublon(x, acts){
   for(const a of acts){
     const f = fileDeLaCarte(a.kind, a.p); if(f) files.add(f);
     if(a.kind === 'b' && a.p === pi && a.k) quoi.add(a.k);
-    if(a.kind === 'transfer' && Array.isArray(a.res)) a.res.forEach((r, k) => { if(r > 0) envois.add(`${a.p}:${k}`); });
+    if(a.kind === 'transfer' && !a.depuisLune && Array.isArray(a.res)) a.res.forEach((r, k) => { if(r > 0) envois.add(`${a.p}:${k}`); });
   }
   x.solutions = x.solutions.filter(s => {
     if(s.type === 'depense') return !files.has(fileDeLaCarte(s.kind, s.kind === 't' ? null : pi));
