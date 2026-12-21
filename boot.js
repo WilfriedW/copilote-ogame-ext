@@ -47,9 +47,7 @@ chrome.storage.local.get(null, d => {
       .then(j => { window.__rules = j; })
       .catch(e => { window.__rules = null; console.error('Copilote : rules.json illisible, le moteur tourne sans réglages de règles', e); });
   const heures = new Promise(ok => {
-    /* Et la disposition des cartes (empilées ou en onglets), pour la même
-       raison : lue après, le panneau s'ouvrirait empilé puis sauterait. */
-    try { chrome.storage.sync.get(['timeMode', 'cardLayout', 'masque'], v => { window.__timeMode = (v && v.timeMode) || null; window.__cardLayout = (v && v.cardLayout) || null; window.__masque = (v && v.masque) || null; ok(); }); }
+    try { chrome.storage.sync.get(['timeMode', 'masque'], v => { window.__timeMode = (v && v.timeMode) || null; window.__masque = (v && v.masque) || null; ok(); }); }
     catch (e) { ok(); }
   });
   Promise.all([regles, heures]).then(go, go);

@@ -57,13 +57,12 @@ module.exports = ({ t, assert, lu }) => {
     assert.equal(sans.url, undefined);
   });
 
-  t('ENH-346 : Maintenant affiche la liste sur la carte et le lien au clic', () => {
+  t('ENH-346 : Expédition affiche la liste sur la carte et le lien au clic', () => {
     const g = charge(gros);
-    g.VIEWS.today(); g.REFRESH.today();
-    const h = g.html().tdNow || '';
-    const i = h.indexOf('vaisseaux trouvés');
-    assert.ok(i > 0, 'la carte de retour est dans Maintenant');
-    const li = h.slice(h.lastIndexOf('<li', i), h.indexOf('</li>', i));
+    g.VIEWS.expedition(); g.REFRESH.expedition();
+    const h = g.html().expoBloc || '';
+    const li = (h.match(/<li class="pour-info"(?:(?!<\/li>)[\s\S])*vaisseaux trouvés[\s\S]*?À vendre[\s\S]*?<\/li>/) || [''])[0];
+    assert.ok(li, 'la carte de retour est dans Expédition (ENH-678)');
     assert.match(lu(li), /À vendre : 34 éclaireurs, 47 croiseurs/);
     assert.match(li, /data-go="https:\/\/s1-fr\.ogame\.gameforge\.com\/game\/index\.php\?page=ingame&amp;component=trader&amp;cp=101&amp;action=scrap"/);
   });

@@ -3,8 +3,7 @@
    (`VIEWS_OUTILS`, `REFRESH_OUTILS` ; ouvertes depuis la barre ou le menu
    « Plus », ENH-397), avec ce qu'elles affichent
    seuls : les faits du serveur mis en forme, le calculateur de lune. La
-   Défense a son module ; la configuration des expéditions vit sous
-   Aujourd'hui › Expéditions (ENH-384).
+   Défense et les expéditions ont leur module.
 
    Module des vues (issue #49). app.js réassemble `VIEWS` et `REFRESH` à
    partir des morceaux de chaque onglet. Ce module emprunte encore à app.js le
@@ -16,6 +15,7 @@ import {
   coloVerdict, colonyCandidates
 } from '../colonisation/colonisation.js';
 import { S } from '../core/etat.js';
+import { dailyMissions, missionPage } from '../plan/missions.js';
 import { fmt, esc, num, costHtml, planetRef } from '../core/format.js';
 import { B, B_SHORT, T, rangeCost } from '../core/formules.js';
 import { planetById } from '../core/planetes.js';
@@ -425,6 +425,10 @@ colony(){
       + `<li><span class="pill info">Plan</span><span class="what">Rien à lancer à la main</span><span class="why">${esc(pris)}</span></li>`
     : `<li><span class="pill good">OK</span><span class="what">Tout est prêt</span><span class="why">${esc(S.day.focus==='eco' ? pris : `Le plan sort le vaisseau de ${planetRef(dp)}${colShipAt()>=0 ? ' (il y est déjà)' : centrePlanet()===dp ? ' (ton centre)' : ''} et te dira quand l'envoyer vers ${coloTarget()}.`)}</span></li>`;
 
+  /* Le plafond de planètes, avec ce que coûte la suivante : il se lisait dans
+     Maintenant, il ne sert qu'ici (ENH-678). */
+  const plaf = dailyMissions().find(m => missionPage(m) === 'colonie');
+  if(plaf) document.getElementById('coReq').innerHTML += `<li><span class="pill info">Plafond</span><span class="what">${esc(plaf.what)}</span><span class="why">${esc(plaf.why)}</span></li>`;
   const cc = document.getElementById('coCand'); if(cc) cc.innerHTML = coloCandHtml();
   const rows = rankPositions(), tgtPos = (parseC(coloTarget())||[])[2];
   document.getElementById('coPos').innerHTML = rows.map(r=>`<tr${r.ok?'':' class="terne"'}>

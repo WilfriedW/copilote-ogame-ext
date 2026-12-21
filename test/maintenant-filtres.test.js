@@ -1,7 +1,8 @@
-/* ENH-398 : les trois volets du bas de Maintenant deviennent des vues de la
-   même liste, choisies par une pastille. Lancé par test/run.js. */
+/* ENH-398 puis ENH-678 : ce que le plan attend, ce qui tourne et ce qui est
+   mis de côté se lisent sans volet ni pastille. Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
-  const W = ['S', 'REFRESH', 'VIEWS', 'poseFiltreMaint', 'noListe', 'dailyMissions'];
+  const pagePlan = require('./page-lue');
+  const W = ['S', 'REFRESH', 'VIEWS', 'noListe', 'dailyMissions'];
   // des planètes à sec et un chantier sur chacune : les quatre vues ont de quoi se remplir
   const charge = mod => {
     const s = fixtureState();
@@ -10,51 +11,30 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     if (mod) mod(s);
     return loadApp(s, SOIR, W);
   };
-  const maintenant = g => { g.VIEWS.today(); g.REFRESH.today(); return lu(g.html().tdNow || ''); };
-  const vue = (h, k) => { const m = h.match(new RegExp(`<div class="maint-vue" data-mvue="${k}"( hidden)?>`)); return m ? (m[1] ? 'cachée' : 'montrée') : 'absente'; };
 
-  t('ENH-398 : plus de volet sous Maintenant, des pastilles à la place', () => {
-    const h = maintenant(charge());
-    assert.ok(!/data-fold="(attente|encours|refus)"/.test(h), 'plus de volet repliable');
-    assert.match(h, /data-mfiltre="afaire" aria-pressed="true"[^>]*>À faire <b>\d+<\/b>/);
-    assert.match(h, /data-mfiltre="attente" aria-pressed="false"[^>]*>En attente <b>[1-9]\d*<\/b>/);
-    assert.match(h, /data-mfiltre="encours" aria-pressed="false"[^>]*>En cours <b>[1-9]\d*<\/b>/);
-    assert.equal(vue(h, 'afaire'), 'montrée');
-    assert.equal(vue(h, 'attente'), 'cachée');
-    assert.equal(vue(h, 'encours'), 'cachée');
+  t('ENH-678 : ni volet ni pastille, chaque planète se lit d\'une traite', () => {
+    const h = pagePlan(charge());
+    assert.ok(!/data-fold="(attente|encours|refus)"|data-mfiltre|data-mvue/.test(h.tout));
+    assert.ok(h.lignes.length > 1, 'préalable : plusieurs planètes');
+    for (const l of h.lignes) {
+      const k = [...l.matchAll(/data-sec="(\w+)"/g)].map(m => m[1]), ordre = ['afaire', 'attente', 'encours', 'soir', 'conseils'];
+      assert.deepEqual(k, ordre.filter(x => k.includes(x)), 'les sections dans leur ordre');
+      assert.ok(k.includes('encours'), 'son chantier sous elle : ' + k);
+    }
+    assert.match(h.partout('attente'), /<li class="wait">/, 'et ce que le plan attend');
   });
 
-  t('ENH-398 : rien de côté, pas de pastille De côté', () => {
-    const h = maintenant(charge());
-    assert.ok(!/data-mfiltre="cote"/.test(h));
-    assert.equal(vue(h, 'cote'), 'absente');
+  t('ENH-398 : rien de côté, pas de carte Mis de côté', () => {
+    const g = charge(); pagePlan(g);
+    assert.equal(g.html().tdCote || '', '');
   });
 
-  t('ENH-398 : la pastille choisie reste choisie au dessin suivant', () => {
-    const g = charge();
-    g.poseFiltreMaint('attente');
-    const h = maintenant(g);
-    assert.match(h, /data-mfiltre="attente" aria-pressed="true"/);
-    assert.equal(vue(h, 'attente'), 'montrée');
-    assert.equal(vue(h, 'afaire'), 'cachée');
-  });
-
-  t('ENH-398 : une vue choisie qui se vide rend la main à À faire', () => {
-    const g = charge();
-    g.poseFiltreMaint('cote');
-    const h = maintenant(g);
-    assert.equal(vue(h, 'afaire'), 'montrée');
-  });
-
-  t('ENH-398 : De côté dit depuis quand, sans volet', () => {
+  t('ENH-398 : Mis de côté dit combien et depuis quand', () => {
     const g = charge(s => { s.daily.no = { ['m:night:' + s.planets[0].id]: SOIR - 2.5 * 86400e3 }; });
-    g.poseFiltreMaint('cote');
-    const h = maintenant(g);
-    assert.match(h, /data-mfiltre="cote" aria-pressed="true"[^>]*>De côté <b>1<\/b>/);
-    assert.equal(vue(h, 'cote'), 'montrée');
-    const l = lu(g.noListe());
-    assert.ok(!/<details/.test(l), 'plus de volet');
-    assert.match(l, /depuis 2 j/);
-    assert.match(l, /Le plan fait sans elles/);
+    pagePlan(g);
+    const h = lu(g.html().tdCote || '');
+    assert.match(h, /Mis de côté <span class="note">1<\/span>/);
+    assert.match(h, /depuis 2 j/);
+    assert.match(h, /Le plan fait sans elles/);
   });
 };

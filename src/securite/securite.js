@@ -15,10 +15,8 @@ import { S } from '../core/etat.js';
 import { planetById } from '../core/planetes.js';
 import { IS_EXT } from '../core/serveur.js';
 import { formatTime } from '../core/temps.js';
-import { fileDe, enCours, fileBat } from '../economie/chantiers.js';
 import { debordeTexte } from '../economie/debordements.js';
 import { stockNow, production } from '../economie/production.js';
-import { labPlanet } from '../economie/centre.js';
 import {
   SHIPS, parseC, distance, souteUtile, shipStats, flight, planeteEn, mouvements,
   aQuai, flotteAuSol, flotteLune
@@ -158,6 +156,10 @@ function fsFor(p, now, wake, ajout){
   const coffres = secu().vaults.map(planetById).filter(q => q && q !== p && q.coords);
   for(const q of (coffres.length ? coffres : S.planets)) if(q !== p && q.coords) essais.push({mode:'deployment', dest:q.coords, q});
   if(!essais.length) return null;
+  /* Jamais une planète qu'une attaque vise, tant qu'une autre existe : ce que
+     faisait l'ancien plan de la nuit (ENH-678). */
+  const visees = new Set(attaquesEntrantes(now).filter(x => !x.lune).map(x => x.p.id)), calmes = essais.filter(e => !visees.has(e.q.id));
+  if(calmes.length) essais = calmes;
   /* ENH-637 : depuis la lune, une destination qui ne se voit pas d'abord :
      une autre de mes lunes, puis une planète qu'aucune phalange ne voit. */
   let arriveeVue = null;
@@ -256,7 +258,10 @@ function fsFor(p, now, wake, ajout){
 export function fleetsavePlan(now){
   const wake = wakeTime(now);
   if(!wake) return null;
-  const lots = S.planets.map(p=>fsFor(p, now, wake)).filter(Boolean)
+  /* Un coffre-fort reçoit les flottes, il n'envoie pas la sienne (l'ancien
+     plan de la nuit le disait déjà ainsi). */
+  const coffres = new Set(secu().vaults);
+  const lots = S.planets.filter(p=>!coffres.has(p.id)).map(p=>fsFor(p, now, wake)).filter(Boolean)
     .sort((a,b)=>Math.min(b.load,b.cargo) - Math.min(a.load,a.cargo));
   if(!lots.length) return null;
   return Object.assign({}, lots[0], {rest:lots.slice(1)});
@@ -498,59 +503,33 @@ function stockLune(p){
 }
 
 /**
- * Le plan de sécurité.
- * - `attaque` : une entrée par planète visée — compte à rebours, ressources
- *   exposées à l'impact, de quoi dépenser, la flotte à sortir, les convois qui
- *   arriveraient dans la bataille.
- * - `routine` : une entrée par planète — exposé, à quai, files qui se vident
- *   avant le réveil, convois de nuit, transport vers un coffre-fort.
- * @param {'attaque'|'routine'} kind
+ * Le plan de sécurité face à une attaque : une entrée par planète visée,
+ * compte à rebours, ressources exposées à l'impact, de quoi dépenser, la
+ * flotte à sortir, les convois qui arriveraient dans la bataille.
+ *
+ * La nuit n'est plus ici (ENH-678) : son plan « routine » choisissait une autre
+ * destination que les cartes du soir (`fleetsavePlan`), sur neuf planètes sur
+ * neuf. Une seule mise à l'abri se calcule désormais.
+ * @param {'attaque'} kind
  * @param {number} now
  * @param {Array} [acts] les conseils finançables maintenant du plan
  */
 export function planSecurite(kind, now, acts){
   /* Une lune attaquée laisse sa planète servir d'abri aux autres (ENH-400). */
   const att = attaquesEntrantes(now), visees = new Set(att.filter(x => !x.lune).map(x => x.p.id));
-  if(kind === 'attaque'){
-    /* Une carte par cible : la planète et sa lune sont deux cibles. */
-    const cle = a => a.p.id + (a.lune ? ':lune' : ''), par = new Map();
-    for(const a of att){ const e = par.get(cle(a)); if(!e || a.impact < e.impact) par.set(cle(a), a); }
-    return [...par.values()].sort((a, b) => a.impact - b.impact).map(a => ({
-      p: a.p, lune: a.lune, impact: a.impact, groupee: a.v.mission === 2, nb: att.filter(x => cle(x) === cle(a)).length,
-      expose: a.lune ? stockLune(a.p) : projectResources(a.p, a.impact),
-      vaisseaux: a.lune ? Object.assign({}, a.p.lune.ships || {}) : aQuai(a.p),
-      /* Les constructions du plan sont celles de la planète : rien à dépenser sur la lune. */
-      depenses: a.lune ? [] : depensesAttaque(a.p, acts),
-      transport: transportSuggere(a.p, {mode: 'attaque', now, impact: a.impact, visees, lune: a.lune}),
-      aRisque: convoisVers(a.p, now, a.impact + 10*60e3, a.lune)
-    }));
-  }
-  /* Le réveil qui vient, et le rappel qui le précède : à 3 h, la nuit a
-     commencé hier soir ; à 8 h, elle commence ce soir. */
-  const cfg = secu(), wake = prochaineHeure(cfg.reveil, now), rappel = prochaineHeure(cfg.rappel, wake - 864e5);
-  const coffres = new Set(cfg.vaults);
-  return S.planets.map(p => {
-    const pi = S.planets.indexOf(p);
-    const files = [];
-    const bat = fileDe(p, t => enCours(t) && fileBat(t)).sort((a, b) => b.end - a.end)[0];
-    if(!bat || bat.end < wake){
-      /* Seulement ce que le plan juge finançable : le stock brut ignore ce que
-         la planète met de côté pour sa priorité (ISS-551). */
-      const lance = (acts || []).find(a => a.p === pi && a.kind === 'b');
-      files.push({file: 'Bâtiments', libre: bat ? bat.end : now, lance: lance ? lance.what : null});
-    }
-    const lab = labPlanet();
-    if(lab && lab.id === p.id){
-      const r = (S.timers || []).filter(t => enCours(t) && (t.kind === 't' || t.queue === 'research')).sort((a, b) => b.end - a.end)[0];
-      if(!r || r.end < wake){ const lance = (acts || []).find(a => a.kind === 't'); files.push({file: 'Recherche', libre: r ? r.end : now, lance: lance ? lance.what : null}); }
-    }
-    /* Le soir, une cargaison sous le minimum (ENH-383) ne vaut pas le vol.
-       Face à une attaque, plus haut, tout compte : pas de minimum. */
-    const tr = coffres.has(p.id) ? null : transportSuggere(p, {mode: 'routine', now, wake, visees});
-    const transport = tr && tr.charge.reduce((a, b) => a + b, 0) >= seuilAbri(p) ? tr : null;
-    return {p, coffre: coffres.has(p.id), expose: projectResources(p, now), aQuai: aQuai(p), files,
-      nuit: convoisVers(p, rappel, wake), wake, rappel, transport};
-  });
+  if(kind !== 'attaque') return [];
+  /* Une carte par cible : la planète et sa lune sont deux cibles. */
+  const cle = a => a.p.id + (a.lune ? ':lune' : ''), par = new Map();
+  for(const a of att){ const e = par.get(cle(a)); if(!e || a.impact < e.impact) par.set(cle(a), a); }
+  return [...par.values()].sort((a, b) => a.impact - b.impact).map(a => ({
+    p: a.p, lune: a.lune, impact: a.impact, groupee: a.v.mission === 2, nb: att.filter(x => cle(x) === cle(a)).length,
+    expose: a.lune ? stockLune(a.p) : projectResources(a.p, a.impact),
+    vaisseaux: a.lune ? Object.assign({}, a.p.lune.ships || {}) : aQuai(a.p),
+    /* Les constructions du plan sont celles de la planète : rien à dépenser sur la lune. */
+    depenses: a.lune ? [] : depensesAttaque(a.p, acts),
+    transport: transportSuggere(a.p, {mode: 'attaque', now, impact: a.impact, visees, lune: a.lune}),
+    aRisque: convoisVers(a.p, now, a.impact + 10*60e3, a.lune)
+  }));
 }
 
 /* ---------- le rappel de mise à l'abri ---------- */

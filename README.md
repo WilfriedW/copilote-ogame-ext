@@ -141,43 +141,30 @@ La météo n'invente rien : elle relit les alertes du moteur, les flottes
 hostiles que montrent tes mouvements de flotte, et le palier de ton modèle de
 défense. Une alerte que tu **ignores** cesse de la noircir.
 
-## Les cartes en onglets
+## La page Plan
 
-**Réglages ⚙️ › Affichage › Empiler les sections** est cochée par défaut :
-les cartes de **Plan** (Profil, Maintenant, Ressources en trop, Alertes, Ta
-journée, Minuteurs) s'affichent les unes sous les autres. Décochée, elle les
-range en onglets, avec la même barre que dans **Outils**. Une seule carte
-s'affiche, toujours dépliée ; ses sections internes gardent leur état.
+Tout ce qui te concerne maintenant tient sur une page, sans onglet. En haut,
+seulement quand il le faut : l'attaque en cours, puis « Ce soir », qui dit
+combien de planètes sont à mettre à l'abri, ton coucher et ton réveil.
 
-- Chaque onglet porte un compteur : **rouge** s'il contient au moins un
-  élément urgent, **orange** un élément à surveiller, **gris** des conseils
-  seulement. Pas de compteur quand l'onglet est vide.
-- Alertes et Ressources en trop n'ont d'onglet que lorsqu'elles ont quelque
-  chose à dire ; les autres cartes ont toujours le leur.
-- Une nouvelle alerte urgente fait basculer une fois sur son onglet. Revenir
-  sur le tien ne te ramène pas pour la même alerte ; une autre, si. Une alerte
-  déjà vue en mode empilé ne fait pas basculer.
-- L'onglet choisi est retenu sur cette machine (changement de page, de
-  planète, redémarrage). S'il n'existe plus, c'est le premier qui s'affiche,
-  et le tien revient dès qu'il réapparaît.
-- En passant en onglets, la carte où tu t'étais arrêté de défiler devient
-  l'onglet actif ; en revenant à la pile, le panneau défile jusqu'à elle.
-- Le mode suit ton compte d'un poste à l'autre, comme l'interrupteur des
-  heures.
+Viennent ensuite tes planètes, une à la fois (‹ › ou la liste), ou toutes
+ensemble avec **Toutes les planètes** : une ligne repliée par planète, qui dit
+ses gestes, ce qu'elle attend et ce qui y tourne. Chaque planète se lit dans
+cet ordre, une section vide ne s'affiche pas :
 
-## Combien de cartes par liste
+- **À faire** : ce qui se lance tout de suite.
+- **En attente** : le prochain chantier, ce qui lui manque, et l'heure.
+- **En cours** : chantiers et livraisons en route.
+- **Ce soir** : où la flotte ira se mettre à l'abri, et à quelle heure.
+- **Conseils** : seulement ceux qui se font, ou qui se préparent et comptent.
+  Ce que le plan applique déjà seul ne s'y redit pas ; une règle se tait ainsi
+  avec `"dansPlan": false` dans `rules.json`, et reste comptée par la météo.
 
-Chaque liste de Plan — **Maintenant**, **Alertes**,
-**En attente de ressources**, **Déjà en cours** — montre d'office 3 cartes. Le
-menu **Afficher** en tête de liste change ce nombre pour cette liste seule
-(1, 3, 5, 10 ou Toutes) ; **Réglages › Affichage** change la valeur de toutes
-les listes et montre celles qui ont la leur. **Réinitialiser** les remet toutes
-sur la valeur commune.
+Sous les planètes : tes lunes, ce qui vaut pour tout l'empire, tes priorités,
+les flottes en vol et les cartes mises de côté.
 
-Les cartes **urgentes** s'affichent toujours, en plus de la limite. Le reste se
-déplie sur place avec **Voir N de plus**, et le panneau s'en souvient d'un
-démarrage à l'autre. Le compteur en tête de liste compte toutes les cartes,
-masquées comprises : la limite ne coupe que l'affichage, jamais les calculs.
+Les dates de tes cibles se lisent dans **Recherche / Cibles**, et qui te voit à
+la phalange dans **Défense**.
 
 ## Mettre à jour
 
@@ -281,9 +268,9 @@ Importante.
 l'heure du rappel (22:00), les jours actifs, l'heure de réveil — la fin de
 nuit du plan du jour, un seul réglage pour les deux (7 h), à la minute près.
 À l'heure du rappel l'icône affiche « FS » — aucune
-notification — jusqu'à ce que tu ouvres **Plan de la nuit** dans Plan.
-Le plan propose une vitesse, et au besoin une heure de départ, pour que la
-flotte se pose à ton réveil. Heures du rappel en heure locale du navigateur.
+notification — jusqu'à ce que tu cliques **Vu** sur « Ce soir », dans Plan.
+Une planète coffre-fort garde sa flotte ; les autres envoient la leur vers un
+coffre-fort ou une planète que rien n'attaque. Heures du rappel en heure locale du navigateur.
 
 Les transports suggérés vont au coffre-fort le plus proche (même galaxie
 d'abord), jamais vers un coffre-fort attaqué, toujours en mission Transport.

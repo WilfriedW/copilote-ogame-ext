@@ -3,6 +3,7 @@
    cartes du plan ; Ressources en trop n'a plus d'onglet, Alertes devient
    Conseils. Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
+  const pagePlan = require('./page-lue');
   const W = ['S', 'simulateDay', 'aFaire', 'surplusListe', 'conseilAFaire', 'CARTES', 'VIEWS', 'REFRESH', 'RESUMES', 'noListe', 'ignKey', 'constats'];
   const charge = mod => {
     const s = fixtureState();
@@ -20,13 +21,6 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   };
   const maintenant = g => { g.VIEWS.today(); g.REFRESH.today(); return lu(g.html().tdNow || ''); };
   const ligne = (l, pid, k) => l.find(x => x.p.id === pid && x.k === k);
-
-  t('ENH-419 : plus d\'onglet Ressources en trop, Alertes s\'appelle Conseils', () => {
-    const g = charge();
-    const ids = g.CARTES.today.map(c => c.cardId);
-    assert.ok(!ids.includes('surplus'));
-    assert.equal(g.CARTES.today.find(c => c.cardId === 'alertes').titre, 'Conseils');
-  });
 
   t('ENH-419 : une dépense sur une file que le plan prend déjà n\'est pas proposée', () => {
     const g = charge(HANGAR);
@@ -51,21 +45,14 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.ok(!ligne(g.aFaire(plan).surplus, 'colo', 1).solutions.some(s => s.type === 'transfert'));
   });
 
-  t('ENH-419 : un plafond avec remède et les alertes à faire sont des cartes de Maintenant, comptées', () => {
-    const g = charge(HANGAR);
-    const h = maintenant(g), af = g.aFaire(g.simulateDay()), alertes = af.alertes.filter(l => l.aFaire);
+  t('ENH-419 : un plafond avec remède et les alertes à faire sont à faire, sous leur planète, comptés', () => {
+    const g = charge(HANGAR), h = pagePlan(g), alertes = g.aFaire(g.simulateDay()).alertes.filter(l => l.aFaire);
     assert.ok(alertes.length, 'préalable : des alertes à faire');
-    const c = lu(g.html().tdAlerts || '');
-    for (const l of alertes) assert.ok(h.includes(l.what) && !c.includes(l.what), l.what + ' : dans Maintenant, pas dans Conseils');
-    assert.ok(!/\(\d+\)<\/span><\/summary>/.test(c.split('</summary>')[0]), 'Conseils sans chiffre');
-    assert.match(h, /Métal au plafond sur Planète mère/);
-    assert.match(h, /Agrandir/);
-    // sous la planète, comme les cartes du plan
-    const mere = h.split('<details class="card ligne pl-onglet"').find(x => /<b>Planète mère<\/b>/.test(x));
-    assert.ok(mere && mere.includes('Métal au plafond') && mere.includes(alertes[0].what), 'sous la mère');
-    const n = +((g.html().tdNowN || '').match(/\d+/) || [0])[0];
-    assert.equal(g.RESUMES.maintenant.count, n);
-    assert.ok(n >= g.simulateDay().sessions[0].acts.filter(a => a.kind !== 'expo').length + alertes.length + 1, 'le chiffre compte les trois sources');
+    const s = h.section('Planète mère', 'afaire');
+    for (const l of alertes.filter(l => l.pid === 'mere')) assert.ok(s.includes(`data-ign="${g.ignKey(l)}"`), l.what);
+    assert.match(s, /Métal au plafond/);
+    assert.match(s, /Agrandir/);
+    for (const l of alertes) assert.equal(h.tout.split(`data-ign="${g.ignKey(l)}"`).length, 2, l.what + ' : une seule fois');
   });
 
   t('ENH-419 : dans Maintenant, une alerte ou un plafond se refuse par « Non », plus par « Ignorer »', () => {
@@ -74,15 +61,13 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.match(h, /data-ign="RES_STORAGE_FULL\|[^"]+"[^>]*>Non</);
   });
 
-  t('ENH-419 : la nuit, rien ne monte dans Maintenant, Conseils garde ce qui se ferait', () => {
-    const g = charge(s => { HANGAR(s); s.day.night = true; });
-    const h = maintenant(g), c = lu(g.html().tdAlerts || '');
-    assert.ok(!/au plafond/.test(h), 'rien dans Maintenant');
+  t('ENH-419 : la nuit, rien ne se lance : ce qui se ferait descend dans Conseils', () => {
+    const g = charge(s => { HANGAR(s); s.day.night = true; }), h = pagePlan(g);
+    assert.ok(!/au plafond/.test(h.partout('afaire')), 'rien à faire');
     const faire = g.aFaire(g.simulateDay()).alertes.filter(l => l.aFaire);
     assert.ok(faire.length, 'préalable : des alertes qui se feraient');
-    for (const l of faire) assert.ok(!h.includes(l.what) && c.includes(l.what), l.what + ' : dans Conseils, pas dans Maintenant');
-    assert.match(c, /Métal au plafond sur Planète mère/);
-    assert.ok(g.RESUMES.alertes.count > 0, 'Conseils compte ce qui se ferait');
+    for (const l of faire) assert.ok(!h.partout('afaire').includes(g.ignKey(l)) && h.partout('conseils').includes(g.ignKey(l)), l.what + ' : dans Conseils');
+    assert.match(lu(h.section('Planète mère', 'conseils')), /Métal au plafond/);
   });
 
   t('ENH-419 : une alerte refusée quitte Maintenant, se lit dans De côté et s\'y remet', () => {
@@ -91,14 +76,14 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.ok(l, 'préalable : une alerte à faire');
     const cle = g.ignKey(l);
     g.S.daily.ign = { [cle]: SOIR };
-    const h = maintenant(g);
-    assert.ok(!h.split('data-mvue="cote"')[0].includes(l.what), 'plus dans À faire');
-    assert.match(h, /data-mfiltre="cote"[^>]*>De côté <b>1<\/b>/, 'De côté la compte');
-    const cote = lu(g.noListe());
+    const signe = `data-ign="${cle}"`;
+    assert.ok(!maintenant(g).includes(signe), 'plus dans À faire');
+    const cote = lu(g.html().tdCote || '');
+    assert.match(cote, /Mis de côté <span class="note">1</, 'Mis de côté la compte');
     assert.ok(cote.includes(l.what) && cote.includes(`data-ignone="${cle}"`), 'nommée, avec Remettre : ' + cote);
     g.click('view', { closest: sel => (sel === '[data-ignone]' ? { dataset: { ignone: cle } } : null) });
     assert.ok(!(cle in (g.S.daily.ign || {})), 'Remettre la rend');
-    assert.ok(maintenant(g).includes(l.what), 'de retour dans Maintenant');
+    assert.ok(maintenant(g).includes(signe), 'de retour dans À faire');
   });
 
   t('ENH-419 : « Attendre que la population monte » n\'est pas une action', () => {

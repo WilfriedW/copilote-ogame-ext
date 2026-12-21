@@ -5,6 +5,7 @@
    plafond n'est plus qu'en Conseils tant que la cible épargne. Lancé par
    test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
+  const pagePlan = require('./page-lue');
   const W = ['S', 'simulateDay', 'aFaire', 'surplusListe', 'VIEWS', 'REFRESH'];
   /** La colonie déborde de cristal et la mère en attend : un transfert se propose. */
   const charge = cible => {
@@ -38,11 +39,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   });
 
   t('ISS-577 : la carte de Conseils dit pour quelle cible le stock est gardé', () => {
-    const { g } = charge(true);
-    g.VIEWS.today(); g.REFRESH.today();
-    const c = lu(g.html().tdAlerts || ''), n = lu(g.html().tdNow || '');
-    assert.match(c, /Cristal au plafond sur Colonie/);
+    const { g } = charge(true), h = pagePlan(g), c = lu(h.section('Colonie', 'conseils'));
+    assert.match(c, /Cristal au plafond/);
     assert.match(c, /Gardé pour Robots 3 : la production reprend au lancement de la cible/, 'le pas du palier que la colonie épargne');
-    assert.doesNotMatch(n, /Cristal au plafond sur Colonie/, 'pas dans Maintenant');
+    assert.doesNotMatch(lu(h.section('Colonie', 'afaire')), /Cristal au plafond/, 'pas à faire');
   });
 };

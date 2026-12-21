@@ -20,7 +20,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
   t('ENH-462 : chaque carte des Réglages se plie', () => {
     const h = charge().VIEWS.settings();
     assert.ok(!/<div class="card"><h2>/.test(h), 'plus de carte à titre fixe');
-    for (const cle of ['profil', 'journee', 'fdv', 'bonus', 'energie', 'allure', 'affichage', 'page', 'releve', 'sauvegarde', 'version'])
+    for (const cle of ['profil', 'journee', 'fdv', 'bonus', 'energie', 'allure', 'page', 'releve', 'sauvegarde', 'version'])
       assert.match(h, new RegExp(`<details class="card pliable"[^>]*><summary data-fold="reg:${cle}"`), cle);
     assert.deepEqual([...groupe(h, 'jeu').matchAll(/data-fold="reg:([a-z]+)"/g)].map(m => m[1]), ['profil', 'journee', 'fdv', 'bonus', 'energie']);
   });

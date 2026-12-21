@@ -3,6 +3,7 @@
    planète à sa couleur, des cartes mises de côté qui se nomment, et le
    « Pourquoi ce classement » d'Empire passé dans un ⓘ. Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
+  const pagePlan = require('./page-lue');
   const W = ['S', 'simulateDay', 'REFRESH', 'VIEWS', 'noLabel', 'noListe', 'noCourt', 'planetRef', 'dailyMissions'];
   const charge = (modifier, now) => {
     const s = fixtureState(), at = now == null ? SOIR : now;
@@ -19,34 +20,18 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.ok(!/data-fold="aide"/.test(h), 'et son état de pli avec lui');
   });
 
-  /* Une ligne par planète, comme Maintenant, dans l'ordre du jeu ; rien n'y
-     est à faire, donc pas de compteur « à faire ». */
-  const lignes = (h, cle) => [...h.matchAll(new RegExp(`<details class="card ligne pl-onglet"([^>]*)>\\s*<summary data-fold="${cle}:([^"]+)"[^>]*>([\\s\\S]*?)</summary>`, 'g'))]
-    .map(x => ({ attrs: x[1], id: x[2], sum: x[3] }));
-  for (const [cle, titre, mot] of [['attente', 'En attente de ressources', 'en attente'], ['encours', 'Déjà en cours', 'en cours']]) {
-    t(`Maintenant : « ${titre} » se range par planète, à sa couleur`, () => {
-      const g = charge(s => {
-        // des planètes à sec : le plan attend des ressources partout
-        s.planets.forEach(p => { p.stock = { m: 0, c: 0, d: 0, at: SOIR }; });
-        // un chantier en cours sur chaque planète : « Déjà en cours » a de quoi se ranger
-        s.timers = (s.timers || []).concat(s.planets.map((p, i) => ({ id: 'tt' + i, kind: 'b', k: 'metal', lvl: (p.b.metal || 0) + 1, pid: p.id, end: SOIR + (i + 1) * 3600e3 })));
-      });
-      const h = aujourdhui(g);
-      const volet = h.slice(h.indexOf(titre));
-      assert.ok(h.includes(titre), `préalable : le volet « ${titre} » est là`);
-      const l = lignes(volet, cle);
-      assert.ok(l.length, 'des lignes par planète : ' + volet.slice(0, 400));
-      for (const x of l) {
-        assert.match(x.attrs, /style="--pc:var\(--p\d+\)"/, 'à la couleur de la planète');
-        assert.ok(x.sum.includes(mot), 'le résumé dit combien : ' + x.sum);
-        assert.ok(!/pl-afaire/.test(x.sum), 'pas de compteur « à faire » : rien ne se lance ici');
-      }
-      const rangs = l.map(x => g.S.planets.findIndex(p => p.id === x.id));
-      assert.ok(rangs.every(r => r >= 0), 'chaque ligne est une planète connue');
-      assert.deepEqual(rangs, rangs.slice().sort((a, b) => a - b), 'dans l\'ordre du jeu : ' + rangs);
-      assert.equal(new Set(rangs).size, rangs.length, 'une seule ligne par planète');
+  t('Plan : ce qui attend et ce qui tourne se lit sous chaque planète, à sa couleur, dans l\'ordre du jeu', () => {
+    const g = charge(s => {
+      // des planètes à sec : le plan attend des ressources partout
+      s.planets.forEach(p => { p.stock = { m: 0, c: 0, d: 0, at: SOIR }; });
+      s.timers = (s.timers || []).concat(s.planets.map((p, i) => ({ id: 'tt' + i, kind: 'b', k: 'metal', lvl: (p.b.metal || 0) + 1, pid: p.id, end: SOIR + (i + 1) * 3600e3 })));
     });
-  }
+    const h = pagePlan(g), ids = h.lignes.map(l => /data-fold="maintenant:([^"]+)"/.exec(l)[1]);
+    assert.deepEqual(ids, g.S.planets.map(p => p.id), 'une ligne par planète, dans l\'ordre du jeu');
+    for (const l of h.lignes) assert.match(l.split('>')[0], /style="--pc:var\(--p\d+\)"/, 'à la couleur de la planète');
+    for (const p of g.S.planets) assert.match(h.section(p.name, 'encours'), /<li class="busy">/, p.name + ' : son chantier');
+    assert.match(h.partout('attente'), /<li class="wait">/);
+  });
 
   t('Cartes mises de côté : une mise à l\'abri ou un rééquilibrage absents se nomment', () => {
     const g = charge();
@@ -88,7 +73,8 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     const m = g.dailyMissions().find(x => /^night/.test(x.id) && g.S.planets[x.p]);
     assert.ok(m, 'préalable : le soir, une mise à l\'abri est proposée');
     g.S.daily.no['m:' + m.id] = SOIR;
-    const h = aujourdhui(g);
+    aujourdhui(g);
+    const h = lu(g.html().tdCote || '');
     assert.ok(h.includes('data-noone="m:' + m.id + '"'), 'Maintenant la remet : ' + h.slice(-600));
     const r = lu(g.VIEWS.settings());
     assert.ok(r.includes('ioSave'), 'préalable : Réglages › Données est dessiné');

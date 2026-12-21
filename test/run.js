@@ -37,7 +37,7 @@ function app(modifier, now, api, ext, prioAsk, rules) {
   s.planets.forEach(p => { p.stock.at = now == null ? SOIR : now; });
   if (modifier) modifier(s);
   if (rules === undefined && reglesAvant143) rules = reglesAvant143;
-  return loadApp(s, now == null ? SOIR : now, ['fleetsavePlan', 'dailyMissions', 'missionDone', 'S', 'shipList', 'flight', 'REFRESH', 'simulateDay', 'planetRef', 'qHtml', 'actGo', 'goUrl', 'lfSecs', 'lfRes', 'lfQueue', 'lfState', 'lfBloquee', 'vieDuJeu', 'lfRaisonPop', 'popFrein', 'casesTuile', 'casesLibres', 'planHints', 'chantierHints', 'commandeUrl', 'conseilUrl', 'prioUrl', 'prioHints', 'gameSkin', 'header', 'etaSecs', 'hms', 'copyChips', 'missionGo', 'nextResearch', 'techPayback', 'maxPlanets', 'finishTimer', 'planetAlerts', 'depensesPayables', 'storageCap', 'storageLevelFor', 'crawlerMax', 'crawlerBonus', 'levelCost', 'rangeCost', 'mse', 'T', 'POS_BONUS_M', 'expoCap', 'expoInFlight', 'goNote', 'actHtml', 'waitFor', 'raidPlan', 'production', 'rankUpgrades', 'colonyPayback', 'coloFleet', 'parseProdPanel', 'prodOf', 'bridage', 'applyGame', 'lfCost', 'lfCandidates', 'speciesOf', 'speciesOfPlanet', 'foundLifeforms', 'bestLifeform', 'lfPourPos', 'lfRaisonPos', 'lfConseilPlanete', 'satEnergy', 'satsPourEnergie', 'satsOk', 'energyOptions', 'lfSettingsHtml', 'lfMerge', 'lfEffect', 'dayValue', 'computeDefenseGap', 'resolveActiveModel', 'defSurplus', 'defPropositions', 'defPlancherDe', 'defEnFile', 'defMixList', 'cargoGaps', 'cargoCap', 'pickCargo', 'planetById', 'forgetPlanet', 'migratePlanetIds', 'tourData', 'energieRequise', 'B', 'B_SHORT', 'terrainRates', 'vocations', 'besoinEmpire', 'mineWhy', 'centreIndex', 'centrePlanet', 'centreWhy', 'labLevel', 'labPlanet', 'labEffectif', 'researchTime', 'reqOk', 'galaxyUrl', 'cargoHomeIndex', 'VIEWS', 'coloFrom', 'raidTargets', 'parseReport', 'applyReport', 'prios', 'prioOf', 'prioClean', 'prioStep', 'prioBloque', 'prioAvant', 'prioRien', 'pickBuildings', 'prioHtml', 'prioPose', 'prioRetire', 'prioDevant', 'prioLvl', 'priosLf', 'prioDrain', 'prioDemandes', 'esc', 'poseK', 'poseLignes', 'posePartout', 'poseRetireTout', 'poseBloc', 'poseCoche', 'prioPalier', 'prioCible', 'lfPosePaliers', 'lfPopNourriture', 'LF_PALIER', 'syncOut', 'syncApply', 'releveAge', 'releveEtapes', 'lfRelance', 'lfEncore', 'lfAOuvrirCase', 'RELEVE_NUIT', 'FRAIS_MS', 'scanEtat', 'lfChiffree', 'lfMetEnCommun', 'chantierFlou', 'chantierARelire', 'view', 'bind', 'appliqueSauvegarde', 'SHIPS', 'DEF', 'SHIP_COST', 'COL_SHIP_COST', 'luneTir', 'luneVaisseaux', 'luneFacture', 'luneDefense', 'luneFlotteAuSol', 'wakeTime', 'nightLen', 'absenceJour', 'dayValue', 'modeNuit', 'finDeNuit', 'fmt', 'fmtLigne', 'luneMorts', 'gidDe', 'DEF_MODELES', 'DEF_PALIERS', 'DEF_RATIO', 'defPlan', 'defModele', 'formatRecipe', 'packCost', 'packText', 'defModeleCarte', 'defUniteTitre', 'defRecetteHtml', 'defCarte', 'defModeleK', 'defRatio', 'defAncre', 'defPalierDe', 'defPrereq', 'sainEtat', 'syncOut', 'render', 'plusRecente', 'versionCard', 'whyLead', 'whyParts', 'PROFILS', 'profilCard', 'profilBloc', 'profilLigne', 'profilFocusHtml', 'poidsCat', 'catActe', 'catMission', 'classeSuggeree', 'classeVoulue', 'classeEcart', 'profilConnu', 'styleRepose', 'focusInerte', 'planPoseParLeStyle', 'expoFleet', 'expoPoints', 'expoPts', 'expoFret', 'expoRes', 'expoTgt', 'expoSys', 'expoScore', 'expoCible', 'expoDerriere', 'expoVus', 'expoVols', 'expoDuree', 'expoCandidats', 'expoPropose', 'expoEtat', 'expoHtml', 'expoSain', 'expoWanted', 'expoVitesses', 'dur', 'formatTime', 'fleetUrl', 'top1Tier', 'EXPO_XP', 'EXPO_PTS', 'EXPO_MARGE', 'EXPO_DUREES', 'coordLink', 'expoAuSol', 'actsVus', 'colonneData', 'cardKey', 'actKey', 'noLabel', 'noListe', 'listeCartes', 'affichageCard', 'missionKey', 'UI', 'uiOuvert', 'uiNote', 'uiVu', 'uiPurge', 'uiReset', 'uiEcrit', 'fold', 'garderVue', 'carteDetails', 'REGLES', 'REGLES_ERR', 'EVAL', 'regle', 'regleSaine', 'reglePose', 'regleActive', 'gabarit', 'constats', 'constatsDe', 'SEV_LABEL', 'ignore', 'ignKey', 'constatsVus', 'ignClean', 'conseilsHtml', 'reglesCard', 'planeteOuverte', 'cibleMines', 'mineEnRetard', 'naniteRetard', 'naniteRentable', 'laboEnRetard', 'rechercheAilleurs', 'reglesRecherche', 'regOffHtml', 'raceDe', 'baseDe', 'lfNom', 'lfNomConnu', 'lfManques', 'rescanner', 'lfNomsRetiens', 'raceRows', 'alerteNeuve', 'ongletAffiche', 'expoJournal', 'expoMessages', 'expoStats', 'expoFretPropose', 'expoEvtDe', 'expoCalibHtml', 'expoStatsHtml', 'expoConnue', 'expoValeur', 'metalEq', 'DOMAINES', 'statutPill', 'conseilHtml', 'poseChoixPlanete'], api, ext, prioAsk, rules);
+  return loadApp(s, now == null ? SOIR : now, ['fleetsavePlan', 'dailyMissions', 'missionDone', 'S', 'shipList', 'flight', 'REFRESH', 'simulateDay', 'planetRef', 'qHtml', 'actGo', 'goUrl', 'lfSecs', 'lfRes', 'lfQueue', 'lfState', 'lfBloquee', 'vieDuJeu', 'lfRaisonPop', 'popFrein', 'casesTuile', 'casesLibres', 'planHints', 'chantierHints', 'commandeUrl', 'conseilUrl', 'prioUrl', 'prioHints', 'gameSkin', 'header', 'etaSecs', 'hms', 'copyChips', 'missionGo', 'nextResearch', 'techPayback', 'maxPlanets', 'finishTimer', 'planetAlerts', 'depensesPayables', 'storageCap', 'storageLevelFor', 'crawlerMax', 'crawlerBonus', 'levelCost', 'rangeCost', 'mse', 'T', 'POS_BONUS_M', 'expoCap', 'expoInFlight', 'goNote', 'actHtml', 'waitFor', 'raidPlan', 'production', 'rankUpgrades', 'colonyPayback', 'coloFleet', 'parseProdPanel', 'prodOf', 'bridage', 'applyGame', 'lfCost', 'lfCandidates', 'speciesOf', 'speciesOfPlanet', 'foundLifeforms', 'bestLifeform', 'lfPourPos', 'lfRaisonPos', 'lfConseilPlanete', 'satEnergy', 'satsPourEnergie', 'satsOk', 'energyOptions', 'lfSettingsHtml', 'lfMerge', 'lfEffect', 'dayValue', 'computeDefenseGap', 'resolveActiveModel', 'defSurplus', 'defPropositions', 'defPlancherDe', 'defEnFile', 'defMixList', 'cargoGaps', 'cargoCap', 'pickCargo', 'planetById', 'forgetPlanet', 'migratePlanetIds', 'tourData', 'energieRequise', 'B', 'B_SHORT', 'terrainRates', 'vocations', 'besoinEmpire', 'mineWhy', 'centreIndex', 'centrePlanet', 'centreWhy', 'labLevel', 'labPlanet', 'labEffectif', 'researchTime', 'reqOk', 'galaxyUrl', 'cargoHomeIndex', 'VIEWS', 'coloFrom', 'raidTargets', 'parseReport', 'applyReport', 'prios', 'prioOf', 'prioClean', 'prioStep', 'prioBloque', 'prioAvant', 'prioRien', 'pickBuildings', 'prioHtml', 'prioPose', 'prioRetire', 'prioDevant', 'prioLvl', 'priosLf', 'prioDrain', 'prioDemandes', 'esc', 'poseK', 'poseLignes', 'posePartout', 'poseRetireTout', 'poseBloc', 'poseCoche', 'prioPalier', 'prioCible', 'lfPosePaliers', 'lfPopNourriture', 'LF_PALIER', 'syncOut', 'syncApply', 'releveAge', 'releveEtapes', 'lfRelance', 'lfEncore', 'lfAOuvrirCase', 'RELEVE_NUIT', 'FRAIS_MS', 'scanEtat', 'lfChiffree', 'lfMetEnCommun', 'chantierFlou', 'chantierARelire', 'view', 'bind', 'appliqueSauvegarde', 'SHIPS', 'DEF', 'SHIP_COST', 'COL_SHIP_COST', 'luneTir', 'luneVaisseaux', 'luneFacture', 'luneDefense', 'luneFlotteAuSol', 'wakeTime', 'nightLen', 'absenceJour', 'dayValue', 'modeNuit', 'finDeNuit', 'fmt', 'fmtLigne', 'luneMorts', 'gidDe', 'DEF_MODELES', 'DEF_PALIERS', 'DEF_RATIO', 'defPlan', 'defModele', 'formatRecipe', 'packCost', 'packText', 'defModeleCarte', 'defUniteTitre', 'defRecetteHtml', 'defCarte', 'defModeleK', 'defRatio', 'defAncre', 'defPalierDe', 'defPrereq', 'sainEtat', 'syncOut', 'render', 'plusRecente', 'versionCard', 'whyLead', 'whyParts', 'PROFILS', 'profilCard', 'profilBloc', 'profilLigne', 'profilFocusHtml', 'poidsCat', 'catActe', 'catMission', 'classeSuggeree', 'classeVoulue', 'classeEcart', 'profilConnu', 'styleRepose', 'focusInerte', 'planPoseParLeStyle', 'expoFleet', 'expoPoints', 'expoPts', 'expoFret', 'expoRes', 'expoTgt', 'expoSys', 'expoScore', 'expoCible', 'expoDerriere', 'expoVus', 'expoVols', 'expoDuree', 'expoCandidats', 'expoPropose', 'expoEtat', 'expoHtml', 'expoSain', 'expoWanted', 'expoVitesses', 'dur', 'formatTime', 'fleetUrl', 'top1Tier', 'EXPO_XP', 'EXPO_PTS', 'EXPO_MARGE', 'EXPO_DUREES', 'coordLink', 'expoAuSol', 'actsVus', 'colonneData', 'cardKey', 'actKey', 'noLabel', 'noListe', 'listeCartes', 'missionKey', 'UI', 'uiOuvert', 'uiNote', 'uiVu', 'uiPurge', 'uiReset', 'uiEcrit', 'fold', 'garderVue', 'carteDetails', 'REGLES', 'REGLES_ERR', 'EVAL', 'regle', 'regleSaine', 'reglePose', 'regleActive', 'gabarit', 'constats', 'constatsDe', 'SEV_LABEL', 'ignore', 'ignKey', 'constatsVus', 'ignClean', 'reglesCard', 'cibleMines', 'mineEnRetard', 'naniteRetard', 'naniteRentable', 'laboEnRetard', 'rechercheAilleurs', 'reglesRecherche', 'regOffHtml', 'raceDe', 'baseDe', 'lfNom', 'lfNomConnu', 'lfManques', 'rescanner', 'lfNomsRetiens', 'raceRows', 'expoJournal', 'expoMessages', 'expoStats', 'expoFretPropose', 'expoEvtDe', 'expoCalibHtml', 'expoStatsHtml', 'expoConnue', 'expoValeur', 'metalEq', 'DOMAINES', 'statutPill', 'conseilHtml', 'poseChoixPlanete'], api, ext, prioAsk, rules);
 }
 /* ENH-143 : le copilote ne propose plus une case de forme de vie sans effet connu, ni
    une case au-delà de son plafond. Ces tests, écrits avant, prennent l'habitat, la
@@ -4339,15 +4339,11 @@ t('la carte Alertes affiche ce que le moteur produit', () => {
     s.planets[0].stock = { m: 9e9, c: 0, d: 0, at: SOIR };
   });
   g.REFRESH.today();
-  /* ENH-419 : ce qui se fait se lit dans Maintenant, le reste dans Conseils
-     (tdAlerts) ; plus d'onglet Ressources en trop. */
-  const html = (g.html().tdAlerts || '') + (g.html().tdNow || '');
+  const html = g.html().tdNow || '';
   assert.ok(/Critique/.test(html), 'la pastille de sévérité doit être rendue : ' + html.slice(0, 200));
-  /* ENH-279 (choix de Wilfried) : sans rien à dépenser ni personne pour le
-     prendre, le plafond descend en Conseil et ne se compte plus. */
-  const sp = g.html().tdAlerts || '';
-  assert.ok(/Métal au plafond/.test(sp) && /<span class="pill info">Conseil<\/span> Stock · Planète mère/.test(sp), 'et le hangar plein a sa carte, dans Conseils : ' + sp.slice(0, 200));
-  assert.equal((html.match(/Métal au plafond sur Planète mère/g) || []).length, 1, 'une seule fois');
+  /* ENH-678 : sans rien à dépenser ni personne pour le prendre, le plafond
+     n'a pas de carte : le pourcentage, en tête de la planète, suffit. */
+  assert.ok(!/Métal au plafond/.test(html), 'pas de carte sans remède');
 });
 
 
@@ -6847,6 +6843,7 @@ require('./profil-impact.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./defense-planete.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./une-planete.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./une-planete-2.test')({ t, assert, loadApp, fixtureState, SOIR });
+require('./page-plan.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./une-planete-3.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./plein-entete.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./depense-seule.test')({ t, assert, loadApp, fixtureState, SOIR });
@@ -11209,12 +11206,8 @@ t('une alerte critique ouvre la carte sans toucher au choix enregistré', () => 
   assert.equal(g.fold('alertes', true, true), ' open', 'ouverte de force');
   assert.equal(g.UI.etats.alertes, 'closed', 'le choix reste');
   assert.equal(g.fold('alertes', true, false), '', "l'alerte passée, elle revient fermée");
-  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'vues', 'conseils.js'), 'utf8');
-  /* ENH-279 : les conseils se rangent par planète ; une ligne qui porte un
-     critique à faire s'ouvre de force, par le même fold. */
-  assert.match(src, /crit:faire\.some\(x => x\.sev === 'bad'\)/, 'le bloc des conseils passe la criticité');
   const nav = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'vues', 'navigation.js'), 'utf8');
-  assert.match(nav, /fold\(k, o\.n > 0, !!o\.crit\)/, 'et la ligne de planète la respecte');
+  assert.match(nav, /fold\(k, !o\.sobre && o\.n > 0, !o\.sobre && !!o\.crit\)/, 'et la ligne de planète la respecte');
 });
 
 t('le ⓘ ouvert le reste au dessin suivant', () => {
@@ -11276,7 +11269,7 @@ require('./meteo-navigation.test')({ t, assert, loadApp, fixtureState, SOIR, lu 
 
 /* ---------- la météo de l'empire ---------- */
 
-const METEO_WANT = ['S', 'domainColor', 'planetWeather', 'empireWeather', 'meteoElements', 'meteoCauses', 'meteoHtml',
+const METEO_WANT = ['S', 'conseilHtml', 'conseilLignes', 'simulateDay', 'domainColor', 'planetWeather', 'empireWeather', 'meteoElements', 'meteoCauses', 'meteoHtml',
   'renderMeteo', 'meteoVoit', 'REFRESH', 'VIEWS', 'render', 'constats', 'ignore', 'ignKey', 'planetById', 'esc', 'UI', 'uiEcrit'];
 /** Un empire où tout tourne : deux files occupées, une recherche en cours,
     des stocks bas, assez d'énergie. Rien ne doit y dégrader la météo. */
@@ -11365,16 +11358,15 @@ t('météo : une alerte ignorée quitte la carte, pas la météo', () => {
   g.ignore(c);
   assert.equal(rangDe(g, 'colo'), 2, 'la planète reste en Orage');
   g.REFRESH.today();
-  const html = lu(g.el('tdAlerts').innerHTML);
+  const html = lu(g.el('tdNow').innerHTML);
   assert.ok(!/File de construction vide/.test(html), 'et l\'alerte quitte la carte');
 });
 
-t('météo : la carte Alertes porte un bouton Ignorer sur un constat', () => {
+t('météo : une carte de constat porte de quoi l\'écarter', () => {
   const g = meteo(s => { s.timers = s.timers.filter(t => t.id !== 'b2'); });
-  g.REFRESH.today();
-  const html = lu(g.el('tdAlerts').innerHTML);
-  assert.ok(/File de construction vide/.test(html), html.slice(0, 300));
-  assert.ok(/data-ign="INST_QUEUE_EMPTY\|colo\|/.test(html), 'Ignorer porte la clé du constat');
+  const l = g.conseilLignes(g.simulateDay()).find(x => x.regle === 'INST_QUEUE_EMPTY' && x.pid === 'colo');
+  assert.ok(l, 'préalable');
+  assert.ok(/data-ign="INST_QUEUE_EMPTY\|colo\|/.test(lu(g.conseilHtml(l, false))), 'Non porte la clé du constat');
 });
 
 /* ENH-126 : une carte du bloc Conseils nomme le chantier que le moteur retient
@@ -11386,7 +11378,7 @@ const conseilColo = () => {
   s.timers = s.timers.filter(t => t.id !== 'b2');
   s.host = 's1.ogame.gameforge.com';
   s.planets.forEach((p, i) => { p.gid = 33650000 + i; });
-  return loadApp(s, SOIR, METEO_WANT.concat(['chantierConseille', 'conseilsHtml', 'simulateDay', 'REGLES', 'meteoDestination']));
+  return loadApp(s, SOIR, METEO_WANT.concat(['chantierConseille', 'simulateDay', 'REGLES', 'meteoDestination']));
 };
 const ligneDe = (html, re) => (lu(html).match(/<li[^>]*>(?:(?!<\/li>)[\s\S])*<\/li>/g) || []).find(l => re.test(l)) || '';
 
@@ -11415,7 +11407,7 @@ t('ISS-166 : la file vide sans solution nomme le chantier attendu et ouvre la pl
   const c = plan.constats.find(x => x.regle === 'INST_QUEUE_EMPTY' && x.pid === 'colo');
   assert.ok(c && c.chantier, 'le moteur garde le chantier retenu');
   assert.equal(c.chantier.what, 'Mine de cristal 4');
-  const l = ligneDe(g.conseilsHtml(plan), /File de construction vide/);
+  const l = lu(g.conseilHtml(g.conseilLignes(plan).find(x => x.regle === 'INST_QUEUE_EMPTY' && x.pid === 'colo'), true));
   assert.ok(/Mine de cristal 4 vers/.test(l) && !/Lancer/.test(l), l);
   /* Demande de Wilfried (2026-12-01) : la carte ouvre désormais la page du
      chantier attendu, sa case entourée, et plus la Vue d'ensemble. */
@@ -11458,8 +11450,8 @@ t('météo : Économie nomme la ressource qui manque au chantier attendu', () =>
   assert.equal(g.meteoElements(plan).find(e => e.pid === 'colo' && e.manque).niveau, 'important', 'avant le seuil : orange');
   g.REGLES.meteo = { manqueRougeH: h / 2 };
   assert.equal(g.meteoElements(plan).find(e => e.pid === 'colo' && e.manque).niveau, 'critique', 'au-delà : rouge');
-  assert.equal(g.meteoDestination(g.meteoElements(plan).filter(e => e.manque), 'colo', 'eco', plan).carte, 'maintenant',
-    'la pastille mène à l\'attente, dans Maintenant');
+  assert.equal(g.meteoDestination(g.meteoElements(plan).filter(e => e.manque), 'colo', 'eco').vue, 'today',
+    'la pastille mène à l\'attente, dans Plan');
 });
 
 t('météo : un constat servi par une carte ne dit rien de ce qui manque', () => {
@@ -11471,8 +11463,7 @@ t('ENH-126 : sans chantier, la carte ouvre la planète ; plus aucun lien source'
   const g = conseilColo();
   const plan = g.simulateDay();
   plan.constats.forEach(x => { delete x.chantier; });
-  const html = g.conseilsHtml(plan);
-  const l = ligneDe(html, /File de construction vide/);
+  const html = lu(g.conseilHtml(g.conseilLignes(plan).find(x => x.regle === 'INST_QUEUE_EMPTY' && x.pid === 'colo'), true)), l = html;
   const gid = g.S.planets.find(p => p.id === 'colo').gid;
   // 2026-12-01, demande de Wilfried : la page de son domaine, plus la Vue d'ensemble
   assert.ok(l.includes(`component=facilities&cp=${gid}"`), l);
@@ -11565,14 +11556,13 @@ t('météo : une ligne par planète, dans l\'ordre du jeu, en-têtes abrégés',
 t('météo : un clic sur une planète filtre les cartes, la croix retire le filtre', () => {
   const g = meteo(s => { s.timers = []; });
   g.REFRESH.today();
-  assert.ok(/Planète mère/.test(lu(g.el('tdAlerts').innerHTML)) && /Colonie/.test(lu(g.el('tdAlerts').innerHTML)), 'sans filtre, les deux');
+  assert.ok(/Planète mère/.test(lu(g.el('tdNow').innerHTML)) && /Colonie/.test(lu(g.el('tdNow').innerHTML)), 'sans filtre, les deux');
   g.click('meteo', { closest: sel => sel === '[data-meteo-p]' ? { dataset: { meteoP: 'colo' } } : null });
   assert.ok(/Filtré : Colonie/.test(lu(g.el('meteoFiltre').innerHTML)), 'la puce apparaît');
   assert.equal(g.el('meteoFiltre').hidden, false);
   g.REFRESH.today();
-  const al = lu(g.el('tdAlerts').innerHTML);
-  assert.ok(/Colonie/.test(al) && !/Planète mère/.test(al), 'seules ses alertes : ' + al.slice(0, 300));
-  assert.ok(!/Planète mère/.test(lu(g.el('tdNow').innerHTML)), 'et seules ses cartes');
+  const al = lu(g.el('tdNow').innerHTML);
+  assert.ok(/Colonie/.test(al) && !/Planète mère/.test(al), 'seules ses cartes : ' + al.slice(0, 300));
   assert.ok(g.meteoVoit({ p: 1 }) && !g.meteoVoit({ p: 0 }));
   assert.ok(!/filterPlanet|meteoP/.test(JSON.stringify(g.saved())), 'le filtre ne s\'écrit nulle part');
   g.click('meteoFiltre', { closest: sel => sel === '[data-meteo-off]' ? {} : null });
@@ -11588,57 +11578,26 @@ t('météo : l\'Empire n\'affiche que la planète filtrée', () => {
   assert.ok(!/data-pi="1"[^>]* hidden/.test(h), 'la colonie reste');
 });
 
-/* ---------- disposition des cartes : empilées ou en onglets ---------- */
+/* ---------- les cartes d'une page ---------- */
 
-const CARTES_W = ['VIEWS', 'CARTES', 'RESUMES', 'REFRESH', 'resumeDe', 'niveauDe', 'critCle', 'segTabs', 'cardLayout', 'cartesPresentes', 'setCardMode', 'header', 'render'];
-/** Le panneau avec ce que boot.js aurait lu : `mode` vaut 'tabs', 'stacked' ou rien. */
+const CARTES_W = ['VIEWS', 'CARTES', 'RESUMES', 'REFRESH', 'segTabs', 'cardLayout', 'header', 'render'];
+/** Le panneau tel que boot.js l'ouvre ; `mode`, l'ancien choix de disposition (ENH-678 : sans effet). */
 function appCartes(mode, modifier) {
   const s = fixtureState();
   s.planets.forEach(p => { p.stock.at = SOIR; });
   if (modifier) modifier(s);
   if (mode) s.__win = { __cardLayout: mode };
-  return loadApp(s, SOIR, CARTES_W.concat(['cardMode', 'cardTabs']));
+  return loadApp(s, SOIR, CARTES_W.concat(['cardTabs']));
 }
 const ordreCartes = h => [...h.matchAll(/data-carte="([^"]+)"/g)].map(m => m[1]);
 
 /* ENH-54 : les onglets sont devenus le défaut ; l'empilé reste un choix. */
-t('cartes : le mode empilé, choisi, n\'a ni barre ni masquage', () => {
-  const g = appCartes('stacked');
-  const h = g.VIEWS.today();
-  assert.ok(!/en-onglets|carteTabs/.test(h), 'rien du mode onglets');
-  assert.ok(!/<div class="carte"[^>]* hidden/.test(h), 'aucune carte masquée');
-  assert.deepEqual(ordreCartes(h), ['attaque', 'maintenant', 'prevu', 'alertes', 'securite']); // ENH-676 : Expédition est une page ; ENH-75 : le profil est dans Réglages ; ENH-419 : plus de Ressources en trop ; ENH-445 : Prévu après Maintenant (accord de Wilfried)
-  for (const id of ['tdNow', 'tdAlerts']) assert.ok(h.includes(`id="${id}"`), id + ' toujours là');
-});
-t('cartes : un mode inconnu retombe sur les onglets, le défaut', () => {
-  assert.ok(/en-onglets/.test(appCartes('grille').VIEWS.today()));
-  assert.ok(/en-onglets/.test(appCartes().VIEWS.today()), 'rien d\'écrit : onglets');
-  assert.ok(!/en-onglets/.test(appCartes('stacked').VIEWS.today()), 'empilé choisi : gardé');
-});
-t('cartes : en onglets, une barre .seg en tête, les cartes dans le même ordre', () => {
-  const h = appCartes('tabs').VIEWS.today();
-  assert.ok(/<section class="panel en-onglets" data-disposition="today"><div class="seg" role="tablist" id="carteTabs"/.test(h));
-  assert.deepEqual(ordreCartes(h), ['attaque', 'maintenant', 'prevu', 'alertes', 'securite']); // ENH-676 : Expédition est une page ; ENH-75 : le profil est dans Réglages ; ENH-419 : plus de Ressources en trop ; ENH-445 : Prévu après Maintenant (accord de Wilfried)
-});
-t('cartes : une carte ne sait pas dans quel mode elle est montrée', () => {
-  const pile = appCartes('stacked').VIEWS.today();
-  const ong = appCartes('tabs').VIEWS.today()
-    .replace(' en-onglets', '').replace('<div class="seg" role="tablist" id="carteTabs" aria-label="Sections"></div>', '');
-  assert.equal(ong, pile, 'seul le conteneur change');
-});
-t('cartes : le compteur prend le niveau le plus grave', () => {
-  const g = appCartes();
-  assert.deepEqual(g.resumeDe([{sev: 'info'}, {sev: 'warn'}, {sev: 'good'}], 'x'), {count: 3, maxLevel: 'imp', critiques: []});
-  const r = g.resumeDe([{sev: 'warn'}, {sev: 'bad', key: 'Plus un emplacement libre sur Erablis (12/12)'}], 'alertes');
-  assert.equal(r.maxLevel, 'crit');
-  assert.deepEqual(r.critiques, ['alertes:Plus un emplacement libre sur Erablis ( / )']);
-  assert.deepEqual(g.resumeDe([], 'x'), {count: 0, maxLevel: null, critiques: []});
-  assert.equal(g.niveauDe('good'), 'info', 'un « Prêt » reste un conseil');
-});
-t('cartes : une alerte dont seuls les montants bougent reste la même', () => {
-  const g = appCartes();
-  assert.equal(g.critCle('Hangar plein sur Mère : 1 200 000 métal'), g.critCle('Hangar plein sur Mère : 1 350 500 métal'));
-  assert.notEqual(g.critCle('Hangar plein sur Mère'), g.critCle('Hangar plein sur Colonie'));
+t('ENH-678 : Plan est une seule page, rien d\'autre à choisir', () => {
+  const h = appCartes().VIEWS.today();
+  assert.ok(!/en-onglets|carteTabs/.test(h), 'ni barre ni section masquée');
+  assert.deepEqual(ordreCartes(h), ['plan']);
+  assert.equal(appCartes('stacked').VIEWS.today(), h, 'un ancien choix « empilé » ne change plus rien');
+  for (const id of ['tdSecuAlerte', 'tdSoir', 'tdNow', 'tdPrios', 'tdVols', 'tdCote', 'tdFinis']) assert.ok(h.includes(`id="${id}"`), id);
 });
 t('cartes : compteurs colorés, rien quand l\'onglet est vide', () => {
   const g = appCartes();
@@ -11656,60 +11615,9 @@ t('cartes : Outils n\'a plus de sous-barre, Colonie par défaut', () => {
   assert.ok(!/data-tool=/.test(h));
   assert.equal(h, g.VIEWS.colony());
 });
-t('cartes : une carte dynamique vide n\'a pas d\'onglet, une fixe toujours', () => {
-  const g = appCartes();
-  g.RESUMES.alertes = g.resumeDe([], 'alertes');
-  g.RESUMES.maintenant = g.resumeDe([], 'maintenant');
-  let ids = g.cartesPresentes('today').map(x => x.c.cardId);
-  assert.ok(!ids.includes('alertes'), 'pas d\'alerte, pas d\'onglet');
-  assert.deepEqual(ids, ['maintenant', 'securite'], 'pas d\'attaque, pas d\'onglet Attaque');
-  g.RESUMES.alertes = g.resumeDe([{sev: 'warn'}], 'alertes');
-  ids = g.cartesPresentes('today').map(x => x.c.cardId);
-  assert.equal(ids[1], 'alertes', 'à sa place dans l\'ordre de la pile'); // ENH-75 : sans Profil devant
-});
-t('cartes : le rafraîchissement dit ce que contient chaque carte', () => {
-  // toutes les cases prises : l'alerte la plus grave que le moteur sache dire
-  const g = appCartes(null, s => { s.planets[0].cases = {max: 163, pris: 163}; });
-  g.render();
-  const r = g.RESUMES;
-  assert.ok(r.maintenant && r.alertes && r.expedition != null, 'les cartes calculées et Expédition ont leur résumé');
-  /* ENH-419 : une alerte qui se fait est une carte de Maintenant : c'est lui
-     qui la porte, et qui prend la main sur un critique. */
-  assert.equal(r.maintenant.maxLevel, 'crit', JSON.stringify(r.maintenant));
-  assert.ok(r.maintenant.critiques.length && r.maintenant.critiques.every(k => k.startsWith('maintenant:') && !/\d/.test(k)), 'clé sans chiffres');
-});
-t('cartes : l\'interrupteur se retient dans le stockage partagé et redessine', () => {
-  const s = fixtureState(); s.planets.forEach(p => { p.stock.at = SOIR; });
-  s.__win = { __cardLayout: 'stacked' };
-  const g = loadApp(s, SOIR, ['setCardMode', 'VIEWS', 'cardMode']);
-  g.setCardMode('tabs');
-  assert.equal(g.shared().cardLayout, 'tabs');
-  assert.ok(/class="panel en-onglets"/.test(g.el('view').innerHTML), 'appliqué sans recharger');
-  assert.ok(!/id="sEmpile" data-empile="1" checked/.test(g.VIEWS.settings()), 'Réglages le montrent : plus empilé');
-  g.setCardMode('stacked');
-  assert.equal(g.shared().cardLayout, 'stacked');
-  assert.ok(/id="sEmpile" data-empile="1" checked/.test(g.VIEWS.settings()));
-});
-t('cartes : sur une installation neuve, les sections sont en onglets, et la bascule le dit', () => {
-  const s = fixtureState(); s.planets.forEach(p => { p.stock.at = SOIR; });
-  const g = loadApp(s, SOIR, ['VIEWS', 'cardMode']);
-  assert.equal(g.cardMode, 'tabs');
-  const h = g.VIEWS.settings(), i = h.indexOf('data-fold="reg:affichage"'); // ENH-462 : carte pliable
-  assert.ok(i >= 0 && h.indexOf('id="sEmpile" data-empile="1"') > i, '« Empiler les sections » est dans Affichage');
-  assert.ok(!/id="sEmpile" data-empile="1" checked/.test(h), 'et décochée');
-});
-t('cartes : un autre panneau change le mode, celui-ci suit sans le réécrire', () => {
-  const s = fixtureState(); s.planets.forEach(p => { p.stock.at = SOIR; });
-  const g = loadApp(s, SOIR, ['VIEWS']);
-  g.fire({cardLayout: {newValue: 'tabs'}}, 'sync');
-  assert.ok(/class="panel en-onglets"/.test(g.el('view').innerHTML));
-  assert.equal(g.shared().cardLayout, undefined, 'rien de renvoyé');
-});
 t('cartes : l\'onglet choisi se relit au démarrage', () => {
-  const s = fixtureState(); s.__win = {__cardLayout: 'tabs', __cardTab: {today: 'expeditions'}};
-  const g = loadApp(s, SOIR, ['cardTabs', 'cardMode']);
-  assert.equal(g.cardMode, 'tabs');
-  assert.deepEqual(g.cardTabs, {today: 'expeditions'});
+  const s = fixtureState(); s.__win = {__cardTab: {settings: 'moteur'}};
+  assert.deepEqual(loadApp(s, SOIR, ['cardTabs']).cardTabs, {settings: 'moteur'});
 });
 t('cartes : les onglets ne lancent rien dans le jeu', () => {
   const g = appCartes('tabs');
@@ -11726,14 +11634,6 @@ t('ISS-72 : plus de carte « Ta journée », ni en onglets ni empilée', () => {
   }
   const g = appCartes('tabs');
   assert.ok(!g.CARTES.today.some(c => c.cardId === 'journee'), 'plus déclarée');
-});
-t('ISS-72 : un onglet retenu sur « Ta journée » rouvre sur le défaut', () => {
-  const s = fixtureState(); s.planets.forEach(p => { p.stock.at = SOIR; }); s.profil = Object.assign(s.profil || {}, {set: true});
-  s.__win = {__cardLayout: 'tabs', __cardTab: {today: 'journee'}};
-  const g = loadApp(s, SOIR, ['cartesPresentes', 'ongletAffiche', 'cardTabs']);
-  assert.deepEqual(g.cardTabs, {today: 'journee'}, 'le vieux choix est bien relu');
-  const ids = g.cartesPresentes('today').map(x => x.c.cardId);
-  assert.equal(g.ongletAffiche(ids, undefined, 'journee', 'maintenant'), 'maintenant');
 });
 t('ISS-72 : les minuteurs vivent dans Outils, et s\'y rafraîchissent', () => {
   const g = app(s => { s.timers = [{id: 't1', label: 'Mine de métal', end: SOIR + 3600e3}]; s.ui = Object.assign(s.ui || {}, {tool: 'timers'}); });
@@ -12009,31 +11909,6 @@ require('./fdv-portee.test')({ t, assert, app, SOIR, avant143 });
 require('./formes-de-vie-releve.test')({ t, assert, app, appRegles, SOIR });
 require('./colonie-kit.test')({ t, assert, app, lu });
 
-/* ---------- cartes en onglets : la bascule sur alerte critique ---------- */
-const presentes = l => l.map(([cardId, critiques]) => ({c: {cardId}, r: critiques ? {critiques} : null}));
-t('cartes : une alerte critique neuve fait basculer sur sa carte, une seule fois', () => {
-  const g = app(), vus = new Set();
-  const p = presentes([['maintenant', null], ['alertes', ['attaque:Erablis']], ['journee', []]]);
-  assert.equal(g.alerteNeuve(p, vus), 'alertes');
-  assert.equal(g.alerteNeuve(p, vus), null, 'la même alerte ne ramène pas le joueur');
-});
-t('cartes : une nouvelle alerte critique rebascule', () => {
-  const g = app(), vus = new Set(['attaque:Erablis']);
-  assert.equal(g.alerteNeuve(presentes([['alertes', ['attaque:Erablis', 'attaque:Gaspesion']]]), vus), 'alertes');
-  assert.ok(vus.has('attaque:Gaspesion'));
-});
-t('cartes : la première carte qui porte une alerte neuve l\'emporte', () => {
-  const g = app(), vus = new Set();
-  assert.equal(g.alerteNeuve(presentes([['maintenant', ['a']], ['alertes', ['b']]]), vus), 'maintenant');
-  assert.ok(vus.has('b'), 'les autres sont comptées vues aussi : elles ne rebasculeront pas');
-});
-t('cartes : la bascule passe devant le choix du joueur, qui reprend la main ensuite', () => {
-  const g = app(), ids = ['maintenant', 'alertes', 'journee'];
-  assert.equal(g.ongletAffiche(ids, 'alertes', 'journee'), 'alertes');
-  assert.equal(g.ongletAffiche(ids, undefined, 'journee'), 'journee', 'bascule effacée par un clic');
-  assert.equal(g.ongletAffiche(['maintenant', 'journee'], 'alertes', 'journee'), 'journee', 'l\'alerte finie, son onglet parti : retour au choix');
-  assert.equal(g.ongletAffiche(ids, undefined, 'disparu'), 'maintenant', 'un onglet qui n\'existe plus : le premier');
-});
 
 /* ---------- flotte cible ---------- */
 /* 14 h : loin de la mise à l'abri (rappel 22:00 par défaut, réveil 7 h). */
@@ -12408,7 +12283,7 @@ t('surplus : la carte dit la perte horaire et l\'excédent, et ne propose jamais
   const g = appSurplus(s => { s.planets[0].stock.c = 1e9; });
   g.REFRESH.today();
   // ENH-419 : la carte vit dans Maintenant (avec remède) ou dans Conseils (sans)
-  const h = lu((g.html().tdNow || '') + (g.html().tdAlerts || ''));
+  const h = lu(g.surplusListe(g.simulateDay()).map(x => g.surplusCarte(x)).join(''));
   assert.match(h, /Cristal au plafond sur Planète mère : [\d\s k,M]+ cristal\/h perdus/);
   assert.match(h, /au-dessus de la capacité/);
   assert.ok(!/baiss|rédui|diminu|pourcentage de production/i.test(h), h);
@@ -12837,7 +12712,7 @@ t('ISS-192 : une entrée de Ressources en trop suit le gabarit commun des cartes
   // ENH-419 : plus de liste Ressources en trop, chaque carte se dessine seule
   assert.match(h, /^<li data-niv=/, 'une carte : ' + h.slice(0, 400));
   const i = h.indexOf('Cristal au plafond'), li = h.slice(h.lastIndexOf('<li', i), h.indexOf('</li>', i));
-  assert.match(li, /^<li data-niv="bad"><div class="c-tete"><span class="c-sur"><span class="pill bad">Critique<\/span> Stock · Planète mère<\/span><span class="c-bt"><button class="btn sm ghost" data-ign="[^"]+"[^>]*>Ignorer<\/button><\/span><\/div><div class="c-titre">Cristal au plafond sur Planète mère : [^<]+<\/div><div class="c-faits">[^<]*au-dessus de la capacité[^<]*<\/div>/, li.slice(0, 700));
+  assert.match(li, /^<li data-niv="bad"><div class="c-tete"><span class="c-sur"><span class="pill bad">Critique<\/span> Stock · Planète mère<\/span><span class="c-bt"><button class="btn sm ghost" data-ign="[^"]+"[^>]*>Non<\/button><\/span><\/div><div class="c-titre">Cristal au plafond sur Planète mère : [^<]+<\/div><div class="c-faits">[^<]*au-dessus de la capacité[^<]*<\/div>/, li.slice(0, 700));
   assert.ok(li.includes('<div class="c-rem">') && !/<ol|<ul/.test(li), 'les remèdes à plat, pas de liste dans la carte');
 });
 
@@ -12863,7 +12738,7 @@ const appReglages = (mode, modifier) => {
   s.planets.forEach(p => { p.stock.at = SOIR; });
   if (modifier) modifier(s);
   if (mode) s.__win = { __cardLayout: mode };
-  return loadApp(s, SOIR, CARTES_W.concat(['cardMode', 'cardTabs', 'renvoiCible', 'allerVers', 'RENVOI_RE', 'TOOLS', 'enOnglets', 'S', 'ongletAffiche']));
+  return loadApp(s, SOIR, CARTES_W.concat(['cardTabs', 'renvoiCible', 'allerVers', 'RENVOI_RE', 'TOOLS', 'enOnglets', 'S']));
 };
 /** Les titres de carte (h2 ou résumé) d'un groupe de Réglages, dans l'ordre. */
 const titresDuGroupe = (h, id) => {
@@ -12872,9 +12747,8 @@ const titresDuGroupe = (h, id) => {
   return [...bloc.matchAll(/<div class="card"><h2>([^<]+)<\/h2>|<summary data-fold="[^"]+">([^<]+?)\s*(?:<span|<\/summary>)/g)].map(m => (m[1] || m[2]).trim());
 };
 
-t('ENH-54 : Réglages se range en quatre onglets, même quand Aujourd\'hui est empilé', () => {
+t('ENH-54 : Réglages se range en quatre onglets, Plan et Empire n\'en ont pas', () => {
   const g = appReglages('stacked');
-  assert.equal(g.cardMode, 'stacked', 'Aujourd\'hui empilé, par choix du joueur');
   const h = g.VIEWS.settings();
   assert.match(h, /<section class="panel en-onglets" data-disposition="settings"><div class="seg" role="tablist" id="carteTabs"/);
   // ENH-462 (accord de Wilfried) : la défense se règle dans son onglet.
@@ -12888,25 +12762,16 @@ t('ENH-54 : chaque carte de Réglages est dans son groupe, aucune ne manque', ()
   const h = appReglages().VIEWS.settings();
   // ENH-462 (accord de Wilfried) : profil et journée séparés, la sécurité dans Ma journée.
   assert.deepEqual(titresDuGroupe(h, 'jeu'), ['Profil', 'Ma journée', 'Formes de vie découvertes', 'Bonus', 'Énergie']);
-  assert.deepEqual(titresDuGroupe(h, 'affichage'), ['Allure du panneau', 'Affichage', 'Page du jeu']);
+  assert.deepEqual(titresDuGroupe(h, 'affichage'), ['Allure du panneau', 'Page du jeu']);
   assert.deepEqual(titresDuGroupe(h, 'moteur'), ['Règles du moteur']);
   assert.deepEqual(titresDuGroupe(h, 'donnees'), ['Relevé du jeu', 'Sauvegarde', 'Version']);
   // Les champs lus par REFRESH.settings et bind() restent dans le DOM, masqués ou non.
-  for (const id of ['aideJour', 'daySum', 'sSkin', 'sEmpile', 'ioSave', 'sRatio']) assert.ok(h.includes(`id="${id}"`), id);
+  for (const id of ['aideJour', 'daySum', 'sSkin', 'ioSave', 'sRatio']) assert.ok(h.includes(`id="${id}"`), id);
 });
 
 t('Réglages › Moteur : plus d\'encart « Fiabilité des calculs », demande de Wilfried', () => {
   const h = appReglages().VIEWS.settings();
   assert.ok(!h.includes('Fiabilité des calculs') && !h.includes('Formules communautaires') && !h.includes('aide:fiabilite'));
-});
-
-t('ENH-54 : passer en onglets depuis Réglages ne touche pas le sous-onglet de Réglages', () => {
-  const g = appReglages(null, s => { s.__tab = 'settings'; });
-  g.render();
-  g.cardTabs.settings = 'moteur';
-  g.setCardMode('tabs');
-  assert.equal(g.cardTabs.settings, 'moteur');
-  assert.ok(!('today' in g.cardTabs) || g.cardTabs.today !== 'jeu', 'aucun groupe de Réglages n\'atterrit sur Aujourd\'hui');
 });
 
 t('ENH-54 : un renvoi mène au bon onglet et au bon sous-onglet', () => {
@@ -12942,8 +12807,8 @@ t('ENH-54 : « Modifier » et les renvois ouvrent le sous-onglet, retenu comme u
   const src = ['app.js', 'src/vues/aujourdhui.js', 'src/vues/defense.js'].map(f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8')).join('\n');
   const gotos = [...src.matchAll(/data-goto="([^"]+)"/g)].map(m => m[1]);
   // ENH-75 : Maintenant renvoie vers le profil tant qu'il n'est pas posé
-  // ENH-462 : le plan de la nuit renvoie vers l'onglet Défense, qui porte la mise à l'abri.
-  assert.deepEqual(gotos, ['defense', 'settings:jeu']);
+  // ENH-678 : Tes priorités renvoie vers les dates, dans Recherche / Cibles.
+  assert.deepEqual(gotos, ['niveaux', 'settings:jeu']);
 });
 
 /* ENH-54, étape 3 : Empire en sous-onglets, Aujourd'hui en onglets par défaut. */
@@ -12955,17 +12820,6 @@ t('ENH-54 : Empire garde ses identifiants pour REFRESH.empire', () => {
   assert.deepEqual(ordreCartes(h), ['planetes']);
   for (const id of ['empireRes', 'empireFactor']) assert.ok(h.includes(`id="${id}"`), id + ' toujours là pour REFRESH.empire');
   assert.ok(g.VIEWS.niveaux().includes('id="labLv"'), 'et labLv dans Recherche / Cibles');
-});
-
-t('ENH-54 : Aujourd\'hui s\'ouvre sur Maintenant une fois le profil posé, sur le questionnaire avant', () => {
-  const g = appReglages();
-  assert.equal(g.ongletAffiche(['profil', 'maintenant', 'journee'], null, undefined, 'maintenant'), 'maintenant', 'le défaut de la vue');
-  assert.equal(g.ongletAffiche(['profil', 'maintenant'], null, 'profil', 'maintenant'), 'profil', 'le choix du joueur passe devant');
-  assert.equal(g.ongletAffiche(['profil', 'maintenant'], 'maintenant', 'profil', 'profil'), 'maintenant', 'une alerte passe devant tout');
-  assert.equal(g.ongletAffiche(['profil', 'journee'], null, null, 'maintenant'), 'profil', 'défaut absent : le premier');
-  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'vues', 'navigation.js'), 'utf8');
-  // ENH-75 : le profil est dans Réglages, Aujourd'hui s'ouvre toujours sur Maintenant
-  assert.match(src, /CARTE_DEFAUT = \{today: \(\)=> 'maintenant'\}/);
 });
 
 /* ENH-54, étape 4 : un contrôle par type de donnée, une phrase d'aide visible par carte. */
@@ -13035,7 +12889,7 @@ t('ENH-54 : aucun volet dans un volet, sur toutes les pages', () => {
      dedans. La carte d'une planète portait aussi la classe volet : ses volets
      Niveaux, Stock et « Pourquoi » étaient des volets dans un volet. */
   const g = app(PROFIL_POSE);
-  const pages = { today: g.VIEWS.today(), empire: g.VIEWS.empire(), settings: g.VIEWS.settings(), conseils: g.conseilsHtml(g.simulateDay()) || '' };
+  const pages = { today: g.VIEWS.today(), empire: g.VIEWS.empire(), settings: g.VIEWS.settings(), plan: (g.REFRESH.today(), g.html().tdNow || '') };
   for (const k of ['explore', 'colony', 'fleet', 'defense', 'moon', 'server']) { g.S.ui.tool = k; pages['tools:' + k] = g.VIEWS.tools(); }
   for (const [nom, h] of Object.entries(pages)) assert.deepEqual(voletsDansVolets(h), [], nom);
   assert.match(pages.empire, /<details class="card ligne" data-pi="0"/);
@@ -13052,7 +12906,7 @@ t('ENH-54 : un oui/non est un interrupteur ; une case reste pour choisir dans un
   const cases = [...src.matchAll(/<input[^>]*type="checkbox"[^>]*>/g)].map(m => m[0]);
   const fautes = cases.filter(c => !/class="[^"]*\binterrupteur\b/.test(c) && !LISTES.some(x => c.includes(x)));
   assert.deepEqual(fautes, []);
-  for (const a of ['data-rg-on=', 'data-regoff=', 'id="rdSafe"', 'data-cf="manque"', 'data-centre=']) assert.ok(cases.some(c => c.includes(a) && c.includes('interrupteur')), a);
+  for (const a of ['data-rg-on=', 'data-regoff=', 'id="rdSafe"', 'data-centre=']) assert.ok(cases.some(c => c.includes(a) && c.includes('interrupteur')), a);
   const css = CSS();
   assert.match(css, /label\.f\.bascule input,input\.interrupteur\{/, 'même dessin que la bascule');
   assert.match(css, /label\.f\.bascule input:checked::after,input\.interrupteur:checked::after\{/);

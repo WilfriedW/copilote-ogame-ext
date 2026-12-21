@@ -30,7 +30,6 @@ import { poidsCat } from './plan/profil.js';
 import { SEV_NIVEAU, chantierConseille } from './regles/moteur.js';
 import { REGLES } from './regles/fichier.js';
 import { simulateDay } from './plan/journee.js';
-import { avecAction } from './plan/a-faire.js';
 import { tab } from './vues/navigation.js';
 import { render, planetAlerts, toast, allerVers } from '../app.js';
 import { planetesEnOrdre } from './vues/ordre-planetes.js';
@@ -267,31 +266,17 @@ export function carteSur(x, p){
 
 /* ---------- où mène une pastille (ISS-132) ----------
    Une pastille colorée mène là où se lit ce qu'il faut faire, pas seulement à
-   un filtre sur la page où l'on se trouve. La cause la plus grave du domaine
-   décide de la carte, comme le panneau la range : un constat que le plan sert
-   a sa carte dans Maintenant, comme tout ce qui a un geste (ENH-419) ; le
-   reste se lit dans Conseils. */
+   un filtre sur la page où l'on se trouve : la défense a sa page, tout le
+   reste se lit dans Plan, sur sa planète (ENH-678). */
 const METEO_RANG = {critique:0, important:1};
 /**
- * La page et la carte d'Aujourd'hui où se lit la cause la plus grave du
- * domaine, ou null si la pastille est verte.
+ * La page où se lit la cause d'une pastille, ou null si elle est verte.
  * @param {Array} elems les éléments de meteoElements
- * @param {Object} plan le plan du jour (simulateDay), pour savoir ce qu'il sert
- * @returns {{vue:string, carte?:string}|null}
+ * @returns {{vue:string}|null}
  */
-function meteoDestination(elems, pid, dom, plan){
-  const l = (elems || []).filter(e => e.pid === pid && e.dom === dom && e.niveau in METEO_RANG)
-    .sort((a, b) => METEO_RANG[a.niveau] - METEO_RANG[b.niveau]);
-  if(!l.length) return null;
-  if(dom === 'def') return {vue:'defense'};
-  if(dom === 'sec') return {vue:'today', carte:'attaque'};
-  const e = l[0];
-  // Le chantier qui attend ses ressources se lit dans Maintenant, « En attente ».
-  if(e.manque) return {vue:'today', carte:'maintenant'};
-  /* ENH-419 : ce qui a un geste se lit dans Maintenant — carte du plan,
-     alerte ou ressource au plafond ; le reste dans Conseils. */
-  const c = e.regle && ((plan && plan.constats) || []).find(x => x.pid === pid && x.regle === e.regle);
-  return {vue:'today', carte: c && (c.servi || avecAction(c)) ? 'maintenant' : 'alertes'};
+function meteoDestination(elems, pid, dom){
+  if(!(elems || []).some(e => e.pid === pid && e.dom === dom && e.niveau in METEO_RANG)) return null;
+  return {vue: dom === 'def' ? 'defense' : 'today'};
 }
 /** Le clic sur une pastille : y aller, ou dire qu'il n'y a rien à y faire. */
 function meteoVa(pid, dom){
@@ -299,16 +284,11 @@ function meteoVa(pid, dom){
   if(!p || !d) return;
   let el = [];
   try{ el = meteoElements(); }catch(e){ meteoErreur('calcul', e); }
-  /* Le plan ne se calcule que pour une pastille colorée : il dit seulement
-     quelle carte répond, et une verte n'a nulle part où aller. */
-  const dest = domainColor(el, pid, dom) === 'good' ? null : meteoDestination(el, pid, dom, simulateDay());
+  const dest = domainColor(el, pid, dom) === 'good' ? null : meteoDestination(el, pid, dom);
   if(!dest){ toast(`${planetRef(p)} · ${d.n} : rien à faire ici.`); return; }
   meteoChoix = {pid, vue:dest.vue};
   meteoOuvert = false;
-  allerVers(dest.carte ? `${dest.vue}:${dest.carte}` : dest.vue);
-  /* Cartes empilées : la carte est quelque part plus bas, on l'amène sous les yeux. */
-  const w = dest.carte && document.querySelector && document.querySelector(`.carte[data-carte="${dest.carte}"]`);
-  if(w && w.scrollIntoView) w.scrollIntoView({block:'start'});
+  allerVers(dest.vue);
 }
 
 /* ---------- le dessin ---------- */

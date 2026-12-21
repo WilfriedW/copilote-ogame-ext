@@ -48,12 +48,11 @@ import {
   modeNuit, finDeNuit, nuitAuto, masque, masqueBascule, setMasque
 } from './entete.js';
 import {
-  view, tab, poseOnglet, uiNote, uiReset, plierLesLignes, cardMode, cardTabs, cardForce,
-  CARTES, cartesSync, carteDetails, carteChoisie, carteRetiens, setCardMode,
+  view, tab, poseOnglet, uiNote, uiReset, plierLesLignes, cardTabs,
+  CARTES, cartesSync, carteDetails, carteChoisie, carteRetiens,
   garderVue, TOOLS, poseChoixPlanete
 } from './navigation.js';
 import { pushLook } from './page-du-jeu.js';
-import { poseFiltreMaint } from './aujourdhui.js';
 import {
   toast, render, refresh, VIEWS, REFRESH, on, msg, appliqueSauvegarde,
   publieLePlan
@@ -66,7 +65,6 @@ export function bind(){
      redessine au lieu de se rafraîchir. */
   view.querySelectorAll('[data-centre]').forEach(el=>el.addEventListener('change',()=>{ S.centre = el.checked ? el.dataset.centre : null; save(); render(); }));
   view.querySelectorAll('[data-raid]').forEach(el=>el.addEventListener(el.type==='checkbox'?'change':'input',()=>{ if(!S.raid) return; const k=el.dataset.raid; if(k==='paste'){ applyReport(el.value); save(); render(); return; } S.raid[k] = el.type==='checkbox' ? el.checked : (+el.value||0); if(k!=='safe') S.raid.at=Date.now(); save(); REFRESH.explore(); }));
-  view.querySelectorAll('[data-empile]').forEach(el=>el.addEventListener('change',()=>setCardMode(el.checked ? 'stacked' : 'tabs')));
   view.querySelectorAll('[data-lf]').forEach(el=>el.addEventListener('change',()=>{ const k=el.dataset.lf, f=new Set(S.lf.found); el.checked ? f.add(k) : f.delete(k); S.lf.found=[...f]; save(); render(); }));
   /* Répondre, c'est à la fois choisir et passer à la suite : le plan entier
      change, donc la vue se redessine — et l'assistant disparaît à la dernière
@@ -331,22 +329,6 @@ export function allerOnglet(k){ poseScanEcran(false); poseOnglet(k); try{ LS.set
  * s'il l'avait cliqué : c'est bien lui qui a cliqué le renvoi.
  * @param {string} cible « page » ou « page:sous-onglet »
  */
-/**
- * Ouvre Maintenant sur une carte : sa planète choisie, la carte amenée sous
- * les yeux et marquée un instant (ENH-606). Un clic du joueur, dans le
- * panneau seulement : rien ne s'ouvre dans le jeu.
- * @param {string} ck la clé de la carte (`data-ck`)
- * @param {string} [pid] la planète sous laquelle Maintenant la range
- */
-export function montreCarte(ck, pid){
-  if(pid) poseChoixPlanete(pid);
-  allerVers('today:maintenant');
-  const sel = `[data-ck="${String(ck).replace(/["\\]/g, '\\$&')}"]`;
-  const el = document.querySelector && document.querySelector(sel);
-  if(!el) return;
-  if(el.scrollIntoView) el.scrollIntoView({block:'center'});
-  if(el.classList){ el.classList.add('repere'); setTimeout(() => el.classList.remove('repere'), 2500); }
-}
 export function allerVers(cible){
   let [t, sous] = String(cible || '').split(':');
   // Outils › Défense est devenu l'onglet Défense (ENH-75)
@@ -354,13 +336,9 @@ export function allerVers(cible){
   if(!VIEWS[t]) return;
   if(sous){
     if(t === 'tools'){ if(TOOLS.some(([k])=>k===sous)){ S.ui.tool = sous; save(); } }
-    else if(CARTES[t] && CARTES[t].some(c=>c.cardId===sous)){ cardTabs[t] = sous; delete cardForce[t]; carteRetiens(); }
+    else if(CARTES[t] && CARTES[t].some(c=>c.cardId===sous)){ cardTabs[t] = sous; carteRetiens(); }
   }
   allerOnglet(t);
-  /* Le renvoi est le choix du joueur : une alerte critique jamais vue qui a
-     basculé pendant ce dessin ne le recouvre pas (ISS-132). Elle compte
-     désormais comme vue, et son onglet la signale par son compteur. */
-  if(sous && cardForce[t] && cardForce[t] !== sous){ delete cardForce[t]; cartesSync(); }
   if(typeof window !== 'undefined' && typeof window.scrollTo === 'function') window.scrollTo(0, 0);
 }
 /** Les écoutes posées une fois, au démarrage : un second appel les doublerait. */
@@ -375,9 +353,6 @@ export function brancheEcoutes(){
     /* Un renvoi d'abord : posé dans une carte d'action, il ne doit pas ouvrir
        la page du jeu que la carte ouvre au clic. */
     const rv = e.target.closest('[data-aller]'); if(rv){ e.preventDefault(); e.stopPropagation(); allerVers(rv.dataset.aller); return; }
-    /* ENH-606 : une file à l'arrêt mène à la carte de Maintenant qui y
-       répond ; posée dans une ligne de Conseils, elle n'ouvre pas le jeu. */
-    const vr = e.target.closest('[data-voir]'); if(vr){ e.preventDefault(); e.stopPropagation(); montreCarte(vr.dataset.voir, vr.dataset.voirPl); return; }
   });
   view.addEventListener('click', e=>{
     // Le texte du ⓘ (pourquoi, « Comment faire ») se lit sans partir : seul le corps de la carte navigue.
@@ -429,9 +404,6 @@ export function brancheEcoutes(){
     const rp = e.target.closest && e.target.closest('[data-rg-p]');
     if(rp){ const [id, k] = rp.dataset.rgP.split(':'), v = parseFloat(rp.value);
       if(Number.isFinite(v)) reglePose(id, {p:{[k]: v}}); save(); render(); return; }
-    const f = e.target.closest && e.target.closest('[data-cf]'); if(!f) return;
-    S.ui.cf = Object.assign({}, S.ui.cf, {[f.dataset.cf]: f.type === 'checkbox' ? !!f.checked : f.value});
-    save(); refresh();
   });
   view.addEventListener('click', e=>{
     /* « Préparer » ouvre le formulaire de flotte du jeu, déjà rempli. Un bouton
@@ -545,13 +517,6 @@ export function brancheEcoutes(){
     /* ENH-419 : un constat écarté se remet de De côté, comme une carte du plan. */
     const i1 = e.target.closest('[data-ignone]'); if(i1){ const ign = Object.assign({}, S.daily.ign || {}); delete ign[i1.dataset.ignone]; S.daily.ign = ign; effaceEtReplanifie(i1, render); toast('Carte remise'); return; }
     const nc = e.target.closest('[data-noclear]'); if(nc){ S.daily.no = {}; S.daily.ign = {}; save(); render(); toast('Cartes refusées remises'); return; }
-    /* ENH-398 : les quatre vues de Maintenant sont déjà écrites ; la pastille
-       n'en montre qu'une, sans redessiner. */
-    const mf = e.target.closest('[data-mfiltre]');
-    if(mf){ const f = mf.dataset.mfiltre, bloc = mf.closest('#tdNow'); poseFiltreMaint(f);
-      if(bloc){ bloc.querySelectorAll('[data-mfiltre]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mfiltre === f)));
-        bloc.querySelectorAll('[data-mvue]').forEach(v => { v.hidden = v.dataset.mvue !== f; }); }
-      return; }
     /* ENH-475, ENH-483 : ‹ ›, la liste ▾ et les points choisissent la planète, pour tout le panneau. */
     const dpl = e.target.closest('[data-defpl]');
     if(dpl){ poseChoixPlanete(dpl.dataset.defpl); render(); return; }
@@ -561,9 +526,8 @@ export function brancheEcoutes(){
     const pt = e.target.closest('[data-plier]');
     if(pt){ plierLesLignes(view, pt.dataset.plier, pt.dataset.sens === 'open'); return; }
     const sm = e.target.closest('summary[data-fold]');
-    /* En onglets, la carte affichée reste dépliée : son titre ne la replie pas,
-       et l'état enregistré pour le mode empilé ne bouge pas. */
-    if(sm && cardMode === 'tabs'){ const w = sm.parentElement.closest('.en-onglets > .carte'); if(w && carteDetails(w) === sm.parentElement){ e.preventDefault(); return; } }
+    /* En onglets, la carte affichée reste dépliée : son titre ne la replie pas. */
+    if(sm){ const w = sm.parentElement.closest('.en-onglets > .carte'); if(w && carteDetails(w) === sm.parentElement){ e.preventDefault(); return; } }
     // Le repli bascule tout seul : on ne note que l'état où il va.
     if(sm){ uiNote(sm.dataset.fold, !sm.parentElement.open); return; }
     const rpp = e.target.closest('[data-raidprep]'); if(rpp){ S.raid = {coords:rpp.dataset.raidprep, name:rpp.dataset.raidname, m:0, c:0, d:0, safe:false}; save(); render(); return; }

@@ -29,7 +29,7 @@ import { SEV_LABEL } from './carte.js';
 import { bascule, infoBulle } from './commun.js';
 import { defModeleCarte, defPicker } from './defense.js';
 import { MASQUE_CLES, masque, toutMasque, RELEVE_CONFIANCE } from './entete.js';
-import { fold, cardLayout, carteHtml, affichageCard, HABILLAGES, habillage } from './navigation.js';
+import { fold, cardLayout, carteHtml, HABILLAGES, habillage } from './navigation.js';
 import { VERSIONS, MAJ, plusRecente } from './version.js';
 import { SONS } from '../minuteurs/sons.js';
 import { SHIP_COURT } from '../flotte/vaisseaux.js';
@@ -193,7 +193,6 @@ settings(){
       <div class="row"><label class="f">Sons ${infoBulle('Ce que joue le panneau quand une fin demande un geste de ta part. UwU : petits bips aigus et « nya~ » kawaii. Panneau fermé, la notification du navigateur garde le son de ton système.')}<select id="sSons" data-set="sons">${Object.entries(SONS).map(([k,p])=>`<option value="${k}" ${(SONS[s.sons]?s.sons:'classique')===k?'selected':''}>${p.nom}</option>`).join('')}</select></label>
         <button class="btn sm ghost" type="button" id="sonsEcoute">Écouter</button></div>
       <div class="row"><button class="btn ghost" id="uiReset">Réinitialiser l'affichage des cartes</button></div>`)}
-    ${affichageCard()}
     ${pli('page', `Page du jeu ${infoBulle('<p class="note">Masqué, pas supprimé : les éléments restent dans la page et le jeu marche comme avant. La barre de ressources, les planètes, le menu et les alertes du jeu ne se masquent jamais. Chaque choix s\'applique tout de suite, dans tous les onglets ouverts, et se retrouve au prochain lancement.</p>')}`, `
       <div class="bascules">
         ${masqueCases('sMq')}

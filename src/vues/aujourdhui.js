@@ -1,8 +1,8 @@
-/* ---------- l'onglet Aujourd'hui ----------
-   Ce que l'onglet dessine (`VIEWS_AUJOURDHUI`) et ce qu'il rafraîchit sans
-   tout redessiner (`REFRESH_AUJOURDHUI`) : la carte Maintenant, la journée
-   qui vient, les priorités, l'expédition, la sécurité, les ressources en
-   trop et le profil de jeu.
+/* ---------- la page Plan ----------
+   Ce que la page dessine (`VIEWS_AUJOURDHUI`) et ce qu'elle rafraîchit sans
+   tout redessiner (`REFRESH_AUJOURDHUI`) : l'attaque, la mise à l'abri du
+   soir, chaque planète d'une traite (page-plan.js, ENH-678), les priorités,
+   les flottes en vol et ce qui est mis de côté.
 
    Module des vues (issue #49), calé sur l'issue #72. app.js réassemble `VIEWS` et
    `REFRESH` à partir des morceaux de chaque onglet. Ce module emprunte encore
@@ -10,31 +10,28 @@
    toléré tant qu'app.js existe, et rien n'y est lu au chargement. */
 import { LF_MODE, lfMode } from '../plan/place-formes-de-vie.js';
 import { lfCandidates } from '../formes-de-vie/formes-de-vie.js';
-import { KEY, S } from '../core/etat.js';
-import {
-  fmtLigne, fmt, esc, costHtml, planetRef, planetTag, planetHue, qHtml, fmtK,
-  majus
-} from '../core/format.js';
-import { B, B_SHORT, T } from '../core/formules.js';
+import { S } from '../core/etat.js';
+import { fmtLigne, fmt, esc, planetRef, planetTag, qHtml, fmtK, majus } from '../core/format.js';
+import { B_SHORT, T } from '../core/formules.js';
 import { planetById } from '../core/planetes.js';
-import { IS_EXT, API } from '../core/serveur.js';
+import { IS_EXT } from '../core/serveur.js';
 import { dur, formatTime } from '../core/temps.js';
 import { surplusNote, surplusCompte } from '../economie/debordements.js';
 import { NOM_RES } from '../economie/production.js';
 import { flotteCible, flotteAjout } from '../flotte/cible.js';
-import { shipCourt, mcd, mouvements, aQuai, volsSelonVitesse, emplacementsPleins, prendUnEmplacement } from '../flotte/vaisseaux.js';
+import { shipCourt, mcd, mouvements, volsSelonVitesse, emplacementsPleins, prendUnEmplacement, planeteEn } from '../flotte/vaisseaux.js';
 import { envoiEnAttente } from '../flotte/envois.js';
 import { finisHtml } from '../minuteurs/minuteurs.js';
 import { LF_NAMES } from '../formes-de-vie/cases.js';
 import { LUNE_B, luneNomDe, priosLune } from '../lunes/lunes.js';
-import { routeHtml, vitessesHtml, vaisseauxTexte } from './itineraire.js';
+import { routeHtml, vitessesHtml, vaisseauxTexte, chargeTexte } from './itineraire.js';
 import { trieAuSol } from '../plan/confronte.js';
-import { gabCarte, gabRemede, gabPuces, gabNiv, gabLigne, SEV_LABEL } from './carte.js';
-import { fleetUrl, missionGo, coordLink, goAttr, actGo, goUrl, commandeUrl, prioUrl } from '../jeu/liens.js';
+import { gabCarte, gabRemede, gabPuces, gabNiv, gabLigne } from './carte.js';
+import { fleetUrl, missionGo, coordLink, goAttr, goUrl, commandeUrl, prioUrl } from '../jeu/liens.js';
 import { meteoVoit } from '../meteo.js';
 import { donneesPerimees } from './entete.js';
-import { simulateDay, statutFinancement, refused, previsionPrete, previsionPlusTard, planDecoupable } from '../plan/journee.js';
-import { dailyMissions, missionKey, missionDone } from '../plan/missions.js';
+import { simulateDay, statutFinancement, refused } from '../plan/journee.js';
+import { dailyMissions, missionKey, missionDone, missionPage } from '../plan/missions.js';
 import {
   prios, priosLf, PRIO_ATTENTE, prioDemandes, prioAttend, prioOrdre,
   prioSuite, prioRef, prioEnTete
@@ -45,18 +42,15 @@ import {
 } from '../plan/profil.js';
 import { livraisonsEnRoute } from '../plan/livraisons.js';
 import { NIVEAU_SEV, regleParam, publieCritiques, ignKey, abriReglages } from '../regles/moteur.js';
-import { secu, espionnagesEntrants, planSecurite, fsRappelActif } from '../securite/securite.js';
+import { espionnagesEntrants, planSecurite } from '../securite/securite.js';
 import { attaquants } from '../securite/attaquant.js';
-import { planeteVue } from '../securite/phalanges.js';
 import {
   copyChips, whyParts, actHtml, rebours, noBtn, noListe, coteN, rubrique
 } from './carte-action.js';
-import { conseilsHtml, conseilHtml, ignBouton, cleLigne } from './conseils.js';
-import { aFaire, niveauSurplus, niveauCompte } from '../plan/a-faire.js';
-import {
-  uiVu, fold, foldPlanete, teteDe, plierTout, RESUMES, resumeDe, resumeAFaire, lignePlanete, unePlanete, choixPlanete, ligneOuverte, cardLayout, listeCartes, carteHtml, AU_CHOIX, carteVue
-} from './navigation.js';
-import { prevuHtml, prevuResume } from './prevu.js';
+import { conseilHtml, ignBouton } from './conseils.js';
+import { aFaire, niveauSurplus, niveauCompte, conseilUtile, surplusUtile, attenteDe, FILES_A_L_ARRET } from '../plan/a-faire.js';
+import { planetesHtml, soirHtml } from './page-plan.js';
+import { uiVu, fold, cardLayout, listeCartes, carteHtml } from './navigation.js';
 import { veilleCibles, propositionHtml } from './proposition.js';
 import { gameSkin, publieSkin } from './page-du-jeu.js';
 import { on } from '../../app.js';
@@ -107,7 +101,7 @@ const prioRangHtml = (kind, pid, k) => { const r = prioOrdre(kind, pid, k); retu
 function prioHtml(plan){
   veilleCibles();
   const l = prios(), lf = priosLf(), lu = priosLune(), at = prioDemandes(), loin = prioAttend();
-  if(!l.length && !lf.length && !lu.length && !at.length && !loin.length) return carteHtml('prios', 'Tes priorités', `<p class="note">Aucune pour l'instant. Dans le jeu, fais un <b>clic droit</b> sur la case d'un bâtiment, d'une recherche ou d'une forme de vie : elle devient une priorité, et le plan la sert. Ici, dans l'onglet <b>Recherche / Cibles</b>, écris le niveau que tu vises dans le petit champ <b>→</b>, à droite du niveau actuel. Le plan épargnera pour l'atteindre, et le dira sur ses cartes.</p>`, {ouvert:true, pliable:true});
+  if(!l.length && !lf.length && !lu.length && !at.length && !loin.length) return carteHtml('prios', 'Tes priorités', `<p class="note">Aucune pour l'instant. Dans le jeu, fais un <b>clic droit</b> sur la case d'un bâtiment, d'une recherche ou d'une forme de vie : elle devient une priorité, et le plan la sert. Ici, dans l'onglet <b>Recherche / Cibles</b>, écris le niveau que tu vises dans le petit champ <b>→</b>, à droite du niveau actuel. Le plan épargnera pour l'atteindre, et le dira sur ses cartes.</p>`, {pliable:true, note:' <span class="note">aucune</span>'});
   const nuit = !!S.day.night;
   const dits = new Map((((plan || simulateDay()).sessions[0] || {}).prio || []).map(e => [e.id, e]));
   /* « Passer devant » n'apparaît que sur une ligne qui attend : sur la
@@ -140,9 +134,10 @@ function prioHtml(plan){
     const nom = e.kind === 'b' ? (B_SHORT[e.k] || e.k) : e.kind === 'lf' ? (LF_NAMES[e.k] || `Forme de vie ${e.k}`) : ((T[e.k] || {}).n || e.k);
     return li(neutre('Autre poste'), `${esc(String(nom))} ${e.lvl}`, `Posée sur ton autre ordinateur, sur une planète que celui-ci n'a pas encore relevée. Ouvre-la dans le jeu : elle rejoindra la liste et le plan la servira.`, prioRef('gid', e.gid, e.k));
   }));
-  /* Sa propre carte, sous Maintenant (ENH-75) : replier Maintenant la laisse
-     voir. Ouverte par défaut, comme quand elle vivait dans Maintenant. */
-  return carteHtml('prios', 'Tes priorités', `${propositionHtml()}<ul class="advice prios">${lignes.join('')}</ul>`, {ouvert:true, pliable:true, resume:{count:lignes.length, maxLevel:'info'}});
+  /* Repliée (ENH-678) : elle se consulte, elle ne demande rien. Une
+     proposition d'ordre, elle, attend une réponse : la carte s'ouvre. */
+  const ordre = propositionHtml(), dates = l.length || lf.length ? '<p class="note">Leurs dates, jour par jour : <button class="btn sm ghost" data-goto="niveaux">Recherche / Cibles</button></p>' : '';
+  return carteHtml('prios', 'Tes priorités', `${ordre}<ul class="advice prios">${lignes.join('')}</ul>${dates}`, {ouvert:!!ordre, pliable:true, resume:{count:lignes.length, maxLevel:'info'}});
 }
 /**
  * La carte Ressources en trop : une entrée par ressource au plafond ou qui va
@@ -152,68 +147,6 @@ function prioHtml(plan){
  * clic du joueur. Baisser la production n'y figure jamais.
  * @returns {{html:string, items:{sev:string, key:string}[]}}
  */
-/* ---------- les filtres de Maintenant (ENH-398) ----------
-   Trois volets repliés sous la liste (en attente, en cours, de côté) se
-   ressemblaient et ajoutaient un niveau qu'on n'ouvrait presque jamais. Ce
-   sont désormais quatre vues de la même liste, choisies par une pastille. Le
-   choix reste sur ce poste, comme l'onglet ouvert. */
-const FILTRES = [['afaire', 'À faire', 'À faire maintenant'], ['attente', 'En attente', 'En attente de ressources ou d\'un emplacement de flotte'], ['encours', 'En cours', 'Déjà en cours'], ['cote', 'De côté', 'Cartes mises de côté']];
-let filtreMaint = 'afaire';
-try{ filtreMaint = LS.getItem(KEY + '-maint') || 'afaire'; }catch(e){}
-/**
- * Retient la vue choisie dans Maintenant.
- * @param {string} f `afaire`, `attente`, `encours` ou `cote`
- */
-export function poseFiltreMaint(f){
-  if(!FILTRES.some(([k]) => k === f)) return;
-  filtreMaint = f;
-  try{ LS.setItem(KEY + '-maint', f); }catch(e){}
-}
-/**
- * Les pastilles et les quatre vues de Maintenant. Toutes sont écrites, une
- * seule se montre : changer de pastille ne recalcule rien. Une vue vide n'a
- * pas de pastille, sauf « À faire », qui dit alors qu'il n'y a rien.
- * @param {Object<string,{n:number, html:string}>} vues
- */
-export function filtresMaint(vues){
-  const presents = FILTRES.filter(([k]) => k === 'afaire' || vues[k].n > 0);
-  const choisi = presents.some(([k]) => k === filtreMaint) ? filtreMaint : 'afaire';
-  const pastilles = presents.map(([k, court, long]) => `<button class="filtre${k === 'cote' ? ' cote' : ''}" data-mfiltre="${k}" aria-pressed="${k === choisi}" title="${long}">${court} <b>${vues[k].n}</b></button>`).join('');
-  return (presents.length > 1 ? `<div class="filtres-maint" role="group" aria-label="Que montrer">${pastilles}</div>` : '')
-    + presents.map(([k]) => `<div class="maint-vue" data-mvue="${k}"${k === choisi ? '' : ' hidden'}>${vues[k].html}</div>`).join('');
-}
-/**
- * Maintenant, planète par planète, au format des autres onglets d'Aujourd'hui
- * (demande de Wilfried, 2026-12-01) : une ligne repliable à la couleur de la
- * planète. Les planètes viennent dans l'ordre du jeu, comme partout ailleurs
- * (demande de Wilfried, 2026-12-01), et les cartes gardent celui du plan dans
- * chaque ligne. Le menu « Afficher » vaut pour chaque ligne. Une carte sans
- * planète (découverte, pillage) parle de l'empire entier : elle vient après
- * les lignes, sous son propre titre, pour ne pas passer devant la carte à
- * suivre.
- * @param {{html:string, crit:boolean, p:number}[]} cartes dans l'ordre du plan
- */
-function maintenantParPlanete(cartes){
-  const groupes = new Map(), empire = [], lunes = [];
-  for(const c of cartes){
-    if(c.luneDe){ lunes.push(c); continue; }
-    const p = S.planets[c.p];
-    if(!p){ empire.push(c); continue; }
-    if(!groupes.has(p)) groupes.set(p, []);
-    groupes.get(p).push(c);
-  }
-  const resume = l => { const n = l.filter(c => !c.info).length;
-    return n ? `${n} à faire` : ''; };
-  const ps = planetesEnOrdre().filter(p => groupes.has(p)), tete = teteDe(ps);
-  const n = l => l.filter(c => !c.info).length, total = ps.reduce((a, p) => a + n(groupes.get(p)), 0);
-  /* ENH-483 : une planète à la fois ; les points disent combien ailleurs, un
-     critique cercle le sien de rouge. */
-  const lignes = unePlanete('maintenant', ps, p => { const l = groupes.get(p);
-    return lignePlanete({p, cle:'maintenant', resume:resume(l), tete:p === tete, n:n(l), crit:l.some(c => c.crit), corps:listeCartes(l, 'advice cartes')}); },
-    p => { const l = groupes.get(p); return {n:n(l), crit:l.some(c => c.crit), txt:resume(l) || 'rien à faire'}; },
-    {tous: total ? `${total} à faire` : ''});
-  return lignes + lunesHtml(lunes) + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes(empire, 'advice cartes')}` : '');
-}
 /**
  * Les cartes de lune (demande de Wilfried, 2026-12-21) : une lune n'est pas
  * l'empire entier. Elles ont leur section, après les planètes, dans l'ordre
@@ -224,36 +157,7 @@ function lunesHtml(cartes){
   if(!cartes.length) return '';
   const rang = new Map(planetesEnOrdre().map((p, i) => [p.id, i]));
   const l = cartes.slice().sort((a, b) => (rang.get(a.luneDe) ?? 1e9) - (rang.get(b.luneDe) ?? 1e9));
-  return `<p class="note mt-2">Lunes</p>${listeCartes(l, 'advice cartes')}`;
-}
-/**
- * « En attente de ressources » et « Déjà en cours », rangés comme Maintenant
- * (demande de Wilfried, 2026-12-01) : une ligne à la couleur de chaque
- * planète, dans l'ordre du jeu. Rien n'y est à faire : les lignes restent
- * fermées et ne portent pas de compteur, leur résumé dit combien. Ce qui n'a
- * pas de planète vient après, sous « Pour tout l'empire ».
- * @param {string} cle la liste (`attente`, `encours`) : ses lignes, Tout ouvrir / Tout fermer
- * @param {{html:string, crit:boolean, p:number}[]} cartes
- * @param {string} mot ce que dit le résumé après le nombre
- */
-function rangeParPlanete(cle, cartes, mot){
-  const groupes = new Map(), empire = [];
-  for(const c of cartes){
-    const p = S.planets[c.p];
-    if(!p){ empire.push(c); continue; }
-    if(!groupes.has(p)) groupes.set(p, []);
-    groupes.get(p).push(c);
-  }
-  /* Une livraison en route (ENH-311) se dit par son heure d'arrivée, pour
-     qu'on la voie sans ouvrir la ligne. */
-  const resume = l => { const n = l.filter(c => !c.arrivee).length;
-    return [n ? `${n} ${mot}` : '', ...l.filter(c => c.arrivee).map(c => `livraison ${formatTime(c.arrivee)}`)].filter(Boolean).join(' · '); };
-  const ps = planetesEnOrdre().filter(p => groupes.has(p));
-  const lignes = unePlanete(cle, ps, p => { const l = groupes.get(p);
-    return lignePlanete({p, cle, resume:resume(l), n:0, corps:listeCartes(l, 'advice cartes')}); },
-    p => ({n:groupes.get(p).length, txt:resume(groupes.get(p))}), {tous:`${cartes.length - empire.length} ${mot}`});
-  return lignes
-    + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes(empire, 'advice cartes')}` : '');
+  return `<div class="card"><p class="plan-t">Lunes</p>${listeCartes(l, 'advice cartes')}</div>`;
 }
 /**
  * La carte de rappel d'une livraison en route (ENH-311) : d'où, quoi, quand,
@@ -275,11 +179,11 @@ function livraisonHtml(l){
     echeance:`${formatTime(l.arrivee)} · <span data-impact="${l.arrivee}">${rebours(l.arrivee)}</span>`}) + `</li>`;
 }
 /* ---------- les ressources au plafond ----------
-   Plus d'onglet à elles (ENH-419) : une ressource au plafond qui a un remède
-   est une carte de Maintenant, sous sa planète ; sans remède, elle se lit dans
-   Conseils, pour information. Le pourquoi se lit au survol (ENH-160). Les
-   boutons passent par data-prep, qui ouvre la page sans que le clic de carte
-   s'en mêle. */
+   Une ressource au plafond qui a un remède est une carte d'À faire, sous sa
+   planète (ENH-419) ; sans remède, elle ne se lit que si elle explique
+   pourquoi (`surplusUtile`, ENH-678). Le pourquoi se lit au survol (ENH-160).
+   Les boutons passent par data-prep, qui ouvre la page sans que le clic de
+   carte s'en mêle. */
 /** Un remède d'une ressource au plafond, en ligne : dépenser, envoyer, agrandir. */
 function solHtml(s, x){
   if(s.type === 'depense'){
@@ -301,12 +205,10 @@ function solHtml(s, x){
 }
 /**
  * Une ressource au plafond, en carte (gabarit B, ENH-326) : le constat une
- * fois, puis ses remèdes à plat. Dans Maintenant (ENH-419), son bouton est le
- * « Non » des cartes du plan ; dans Conseils, « Ignorer ».
+ * fois, puis ses remèdes à plat.
  * @param {Object} x une ligne de surplusListe, `aFaire` posé
- * @param {boolean} [non]
  */
-export function surplusCarte(x, non){
+export function surplusCarte(x){
   const c = x.c, sev = NIVEAU_SEV[niveauSurplus(x)] || 'warn', where = S.planets.length > 1 ? ` sur ${x.p.name}` : '';
   const titre = x.plein ? `${majus(NOM_RES[x.k])} au plafond${where} : ${fmtK(x.pertes.res)} ${NOM_RES[x.k]}/h perdus`
     : `${majus(NOM_RES[x.k])} au plafond dans ${c.vars.dans}${where} : ${fmtK(x.pertes.res)} ${NOM_RES[x.k]}/h en jeu`;
@@ -328,7 +230,7 @@ export function surplusCarte(x, non){
     : x.enCours || x.hangarPlusTard || vols.length ? []
     : [`<p class="note sol-etat" title="${esc(`Rien d'utile à financer ici, et aucune planète qui en manque n'a la place. Le hangar ne se propose qu'après ${recur} débordements en 7 jours (${n} pour l'instant) : un plafond ponctuel redescend avec la prochaine dépense.`)}">Rien à faire maintenant : la prochaine dépense le fera redescendre.</p>`];
   return `<li${gabNiv(sev)}>` + gabCarte({sev, sur:`Stock · ${esc(x.p.name)}`, titre:esc(titre), faits:`${c.vars.cause ? esc(c.vars.cause) : ''}${esc(detail)}`,
-    boutons:ignBouton(ignKey(c), non),
+    boutons:ignBouton(ignKey(c)),
     remedes:[partis, ...remedes, ...vols, x.enCours ? gabLigne({nom:`<span class="pill good">En cours</span> ${esc(x.enCours.what)}`, echeance:`fin ${formatTime(x.enCours.end)}`}) : '',
       /* Le hangar justifié mais pas payable : dit, sans bouton, avec ce qui manque. */
       x.hangarPlusTard ? gabLigne({nom:`<span class="pill info">Plus tard</span> ${esc(x.hangarPlusTard.what)} <span class="note">il manque</span> ${gabPuces(x.hangarPlusTard.manque)}`}) : '']}) + `</li>`;
@@ -352,7 +254,7 @@ export function depenseCarte(x, autres = []){
   const url = s.kind === 't' ? goUrl('research', s.p) : commandeUrl(s);
   const ouvrir = url ? `<button class="btn sm" data-prep="${esc(url)}" title="Ouvre la page du jeu où le lancer">Ouvrir</button>` : '';
   return `<li${gabNiv(sev)}>` + gabCarte({sev, sur:`<span title="${esc(pourquoi)}">Dépenser · ${esc(res.join(', '))}</span>`, titre:esc(s.what), faits:gabPuces(s.cost),
-    boutons:ouvrir + ignBouton(ignKey(x.c), true).replace('<button ', autres.length ? `<button data-ign-plus="${esc(JSON.stringify(autres.map(y => ignKey(y.c))))}" ` : '<button '),
+    boutons:ouvrir + ignBouton(ignKey(x.c)).replace('<button ', autres.length ? `<button data-ign-plus="${esc(JSON.stringify(autres.map(y => ignKey(y.c))))}" ` : '<button '),
     remedes:[...dep.slice(1), ...x.solutions.filter(t => t.type !== 'depense')].map(t => solHtml(t, x))}) + `</li>`;
 }
 
@@ -538,84 +440,21 @@ function attaquantsHtml(q){
 }
 
 /**
- * Le bloc Sécurité d'Aujourd'hui : l'alerte d'attaque en tête, l'espionnage,
- * le plan de la nuit, et les flottes en vol.
- * @returns {{alerte:string, bloc:string, sum:string}}
+ * L'attaque et l'espionnage entrants, en tête de la page. La nuit, elle, se
+ * lit planète par planète (« Ce soir ») : le plan de la nuit de l'ancien
+ * onglet Sécurité calculait la mise à l'abri une seconde fois, et n'en
+ * donnait pas la même destination (ENH-678).
+ * @param {object[]} acts les cartes de la connexion en cours, pour les dépenses d'urgence
+ * @returns {{alerte:string, bloc:string}} ce qui presse, et les flottes en vol
  */
 function securiteHtml(acts){
-  const now = Date.now();
-  const att = planSecurite('attaque', now, acts), esp = espionnagesEntrants(now);
-  const alerte = attaqueHtml(att, now) + attaquantsHtml(attaquants(now)) + esp.map(e => `<div class="card"><p><span class="pill warn">Important</span> Espionnage en cours sur ${esc(e.p.name)}, attaque possible <span class="note">(arrivée ${formatTime(e.v.arrivee)})</span>.</p></div>`).join('');
-
-  const r = planSecurite('routine', now, acts);
-  const on = fsRappelActif();
-  /* Une planète, une ligne repliable comme dans Empire, à la couleur de sa
-     pastille (ENH-258) : empilées sans séparation, ses files, ses convois et
-     son transport se lisaient comme ceux de la planète d'à côté. Repliée, la
-     ligne dit l'essentiel : ce qui reste exposé et où part la flotte. */
-  const ligne = x => {
-    const hue = planetHue(planetRef(x.p));
-    const total = x.expose.reduce((a, b) => a + (b || 0), 0);
-    /* ENH-327 (revue des cartes) : la planète se lit en un constat et un
-       remède (gabarit B). Les files libres et les convois de nuit sont des
-       lignes d'état ; le détail de l'exposé et des vaisseaux, derrière le ⓘ. */
-    const etats = x.files.map(f => `<div class="c-ligne"><span class="c-nom"><span class="pill warn">File libre</span> <b>${f.file}</b> <span class="note">${f.lance ? `À lancer : ${esc(f.lance)}` : 'Rien de finançable à y mettre.'}</span></span><span class="c-ech">${f.libre <= now ? 'vide' : formatTime(f.libre)}</span></div>`)
-      .concat(x.nuit.map(v => `<div class="c-ligne"><span class="c-nom"><span class="pill info">Convoi de nuit</span> ${esc(majus(OG_MISSIONS[v.mission] || 'mission'))} · ${volBout(v.origine)} → ${volBout(v.cible)}</span><span class="c-ech">${formatTime(v.arrivee)}</span></div>`));
-    const [wi, wb] = whyParts([`Exposé : ${mcd(x.expose)}.`, `À quai : ${shipCourt(x.aQuai) || 'aucun vaisseau'}.`], 'nuit:' + x.p.id + '.detail', {complet:true});
-    const nVx = Object.values(x.aQuai || {}).reduce((a, b) => a + (b || 0), 0);
-    const constat = gabCarte({sev:x.transport ? 'warn' : 'info', sur:x.coffre ? 'Nuit · coffre-fort' : 'Nuit · exposé au pillage', wi, wb,
-      titre:`${fmtK(total)} en stock${nVx ? `, ${fmtLigne(nVx)} vaisseaux à quai` : ''}`,
-      remedes:[etats.length ? `<div class="c-etats">${etats.join('')}</div>` : '', x.transport ? envoiRemede(x.transport, 'Mettre à l\'abri', 'nuit:' + x.p.id) : '']});
-    /* Chaque morceau du résumé reste d'un bloc : « coffre- / fort » ou
-       « HQ 88 / 4 » coupés en fin de ligne ne se lisaient plus. */
-    const resume = [fmtK(total), x.transport ? `→ ${esc(planetRef(x.transport.dest))}` : x.coffre ? 'coffre\u2011fort' : '',
-      x.files.length ? `${x.files.length} file${x.files.length > 1 ? 's' : ''}` : ''].filter(Boolean).map(t => t.replace(/ /g, '\u00a0')).join(' · ');
-    return `<details class="card ligne nuit-pl${x.coffre ? ' coffre' : ''}"${hue == null ? '' : ` style="--pc:var(--p${hue})"`}${foldPlanete('nuit:' + x.p.id, x.p, false)}>
-      <summary data-fold="nuit:${esc(x.p.id)}" class="plsum"><b>${esc(x.p.name)}</b> <span class="note">${esc(x.p.coords || '')}</span><span class="mono" title="Ressources exposées · où part la flotte · files qui se vident avant le réveil">${resume}</span></summary>
-      <ul class="advice cartes"><li${gabNiv(x.transport ? 'warn' : 'info')}>${constat}</li></ul>
-    </details>`;
-  };
-  /* Les heures des Réglages sont locales ; la carte les écrit comme toutes
-     ses autres heures, dans le fuseau affiché. En heure serveur, la ligne
-     recopiait 21:00 pendant que le titre et les transports disaient 08:00. */
-  const w = r[0] ? r[0].wake : null;
-  /* Les lignes dans l'ordre d'affichage choisi (ENH-353) ; `r[0]` garde le
-     rappel et le réveil, qui ne dépendent pas de l'ordre. */
-  const rangs = new Map(planetesEnOrdre().map((p, i) => [p, i]));
-  const enOrdre = l => l.slice().sort((x, y) => (rangs.get(x.p) ?? 0) - (rangs.get(y.p) ?? 0));
-  let nuitChoisie = null;
-  const routine = `<details class="card${on ? ' secu-on' : ''}"${on ? ' open' : fold('secu', false)}><summary data-fold="secu" data-fsvu="1">Plan de la nuit ${on ? '<span class="pill warn">Rappel</span>' : ''}<span class="note">${w ? `réveil ${formatTime(w)}` : ''}</span></summary>
-    ${(() => { const {p:pn, barre} = choixPlanete(enOrdre(r).map(x => x.p), p => { const x = r.find(y => y.p === p);
-      return {ok:!x.transport, txt:x.transport ? `à mettre à l'abri` : x.coffre ? 'coffre-fort' : 'rien à abriter', long:x.transport ? `à mettre à l'abri vers ${planetRef(x.transport.dest)}` : ''}; });
-      nuitChoisie = pn; return barre; })()}${plierTout('nuit', nuitChoisie ? 1 : r.length, `<span class="note grow" title="${esc(`Réglés en heure locale du navigateur : rappel ${secu().rappel}, réveil ${secu().reveil}.`)}">Rappel ${r[0] ? formatTime(r[0].rappel) : esc(secu().rappel)} · réveil ${w ? formatTime(w) : esc(secu().reveil)} · ${secu().vaults.length ? 'coffres-forts : ' + secu().vaults.map(id => esc((planetById(id)||{}).name || '')).join(', ') : 'aucun coffre-fort déclaré'}</span><button class="btn sm ghost" data-goto="defense">Modifier</button>`)}${enOrdre(r).map(x => !nuitChoisie ? ligne(x) : x.p === nuitChoisie ? ligneOuverte(ligne(x)) : ligne(x).replace(/^(\s*<details\b[^>]*?)>/, '$1 hidden>')).join('')}</details>`;
-  const mv = mouvements().filter(v => v.arrivee > now);
-  const vol = `<details class="card"${fold('vols', false)}><summary data-fold="vols">Flottes en vol <span class="note">${mv.length}</span></summary>${mv.length ? `<ul class="advice cartes">${mv.map(volEnCours).join('')}</ul>` : '<p class="note">Aucune flotte en vol vue. Ouvre l\'encart des événements ou la page Mouvements de flotte : le copilote ne lit que ce que le jeu affiche.</p>'}</details>`;
-  /* Pour l'onglet : chaque attaque est critique, chaque espionnage important. */
-  const items = att.map(a => ({sev:'bad', key:`Attaque sur ${a.p.name} ${a.impact}`})).concat(esp.map(e => ({sev:'warn', key:`Espionnage ${e.p.name}`})));
-  /* La nuit, entre le rappel et le réveil : les planètes dont la flotte a un
-     abri proposé. Le jour, rien à mettre à l'abri, rien à compter. */
-  const nuit = r[0] && now >= r[0].rappel && now < r[0].wake;
-  const abri = nuit ? r.filter(x => x.transport).length : 0;
-  return {alerte, bloc: routine + phalangesHtml() + vol, items, rappel: on, abri};
+  const now = Date.now(), esp = espionnagesEntrants(now);
+  return {alerte: attaqueHtml(planSecurite('attaque', now, acts), now) + attaquantsHtml(attaquants(now)) + esp.map(e => `<div class="card"><p><span class="pill warn">Important</span> Espionnage en cours sur ${esc(e.p.name)}, attaque possible <span class="note">(arrivée ${formatTime(e.v.arrivee)})</span>.</p></div>`).join(''), bloc: volsHtml()};
 }
-
-/**
- * ENH-635 — qui te voit à la phalange : pour chaque planète, les lunes
- * ennemies dont la phalange porte jusqu'à elle. Le niveau est supposé (aucune
- * API ne le dit) ; le lien ouvre la Galaxie au système de la lune, la sonde
- * reste le clic du joueur. Rien sans univers lu.
- * @returns {string}
- */
-function phalangesHtml(){
-  if(!API || !Array.isArray(API.planets) || !API.planets.length) return '';
-  const vues = planetesEnOrdre().map(p => ({p, v: planeteVue(p)})).filter(x => x.v.vue);
-  const ligne = ({p, v}) => gabRemede({objet:`<b>${esc(p.name)}</b> <span class="note">${esc(p.coords || '')}</span>`,
-    faits:v.par.map(l => `<span>${esc(l.nom)} · lune ${coordLink(l.coords)} · ${l.distance ? `${fmtLigne(l.distance)} système${l.distance > 1 ? 's' : ''}` : 'même système'} · ${l.suppose ? `phalange supposée niveau ${l.niveau}, espionne la lune pour savoir` : `phalange niveau ${l.niveau}`}</span>`).join('')});
-  const corps = vues.length
-    ? `<ul class="advice cartes"><li${gabNiv('warn')}>${gabCarte({sev:'warn', sur:'Phalange ennemie', titre:`${vues.length} planète${vues.length > 1 ? 's' : ''} vue${vues.length > 1 ? 's' : ''}`,
-        remedes:vues.map(ligne).concat(`<p class="note">Une flotte qui part d'une planète vue, ou y revient, se lit à la phalange ; une flotte qui part de la lune, non.</p>`)})}</li></ul>`
-    : '<p class="note">Aucune lune ennemie à portée de phalange d\'une de tes planètes (niveau supposé, univers publié).</p>';
-  return `<details class="card"${fold('phalange', false)}><summary data-fold="phalange">Qui te voit à la phalange <span class="note">${vues.length}</span></summary>${corps}</details>`;
+/** Les flottes en vol, repliées en bas de la page. */
+function volsHtml(){
+  const mv = mouvements().filter(v => v.arrivee > Date.now());
+  return `<details class="card"${fold('vols', false)}><summary data-fold="vols">Flottes en vol <span class="note">${mv.length}</span></summary>${mv.length ? `<ul class="advice cartes">${mv.map(volEnCours).join('')}</ul>` : '<p class="note">Aucune flotte en vol vue. Ouvre l\'encart des événements ou la page Mouvements de flotte : le copilote ne lit que ce que le jeu affiche.</p>'}</details>`;
 }
 
 /** @param {number} [etape] 0 à 2 ; l'étape en cours par défaut. */
@@ -661,42 +500,13 @@ function profilBloc(){
   </details>`;
 }
 
-/** Remplit l'onglet Prévu, s'il est lu et qu'il a de quoi se montrer. */
-function dessinePrevu(dUnTrait){
-  const el = document.getElementById('tdPrevu');
-  if(!el || !carteVue('today', 'prevu')) return;
-  if(donneesPerimees().perime){ el.innerHTML = ''; return; }
-  /* ENH-517 : le prévisionnel coûte une seconde ou plus. L'onglet s'ouvre
-     tout de suite, avec l'ancien contenu ou une ligne d'attente, et se
-     remplit quand le calcul découpé finit. */
-  if(!dUnTrait && !previsionPrete() && planDecoupable()){
-    if(!el.innerHTML.trim()) el.innerHTML = '<p class="note">Calcul du prévisionnel…</p>';
-    previsionPlusTard(() => dessinePrevu(true));
-    return;
-  }
-  try{ el.innerHTML = prevuHtml(); }catch(e){ console.error('Copilote : prévisionnel', e); }
-}
-AU_CHOIX.prevu = dessinePrevu;
-
 export const VIEWS_AUJOURDHUI = {
-/* Ce que le joueur vient chercher, c'est la carte à suivre maintenant : elle
-   seule reste dépliée. */
+/* ENH-678 : tout sur une page, dans l'ordre où le joueur en a besoin. Ce qui
+   ne demande aucun geste (priorités, flottes, mis de côté) attend replié en bas. */
 today(){
-  /* Chaque carte se déclare dans CARTES.today ; le conteneur les empile ou
-     les range en onglets, elles n'en savent rien. */
-  return cardLayout('today', {
-    attaque: `<div id="tdSecuAlerte"></div>`,
-    /* Maintenant se replie, même seul dans son onglet : fermé, il laisse voir
-       Tes priorités juste dessous (ENH-75). */
-    maintenant: carteHtml('maintenant', 'Maintenant <span class="note" id="tdNowN"></span>',
-      `<div id="tdNow"></div>`, {ouvert:true, pliable:true})
-      + `<div id="tdPrios"></div>`
-      /* ENH-409 : les fins de file en attente, en bas, sans recouvrir le reste. */
-      + `<div id="tdFinis"></div>`,
-    prevu: carteHtml('prevu', 'Prévu', `<div id="tdPrevu"></div>`, {ouvert:true, pliable:true}),
-    alertes: `<div id="tdAlerts"></div>`,
-    securite: `<div id="tdSecu"></div>`,
-  });
+  return cardLayout('today', {plan: ['tdSecuAlerte', 'tdSoir', 'tdNow', 'tdPrios', 'tdVols', 'tdCote',
+    /* ENH-409 : les fins de file, tout en bas, sans recouvrir le reste. */
+    'tdFinis'].map(id => `<div id="${id}"></div>`).join('')});
 },
 };
 
@@ -717,6 +527,18 @@ export function attenteAuSol({x, v}){
   return {crit:false, p:x.p, html:`<li class="wait">` + gabLigne({nom:`<span class="note">Page Flotte</span> ${esc(x.what)}`, echeance:quand ? `vers ${quand}` : 'à la prochaine lecture', wi, wb}) + `</li>`};
 }
 
+/** Écrit un bloc de la page, s'il est à l'écran. */
+function garnis(id, html){ const el = document.getElementById(id); if(el) el.innerHTML = html; }
+/** « File vide sur C 90 3 », lu sous C 90 3, ne redit pas la planète. */
+function sansPlanete(t, p){ return p ? String(t || '').replace(` sur ${p.name}`, '') : t; }
+/** Une carte du plan en quelques mots, pour la ligne repliée d'une planète. */
+function courtDe(x){
+  const d = x.dest && planeteEn(x.dest), vers = d && !x.destLune ? ` → ${d.name}` : '';
+  if(x.abri) return `Mettre à l'abri${vers}`;
+  if(x.kind === 'transfer') return `Envoyer ${chargeTexte(x.res)}${vers}`;
+  const tete = String(x.whatHtml || '').split('<')[0].split(' · ')[0].trim();
+  return tete && vers ? tete + vers : x.titre || x.what;
+}
 export const REFRESH_AUJOURDHUI = {
 today(){
   /* L'historique des débordements avance avec le relevé : c'est lui qui dit,
@@ -775,7 +597,11 @@ today(){
   const timed = missions.filter(meteoVoit).filter(m=>m.at && m.at > plan.now), slotMs = new Map();
   for(const m of timed){ let host = null; for(const x of plan.sessions) if(x.T <= m.at) host = x; if(host && host!==s0){ if(!slotMs.has(host)) slotMs.set(host, []); slotMs.get(host).push(m); } else m.at = 0; }
   const nowMs = missions.filter(meteoVoit).filter(m=>!m.info && !(m.at && m.at > plan.now && [...slotMs.values()].some(l=>l.includes(m))));
-  const infoMs = missions.filter(meteoVoit).filter(m=>m.info);
+  /* Une information se lit là où elle sert : une limite d'expédition sur la
+     page Expédition, le plafond de planètes sur Colonie (ENH-678). */
+  const infoMs = missions.filter(meteoVoit).filter(m=>m.info && missionPage(m) === 'plan');
+  /* Ce qui partira plus tard ce soir : l'heure et la destination, sans geste. */
+  const soirMs = [].concat(...slotMs.values());
   const taskHtml = m=>{
     /* Une carte à itinéraire (ENH-83, ENH-150) ne dit plus sa phrase : les
        pastilles la remplacent. La phrase reste au survol, entière : c'est
@@ -801,15 +627,15 @@ today(){
   /* Une carte « Urgent » passe la limite. */
   const tache = m => ({html: taskHtml(m), crit: m.sev === 'bad'});
   /* `p` : l'indice de la planète où la carte se joue, pour la ranger sous elle. */
-  /* ENH-419 : tout ce qui se fait maintenant se lit ici, plus dans trois
-     onglets. Les alertes que le plan ne sert pas et les ressources au plafond
-     qui ont un remède rejoignent les cartes du plan, sous leur planète. La
-     nuit, rien ne se lance : elles restent dans Conseils. Un seul calcul de ce
-     qui se fait (ENH-279) : onglets, météo et Empire lisent le même. */
+  /* ENH-419 : tout ce qui se fait maintenant se lit dans À faire : les alertes
+     que le plan ne sert pas et les ressources au plafond qui ont un remède y
+     rejoignent les cartes du plan. La nuit, rien ne se lance : elles
+     descendent dans Conseils. Un seul calcul de ce qui se fait (ENH-279) :
+     cette page, la météo et Empire lisent le même. */
   const af = aFaire(plan), iDe = pid => S.planets.findIndex(p => p.id === pid);
   const alertesIci = night ? [] : af.alertes.filter(l => l.aFaire && meteoVoit(l));
   const plafondsIci = night ? [] : af.surplus.filter(x => x.aFaire && meteoVoit({pid:x.p.id}));
-  const alerteCarte = l => { const p = iDe(l.pid); return {html: conseilHtml(l, !S.planets[p], {non:true}), crit: l.sev === 'bad', p, sev: l.sev, key: l.what}; };
+  const alerteCarte = l => { const p = iDe(l.pid); return {html: conseilHtml(l, !S.planets[p]), crit: l.sev === 'bad', p, court: sansPlanete(l.what, S.planets[p])}; };
   /* ENH-490 : une ressource qui se règle en dépensant n'est plus qu'une carte
      « Dépenser » ; deux ressources de la même planète servies par la même
      dépense n'en font qu'une. */
@@ -820,112 +646,109 @@ today(){
     if(cle && servies.has(cle)) return null;
     const memes = cle ? plafondsIci.filter(y => y !== x && y.p === x.p && y.solutions.some(s => s.type === 'depense' && s.what === d.what)) : [];
     if(cle) servies.add(cle);
-    return {html: depenseCarte(x, memes) || surplusCarte(x, true), crit: sev === 'bad', p: S.planets.indexOf(x.p), sev, key: x.c.what};
+    return {html: depenseCarte(x, memes) || surplusCarte(x), crit: sev === 'bad', p: S.planets.indexOf(x.p), court: d ? d.what : sansPlanete(x.c.what, x.p)};
   };
   const critiques = alertesIci.filter(l => l.sev === 'bad'), autres = alertesIci.filter(l => l.sev !== 'bad');
   /* Dans une planète : le critique d'abord, puis le plan dans son ordre, puis
      les plafonds, puis les autres alertes. */
   const cartesNow = critiques.map(alerteCarte)
-    .concat(a0.filter(a => !attendVol(a)).map(a=>({html: actHtml(a, true, {sousPlanete: !!S.planets[a.p]}), crit: false, p: a.p, sev: 'info'})))
-    .concat(nowMs.map(m => Object.assign(tache(m), {p: m.p, sev: m.sev, key: 'm:'+m.id, luneDe: m.luneDe})))
+    .concat(a0.filter(a => !attendVol(a)).map(a=>({html: actHtml(a, true, {sousPlanete: !!S.planets[a.p]}), crit: false, p: a.p, court: courtDe(a)})))
+    .concat(nowMs.map(m => Object.assign(tache(m), {p: m.p, luneDe: m.luneDe, court: courtDe(m)})))
     .concat(plafondsIci.map(plafondCarte).filter(Boolean), autres.map(alerteCarte));
-  /* Le compteur dit tout ce que la liste porte, cartes masquées comprises. */
-  const nN = document.getElementById('tdNowN'); if(nN) nN.textContent = cartesNow.length ? `(${cartesNow.length})` : '';
   /* ENH-311 : le rappel d'une livraison en route. Rien ne s'y lance avant
      l'arrivée : il vit dans En cours, en tête de sa planète (demande de
      Wilfried, 2026-12-21), pas dans À faire. */
   const livs = livraisonsEnRoute(plan, Date.now()).filter(l => meteoVoit({pid:S.planets[l.p].id}))
-    .map(l => ({html: livraisonHtml(l), crit: false, p: l.p, info: true, arrivee: l.arrivee}));
-  const vues = {afaire: {n: cartesNow.length, html: cartesNow.length ? maintenantParPlanete(cartesNow) : ''}};
-  const RN = ['métal','cristal','deutérium'];
-  const missTxt = w => { const parts = (w.miss||[]).map((x,j)=>x>0?`${fmt(x)} ${RN[j]}`:'').filter(Boolean); return parts.length ? 'Il manque '+parts.join(' · ') : ''; };
+    .map(l => ({html: livraisonHtml(l), crit: false, p: l.p}));
+  const RN = ['Métal','Cristal','Deutérium'];
+  const missTxt = w => { return (w.miss||[]).map((x,j)=>x>0?`${RN[j]} ${fmt(x)}`:'').filter(Boolean).join(' · '); };
   /* Les conseils finançables plus tôt passent devant : ceux de maintenant sont
      déjà en tête, comme actions ; puis les attentes, de la plus courte à la
      plus longue. Un tri stable garde l'ordre du moteur à heure égale. Trié
      sur une copie : le plan est partagé avec les autres onglets. */
-  const waits0 = s0.waits.filter(meteoVoit).sort((x,y)=>(isFinite(x.eta)?x.eta:Infinity) - (isFinite(y.eta)?y.eta:Infinity) || 0), busy0 = plan.busy.filter(meteoVoit);
-  /* ENH-325 : une attente, une ligne d'état (gabarit C) : le nom, l'heure à
-     droite, ce qui manque et pourquoi derrière le ⓘ. La pastille
-     « Finançable à demain 00:37 (production) » prenait la colonne de droite
-     et cassait les titres. */
+  const waits0 = s0.waits.filter(meteoVoit).sort((x,y)=>(isFinite(x.eta)?x.eta:Infinity) - (isFinite(y.eta)?y.eta:Infinity) || 0), 
+    /* Une flotte lue dans le jeu a sa ligne dans Flottes en vol : la redire
+       dans En cours remplissait la page de retours sans geste (ENH-678). */
+    volsLus = mouvements().some(v => v.arrivee > plan.now), busy0 = plan.busy.filter(b => meteoVoit(b) && !(volsLus && b.q === 'Flotte'));
+  /* Une attente, une ligne d'état (gabarit C) : le nom, l'heure à droite, ce
+     qui manque dessous, le reste derrière le ⓘ. C'est la seule voix d'une file
+     à l'arrêt depuis qu'elle ne se redit plus dans Conseils (ENH-678). */
   const attente = w => {
-    const jamais = w.fin && w.fin.statut === 'jamais', at = w.fin && w.fin.at ? w.fin.at : isFinite(w.eta) ? plan.now + w.eta*1000 : 0;
-    const ech = jamais ? '> 24 h' : w.fin && w.fin.statut === 'maintenant' ? 'maintenant' : at ? formatTime(at) : 'à livrer';
-    /* Le titre tient sur une ligne à 440 px : la rubrique et « (prix et durée
-       estimés) » passent dans le ⓘ, le nom de la case suffit à la reconnaître. */
+    /* Hors de portée du plan, l'heure vient de la seule production : une date
+       lointaine se comprend mieux que « > 24 h ». */
+    const at = w.fin && isFinite(w.fin.at) && w.fin.at > 0 ? w.fin.at : isFinite(w.eta) && w.eta > 0 ? plan.now + w.eta*1000 : 0;
+    const reserve = !!(w.fin && w.fin.statut === 'maintenant'), jamais = !!(w.fin && w.fin.statut === 'jamais');
+    const quand = reserve ? 'stock réservé' : at ? formatTime(at) : jamais ? '> 24 h' : 'à livrer';
     const estime = /\s*\(prix et durée estimés\)$/.test(w.what), nom = w.what.replace(/\s*\(prix et durée estimés\)$/, '');
-    const detail = [w.q ? w.q.split(' · ')[0] + '.' : '', w.fin ? statutFinancement(w.fin) + '.' : isFinite(w.eta) ? '' : 'À faire livrer, ou agrandir le hangar.', estime ? 'Prix et durée estimés.' : '',
-      missTxt(w) ? missTxt(w) + (isFinite(w.eta) ? ` (dans ${dur(w.eta)}).` : '.') : '', w.why || '', w.heldBy ? `Retenu : tu épargnes pour ${w.heldBy}.` : ''].filter(Boolean);
+    const detail = [w.q ? w.q.split(' · ')[0] + '.' : '', w.fin && !reserve ? statutFinancement(w.fin) + '.' : isFinite(w.eta) ? '' : 'À faire livrer, ou agrandir le hangar.', estime ? 'Prix et durée estimés.' : '',
+      reserve && !w.heldBy ? 'Le stock suffit, mais il sert d\'abord ce que le plan lance avant.' : '',
+      w.why || '', w.heldBy ? `Retenu : tu épargnes pour ${w.heldBy}.` : ''].filter(Boolean);
     const [wi, wb] = whyParts([detail.join(' ')], 'attente:' + (w.k || '') + ':' + w.p + ':' + (w.lvl || ''), {complet:true});
-    return `<li class="wait"${gabNiv(jamais ? 'bad' : '')}>` + gabLigne({nom:(S.planets[w.p] ? '' : `<span class="note">${qHtml(w.q)}</span> `) + esc(nom), echeance:ech, wi, wb}) + `</li>`;
+    const manque = missTxt(w), sous = [manque ? `manque ${manque}` : '', w.heldBy ? `gardé pour ${esc(w.heldBy)}` : ''].filter(Boolean).join(' · ');
+    return {crit:false, p:w.p, court:nom, quand, html:`<li class="wait">` + gabLigne({nom:(S.planets[w.p] ? '' : `<span class="note">${qHtml(w.q)}</span> `) + `<b>${esc(nom)}</b>`, echeance:quand, wi, wb:(sous ? `<p class="note c-manque">${sous}</p>` : '') + wb}) + `</li>`};
   };
   /* ISS-481 : un envoi qui attend une place se lit comme une attente : ce
      qu'il ferait, et l'heure où la première flotte rentre. */
   const volAttente = (p, nom, cle) => {
     const quand = plein.libre ? formatTime(plein.libre) : '';
     const [wi, wb] = whyParts([`Les ${plein.pris}/${plein.max} emplacements de flotte sont pris : le jeu refuserait l'envoi. La carte revient dans À faire dès qu'une flotte rentre${quand ? `, la première à ${quand}` : ''}.`], 'vol:' + cle, {complet:true});
-    return {crit:false, p, html:`<li class="wait">` + gabLigne({nom:`<span class="note">Emplacement de flotte</span> ${esc(nom)}`, echeance:quand ? `libre à ${quand}` : 'au prochain retour', wi, wb}) + `</li>`};
+    return {crit:false, p, court:nom, quand:quand ? `place à ${quand}` : 'prochain retour', html:`<li class="wait">` + gabLigne({nom:`<span class="note">Emplacement de flotte</span> ${esc(nom)}`, echeance:quand ? `libre à ${quand}` : 'au prochain retour', wi, wb}) + `</li>`};
   };
   const vols = !plein ? [] : missionsVol.map(m => volAttente(m.p, m.what, 'm:' + m.id))
     .concat(a0.filter(attendVol).map(a => volAttente(a.p, a.what, 'a:' + a.p + ':' + a.dest)))
     .concat(night ? [] : [].concat(...af.surplus.filter(x => x.volsEnAttente && niveauCompte(x.c.niveau) && meteoVoit({pid:x.p.id}))
       .map(x => x.volsEnAttente.map(v => volAttente(S.planets.indexOf(x.p), v.what, 's:' + x.p.id + ':' + x.k)))));
-  const lignesAttente = waits0.map(w=>({crit:false, p:w.p, html:attente(w)})).concat(vols, refuseesSol.filter(r => meteoVoit(r.x)).map(attenteAuSol));
-  vues.attente = {n: lignesAttente.length, html: lignesAttente.length ? rangeParPlanete('attente', lignesAttente, 'en attente') : ''};
-  const ligneEnCours = b => `<li class="busy">` + gabLigne({nom:`<span class="note">${rubrique(b.q, !!S.planets[b.p])}</span> ${esc(b.what)}`, echeance:`fin ${formatTime(b.end)}`}) + `</li>`;
+  /* Une file à l'arrêt que le plan sait remplir a déjà sa ligne d'attente ;
+     celle qu'il n'a pas mise dans ses attentes se dit ici, une fois. */
+  const ditEnAttente = new Set(waits0.map(w => w.p + '|' + w.what.replace(/\s*\(prix et durée estimés\)$/, '')));
+  const files = night ? [] : af.alertes.filter(l => FILES_A_L_ARRET[l.regle] && !l.enCours && !l.aFaire && meteoVoit(l)).map(l => ({l, a:attenteDe(l)}))
+    .filter(({l, a}) => { const cle = a && iDe(l.pid) + '|' + a.quoi; if(!a || ditEnAttente.has(cle)) return false; ditEnAttente.add(cle); return true; })
+    .map(({l, a}) => { const [wi, wb] = whyParts([l.why], 'file:' + l.regle + ':' + l.pid, {complet:true}), manque = a.manque.map((x, j) => x > 0 ? `${RN[j]} ${fmt(x)}` : '').filter(Boolean).join(' · ');
+      return {crit:false, p:iDe(l.pid), court:a.quoi, quand:esc(a.quand), html:`<li class="wait">` + gabLigne({nom:`${S.planets[iDe(l.pid)] ? '' : `<span class="note">${esc(FILES_A_L_ARRET[l.regle])}</span> `}<b>${esc(a.quoi)}</b>`, echeance:esc(a.quand || 'à livrer'), wi, wb:(manque ? `<p class="note c-manque">manque ${manque}</p>` : '') + wb}) + `</li>`}; });
+  const lignesAttente = waits0.map(attente).concat(files, vols, refuseesSol.filter(r => meteoVoit(r.x)).map(attenteAuSol));
+  const ligneEnCours = b => `<li class="busy">` + gabLigne({nom:`<span class="note">${rubrique(b.q, !!S.planets[b.p])}</span> ${esc(S.planets[b.p] ? String(b.what || '').replace(` · ${S.planets[b.p].name}`, '') : b.what)}`, echeance:`fin ${formatTime(b.end)}`}) + `</li>`;
   /* Une info sans planète parle de l'empire : un constat (gabarit B). */
   const info = m => { const sur = !!S.planets[m.p], [wi, wb, lead] = whyParts([m.why], 'info:' + m.id, {complet:sur});
     return sur ? `<li class="busy">` + gabLigne({nom:`<span class="note">${rubrique(m.q, true)}</span> ${esc(m.what)}`, wi, wb}) + `</li>`
       : `<li class="busy"${gabNiv('info')}${goAttr(m.url ? missionGo(m) : null)}>` + gabCarte({sev:'info', sur:qHtml(m.q), titre:esc(m.what), faits:(m.faits || []).map(f => `<span>${esc(f)}</span>`).join('') + (lead ? `<span>${esc(lead)}</span>` : ''), wi, wb}) + `</li>`; };
-  const courants = livs.concat(busy0.map(b=>({crit:false, p:b.p, html:ligneEnCours(b)})), infoMs.map(m=>({crit:false, p:m.p, html:info(m)})));
-  vues.encours = {n: courants.length, html: courants.length ? rangeParPlanete('encours', courants, 'en cours') : ''};
-  const nextS = plan.sessions.slice(1).find(x=>actsVus(x).length);
-  if(!cartesNow.length) vues.afaire.html = `<p class="note">Rien à lancer pour l'instant.${nextS?` Prochaine action à <b>${formatTime(nextS.T)}</b>.`:''}</p>` + vues.afaire.html;
-  const remets = noListe(toutes);
-  vues.cote = {n: remets ? coteN() : 0, html: remets};
-  nowParts.push(filtresMaint(vues));
+  /* ENH-678 : les seuls conseils qui servent, plus ce que le Marchand ou un
+     retour vu à la phalange demandent au joueur. */
+  const plafondsEcrits = new Set(plafondsIci), alertesEcrites = new Set(alertesIci);
+  const conseils = af.alertes.filter(l => !alertesEcrites.has(l) && conseilUtile(l) && meteoVoit(l)).map(alerteCarte)
+    .concat(af.surplus.filter(x => !plafondsEcrits.has(x) && surplusUtile(x) && meteoVoit({pid:x.p.id})).map(x => ({html:surplusCarte(x), crit:false, p:S.planets.indexOf(x.p)})))
+    .concat(infoMs.filter(m => m.id !== 'colo-fly').map(m => ({crit:false, p:m.p, html:info(m)})));
+  const soir = soirMs.map(m => { const d = planeteEn(m.dest), quand = formatTime(m.at), [wi, wb] = whyParts([m.why], 'soir:' + m.id, {complet:true});
+    return {crit:false, p:m.p, quand, html:`<li class="wait">` + gabLigne({nom:m.abri ? `Mise à l'abri vers <b>${esc(d ? d.name : m.dest || '')}</b>` : `<span title="${esc(m.what)}">${esc(courtDe(m))}</span>`, echeance:`à ${quand}`, wi, wb}) + `</li>`}; });
+  const vues = {afaire: cartesNow, attente: lignesAttente,
+    encours: livs.concat(busy0.map(b=>({crit:false, p:b.p, html:ligneEnCours(b)})), infoMs.filter(m => m.id === 'colo-fly').map(m=>({crit:false, p:m.p, html:info(m)}))), soir, conseils};
+  /* Rien à lancer ici : la prochaine fois que le plan y passe, s'il y passe. */
+  const vide = p => { const i = S.planets.indexOf(p), x = plan.sessions.slice(1).find(x => actsVus(x).some(a => a.p === i));
+    return `Rien à lancer pour l'instant.${x ? ` Prochaine action à <b>${formatTime(x.T)}</b>.` : ''}`; };
+  const deLune = c => !!c.luneDe, seul = c => !S.planets[c.p] && !deLune(c);
+  const empire = [].concat(...['afaire', 'attente', 'encours', 'soir', 'conseils'].map(k => vues[k].filter(seul)));
   /* Le profil est un réglage (ENH-75) : tant qu'il n'est pas posé, une ligne
      y mène, en tête de ce que le joueur vient lire. */
   const profil = S.profil.set ? '' : `<p class="note">Ton profil n'est pas encore posé : le plan suit un style par défaut. <button class="btn sm" data-goto="settings:jeu">Répondre aux trois questions</button></p>`;
-  document.getElementById('tdNow').innerHTML = profil + nowParts.join('');
-  const tp = document.getElementById('tdPrios'); if(tp) tp.innerHTML = prioHtml(plan);
-  /* ENH-445 : le prévisionnel ne se calcule que pour un onglet lu. */
-  if(prevuResume()) dessinePrevu();
-  const tf = document.getElementById('tdFinis'); if(tf) tf.innerHTML = finisHtml();
-  /* Ce que chaque carte contient, pour le compteur de son onglet : les
-     chantiers sont des conseils, les missions portent leur gravité. */
-  RESUMES.maintenant = resumeDe(cartesNow.map(c => ({sev: c.sev, key: c.key})), 'maintenant');
+  document.getElementById('tdNow').innerHTML = profil + `<div class="card plan-pl">${planetesHtml(vues, vide)}</div>` + lunesHtml(cartesNow.filter(deLune))
+    + (empire.length ? `<div class="card plan-empire"><p class="plan-t">Pour tout l'empire</p>${listeCartes(empire, 'advice cartes')}</div>` : '');
+  garnis('tdSoir', soirHtml(nowMs.filter(m => m.abri).length, plan.now));
+  garnis('tdPrios', prioHtml(plan));
+  const remets = noListe(toutes);
+  garnis('tdCote', remets ? carteHtml('cote', `Mis de côté <span class="note">${coteN()}</span>`, remets, {pliable:true}) : '');
+  garnis('tdFinis', finisHtml());
   /* Le compteur d'Expédition suit chaque relevé, page ouverte ou non. */
   expoCompte();
-  /* La sécurité se calcule même en mode nuit : une attaque ne dort pas. Les
-     conseils finançables maintenant, ceux de la première connexion, nourrissent
-     les dépenses d'urgence ; vidés en mode nuit, le plan retombe sur le stock. */
-  try{ const sc = securiteHtml(s0.acts); document.getElementById('tdSecuAlerte').innerHTML = sc.alerte; document.getElementById('tdSecu').innerHTML = sc.bloc;
-    /* Une attaque est critique : son onglet prend la main, une fois. */
-    RESUMES.attaque = resumeDe(sc.items, 'attaque');
-    /* Le chiffre de Sécurité dit combien de planètes mettre à l'abri, et
-       seulement la nuit (ENH-279) : le rappel allumé restait compté jusqu'à
-       24 h, en pleine journée, sans rien dire de plus. */
-    RESUMES.securite = sc.abri ? {count:sc.abri, total:sc.abri, maxLevel:'imp', critiques:[]} : null; }
+  /* L'attaque se calcule même en mode nuit : elle ne dort pas. Les conseils
+     finançables maintenant, ceux de la première connexion, nourrissent les
+     dépenses d'urgence ; vidés en mode nuit, le plan retombe sur le stock. */
+  try{ const sc = securiteHtml(s0.acts); garnis('tdSecuAlerte', sc.alerte); garnis('tdVols', sc.bloc); }
   catch(e){ console.error('Copilote : plan de sécurité', e); }
-  /* Le bloc des conseils du moteur tient la place de l'ancienne carte
-     Alertes : les constats non servis et non ignorés, puis les alertes qui ne
-     sont pas des règles. Le compteur de l'onglet compte les mêmes lignes. */
-  /* Un seul calcul de ce qui se fait maintenant, pour les onglets, la météo
-     et Empire (ENH-279) : seul ce qui a un geste possible se compte. */
-  /* Conseils garde ce qui n'est pas monté dans Maintenant : ce qui tourne,
-     ce qui se lit pour information, les plafonds sans remède. Son chiffre ne
-     compte que ce qui s'y fait encore, c'est-à-dire rien le jour. */
-  const dansMaint = new Set(alertesIci.map(cleLigne)), plafonds = af.surplus.filter(x => !plafondsIci.includes(x));
-  RESUMES.alertes = resumeAFaire(af.alertes.filter(meteoVoit).filter(a => !dansMaint.has(cleLigne(a))).map(a=>({sev:a.sev, key:a.what, aFaire:a.aFaire}))
-    .concat(plafonds.filter(x => meteoVoit({pid:x.p.id})).map(x => ({sev:NIVEAU_SEV[niveauSurplus(x)] || 'warn', key:x.c.what, aFaire:!!x.aFaire}))), 'alertes');
-  document.getElementById('tdAlerts').innerHTML = conseilsHtml(plan, {dansMaint, surplus:plafonds, surplusHtml:x => surplusCarte(x), maint:{acts:a0, missions}});
   publieCritiques(plan.constats);
   masqueSiPerime();
 },
 };
 /**
- * Au-delà de la durée de confiance, Aujourd'hui ne montre plus de cartes
+ * Au-delà de la durée de confiance, Plan ne montre plus de cartes
  * (demande de Wilfried, 2026-12-10) : une carte bâtie sur un relevé d'il y a
  * des heures promet ce que le jeu ne permet peut-être plus. Le bandeau dit
  * depuis quand et porte le bouton. L'alerte d'attaque et les fins de file
@@ -940,8 +763,7 @@ function masqueSiPerime(){
   if(tn) tn.innerHTML = `<div class="actu-requise"><b>Actualisation nécessaire</b>
     <p class="note">Données ${age} : les cartes reviennent après le relevé.</p>
     <button class="btn" data-maj>Actualiser</button></div>`;
-  const nN = document.getElementById('tdNowN'); if(nN) nN.textContent = '';
-  for(const id of ['tdPrios', 'tdAlerts', 'tdPrevu']){ const el = document.getElementById(id); if(el) el.innerHTML = ''; }
+  for(const id of ['tdSoir', 'tdPrios', 'tdVols', 'tdCote']) garnis(id, '');
 }
 /* Sous le filtre de la météo, seules les cartes de la planète choisie restent. */
 export function actsVus(x){ return x.acts.filter(a=>a.kind !== 'expo' && meteoVoit(a)); }

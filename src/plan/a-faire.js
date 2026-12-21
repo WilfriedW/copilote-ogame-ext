@@ -103,6 +103,32 @@ export function conseilFaisable(l){
 export function conseilAFaire(l){ return niveauCompte(l && l.niveau) && conseilFaisable(l) && !l.retarde; }
 
 /**
+ * Une ligne mérite-t-elle une place dans la page Plan (ENH-678) ? « Je ne veux
+ * pas de l'information pour avoir de l'information » (Wilfried, 2026-12-21) :
+ * sur trois relevés, 118 lignes de Conseils, aucune faisable. Reste ce qui se
+ * fait, et ce qui se prépare quand c'est important. Partent ce qui tourne déjà
+ * (En cours le dit), une file à l'arrêt (En attente dit ce qui la remplira),
+ * les règles que le plan applique déjà sans qu'on ait à les lire (`dansPlan`
+ * de rules.json), une simple attente, et un conseil qui retarderait une cible.
+ * La météo et Empire gardent leur compte : seul l'affichage trie.
+ * @param {Object} l une ligne de conseilLignes
+ */
+export function conseilUtile(l){
+  if(!l || l.enCours || FILES_A_L_ARRET[l.regle]) return false;
+  const r = l.regle && regle(l.regle);
+  if(r && r.dansPlan === false) return false;
+  if(conseilFaisable(l)) return !l.retarde || niveauCompte(l.niveau);
+  return niveauCompte(l.niveau) && !(l.vars && l.vars.attendre);
+}
+/**
+ * Un plafond sans remède se lit-il encore ? Seulement s'il explique pourquoi
+ * il n'y a rien à faire : le stock est gardé pour une cible, ou un hangar
+ * viendra. Sinon le pourcentage, en tête de la planète, suffit.
+ * @param {Object} x une ligne de surplusListe
+ */
+export function surplusUtile(x){ return !!((x.solutions && x.solutions.length) || x.epargne || x.hangarPlusTard); }
+
+/**
  * Le niveau qu'une ressource au plafond garde sans aucune solution : réglable
  * par règle (`niveauSansSolution`), Conseil par défaut. Au plafond sans rien à
  * dépenser ni personne pour la prendre, la prochaine dépense fera redescendre
@@ -168,18 +194,12 @@ export function surplusAFaire(x){ return !!(x && x.solutions && x.solutions.leng
 /* Les constats que le dernier calcul a trouvés sans geste possible : la météo
    les lit, comme elle lit les niveaux baissés (ISS-219). Retenus d'un calcul
    à l'autre, pour que la météo dise la même chose sur toutes les pages. */
-let _sansAction = null, _avecAction = new Set();
+let _sansAction = null;
 /**
  * Un constat brut a-t-il été vu sans geste possible au dernier calcul ?
  * @param {Object} c un constat de constats()
  */
 export function sansAction(c){ return !!(_sansAction && _sansAction.has(ignKey(c))); }
-/**
- * Un constat brut a-t-il été vu avec un geste possible au dernier calcul ? Sa
- * carte est alors dans Maintenant (ENH-419).
- * @param {Object} c un constat de constats()
- */
-export function avecAction(c){ return _avecAction.has(ignKey(c)); }
 /** Vrai une fois qu'un calcul a été retenu : avant, la météo ne sait pas. */
 export function aFaireConnu(){ return _sansAction !== null; }
 
@@ -197,10 +217,10 @@ export function aFaire(plan){
   const surplus = surplusListe(plan).map(x => sansDoublon(x, acts)).map(x => enAttenteDeVol(x, plein)).map(x => Object.assign(x, {aFaire:surplusAFaire(x)}));
   /* Un constat que le plan sert a sa carte dans Maintenant : il se fait. Les
      autres se font si leur ligne le dit. */
-  const sans = new Set(), avec = new Set();
-  for(const l of alertes) if(l.regle) (l.aFaire ? avec : sans).add(ignKey(l));
-  for(const x of surplus) (x.aFaire ? avec : sans).add(ignKey(x.c));
-  _sansAction = sans; _avecAction = avec;
+  const sans = new Set();
+  for(const l of alertes) if(l.regle && !l.aFaire) sans.add(ignKey(l));
+  for(const x of surplus) if(!x.aFaire) sans.add(ignKey(x.c));
+  _sansAction = sans;
   return {alertes, surplus};
 }
 

@@ -3,7 +3,8 @@
    le constat reste dans Alertes, un cran plus bas, en disant pourquoi.
    Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
-  const W = ['S', 'simulateDay', 'conseilsHtml', 'render', 'constats', 'publieCritiques', 'repondA'];
+  const pagePlan = require('./page-lue');
+  const W = ['VIEWS', 'REFRESH', 'S', 'simulateDay', 'render', 'constats', 'publieCritiques', 'repondA'];
   /** La mère riche et pourvue de transporteurs ; la colonie, file vide, vise un
       chantier cher qu'elle mettrait des heures à payer seule. */
   const empire = (modifier, ext, rules) => {
@@ -34,7 +35,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.ok(a[0].mission === 3 && a[0].res.some(x => x > 0), 'un transport, avec sa cargaison');
     assert.ok(c && c.servi, 'le convoi sert le constat');
     assert.equal(a[0].niveau, 'critique', 'et prend son niveau');
-    assert.ok(!/File de construction vide sur Colonie/.test(lu(g.conseilsHtml(plan))), 'plus de doublon dans Alertes');
+    assert.ok(!/File de construction vide sur Colonie/.test(lu(pagePlan(g).tout)), 'plus de doublon');
   });
 
   t('ISS-166 : sans transporteur, la file vide passe en Important et dit qu\'on ne peut pas faire plus', () => {
@@ -44,9 +45,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.ok(c && !c.servi);
     assert.equal(c.niveau, 'important');
     assert.match(c.why, /Rien de payable, même avec le reste de l'empire : .+ vers .+\. Pas moyen de faire plus vite\./);
-    const h = lu(g.conseilsHtml(plan));
-    assert.ok(/pill warn">Important/.test(h) && /File de construction vide sur Colonie/.test(h), h.slice(0, 400));
-    assert.ok(!/Lancer|component=supplies/.test(h), 'plus d\'invitation à un chantier impayable');
+    const h = pagePlan(g);
+    assert.match(h.section('Colonie', 'attente'), /class="note c-manque">manque/, 'ce qu\'elle attend se lit En attente');
+    assert.ok(!/File de construction vide/.test(h.tout), 'plus d\'invitation à un chantier impayable');
   });
 
   t('ISS-166 : un convoi plus lent que la production seule ne part pas', () => {
@@ -110,11 +111,4 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.equal(g.stored().critiques.n, crit.length - 1, 'et la publication sans plan s\'en souvient');
   });
 
-  t('ISS-166 : « Voir tout » ne répète pas les lignes de tête', () => {
-    const g = empire(s => { s.planets[0].ships = {}; s.cur = '102'; s.planets[1].gid = '102'; });
-    const plan = g.simulateDay();
-    const h = g.conseilsHtml(plan), cle = /data-ign="INST_QUEUE_EMPTY\|102\|[^"]*"/g;
-    assert.ok(cle.test(h.split('<details class="volet"')[0]), 'en tête');
-    assert.equal((h.match(cle) || []).length, 1, 'une seule fois');
-  });
 };

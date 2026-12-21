@@ -22,7 +22,7 @@ Quatre onglets :
 
 | Onglet | Ce qu'on y trouve |
 |---|---|
-| **Plan** | La ou les actions à lancer maintenant, les conseils (§ 2.11), la journée à venir heure par heure, les minuteurs |
+| **Plan** | Une seule page, planète par planète : à faire, en attente, en cours, ce soir, et les seuls conseils qui servent (§ 2.11) |
 | **Expédition** | Les envois à faire, puis la taille, l'escorte, les transporteurs et les résultats |
 | **Empire** | Production par planète, niveaux de tous les bâtiments, niveaux visés — un par un ou posés sur toutes les planètes d'un coup —, recherches, le centre |
 | **Outils** | Cibles (inactifs à piller, positions libres, systèmes à explorer) · Colonie · Flotte (calculatrice) |
@@ -515,10 +515,11 @@ se change par `poseOnglet`), `commun.js` (la bascule Oui/Non et la jauge) et `en
 l'en-tête, l'heure locale ou serveur, le mode nuit, ce qui est masqué dans
 la page du jeu (`setMasque`) ; `poseScanEcran` ferme
 l'écran du relevé et le dessin du relevé en cours). Chaque onglet a son
-fichier : `aujourdhui.js`, `empire.js`, `outils.js`, `defense.js` (le
+fichier : `aujourdhui.js` (la page Plan, mise en page par
+`page-plan.js`), `empire.js`, `outils.js`, `defense.js` (le
 sous-onglet Défense, et la carte et le sélecteur de modèle que les Réglages
-réemploient) et `reglages.js`, plus `conseils.js` pour le bloc des
-conseils de Plan. Chacun exporte ses morceaux de `VIEWS` et de
+réemploient) et `reglages.js`, plus `conseils.js` pour la carte
+d'un conseil. Chacun exporte ses morceaux de `VIEWS` et de
 `REFRESH` (`VIEWS_EMPIRE`, `REFRESH_EMPIRE`…), qu'`app.js` réassemble.
 `evenements.js` tient les clics et les saisies : `bind`, reposé à chaque
 dessin, et `brancheEcoutes`, les écoutes posées une fois, qu'`app.js` appelle

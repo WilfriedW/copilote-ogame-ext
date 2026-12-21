@@ -1,8 +1,8 @@
 /* ---------- la navigation ----------
    L'onglet affiché (`tab`) et la vue où l'on dessine (`view`) ; ce qui est
    ouvert ou fermé et pour combien de temps (`UI`, `uiOuvert`, `fold`) ; les
-   cartes empilées ou en onglets, avec les onglets de chaque page (`CARTES`,
-   `VUES_ONGLETS`, `cardLayout`, `cartesSync`) ; les renvois cliquables
+   cartes d'une page, en onglets quand elle en a plusieurs (`CARTES`,
+   `enOnglets`, `cardLayout`, `cartesSync`) ; les renvois cliquables
    (`lierRenvois`) ; les listes de cartes (`listeCartes`) ;
    et le dessin qui ne fait pas sauter la vue (`garderVue`).
 
@@ -16,9 +16,7 @@ import { KEY, S } from '../core/etat.js';
 import { esc, planetRef, planetHue } from '../core/format.js';
 import { production, stockNow } from '../economie/production.js';
 import { regleParam } from '../regles/moteur.js';
-import { syncFailed } from '../synchro/synchro.js';
-import { bascule, infoBulle } from './commun.js';
-import { render, on } from '../../app.js';
+import { on } from '../../app.js';
 
 /* ---------- views ---------- */
 export const view = document.getElementById('view');
@@ -156,71 +154,21 @@ export function carteHtml(cle, titre, corps, o = {}){
   return `<details class="card${o.pliable ? ' pliable' : ''}"${fold(cle, !!o.ouvert || !!crit)}><summary data-fold="${esc(cle)}">${titre}${o.note || ''}${cpt}</summary>${corps}</details>`;
 }
 
-/* ---------- disposition des cartes : empilées ou en onglets ---------- */
-/* Aujourd'hui empile ses cartes, et il faut défiler pour retrouver la bonne.
-   Le joueur peut préférer les ranger en onglets — une carte à la fois, avec la
-   barre de la section Outils. Les cartes, elles, ne savent pas comment elles
-   sont montrées : chacune se déclare (identifiant, titre, fixe ou non, ce
-   qu'elle contient) et c'est le conteneur qui les empile ou les range.
-   Le mode suit le joueur d'un poste à l'autre (chrome.storage.sync) ; l'onglet
-   choisi reste sur la machine (chrome.storage.local), comme l'état des volets. */
-/* `var` : header() peut s'exécuter avant que ces lignes soient atteintes.
-   ENH-54 : les onglets deviennent le défaut. Seul un joueur qui a choisi
-   « empilé » (la valeur est alors écrite dans chrome.storage.sync) le garde ;
-   qui n'avait jamais touché au réglage passe en onglets. */
-export var cardMode = (typeof window !== 'undefined' && window.__cardLayout === 'stacked') ? 'stacked' : 'tabs';
-/** Vue → onglet choisi par le joueur. Seul un clic l'écrit (ou le passage
-    d'empilé à onglets, qui retient la carte qu'il lisait). */
+/* ---------- les cartes d'une vue, en onglets ----------
+   Une vue de plusieurs cartes les range en onglets, une à la fois ; une vue
+   d'une seule n'a pas de barre. Seuls les Réglages ont plusieurs onglets
+   depuis que Plan tient sur une page (ENH-678) : le choix « Empiler les
+   sections » n'avait plus rien à empiler. L'onglet choisi reste sur la
+   machine (chrome.storage.local), comme l'état des volets. */
+/** Vue → onglet choisi par le joueur. Seul un clic l'écrit. */
 export var cardTabs = (()=>{
   const w = typeof window !== 'undefined' ? window.__cardTab : null;
   if(w && typeof w === 'object') return {...w};
   try{ const v = JSON.parse(LS.getItem(KEY+'-cardTab') || 'null'); if(v && typeof v === 'object') return v; }catch(e){}
   return {};
 })();
-/** Vue → onglet où une alerte critique a fait basculer. Il passe devant le
-    choix du joueur tant que sa carte existe, et s'efface au premier clic :
-    l'alerte finie, le joueur retrouve son onglet, pas le premier venu. */
-export var cardForce = {};
-/** Vue → onglet réellement affiché au dernier passage. */
-var cardAffiche = {};
-/** Les alertes critiques déjà traitées dans cette session du panneau : une
-    même alerte ne fait basculer qu'une fois, même si le joueur revient sur
-    son onglet. */
-var cardCritVus = new Set();
 /** Ce que les cartes calculées au rafraîchissement disent contenir. */
-export var RESUMES = {};
-const NIVEAU_RANG = {crit:3, imp:2, info:1};
-/** Le niveau d'un élément : rouge (critique), orange (important), gris (conseil). */
-function niveauDe(sev){ return sev === 'bad' ? 'crit' : sev === 'warn' ? 'imp' : 'info'; }
-/** Ce qui identifie une alerte sans ses montants : un stock qui grossit ne
-    fait pas une nouvelle alerte. */
-function critCle(s){ return String(s || '').replace(/[\d\s.,:%]+/g, ' ').trim(); }
-/**
- * Le résumé d'une carte, pour son onglet.
- * @param {{sev?:string, key?:string}[]} items les éléments de la carte
- * @param {string} cardId la carte, préfixe des clés d'alerte critique
- * @returns {{count:number, maxLevel:string|null, critiques:string[]}}
- */
-export function resumeDe(items, cardId){
-  let max = null; const critiques = [];
-  for(const x of items){
-    const n = niveauDe(x.sev);
-    if(!max || NIVEAU_RANG[n] > NIVEAU_RANG[max]) max = n;
-    if(n === 'crit' && x.key) critiques.push(cardId + ':' + critCle(x.key));
-  }
-  return {count: items.length, maxLevel: max, critiques};
-}
-/**
- * Le résumé d'une carte qui ne compte que ce qui se fait maintenant (ENH-279) :
- * le chiffre et la couleur viennent des seuls éléments `aFaire`, l'onglet
- * existe tant que la carte montre quelque chose, même pour information.
- * @param {{sev?:string, key?:string, aFaire?:boolean}[]} items les éléments de la carte
- * @param {string} cardId la carte, préfixe des clés d'alerte critique
- * @returns {{count:number, total:number, maxLevel:string|null, critiques:string[]}}
- */
-export function resumeAFaire(items, cardId){
-  return Object.assign(resumeDe(items.filter(x => x.aFaire), cardId), {total: items.length});
-}
+export const RESUMES = {};
 /* ---------- une seule planète ouverte (ENH-410) ----------
    Demande de Wilfried (2026-12-08) : en arrivant sur une planète, chaque liste
    n'ouvre que sa ligne et ferme toutes les autres, même celles qu'il avait
@@ -418,7 +366,10 @@ export function plierLesLignes(racine, cle, ouvert){
  *   `cle` préfixe la clé de repli ; une planète qui a quelque chose à faire
  *   s'ouvre par défaut, un critique la garde ouverte ; `ferme` : rien dessous,
  *   la ligne reste fermée quoi qu'en dise l'état retenu ; `tete` : la ligne
- *   qui s'ouvre à l'arrivée (voir `teteDe`), la planète du jeu par défaut
+ *   qui s'ouvre à l'arrivée (voir `teteDe`), la planète du jeu par défaut ;
+ *   `sous` : le résumé en HTML qui se lit sous le nom tant que la ligne est
+ *   fermée ; `sobre` : ni son contenu ni un critique ne l'ouvrent, seulement
+ *   l'arrivée ou un clic
  */
 /**
  * Les ressources presque pleines d'une planète, pour l'en-tête de sa ligne
@@ -448,8 +399,8 @@ export function lignePlanete(o){
   /* Une ligne fermée faute de contenu est remise quand même : elle s'ouvre
      dès qu'elle a quelque chose à montrer, si elle est en tête. */
   remiseALArrivee(k, o.tete != null ? !!o.tete : p === planeteDuJeu());
-  return `<details class="card ligne pl-onglet${o.classe ? ' ' + o.classe : ''}"${hue == null ? '' : ` style="--pc:var(--p${hue})"`}${o.ferme ? '' : fold(k, o.n > 0, !!o.crit)}>
-      <summary data-fold="${esc(k)}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords || '')}</span>${pleinResume(p)}<span class="mono">${esc(o.resume)}</span>${cpt}</summary>
+  return `<details class="card ligne pl-onglet${o.classe ? ' ' + o.classe : ''}"${hue == null ? '' : ` style="--pc:var(--p${hue})"`}${o.ferme ? '' : fold(k, !o.sobre && o.n > 0, !o.sobre && !!o.crit)}>
+      <summary data-fold="${esc(k)}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords || '')}</span>${pleinResume(p)}<span class="mono">${esc(o.resume)}</span>${cpt}${o.sous ? `<div class="pl-sous">${o.sous}</div>` : ''}</summary>
       ${o.corps || ''}
     </details>`;
 }
@@ -457,24 +408,14 @@ export function lignePlanete(o){
    toujours son onglet ; une carte dynamique n'en a que si elle contient
    quelque chose. `getSummary` dit combien d'éléments et le plus grave. */
 export const CARTES = {
-  /* Le profil est un réglage : il vit dans l'onglet Mon jeu des Réglages (ENH-75), et
-     Maintenant y renvoie tant qu'il n'est pas posé. */
+  /* ENH-678 : une seule page, sans sous-onglets. Maintenant, Conseils et
+     Sécurité redisaient les mêmes planètes à trois endroits. */
   today: [
-    /* Une attaque ou un espionnage entrants : la carte n'existe que tant qu'il y en a. */
-    {cardId:'attaque', titre:'Attaque', fixe:false, getSummary:()=>RESUMES.attaque},
-    {cardId:'maintenant', titre:'Maintenant', fixe:true, getSummary:()=>RESUMES.maintenant},
-    /* ENH-445 : le chemin daté de chaque cible. L'onglet n'existe que s'il y
-       a une cible : sans elle, il n'aurait rien à prévoir. */
-    {cardId:'prevu', titre:'Prévu', fixe:false, getSummary:()=>RESUMES.prevu},
-    /* ENH-419 : ce qui se fait vit dans Maintenant. Conseils (l'ancien onglet
-       Alertes) garde ce qui tourne et ce qui se lit pour information, plafonds
-       sans remède compris ; Ressources en trop n'a plus d'onglet. */
-    {cardId:'alertes', titre:'Conseils', fixe:false, getSummary:()=>RESUMES.alertes},
-    {cardId:'securite', titre:'Sécurité', fixe:true, getSummary:()=>RESUMES.securite},
+    {cardId:'plan', titre:'Plan', fixe:true},
   ],
   /* Réglages (ENH-54) : quatre onglets depuis ENH-462 (la défense se règle
-     dans son onglet), chacun un groupe de cartes. Toujours en
-     onglets, quel que soit le choix d'Aujourd'hui (voir VUES_ONGLETS). */
+     dans son onglet), chacun un groupe de cartes. Plus
+     d'une carte : la page se range en onglets (voir enOnglets). */
   /* Empire : l'état des planètes, rien d'autre. La recherche et les niveaux
      visés ont leur onglet, Recherche / Cibles (ENH-75). */
   empire: [
@@ -487,17 +428,8 @@ export const CARTES = {
     {cardId:'donnees', titre:'Données', fixe:true},
   ],
 };
-/* Les vues toujours rangées en onglets : « Empiler les sections » ne vaut que
-   pour Aujourd'hui. Treize cartes de réglages empilées, c'est la page qu'on
-   ne veut plus. */
-export const VUES_ONGLETS = new Set(['settings']);
-/* L'onglet ouvert quand le joueur n'en a choisi aucun. Pour Aujourd'hui, ce
-   n'est pas le premier : une fois le profil posé, l'onglet Profil n'en montre
-   que le résumé, et le joueur vient chercher Maintenant. */
-const CARTE_DEFAUT = {today: ()=> 'maintenant'};
 /** La vue se range-t-elle en onglets ? */
-/* Une vue d'une seule carte n'a pas de barre : Empire n'a plus que Planètes (ENH-75). */
-function enOnglets(vue){ return VUES_ONGLETS.has(vue) || (cardMode === 'tabs' && CARTES[vue] && CARTES[vue].length > 1); }
+function enOnglets(vue){ return !!CARTES[vue] && CARTES[vue].length > 1; }
 const CPT_TITRE = {crit:'dont au moins un urgent', imp:'dont au moins un important', info:'des conseils'};
 /**
  * La barre d'onglets du panneau, la même partout (Outils, cartes en onglets) :
@@ -523,59 +455,26 @@ export function cardLayout(vue, html){
   return `<section class="panel${tabs ? ' en-onglets' : ''}" data-disposition="${vue}">${tabs ? '<div class="seg" role="tablist" id="carteTabs" aria-label="Sections"></div>' : ''}${corps}</section>`;
 }
 export function cartesSection(){ const s = view.querySelector('[data-disposition]'); return s && s.dataset && s.dataset.disposition && CARTES[s.dataset.disposition] ? s : null; }
-/** Les cartes qui ont un onglet, avec leur résumé. */
-function cartesPresentes(vue){
-  return CARTES[vue].map(c=>({c, r:(c.getSummary && c.getSummary()) || null}))
-    .filter(({c, r})=>c.fixe || (r && (r.count > 0 || r.total > 0)));
-}
-/**
- * La carte de la première alerte critique jamais vue, ou null. `vus` est
- * complété au passage : une alerte ne fait basculer qu'une fois par session.
- * Sorti de cartesSync, qui lit le DOM, pour se vérifier sans lui.
- */
-function alerteNeuve(presentes, vus){
-  let bascule = null;
-  for(const {c, r} of presentes) for(const k of (r && r.critiques) || []){
-    if(vus.has(k)) continue;
-    vus.add(k); if(!bascule) bascule = c.cardId;
-  }
-  return bascule;
-}
-/** L'onglet à montrer : la bascule d'alerte d'abord, puis le choix du joueur, puis le défaut de la vue, puis le premier. */
-function ongletAffiche(ids, force, choisi, defaut){
-  const voulu = force && ids.includes(force) ? force : ids.includes(choisi) ? choisi : defaut;
-  return ids.includes(voulu) ? voulu : ids[0];
-}
-/**
- * Pose l'onglet affiché, la barre et ses compteurs, après chaque rafraîchissement.
- * En mode empilé, elle ne fait que noter les alertes critiques déjà vues.
- */
+/** Pose l'onglet affiché et la barre, après chaque rafraîchissement. */
 export function cartesSync(){
   const sec = cartesSection(); if(!sec) return;
-  const vue = sec.dataset.disposition, presentes = cartesPresentes(vue), ids = presentes.map(x=>x.c.cardId);
-  /* Une alerte critique jamais vue fait basculer sur sa carte, une fois. Vue
-     en mode empilé, elle est vue aussi : passer en onglets ne la rejoue pas. */
-  const bascule = alerteNeuve(presentes, cardCritVus);
-  if(!enOnglets(vue)){ delete cardAffiche[vue]; return; }
-  if(bascule) cardForce[vue] = bascule;
-  const affiche = ongletAffiche(ids, cardForce[vue], cardTabs[vue], CARTE_DEFAUT[vue] && CARTE_DEFAUT[vue]());
-  cardAffiche[vue] = affiche;
+  const vue = sec.dataset.disposition;
+  if(!enOnglets(vue)) return;
+  const ids = CARTES[vue].map(c => c.cardId), affiche = ids.includes(cardTabs[vue]) ? cardTabs[vue] : ids[0];
   sec.querySelectorAll('.carte[data-carte]').forEach(w=>{
     const on = w.dataset.carte === affiche;
     w.hidden = !on;
     /* Le contenu de l'onglet est toujours déplié, sans toucher à l'état
-       enregistré du volet : revenu en mode empilé, la carte retrouve le sien.
-       Les sections internes, elles, gardent le leur. */
+       enregistré du volet. Les sections internes, elles, gardent le leur. */
     const d = carteDetails(w);
     if(on && d && !d.open) d.open = true;
   });
   const bar = sec.querySelector('#carteTabs');
   if(bar){
-    /* Le libellé court (ENH-397) : la barre tient sur une ligne, la carte garde son titre entier. */
-    const h = segTabs(presentes.map(({c, r})=>[c.cardId, c.court || c.titre, r]), 'data-carte-tab', affiche);
+    const h = segTabs(CARTES[vue].map(c => [c.cardId, c.titre]), 'data-carte-tab', affiche);
     // réécrite seulement quand elle change : le focus clavier et le défilement de la barre restent
     if(bar.dataset.h !== h){ bar.innerHTML = h; bar.dataset.h = h; }
-    if(bascule || bar.dataset.vu !== affiche){
+    if(bar.dataset.vu !== affiche){
       bar.dataset.vu = affiche;
       const b = bar.querySelector(`[data-carte-tab="${affiche}"]`);
       if(b && b.scrollIntoView) b.scrollIntoView({block:'nearest', inline:'nearest'});
@@ -595,28 +494,12 @@ export function carteDetails(w){
   const b = a && a.firstElementChild;
   return b && b.tagName === 'DETAILS' && b.classList && b.classList.contains('card') && !b.classList.contains('pliable') ? b : null;
 }
-/** Le joueur choisit un onglet : il est retenu, et la bascule d'alerte s'efface. */
+/** Le joueur choisit un onglet : il est retenu. */
 export function carteChoisie(id){
   const sec = cartesSection(); if(!sec) return;
-  const vue = sec.dataset.disposition;
-  cardTabs[vue] = id; delete cardForce[vue];
+  cardTabs[sec.dataset.disposition] = id;
   carteRetiens();
   cartesSync();
-  if(AU_CHOIX[id]) AU_CHOIX[id]();
-}
-/* Ce qu'un onglet dessine au moment où il se montre, quand son contenu est
-   trop cher pour être recalculé à chaque relevé alors que personne ne le lit
-   (l'onglet Prévu, ENH-445). Rempli par la vue qui le possède. */
-export const AU_CHOIX = {};
-/**
- * L'onglet est-il lu ? Toujours en mode empilé ; en onglets, seulement s'il
- * est celui qui s'affiche.
- * @param {string} vue
- * @param {string} id
- */
-export function carteVue(vue, id){
-  if(!enOnglets(vue)) return true;
-  return (cardAffiche[vue] || cardTabs[vue]) === id;
 }
 export function carteRetiens(){
   try{
@@ -624,22 +507,6 @@ export function carteRetiens(){
     else LS.setItem(KEY+'-cardTab', JSON.stringify(cardTabs));
   }catch(e){}
 }
-/** Le bas de la barre d'onglets collante : ce qui passe dessous n'est pas lu. */
-function carteSeuil(){ const n = document.getElementById('tabs'); const r = n && n.getBoundingClientRect ? n.getBoundingClientRect() : null; return r ? r.bottom : 0; }
-/** La carte que le joueur lit en mode empilé : la première visible sous la barre. */
-export function carteEnHaut(sec){
-  const seuil = carteSeuil() + 8;
-  for(const w of sec.querySelectorAll('.carte[data-carte]')){
-    const el = w.firstElementChild, r = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;
-    if(r && r.height > 0 && r.bottom > seuil) return w.dataset.carte;
-  }
-  return null;
-}
-/* La carte que le joueur lisait, notée quand le défilement se pose. L'en-tête
-   ne colle pas en haut : pour atteindre l'interrupteur, le joueur remonte, et
-   au moment du clic la carte du haut serait toujours la première. On garde
-   donc celle où il s'est arrêté de défiler, pas celles qu'il a traversées. */
-export var cardLue = {};
 /* ---------- renvois cliquables (ENH-54) ----------
    Le texte du panneau renvoie souvent ailleurs : « Outils › Défense dit, planète
    par planète, ce qui manque », « à changer dans Réglages › Plan du jour ». Le
@@ -691,37 +558,6 @@ export function lierRenvois(root){
     n.parentNode.replaceChild(frag, n);
   }
 }
-/** Fait défiler la pile jusqu'à une carte, juste sous la barre collante. */
-function carteDefile(id){
-  const w = view.querySelector(`.carte[data-carte="${id}"]`), el = w && w.firstElementChild;
-  const r = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;
-  if(r && r.height > 0 && typeof window.scrollBy === 'function') window.scrollBy(0, r.top - carteSeuil() - 8);
-}
-/**
- * Change de disposition, la retient, et redessine sans recharger. La carte
- * lue passe de l'un à l'autre : empilé → onglets, celle du haut devient
- * l'onglet actif ; onglets → empilé, la pile défile jusqu'à l'onglet actif.
- * @param {string} m 'tabs' ou 'stacked'
- * @param {boolean} [distant] venu d'un autre panneau : rien à réécrire
- */
-export function setCardMode(m, distant){
-  m = m === 'stacked' ? 'stacked' : 'tabs';
-  if(m === cardMode) return;
-  /* Une vue toujours en onglets (Réglages, d'où se règle ce choix) ne change
-     pas : rien à retenir ni à faire défiler. */
-  const sec = cartesSection(), dv = sec ? sec.dataset.disposition : null;
-  const vue = dv && !VUES_ONGLETS.has(dv) ? dv : null;
-  let cible = null;
-  if(vue && m === 'tabs'){
-    const haut = cardLue[vue] || carteEnHaut(sec);
-    if(haut){ cardTabs[vue] = haut; delete cardForce[vue]; carteRetiens(); }
-  } else if(vue) cible = cardAffiche[vue];
-  cardMode = m;
-  if(!distant) try{ if(typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync){ const r = chrome.storage.sync.set({cardLayout: m}); if(r && r.catch) r.catch(syncFailed); } }catch(e){ syncFailed(e); }
-  render();
-  if(cible) carteDefile(cible);
-}
-
 /* ---------- une liste de cartes ----------
    ENH-399 : plus de limite « Afficher : N » ni de « Voir plus ». Les listes
    sont rangées par planète, et une ligne de planète se replie déjà : couper
@@ -734,13 +570,6 @@ export function setCardMode(m, distant){
  */
 export function listeCartes(cartes, cls){
   return `<ul class="${cls}">${cartes.filter(c => c.crit).concat(cartes.filter(c => !c.crit)).map(c => c.html).join('')}</ul>`;
-}
-/** Réglages › Affichage : la disposition des cartes d'Aujourd'hui. */
-export function affichageCard(){
-  return carteHtml('reg:affichage', 'Affichage', `
-      <div class="bascules">
-        ${bascule('sEmpile','data-empile="1"','Empiler les sections', cardMode !== 'tabs', 'Les cartes de Plan s\'affichent les unes sous les autres. Décoché, elles se rangent en onglets, une seule affichée à la fois.')}
-      </div>`, {pliable:true});
 }
 /* ---------- la vue ne saute pas ----------
    Le rendu remplace les nœuds : l'ancrage de défilement du navigateur

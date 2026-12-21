@@ -11,7 +11,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
     return loadApp(s, SOIR, W);
   };
   const maint = g => { g.VIEWS.today(); g.REFRESH.today(); return g.html().tdNow; };
-  const lignes = h => [...h.matchAll(/<details class="card ligne pl-onglet"([^>]*)>\s*<summary data-fold="maintenant:([^"]+)"/g)]
+  const lignes = h => [...h.matchAll(/<details class="card ligne pl-onglet[^"]*"([^>]*)>\s*<summary data-fold="maintenant:([^"]+)"/g)]
     .map(m => ({ id: m[2], cache: /\shidden\b/.test(m[1]), ouvert: /\sopen\b/.test(m[1]) }));
 
   t('ENH-483 : Maintenant montre une planète, ouverte ; les autres restent écrites, masquées', () => {
