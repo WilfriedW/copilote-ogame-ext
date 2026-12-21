@@ -16,7 +16,7 @@ import { IS_EXT, API } from '../core/serveur.js';
 import { dur, formatTime } from '../core/temps.js';
 import { DEF, defMixList } from '../defense/defense.js';
 import { MISSILES } from '../defense/missiles.js';
-import { production, mse, stockNow, combustionFusion } from '../economie/production.js';
+import { production, mse, stockNow, combustionFusion, boostPct, foreusesFin } from '../economie/production.js';
 import { labPlanet, reqOk } from '../economie/centre.js';
 import { flotteCible, reequilibreCartes, flotteAjout, retourTrouvesCartes, ferrailleCartes, avantFenetreReeq } from '../flotte/cible.js';
 import { expoFleet, expoCap, astroForExpo, expoWanted, expoInFlight } from '../flotte/expeditions.js';
@@ -32,7 +32,8 @@ import {
   lfConseilPlanete, lfCost
 } from '../formes-de-vie/formes-de-vie.js';
 import { priosSansCentre, priosLf } from './priorites.js';
-import { commandeUrl } from '../jeu/liens.js';
+import { commandeUrl, goUrl } from '../jeu/liens.js';
+import { REGLES } from '../regles/fichier.js';
 import { debordeTexte, horizonPlein } from '../economie/debordements.js';
 import { constatsDe, regleParam } from '../regles/moteur.js';
 import { raidPlan } from '../pillage/pillage.js';
@@ -168,6 +169,30 @@ export function satsMargeCartes(plan){
       why:`Tes centrales couvrent la consommation sans les ${fmt(n)} satellites : ils restent en marge, jamais comptés pour justifier une mine. ${peu} ${risque}`,
       how:['Rien à faire : garde-les tant qu\'un raid ne les emporte pas.']};
   });
+}
+
+/**
+ * ISS-672 : le boosteur d'énergie s'arrête, les foreuses construites pour lui
+ * consomment toujours et freineraient toutes les mines de la planète. Baisser
+ * leur réglage ne coûte rien. La carte sort dans les dernières heures
+ * (`foreuses.finBoosteurH` de rules.json) et reste après la fin, jusqu'à ce que
+ * l'énergie relue tienne.
+ * @param {number} now
+ */
+export function finBoosteurCartes(now){
+  const v = +(REGLES.foreuses || {}).finBoosteurH, avantH = v > 0 ? v : 12, out = [];
+  S.planets.forEach((p, i) => {
+    const f = foreusesFin(p), actif = boostPct(p, now) > 0;
+    if(!f || (actif && p.boostE.fin - now > avantH * 36e5)) return;
+    out.push({id:'boosteur-fin:' + p.id, q:'Énergie · ' + planetRef(p), every:1, sev:actif ? 'info' : 'warn', p:i, url:goUrl('resourcesettings', i),
+      what:`Baisser les foreuses à ${f.pct} %`,
+      why:actif
+        ? `Ton boosteur d'énergie s'arrête ${formatTime(p.boostE.fin)}. Sans lui, il manquerait ${fmt(f.manque)} d'énergie et toutes tes mines ralentiraient. Baisse-les à ce moment-là, ou juste avant si tu n'es pas là.`
+        : `Ton boosteur d'énergie est fini : il manque ${fmt(f.manque)} d'énergie et toutes tes mines ralentissent.`,
+      how:[`Ressources › Paramétrage de la production, sur ${p.name} : règle la ligne Foreuse à ${f.pct} %, puis recalcule.`,
+        'Les foreuses restent là : remonte-les à 100 % au prochain boosteur.']});
+  });
+  return out;
 }
 
 /**
@@ -513,6 +538,7 @@ export function dailyMissions(plan){
   out.push(...retourTrouvesCartes(now, fcR));
   out.push(...satsMargeCartes(plan));
   out.push(...satsRemplaceCartes(now));
+  out.push(...finBoosteurCartes(now));
   const reeqVers = new Set(reeq.map(m => m.dstId));
   /* « Ramène… » était critique dès midi pour un vol de 25 minutes : la carte
      passait devant les constructions avec dix heures d'avance. Elle ne
@@ -809,7 +835,7 @@ const NO_NOM = {b:'Bâtiment', t:'Recherche', lf:'Forme de vie', sats:'Satellite
    liste affichait `night:02vp65s` ou `reequilibre:3i6muor>vevch8w`. */
 const MISSION_NOM = {night:'Mettre à l\'abri', reequilibre:'Rééquilibrer',
   raid:'Espionner des inactifs', inactive:'Repérer des inactifs à piller', 'raid-go':'Pillage prêt',
-  'sats-ferraille':'Satellites en trop', 'sats-marge':'Satellites', 'cargo-split':'Soute à répartir',
+  'boosteur-fin':'Fin du boosteur d\'énergie', 'sats-ferraille':'Satellites en trop', 'sats-marge':'Satellites', 'cargo-split':'Soute à répartir',
   'expo-trouves':'Vaisseaux trouvés en expédition', 'colo-fly':'Colonisation en route',
   'colo-eval':'Évaluer ta nouvelle colonie', 'colo-taken':'Cible de colonisation occupée',
   fleetslots:'Emplacements de flotte pleins', discovery:'Missions de découverte',

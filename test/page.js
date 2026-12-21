@@ -115,6 +115,7 @@ function el(tag, attrs = {}) {
  *   tels que relevés sur s284-fr le 2026-12-19 (test/rapports/espionnage.json)
  * @param {boolean} solFlotte les cases de vaisseaux se lisent par `[data-technology]`, comme sur la vraie page Flotte (ENH-644)
  * @param {number} energie l'énergie de la barre du jeu (`#resources_energy`, `data-raw`) ; absente, la barre n'en a pas
+ * @param {string} buffBar le HTML de la barre d'objets actifs (`#buffBar`, ISS-672) ; absente par défaut
  * @returns {object} { html, eta, dataset }
  */
 function runPage({ skin, planetId = '33657643', planetType = null, costs = [], stock = [0, 0, 0], details = true,
@@ -123,7 +124,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
   prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [], briefing = null, fileChantier = null,
   ferrailleur = null, combats = [], joueur = null, infobulles = {}, barreVie = null, galaxie = null, evenements = [], scripts = [], avertissementFlotte = false, statutFlotte = null, solFlotte = false,
-  choixTechno = null, bonusFdv = null, espionnages = [], energie = null }) {
+  choixTechno = null, bonusFdv = null, espionnages = [], energie = null, buffBar = null }) {
   const html = el('html');
   const head = el('head');
   const body = el('body');
@@ -167,6 +168,8 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     resources_crystal: el('div', { id: 'resources_crystal', dataset: { raw: String(stock[1]) } }),
     resources_deuterium: el('div', { id: 'resources_deuterium', dataset: { raw: String(stock[2]) } })
   };
+  // ISS-672 : la barre d'objets actifs de la Vue d'ensemble, son HTML
+  if (buffBar != null) res.buffBar = Object.assign(el('div', { id: 'buffBar' }), { innerHTML: buffBar });
   // ISS-650 : l'énergie de la barre du jeu, absente si le test ne la donne pas
   if (energie != null) res.resources_energy = el('div', { id: 'resources_energy', dataset: { raw: String(energie) } });
 

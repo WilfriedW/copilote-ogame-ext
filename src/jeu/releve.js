@@ -7,7 +7,7 @@
    (`applyGame`) reste dans app.js, avec le rendu : un domaine n'importe pas
    les vues. */
 import { newPlanet, S } from '../core/etat.js';
-import { parseProdPanel, production, calePlanete } from '../economie/production.js';
+import { parseProdPanel, production, calePlanete, boostPct, noteForeusesAvant } from '../economie/production.js';
 import { expoJournal, expoMessages } from '../flotte/expeditions.js';
 import { envoisSuivis } from '../flotte/envois.js';
 import { suisLaFile } from '../flotte/file-chantier.js';
@@ -90,9 +90,14 @@ export function fondReleve(g){
     if(gp.defs) p.defs = Object.assign({}, gp.defs);
     if(gp.defsAt) p.defsAt = gp.defsAt;
     if(gp.missiles){ p.missiles = Object.assign({}, gp.missiles); p.missilesAt = gp.missilesAt || 0; }
-    if(gp.energy != null){ p.eAdj = 0; p.eAdj = gp.energy - production(p).eBal;
+    if(gp.boostE) p.boostE = Object.assign({}, gp.boostE);
+    /* ISS-672 : l'écart se mesure avec le boosteur de l'instant de la lecture.
+       Compté avec celui de maintenant, un boosteur fini depuis entrerait dans
+       l'écart et y resterait comme une énergie permanente. */
+    if(gp.energy != null){ p.eAdj = 0; p.eAdj = gp.energy - production(p, {boost:boostPct(p, +gp.energyAt || Date.now())}).eBal;
       // ISS-650 : l'âge de cette énergie borne ce qu'on ose lui demander (foreuses)
-      if(Number.isFinite(+gp.energyAt) && +gp.energyAt > 0) p.energyAt = +gp.energyAt; }
+      if(Number.isFinite(+gp.energyAt) && +gp.energyAt > 0) p.energyAt = +gp.energyAt;
+      noteForeusesAvant(p, p.energyAt); }
     if(gp.ships){
       /* ENH-644 : avant d'écraser le compte, ce que le copilote croyait au sol
          face à ce que la page montre ; l'écart va au journal. */
