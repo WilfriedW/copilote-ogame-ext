@@ -5902,9 +5902,11 @@ t('une colonie monte son chantier pour ses propres transporteurs, centre ou pas'
 
 /* ---------- la carte de planète ---------- */
 
-t('la carte d\'une planète porte sa vocation et sa raison', () => {
-  const h = app().VIEWS.planets();
-  assert.ok(/[Mm]étal/.test(h) && /position 8/.test(h), 'la vocation et sa raison sont écrites');
+/* Demande de Wilfried (2026-12-21) : la vocation ne lui servait pas, elle
+   quitte la fiche. Le plan s'en sert toujours (vocations()). */
+t('la carte d\'une planète ne porte plus de vocation', () => {
+  const h = lu(app().VIEWS.planets());
+  assert.ok(!/id="pvoc-|Pourquoi cette planète|Pas de vocation marquée/.test(h), h.slice(0, 400));
 });
 
 t('la carte du centre dit le risque', () => {
@@ -5962,7 +5964,6 @@ t('le lien du raid ouvre la planète qui a les transporteurs', () => {
 t('en stratégie flotte, la carte dit pourquoi il n\'y a pas de centre', () => {
   const h = app(s => { s.day.focus = 'fleet'; }).VIEWS.planets();
   assert.ok(!/data-centre=/.test(h), 'pas de case à cocher inerte');
-  assert.ok(/dispers/i.test(h), 'la raison est dite : ' + h.slice(0, 300));
 });
 
 t('la carte du chantier du centre dit pourquoi là', () => {
@@ -6116,17 +6117,14 @@ t('retirer le centre emporte le réglage', () => {
   assert.equal(g.S.centre, null, 'un id mort ne doit pas rester en sauvegarde');
 });
 
-t('une planète seule dit qu\'il n\'y a rien à comparer', () => {
-  const h = app(s => { s.planets = [s.planets[0]]; }).VIEWS.planets();
-  assert.ok(/rien à comparer/.test(h), 'le message dit la vérité : ' + h.slice(0, 300));
-  assert.ok(!/aucune autre/.test(h), 'il n\'y a pas d\'autre planète dont la distinguer');
-});
-
-t('la ligne de vocation se remet à jour sans tout redessiner', () => {
+t('la production se lit sur la ligne de son volet, le détail dedans', () => {
   const g = app();
-  g.REFRESH.planets();
-  assert.ok(/[Mm]étal/.test(g.html()['pvoc-0'] || ''),
-    'la vocation suit un changement de coordonnées sans attendre un rendu complet');
+  const h = lu(g.VIEWS.planets()); g.REFRESH.planets();
+  const v = h.indexOf('data-fold="prod:');
+  assert.ok(v > -1 && h.indexOf('id="pres-0"') > v, 'les jauges sont dans le volet Production');
+  const pr = g.production(g.S.planets[0]), r = lu(g.html()['pprod-0'] || '');
+  assert.ok(r.includes(g.fmtLigne(pr.m)) && r.includes(g.fmtLigne(pr.c)) && r.includes(g.fmtLigne(pr.d)), r);
+  assert.match(r, /⚡/, 'et le bilan d\'énergie : ' + r);
 });
 
 require('./defense.test')({ t, assert, app, relie, lu, SOIR });
@@ -7154,11 +7152,6 @@ t('la case du centre tient sur une ligne, hors du gabarit des champs', () => {
   const css = CSS();
   assert.match(css, /label\.f\.coche\{[^}]*flex-direction:row/, 'la case et son libellé côte à côte');
   assert.match(css, /label\.f\.coche input\{[^}]*width:auto/, 'et la case à sa taille');
-  /* La pastille de vocation et sa raison ne sont plus enfants de .row : sans
-     règle propre, l'espacement de la rangée ne les atteint plus et la raison
-     vient se coller à la pastille. */
-  assert.match(h, /<span class="voc" id="pvoc-/);
-  assert.match(css, /\.voc\{[^}]*gap:var\(--sp-2\)/, 'la raison garde ses distances');
 });
 
 t('le volet des niveaux se donne pour ce qu\'il est : un réglage qu\'on ouvre', () => {
@@ -9334,27 +9327,34 @@ t('le volet des bâtiments annonce les priorités posées, et les suit', () => {
   assert.match(lu(g.html()['pobj-0'] || ''), /1 priorité/, 'le mot du glossaire, et le compte à jour');
 });
 
-/* Le volet promet une explication : sans vocation marquée et hors du centre,
-   il n'en a aucune, et un « Ouvrir + » sur du vide est le bruit qu'on retire. */
-t("le volet des raisons se cache quand il n'a rien à dire", () => {
-  const g = app();
-  g.VIEWS.planets(); g.REFRESH.planets();
-  assert.equal(g.el('pq-0').hidden, false, 'le centre a ses raisons');
-  assert.equal(g.el('pq-1').hidden, true, 'sans vocation ni centre, rien à ouvrir');
+/* Demande de Wilfried (2026-12-21) : la flotte d'une planète se regarde
+   rarement, elle part dans un petit volet fermé, caché quand il est vide. */
+t("la flotte d'une planète vit dans son volet, caché sans vaisseau", () => {
+  const g = app(s => { s.planets[0].ships = { lc: 12 }; s.planets[1].ships = {}; });
+  const h = lu(g.VIEWS.planets()); g.REFRESH.planets();
+  const v = h.indexOf('data-fold="flotte:');
+  assert.ok(v > -1 && h.indexOf('id="pfleet-0"') > v, 'la liste est dans le volet Flotte');
+  assert.equal(g.el('pflv-0').hidden, false);
+  assert.match(lu(g.html()['pflr-0'] || ''), /12 vaisseaux/);
+  assert.equal(g.el('pflv-1').hidden, true, 'rien à quai, rien à ouvrir');
 });
 
-
-t("la raison d'une vocation se range derrière un volet, la pastille reste", () => {
+t('la case du centre et sa note sont dans le volet des bâtiments', () => {
   const h = lu(app().VIEWS.planets());
-  assert.ok(/Pourquoi cette planète/.test(h), h.slice(0, 600));
-  assert.ok(/id="pvoc-0"/.test(h) && /id="pvocw-0"/.test(h), 'pastille et raison sont deux trous distincts');
+  const i = h.indexOf('data-fold="niv:');
+  assert.ok(i > -1 && h.indexOf('id="pcentre-') > i && h.indexOf('id="pctrn-0"') > i, 'hors du haut de la fiche');
+  assert.match(h, /espionnage/i, 'le risque du centre est toujours dit');
 });
 
-t('la note du centre est dans le volet des raisons, pas dans le passage', () => {
-  const h = lu(app().VIEWS.planets());
-  const i = h.indexOf('Pourquoi cette planète');
-  assert.ok(i > -1 && h.indexOf('id="pctrn-0"') > i, 'pctrn doit suivre le résumé du volet');
-  assert.ok(h.indexOf('id="pfleet-0"') > -1 && h.indexOf('id="pfleet-0"') < i, 'la flotte à quai est un fait court : elle reste visible');
+/* Demande de Wilfried (2026-12-21) : nom, coordonnées et température en tête
+   de fiche ne lui servaient pas. Le jeu les relit ; on ne les tape plus que
+   pour une planète qu'il n'a pas nommée. */
+t('les cases nom, coordonnées et température disparaissent quand le jeu nomme la planète', () => {
+  const lue = lu(app(s => { s.planets.forEach((p, i) => { p.gid = 100 + i; }); }, SOIR, null, true).VIEWS.planets());
+  assert.ok(!/data-p="name"|data-p="coords"|data-p="tmax"/.test(lue), 'rien à taper');
+  assert.match(lue, /data-del=/, 'Retirer reste, dans le volet des bâtiments');
+  const main = lu(app(s => { s.planets.forEach(p => { delete p.gid; }); }, SOIR, null, true).VIEWS.planets());
+  assert.ok(/data-p="name"/.test(main) && /data-p="tmax"/.test(main), 'sans le jeu, elles restent');
 });
 
 t("le pavé du mélange se replie, les jauges d'empire restent", () => {
@@ -9365,14 +9365,6 @@ t("le pavé du mélange se replie, les jauges d'empire restent", () => {
   assert.ok(h.indexOf('id="empireMix"') > i);
 });
 
-t('la raison de la vocation arrive dans son propre trou, pas dans la pastille', () => {
-  const g = app();
-  g.VIEWS.planets(); g.REFRESH.planets();
-  const h = g.html();
-  assert.ok(!/class="note"/.test(h['pvoc-0'] || '') || !/pill/.test(h['pvoc-0'] || ''),
-    'la pastille ne porte plus la raison : ' + (h['pvoc-0'] || ''));
-  assert.ok('pvocw-0' in h, 'REFRESH doit écrire la raison, même vide');
-});
 
 
 t('les stocks ont leur propre volet, hors de celui des bâtiments', () => {
@@ -10511,7 +10503,7 @@ t('en pillage, Astrophysique revient dès que les cases sont prises', () => {
 t('le pilleur n\'a pas de centre, comme le joueur de flotte', () => {
   assert.equal(app(s => { s.day.focus = 'raid'; }).centreIndex(), -1, 'aucun centre');
   const h = lu(app(s => { s.day.focus = 'raid'; }).VIEWS.planets());
-  assert.ok(/Pillage d'inactifs : pas de centre/.test(h), 'et la carte dit pourquoi');
+  assert.ok(!/data-centre=/.test(h), 'et la carte n\'a pas de case à cocher');
 });
 
 
