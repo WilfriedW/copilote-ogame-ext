@@ -20,6 +20,7 @@ module.exports = ({ t, assert }) => {
     p.ships = { bs: 50, lc: 100, pr: 2 }; p.shipsAt = MIDI - H;
     if (o.lune !== false) p.lune = Object.assign({ gid: '9001', nom: 'Lune', b: {}, ships: { rp: 5 }, shipsAt: MIDI - H }, o.luneStock ? { stock: o.luneStock } : {});
     if (o.astro != null) { s.tech.astro = o.astro; s.tech.combustion = 6; s.tech.impulse = 6; s.tech.hyperdrive = 6; p.ships = { lc: 600, pr: 2, pf: 1, bc: 1 }; }
+    if (o.ships) p.ships = o.ships;
     if (o.deut != null) p.stock.d = o.deut;
     if (o.moves) s.moves = o.moves;
     s.planets.forEach(q => { q.stock.at = MIDI; });
@@ -93,5 +94,31 @@ module.exports = ({ t, assert }) => {
     const c = g.missionsQuai(undefined, MIDI).find(m => m.id === 'quai:mere');
     assert.ok(c, 'carte de garage');
     assert.ok(!c.res || c.res[2] <= 40, 'borné au stock : ' + JSON.stringify(c.res));
+  });
+
+  /* Garage de D 92 11 (2026-12-21) : la carte proposait « 1 SE · 1 REC ».
+     Le recycleur, Wilfried le garde sur la planète : c'est lui qui ralentit
+     la mise à l'abri du soir (ENH-617). Et deux vaisseaux ne valent ni un
+     vol ni une carte « Important ». */
+  t('Garage : le vaisseau le plus lent, qui ralentit la nuit, reste sur la planète', () => {
+    const g = charge({ ships: { bs: 50, lc: 100, rec: 3, pr: 2 } });
+    const c = g.missionsQuai(undefined, MIDI).find(m => m.id === 'quai:mere');
+    assert.ok(c, 'carte de garage');
+    assert.equal(c.ships.rec, 2, 'un recycleur reste au sol : ' + JSON.stringify(c.ships));
+    assert.equal(c.ships.bs, 50);
+  });
+
+  t('Garage : un seul recycleur ne monte pas sur la lune', () => {
+    const g = charge({ ships: { bs: 50, lc: 100, rec: 1 } });
+    const c = g.missionsQuai(undefined, MIDI).find(m => m.id === 'quai:mere');
+    assert.ok(c, 'carte de garage');
+    assert.ok(!c.ships.rec, 'le recycleur reste : ' + JSON.stringify(c.ships));
+  });
+
+  t('Garage : un reste minuscule ne fait pas de carte', () => {
+    const g = charge({ ships: { pf: 1, rec: 2, lc: 20 } });
+    assert.equal(g.missionsQuai(undefined, MIDI).filter(m => m.id === 'quai:mere').length, 0,
+      '1 éclaireur et 1 recycleur ne valent pas un vol');
+    assert.equal(g.quaiAGarer(g.S.planets[0], MIDI), null);
   });
 };
