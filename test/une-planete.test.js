@@ -60,9 +60,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
 
   t('ENH-483 : Expéditions liste les envois, sans ligne par planète', () => {
     const g = charge(s => { s.tech.astro = Math.max(1, s.tech.astro || 0); });
-    const h = g.VIEWS.today() + Object.values(g.html()).join('');
+    const h = g.VIEWS.expedition() + Object.values(g.html()).join('');
     assert.ok(!/data-fold="expo:/.test(h), 'plus de ligne par planète');
-    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'vues', 'aujourdhui.js'), 'utf8');
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'vues', 'expedition.js'), 'utf8');
     assert.match(src, /props\.length \? `<ul class="advice cartes">\$\{props\.map\(ligne\)\.join\(''\)\}<\/ul>`/);
     assert.match(src, /sur:`Expédition depuis \$\{planetTag\(planetRef\(x\.p\)\)\}/, 'chaque envoi dit sa planète de départ');
   });

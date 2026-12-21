@@ -643,7 +643,7 @@ export function brancheEcoutes(){
   setInterval(tickTimers, 1000);
   /* publieLePlan est sans effet sur Aujourd'hui, qui se publie en se dessinant ;
      sur Empire, REFRESH.empire ne publie rien : sans cet appel la tuile resterait muette. */
-  setInterval(()=>{ if(tab==='today'||tab==='empire') garderVue(()=>{ REFRESH[tab](); cartesSync(); }); publieLePlan(); finDeNuit(); }, 30000);
+  setInterval(()=>{ if(tab==='today'||tab==='empire'||tab==='expedition') garderVue(()=>{ REFRESH[tab](); cartesSync(); }); publieLePlan(); finDeNuit(); }, 30000);
   /* Le mode nuit automatique a son propre battement, au même pas (ENH-77). */
   setInterval(nuitAuto, 30000);
 }

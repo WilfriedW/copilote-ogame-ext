@@ -2875,6 +2875,7 @@ function flotteDExpedition(s) {
 require('./expeditions.test')({ t, assert, app, lu, JOUR, SOIR, flotteDExpedition });
 require('./expeditions-cible.test')({ t, assert, app, lu, JOUR });
 require('./expeditions-reglages.test')({ t, assert, app, lu, JOUR, flotteDExpedition });
+require('./page-expedition.test')({ t, assert, loadApp, fixtureState, lu, JOUR, flotteDExpedition });
 
 /* ---------- laisser le jeu remplir son propre formulaire ---------- */
 
@@ -9043,7 +9044,7 @@ t('les réglages Oui/Non sont des bascules cochées selon le réglage', () => {
   assert.ok(!/>Oui</.test(h), 'plus aucune liste Oui/Non');
   assert.match(h, /id="sGeo" data-set="geo" checked/);
   assert.match(h, /id="sLean" data-set="lean" >/);
-  assert.match(app().VIEWS.today(), /id="expoPf" data-expo="pf" checked/); // ENH-384 : la bascule a suivi les expéditions
+  assert.match(app().VIEWS.expedition(), /id="expoPf" data-expo="pf" checked/); // ENH-384 : la bascule a suivi les expéditions
 });
 
 /* L'habillage se pose sur <html>, pas dans une vue : aucune vue n'a à le
@@ -11161,7 +11162,7 @@ t("l'état est lu avant le premier dessin, depuis le stockage du poste", () => {
   assert.equal(g.uiOuvert('expeditions', false), true);
   assert.equal(g.uiOuvert('minuteurs', true), false, 'le choix enregistré bat le défaut');
   assert.equal(g.UI.etats.bidon, undefined, 'une valeur inconnue est ignorée');
-  assert.match(g.VIEWS.today(), /<details class="card" open><summary data-fold="expeditions">/);
+  assert.match(g.VIEWS.expedition(), /<details class="card" open><summary data-fold="expeditions">/);
 });
 
 t('une carte fixe est globale : sa clé ne porte pas la planète', () => {
@@ -11606,8 +11607,8 @@ t('cartes : le mode empilé, choisi, n\'a ni barre ni masquage', () => {
   const h = g.VIEWS.today();
   assert.ok(!/en-onglets|carteTabs/.test(h), 'rien du mode onglets');
   assert.ok(!/<div class="carte"[^>]* hidden/.test(h), 'aucune carte masquée');
-  assert.deepEqual(ordreCartes(h), ['attaque', 'maintenant', 'prevu', 'alertes', 'securite', 'expeditions']); // ENH-75 : le profil est dans Réglages ; ENH-419 : plus de Ressources en trop ; ENH-445 : Prévu après Maintenant (accord de Wilfried)
-  for (const id of ['tdNow', 'tdAlerts', 'expoBloc']) assert.ok(h.includes(`id="${id}"`), id + ' toujours là');
+  assert.deepEqual(ordreCartes(h), ['attaque', 'maintenant', 'prevu', 'alertes', 'securite']); // ENH-676 : Expédition est une page ; ENH-75 : le profil est dans Réglages ; ENH-419 : plus de Ressources en trop ; ENH-445 : Prévu après Maintenant (accord de Wilfried)
+  for (const id of ['tdNow', 'tdAlerts']) assert.ok(h.includes(`id="${id}"`), id + ' toujours là');
 });
 t('cartes : un mode inconnu retombe sur les onglets, le défaut', () => {
   assert.ok(/en-onglets/.test(appCartes('grille').VIEWS.today()));
@@ -11617,7 +11618,7 @@ t('cartes : un mode inconnu retombe sur les onglets, le défaut', () => {
 t('cartes : en onglets, une barre .seg en tête, les cartes dans le même ordre', () => {
   const h = appCartes('tabs').VIEWS.today();
   assert.ok(/<section class="panel en-onglets" data-disposition="today"><div class="seg" role="tablist" id="carteTabs"/.test(h));
-  assert.deepEqual(ordreCartes(h), ['attaque', 'maintenant', 'prevu', 'alertes', 'securite', 'expeditions']); // ENH-75 : le profil est dans Réglages ; ENH-419 : plus de Ressources en trop ; ENH-445 : Prévu après Maintenant (accord de Wilfried)
+  assert.deepEqual(ordreCartes(h), ['attaque', 'maintenant', 'prevu', 'alertes', 'securite']); // ENH-676 : Expédition est une page ; ENH-75 : le profil est dans Réglages ; ENH-419 : plus de Ressources en trop ; ENH-445 : Prévu après Maintenant (accord de Wilfried)
 });
 t('cartes : une carte ne sait pas dans quel mode elle est montrée', () => {
   const pile = appCartes('stacked').VIEWS.today();
@@ -11661,7 +11662,7 @@ t('cartes : une carte dynamique vide n\'a pas d\'onglet, une fixe toujours', () 
   g.RESUMES.maintenant = g.resumeDe([], 'maintenant');
   let ids = g.cartesPresentes('today').map(x => x.c.cardId);
   assert.ok(!ids.includes('alertes'), 'pas d\'alerte, pas d\'onglet');
-  assert.deepEqual(ids, ['maintenant', 'securite', 'expeditions'], 'pas d\'attaque, pas d\'onglet Attaque');
+  assert.deepEqual(ids, ['maintenant', 'securite'], 'pas d\'attaque, pas d\'onglet Attaque');
   g.RESUMES.alertes = g.resumeDe([{sev: 'warn'}], 'alertes');
   ids = g.cartesPresentes('today').map(x => x.c.cardId);
   assert.equal(ids[1], 'alertes', 'à sa place dans l\'ordre de la pile'); // ENH-75 : sans Profil devant
@@ -11671,7 +11672,7 @@ t('cartes : le rafraîchissement dit ce que contient chaque carte', () => {
   const g = appCartes(null, s => { s.planets[0].cases = {max: 163, pris: 163}; });
   g.render();
   const r = g.RESUMES;
-  assert.ok(r.maintenant && r.alertes && r.expeditions, 'les trois cartes calculées ont leur résumé');
+  assert.ok(r.maintenant && r.alertes && r.expedition != null, 'les cartes calculées et Expédition ont leur résumé');
   /* ENH-419 : une alerte qui se fait est une carte de Maintenant : c'est lui
      qui la porte, et qui prend la main sur un critique. */
   assert.equal(r.maintenant.maxLevel, 'crit', JSON.stringify(r.maintenant));

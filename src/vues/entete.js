@@ -22,7 +22,7 @@ import { chantierARelire } from '../plan/journee.js';
 import { arriveesInconnues } from '../flotte/vaisseaux.js';
 import { REGLES, REGLES_ERR } from '../regles/fichier.js';
 import { syncFailed, save } from '../synchro/synchro.js';
-import { tab, view, habillage, cibleActive, PLUS } from './navigation.js';
+import { tab, view, habillage, cibleActive, PLUS, RESUMES } from './navigation.js';
 import { maxPlanets } from '../colonisation/colonisation.js';
 import { toast, render, on } from '../../app.js';
 
@@ -621,6 +621,7 @@ export function header(){
      même `data-tab`, donc le même état sélectionné. */
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected', String(cibleActive(b.dataset.tab))));
   menuPlus();
+  compteExpedition();
   /* L'habillage et l'onglet courant vivent sur <html> : « une couleur par
      page » lit le second, les trois autres peaux l'ignorent. */
   const r = document.documentElement;
@@ -640,6 +641,13 @@ function menuPlus(){
   document.getElementById('plusPt').hidden = !libres;
   const note = document.querySelector('[data-plusnote="tools:colony"]');
   if(note) note.textContent = libres ? `${libres} emplacement${libres > 1 ? 's' : ''} libre${libres > 1 ? 's' : ''}` : '';
+}
+/** Le compteur d'Expédition (ENH-676) : combien d'envois attendent un clic. */
+function compteExpedition(){
+  const el = document.getElementById('expoN'); if(!el) return;
+  const n = RESUMES.expedition || 0;
+  el.hidden = !n; el.textContent = n ? String(n) : '';
+  el.title = n ? `${n} expédition${n > 1 ? 's' : ''} peu${n > 1 ? 'ven' : ''}t partir` : '';
 }
 /** Vrai tant que l'écran du relevé tient la place du contenu. */
 export function enScan(){ return !!(scanEcran && releveEnCours); }

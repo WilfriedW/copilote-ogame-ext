@@ -23,15 +23,15 @@ import { render, on } from '../../app.js';
 /* ---------- views ---------- */
 export const view = document.getElementById('view');
 /* ---------- la barre principale (ENH-75, ENH-397) ----------
-   Les vues du panneau. La barre n'en montre que quatre, celles que le joueur
+   Les vues du panneau. La barre n'en montre que cinq, celles que le joueur
    ouvre chaque jour ; les autres attendent dans le menu « Plus » (ENH-397) :
    deux lignes de boutons, puis une seconde barre dans Outils, c'était trois
    niveaux de menu avant la moindre carte. La barre est écrite d'ici, et nulle
    part ailleurs : sidepanel.html et le code ne peuvent plus diverger. */
-export const ONGLETS = [['today',"Aujourd'hui"],['empire','Empire'],['niveaux','Recherche / Cibles'],['defense','Défense'],['tools','Outils']];
+export const ONGLETS = [['today','Plan'],['empire','Empire'],['niveaux','Recherche / Cibles'],['defense','Défense'],['expedition','Expédition'],['tools','Outils']];
 /* Une entrée : [cible de allerVers, icône, libellé]. Flotte est une page
    d'Outils mise devant : c'est celle que Wilfried ouvre, pas les autres. */
-export const BARRE = [['today','☀️',"Aujourd'hui"],['empire','🪐','Empire'],['defense','🛡️','Défense'],['tools:fleet','🚀','Flotte']];
+export const BARRE = [['today','☀️','Plan'],['empire','🪐','Empire'],['defense','🛡️','Défense'],['tools:fleet','🚀','Flotte'],['expedition','🛰️','Expédition']];
 /* Colonie en tête : elle sert dès qu'un emplacement de planète se libère, et
    l'entrée le dit. Le trait sépare ce qui sert parfois de ce qui ne sert pas. */
 export const PLUS = [['tools:colony','🌱','Colonie'],['niveaux','🔬','Recherche / Cibles'],['tools:explore','🎯','Pillage'],['tools:moon','🌙','Lune'],['tools:timers','⏱️','Minuteurs'],['tools:server','🖥️','Serveur']];
@@ -42,9 +42,9 @@ const PLUS_TRAIT = 2;
  * @param {Array<[string,string]>} [liste]
  */
 export function ongletsPrincipaux(liste = ONGLETS){ return [...liste.filter(([k])=>k!=='tools'), ...liste.filter(([k])=>k==='tools')]; }
-/** Le HTML de la barre principale : quatre vues et le menu « Plus ». */
+/** Le HTML de la barre principale : cinq vues et le menu « Plus ». */
 export function barreHtml(){
-  const bouton = ([k, i, l], role) => `<button role="${role}" data-tab="${esc(k)}"><span class="ico" aria-hidden="true">${i}</span><span class="lib">${esc(l)}</span>${role === 'menuitem' ? `<span class="note" data-plusnote="${esc(k)}"></span>` : ''}</button>`;
+  const bouton = ([k, i, l], role) => `<button role="${role}" data-tab="${esc(k)}"><span class="ico" aria-hidden="true">${i}</span><span class="lib">${esc(l)}</span>${k === 'expedition' ? '<span class="tab-n" id="expoN" hidden></span>' : ''}${role === 'menuitem' ? `<span class="note" data-plusnote="${esc(k)}"></span>` : ''}</button>`;
   return BARRE.map(e => bouton(e, 'tab')).join('')
     + `<details class="plus" id="plusMenu"><summary role="tab" id="plusBtn"><span class="ico" aria-hidden="true">⋯</span><span class="lib" id="plusNom">Plus</span><span class="plus-pt" id="plusPt" hidden></span></summary>`
     + `<div class="plus-menu" role="menu">${PLUS.map((e, n) => (n === PLUS_TRAIT ? '<hr>' : '') + bouton(e, 'menuitem')).join('')}</div></details>`;
@@ -471,7 +471,6 @@ export const CARTES = {
        sans remède compris ; Ressources en trop n'a plus d'onglet. */
     {cardId:'alertes', titre:'Conseils', fixe:false, getSummary:()=>RESUMES.alertes},
     {cardId:'securite', titre:'Sécurité', fixe:true, getSummary:()=>RESUMES.securite},
-    {cardId:'expeditions', titre:'Expéditions', court:'Expé.', fixe:true, getSummary:()=>RESUMES.expeditions},
   ],
   /* Réglages (ENH-54) : quatre onglets depuis ENH-462 (la défense se règle
      dans son onglet), chacun un groupe de cartes. Toujours en
@@ -740,7 +739,7 @@ export function listeCartes(cartes, cls){
 export function affichageCard(){
   return carteHtml('reg:affichage', 'Affichage', `
       <div class="bascules">
-        ${bascule('sEmpile','data-empile="1"','Empiler les sections', cardMode !== 'tabs', 'Les cartes d\'Aujourd\'hui s\'affichent les unes sous les autres. Décoché, elles se rangent en onglets, une seule affichée à la fois.')}
+        ${bascule('sEmpile','data-empile="1"','Empiler les sections', cardMode !== 'tabs', 'Les cartes de Plan s\'affichent les unes sous les autres. Décoché, elles se rangent en onglets, une seule affichée à la fois.')}
       </div>`, {pliable:true});
 }
 /* ---------- la vue ne saute pas ----------

@@ -56,7 +56,7 @@ module.exports = ({ t, assert }) => {
   });
 
   t('boosteur : la case et ses deux champs sont dans Taille d\'expédition', () => {
-    const c = charge().VIEWS.today();
+    const c = charge().VIEWS.expedition();
     for (const id of ['expoBoostOn', 'expoBoost', 'expoBoostFin']) assert.ok(c.includes(`id="${id}"`), id);
   });
 

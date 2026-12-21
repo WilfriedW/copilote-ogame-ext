@@ -15,13 +15,13 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   const vue = g => lu(g.html().view || '');
 
   /* ---------- la barre ---------- */
-  /* ENH-397 (accord de Wilfried) : la barre montre quatre vues et le menu
-     « Plus » ; les vues restent les cinq d'ENH-75, Outils en dernier. */
-  t('ENH-75 : les vues principales, dans l\'ordre, Outils à la fin ; la barre en montre quatre et Plus', () => {
+  /* ENH-397 (accord de Wilfried) : la barre montre ses vues et le menu
+     « Plus » ; ENH-676 y ajoute Expédition et renomme Aujourd'hui en Plan ; les autres restent celles d'ENH-75, Outils en dernier. */
+  t('ENH-75 : les vues principales, dans l\'ordre, Outils à la fin ; la barre en montre cinq et Plus', () => {
     const g = charge();
-    assert.deepEqual(g.ongletsPrincipaux().map(([k]) => k), ['today', 'empire', 'niveaux', 'defense', 'tools']);
-    assert.deepEqual(g.ongletsPrincipaux().map(([, l]) => l), ["Aujourd'hui", 'Empire', 'Recherche / Cibles', 'Défense', 'Outils']);
-    assert.match(g.barreHtml(), /^<button role="tab" data-tab="today">.*Aujourd&#39;hui.*data-tab="tools:fleet">.*Flotte.*id="plusMenu"/);
+    assert.deepEqual(g.ongletsPrincipaux().map(([k]) => k), ['today', 'empire', 'niveaux', 'defense', 'expedition', 'tools']);
+    assert.deepEqual(g.ongletsPrincipaux().map(([, l]) => l), ['Plan', 'Empire', 'Recherche / Cibles', 'Défense', 'Expédition', 'Outils']);
+    assert.match(g.barreHtml(), /^<button role="tab" data-tab="today">.*Plan.*data-tab="tools:fleet">.*Flotte.*data-tab="expedition">.*Expédition.*id="plusMenu"/);
   });
 
   t('ENH-75 : un onglet ajouté, même écrit après Outils, se range à sa gauche', () => {
@@ -145,7 +145,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   /* ---------- tout se replie ---------- */
   t('ENH-75 : chaque carte titrée des cinq onglets est un volet', () => {
     const g = charge();
-    const pages = { today: g.VIEWS.today(), empire: g.VIEWS.empire(), niveaux: g.VIEWS.niveaux(), defense: g.VIEWS.defense() };
+    const pages = { today: g.VIEWS.today(), expedition: g.VIEWS.expedition(), empire: g.VIEWS.empire(), niveaux: g.VIEWS.niveaux(), defense: g.VIEWS.defense() };
     for (const [k] of g.TOOLS) { g.S.ui.tool = k; pages['tools:' + k] = g.VIEWS.tools(); }
     for (const [nom, h] of Object.entries(pages)) {
       assert.ok(!/<div class="card"><h2>/.test(h), nom + ' : une carte à titre fixe');
@@ -157,15 +157,15 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     const g = charge(s => { s.ui.tool = 'fleet'; });
     const h = lu(g.VIEWS.tools());
     assert.match(h, /<details class="card" open><summary data-fold="fl:cible">Flotte cible/);
-    // ENH-384 : la taille d'expédition a rejoint Aujourd'hui › Expéditions, toujours fermée
-    assert.match(lu(g.VIEWS.today()), /<details class="card"><summary data-fold="fl:expo">Taille d'expédition/);
+    // ENH-384 : la taille d'expédition a rejoint la page Expédition, toujours fermée
+    assert.match(lu(g.VIEWS.expedition()), /<details class="card"><summary data-fold="fl:expo">Taille d'expédition/);
   });
 
   t('ENH-75 : un volet se souvient de son état', () => {
     const g = charge(s => { s.ui.fold = { 'fl:cible': false, 'fl:expo': true }; s.ui.tool = 'fleet'; });
     const h = lu(g.VIEWS.tools());
     assert.match(h, /<details class="card"><summary data-fold="fl:cible">/);
-    assert.match(g.VIEWS.today(), /<details class="card" open><summary data-fold="fl:expo">/);
+    assert.match(g.VIEWS.expedition(), /<details class="card" open><summary data-fold="fl:expo">/);
   });
 
   t('ENH-75 : un volet replié garde son résumé, en rouge s\'il porte un critique', () => {

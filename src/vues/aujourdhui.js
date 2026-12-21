@@ -10,9 +10,9 @@
    toléré tant qu'app.js existe, et rien n'y est lu au chargement. */
 import { LF_MODE, lfMode } from '../plan/place-formes-de-vie.js';
 import { lfCandidates } from '../formes-de-vie/formes-de-vie.js';
-import { EXPO_FRET, KEY, S } from '../core/etat.js';
+import { KEY, S } from '../core/etat.js';
 import {
-  fmtLigne, fmt, esc, num, costHtml, planetRef, planetTag, planetHue, qHtml, fmtK,
+  fmtLigne, fmt, esc, costHtml, planetRef, planetTag, planetHue, qHtml, fmtK,
   majus
 } from '../core/format.js';
 import { B, B_SHORT, T } from '../core/formules.js';
@@ -22,8 +22,7 @@ import { dur, formatTime } from '../core/temps.js';
 import { surplusNote, surplusCompte } from '../economie/debordements.js';
 import { NOM_RES } from '../economie/production.js';
 import { flotteCible, flotteAjout } from '../flotte/cible.js';
-import { EXPO_LABELS, top1Tier, expoPts, expoRes, expoPropose, expoEtat, expoVitesses } from '../flotte/expeditions.js';
-import { SHIPS, SHIP_COURT, shipList, shipCourt, mcd, mouvements, aQuai, volsSelonVitesse, emplacementsPleins, prendUnEmplacement } from '../flotte/vaisseaux.js';
+import { shipCourt, mcd, mouvements, aQuai, volsSelonVitesse, emplacementsPleins, prendUnEmplacement } from '../flotte/vaisseaux.js';
 import { envoiEnAttente } from '../flotte/envois.js';
 import { finisHtml } from '../minuteurs/minuteurs.js';
 import { LF_NAMES } from '../formes-de-vie/cases.js';
@@ -46,7 +45,7 @@ import {
 } from '../plan/profil.js';
 import { livraisonsEnRoute } from '../plan/livraisons.js';
 import { NIVEAU_SEV, regleParam, publieCritiques, ignKey, abriReglages } from '../regles/moteur.js';
-import { FS_MISSION, secu, espionnagesEntrants, planSecurite, fsRappelActif } from '../securite/securite.js';
+import { secu, espionnagesEntrants, planSecurite, fsRappelActif } from '../securite/securite.js';
 import { attaquants } from '../securite/attaquant.js';
 import { planeteVue } from '../securite/phalanges.js';
 import {
@@ -62,7 +61,7 @@ import { veilleCibles, propositionHtml } from './proposition.js';
 import { gameSkin, publieSkin } from './page-du-jeu.js';
 import { on } from '../../app.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
-import { expoReglagesHtml, expoPlafondRefresh, expoTransporteursRefresh } from './expeditions-reglages.js';
+import { expoCompte } from './expedition.js';
 
 /* Ce qu'une ligne de forme de vie dit d'elle-même. Cinq états, et aucun ne se
    confond avec un autre : le relevé n'a jamais vu la case (le joueur a posé
@@ -619,108 +618,6 @@ function phalangesHtml(){
   return `<details class="card"${fold('phalange', false)}><summary data-fold="phalange">Qui te voit à la phalange <span class="note">${vues.length}</span></summary>${corps}</details>`;
 }
 
-/**
- * Le bloc Expéditions : combien d'emplacements sont pris, quand le prochain se
- * libère, et pour chacun de ceux qui sont libres d'où partir et avec quoi.
- *
- * Le bouton Préparer ouvre le formulaire du jeu avec la planète, les
- * vaisseaux, la destination et la mission déjà posés — c'est ce que la page
- * Galaxie du jeu fait elle-même avec ses propres liens. L'envoi reste un clic
- * du joueur : le copilote ne clique jamais à sa place.
- *
- * La durée d'exploration, elle, s'annonce comme ce que le plan VISE. Sur une
- * page ouverte par un lien qui porte déjà la mission, l'état interne du jeu
- * garde une durée à zéro pendant que le menu affiche 1, et c'est lui qui part
- * dans la requête : le jeu refusait l'envoi (ISS-164). Le lien transmet donc
- * la durée visée (`cpexpo`) et la page Flotte la pose dans le menu, puis fait
- * relire le jeu. Ce réglage n'a pas été vu prendre en jeu : le texte invite à
- * vérifier la durée avant d'envoyer.
- * @returns {{sum:string, html:string}} le résumé du titre replié, et le corps
- */
-function expoHtml(){
-  const now = Date.now(), e = expoEtat(now);
-  if(!S.tech.astro) return {sum:'Astrophysique 1 les débloque',
-    html:'<p class="note">Aucune expédition avant <b>Astrophysique 1</b>.</p>'};
-  const quand = e.prochain ? `Prochain retour dans ${dur((e.prochain-now)/1000)}` : '';
-  const props = e.lancables > 0 ? expoPropose(now, e.lancables) : [];
-  /* ISS-581 : un emplacement libre ne suffit pas, il faut une flotte au sol
-     qui compose une expédition ; sinon l'en-tête dit quand une flotte rentre. */
-  const etat = e.flotteBloquee ? `Emplacements de flotte pleins (${e.fs[0]}/${e.fs[1]})`
-    : !e.libres ? (quand || 'Tous les emplacements sont pris')
-    : props.length ? 'Prête maintenant' : (quand || 'Aucune flotte au sol');
-  const bon = props.length > 0;
-  /* Wilfried (2026-12-02) : le compte des emplacements se lit dans l'en-tête
-     de la carte, en couleur ; le redire en tête du corps, et « Rien à lancer »
-     sous lui, doublait l'en-tête. Le détail reste derrière le ⓘ. */
-  const aide = [`Emplacements : ${e.pris} utilisé${e.pris>1?'s':''} / ${e.max} disponible${e.max>1?'s':''} · ${etat}${bon && quand ? ` · ${quand}` : ''}.`,
-    e.flotteBloquee ? `Chaque mission en vol, découvertes comprises, prend un emplacement de flotte : le jeu refuse le départ tant qu'aucune ne rentre. Technologie Ordinateur ${S.tech.computer+1} en ajoute un.`
-      : !e.libres ? 'Le jeu refuse une expédition de plus tant qu\'un emplacement ne se libère pas.' : ''];
-  const parts = [];
-
-  if(e.lancables > 0 && !props.length) parts.push('<p class="note">Aucune planète ne peut composer une expédition : il faut au moins un transporteur au sol, hors réserve.</p>');
-
-  const ligne = x => {
-    const url = fleetUrl({dest:x.tgt, mission:FS_MISSION.expedition, ships:x.f.ships, p:x.i, heures:x.heures, ...(x.lune ? {gid:x.p.lune.gid} : {})});
-    /* « Lancé » pose le minuteur du retour et débite le carburant, comme le
-       faisait la carte du plan. C'est la seule façon pour le panneau de savoir
-       qu'un emplacement vient d'être pris quand le joueur n'ouvre pas la page
-       des mouvements de flotte. */
-    const lance = {kind:'expo', pid:x.p.id, ships:x.f.ships, cost:[0,0,x.fuel],
-      dur:Math.round(2*x.fl.secs + x.heures*3600), what:`Expédition depuis ${x.lune ? luneNomDe(x.p) : planetRef(x.p)}`, ...(x.lune ? {lune:true} : {})};
-    const ennuis = [];
-    const ec = x.f.escorte, infos = [];
-    /* ENH-642 : l'escorte est le choix du joueur ; la carte dit ce qui en
-       manque au sol et ce qui a été ajouté, sans rien retirer. */
-    if(ec){
-      const manque = Object.entries(ec.manque).map(([k, n]) => `${fmtLigne(n)} ${SHIP_COURT[k] || k}`);
-      if(manque.length) ennuis.push(`escorte incomplète : ${manque.join(', ')} manque${manque.length > 1 || Object.values(ec.manque)[0] > 1 ? 'nt' : ''}`);
-      if(ec.auDessus) ennuis.push(`escorte au-dessus du plafond de ${fmt(ec.auDessus)} points : pas plus de trouvaille, plus de carburant`);
-      for(const k of ec.ajoutes) infos.push(k === 'pf' ? 'l\'escorte n\'a pas d\'éclaireur : 1 ajouté' : 'l\'escorte n\'a pas de sonde : 1 ajoutée');
-    } else if(!x.f.plein) ennuis.push(`plafond non atteint : ${fmt(x.f.pts)} points sur ${fmt(x.f.ptsCap)}, il manque des vaisseaux au sol`);
-    if(!x.deut) ennuis.push(`deutérium trop juste : ${fmt(x.fuel)} demandés pour l'aller-retour${x.lune ? ', sur le stock de la lune' : ''}`);
-    /* ENH-638 : partie de la planète vue, l'expédition y revient sous les yeux
-       de la phalange ; la carte du quai propose de garer la flotte avant. */
-    if(x.vue) ennuis.push(`le retour se posera sur ${planetRef(x.p)}, vue à la phalange de ${[...new Set(x.vue.par.map(v => v.nom))].join(', ')} : gare d'abord la flotte sur ${luneNomDe(x.p)} pour partir de la lune`);
-    const alts = x.alts.map(a=>`${planetRef(a.p)} (${fmt(a.f.pts)} pts, soute ${fmt(a.f.cargo)}${a.derriere ? ` — ${a.derriere}` : ''})`).join(', ');
-    /* ENH-328 : gabarit A. Le titre dit avec quoi et vers où, une ligne de
-       faits dit quand et combien ; la flotte complète, les points, le pourquoi,
-       les autres planètes et le tableau des vitesses passent derrière le ⓘ. */
-    const v = expoVitesses(x.p.coords, x.tgt, x.f.ships, x.heures, Date.now()), v0 = v[0];
-    /* Le titre nomme les porteurs (au moins un dixième de la soute, deux au
-       plus) : c'est eux qui font le fret. Le reste se compte, le détail est
-       derrière le ⓘ. */
-    const soute = ([k, n]) => n * ((SHIPS[k] && SHIPS[k].cargo) || 0);
-    const sortes = Object.entries(x.f.ships || {}).filter(([, n]) => n > 0).sort((a, b) => soute(b) - soute(a));
-    const total = sortes.reduce((a, y) => a + soute(y), 0);
-    const porteurs = sortes.filter((y, j) => j < 2 && (j === 0 || soute(y) >= total / 10)), reste = sortes.length - porteurs.length;
-    const titre = porteurs.map(([k, n]) => `${fmtLigne(n)} ${SHIP_COURT[k] || k}`).join(' + ')
-      + (reste ? ` + ${reste} autre${reste > 1 ? 's' : ''} type${reste > 1 ? 's' : ''}` : '');
-    const faits = [v0 ? `vol total ${dur(v0.total)}` : '', v0 ? `arrivée ${formatTime(v0.arrivee)}` : '', `retour ${formatTime(x.retour)}`,
-      `${fmtLigne(x.fuel)} deut`, `fret ${fmt(x.f.cargo)}`].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('');
-    let [wi, wb] = whyParts([`Flotte : ${shipList(x.f.ships)}.`, `${fmt(x.f.pts)} / ${fmt(x.f.ptsCap)} points, fret ${fmt(x.f.cargo)} pour ${fmt(x.f.fret)} visés.`,
-      v0 ? `Aller ${dur(v0.aller)}, exploration ${x.heures} h, retour ${dur(v0.aller)}.` : '',
-      x.pourquoi.length ? x.pourquoi.join(' · ') + '.' : '', alts ? `Sinon ${alts}` : ''], 'expo:' + x.p.id, {complet:true});
-    if(wb && v.length) wb = wb.replace(/<\/div>$/, vitessesHtml(v) + '</div>');
-    const boutons = `${url ? `<button class="btn sm primary" data-prep="${esc(url)}" data-expoprep="${esc(JSON.stringify({de:x.p.coords, dest:x.tgt, ships:x.f.ships}))}">Préparer</button>` : ''}<button class="btn sm" data-launch='${esc(JSON.stringify(lance))}'>Lancé</button>`;
-    return `<li data-niv="info" data-ck="expo:${esc(x.p.id)}">${gabCarte({sev:'info', sur:`Expédition depuis ${planetTag(planetRef(x.p))}${x.lune ? ', partie de sa lune' : ''} · exploration visée ${x.heures} h`, wi, boutons,
-      titre:`${esc(titre)} <span class="fl">→</span> ${coordLink(x.tgt)}`, faits,
-      remedes:[ennuis.length ? `<p class="note c-alerte">⚠ ${esc(ennuis.join(' · '))}</p>` : '', infos.length ? `<p class="note">${esc(infos.join(' · '))}</p>` : ''], wb})}</li>`;
-  };
-  /* La durée, le fret et la réserve se règlent juste dessous (ENH-384) : le
-     ⓘ rappelle que ces chiffres sont des réglages, pas des lois du jeu. */
-  const [ai, ab] = whyParts(aide.concat([`L'envoi reste à toi : Préparer ouvre le formulaire du jeu avec la planète, les vaisseaux, la destination et la mission, et la durée d'exploration est à choisir dans le jeu : la durée visée y est posée, vérifie-la avant d'envoyer.`,
-    `Plafond de points calé sur le n°1 de l'univers (${EXPO_LABELS[top1Tier()]}) : ${fmt(expoPts())}. Facteur de fret ${fmt(num(S.settings.expoFret, EXPO_FRET))} ressources par point, réserve de ${fmt(expoRes(null))} grands transporteurs par planète, durée par défaut ${Math.max(1, Math.round(num(S.settings.expoHold,1)))} h.`]),
-    'expo.aide', {complet:true});
-  /* ENH-483, demande de Wilfried (2026-12-10) : plus de ligne par planète,
-     seulement les expéditions à envoyer, une par emplacement libre, chacune
-     avec sa planète de départ. */
-  if(S.tech.astro) parts.push(`<div class="row plier-tout"><span class="note devant">Réglages plus bas${ai}</span></div>` + ab
-    + (props.length ? `<ul class="advice cartes">${props.map(ligne).join('')}</ul>` : ''));
-  /* L'en-tête porte le compte, à la couleur de l'état : vert quand une
-     expédition part, jaune quand la flotte bloque, bleu quand on attend. */
-  const sum = `<span class="pill ${bon ? 'good' : e.flotteBloquee ? 'warn' : 'info'}">${e.pris}/${e.max} · ${esc(etat)}</span>${bon && quand ? ` ${esc(quand)}` : ''}`;
-  return {sum, html: parts.join(''), n: props.length};
-}
 /** @param {number} [etape] 0 à 2 ; l'étape en cours par défaut. */
 export function profilCard(etape){
   if(S.profil.set) return '';
@@ -783,9 +680,7 @@ AU_CHOIX.prevu = dessinePrevu;
 
 export const VIEWS_AUJOURDHUI = {
 /* Ce que le joueur vient chercher, c'est la carte à suivre maintenant : elle
-   seule reste dépliée. Le reste — les expéditions — se
-   replie, en disant dans son titre ce qu'il contient, pour qu'on sache s'il
-   vaut la peine d'être ouvert. */
+   seule reste dépliée. */
 today(){
   /* Chaque carte se déclare dans CARTES.today ; le conteneur les empile ou
      les range en onglets, elles n'en savent rien. */
@@ -801,12 +696,6 @@ today(){
     prevu: carteHtml('prevu', 'Prévu', `<div id="tdPrevu"></div>`, {ouvert:true, pliable:true}),
     alertes: `<div id="tdAlerts"></div>`,
     securite: `<div id="tdSecu"></div>`,
-    expeditions: `<details class="card"${fold('expeditions', false)}><summary data-fold="expeditions">Expéditions <span class="note" id="expoSum"></span></summary>
-      <div id="expoBloc"></div>
-    </details>`
-      /* ENH-384 : la configuration suit, sous la liste, en volets frères :
-         en mode onglets seul le premier volet a un titre inerte (ISS-266). */
-      + expoReglagesHtml(),
   });
 },
 };
@@ -1006,14 +895,8 @@ today(){
   /* Ce que chaque carte contient, pour le compteur de son onglet : les
      chantiers sont des conseils, les missions portent leur gravité. */
   RESUMES.maintenant = resumeDe(cartesNow.map(c => ({sev: c.sev, key: c.key})), 'maintenant');
-  /* Le bloc Expéditions se recalcule à chaque passage, comme le reste : un
-     emplacement qui se libère — retour de flotte, échec, annulation — fait
-     apparaître sa recommandation sans que le joueur recharge la page. */
-  const eb = document.getElementById('expoBloc');
-  if(eb){ const r = expoHtml(); eb.innerHTML = r.html; document.getElementById('expoSum').innerHTML = r.sum;
-    RESUMES.expeditions = resumeDe(Array.from({length:r.n || 0}, ()=>({sev:'info'})), 'expeditions'); }
-  expoPlafondRefresh();
-  expoTransporteursRefresh();
+  /* Le compteur d'Expédition suit chaque relevé, page ouverte ou non. */
+  expoCompte();
   /* La sécurité se calcule même en mode nuit : une attaque ne dort pas. Les
      conseils finançables maintenant, ceux de la première connexion, nourrissent
      les dépenses d'urgence ; vidés en mode nuit, le plan retombe sur le stock. */
@@ -1058,8 +941,7 @@ function masqueSiPerime(){
     <p class="note">Données ${age} : les cartes reviennent après le relevé.</p>
     <button class="btn" data-maj>Actualiser</button></div>`;
   const nN = document.getElementById('tdNowN'); if(nN) nN.textContent = '';
-  for(const id of ['tdPrios', 'tdAlerts', 'expoBloc', 'tdPrevu']){ const el = document.getElementById(id); if(el) el.innerHTML = ''; }
-  const es = document.getElementById('expoSum'); if(es) es.innerHTML = '';
+  for(const id of ['tdPrios', 'tdAlerts', 'tdPrevu']){ const el = document.getElementById(id); if(el) el.innerHTML = ''; }
 }
 /* Sous le filtre de la météo, seules les cartes de la planète choisie restent. */
 export function actsVus(x){ return x.acts.filter(a=>a.kind !== 'expo' && meteoVoit(a)); }

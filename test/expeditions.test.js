@@ -848,6 +848,7 @@ module.exports = ({ t, assert, app, lu, JOUR, SOIR, flotteDExpedition }) => {
     g.REFRESH.today();
     const now = lu(g.html().tdNow || '');
     assert.ok(!/Expédition\s*:/.test(now), 'la liste des actions se tait : ' + now.slice(0, 400));
+    g.REFRESH.expedition();
     assert.match(lu(g.html().expoBloc || ''), /data-prep=/, 'et le bloc, lui, propose');
   });
 
