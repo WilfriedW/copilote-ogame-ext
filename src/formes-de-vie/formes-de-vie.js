@@ -17,6 +17,7 @@ import { LF_RACES, LIFEFORMS, speciesOfPlanet, lfNomConnu, lfIds, lfNom, raceDe 
 import { S } from '../core/etat.js';
 import { satEnergy, POS } from '../core/formules.js';
 import { fmt } from '../core/format.js';
+import { dur } from '../core/temps.js';
 import { fileDe, enCours } from '../economie/chantiers.js';
 import { LF_READ_TTL, prodOf, mse } from '../economie/production.js';
 import { parseC } from '../flotte/vaisseaux.js';
@@ -394,20 +395,27 @@ const casesPop = p => Object.entries((p && p.lf) || {}).filter(([, v]) => v && v
  * l'autre : elle monte d'elle-même, et ni la ferme ni l'habitat n'y changent
  * rien. Avant, le copilote poussait les deux à l'aveugle, et un joueur logé
  * à 60 % voyait encore « Enclave stoïque » à chaque carte.
+ * ISS-674 : « elle monte d'elle-même » ne vaut que si elle bouge. Inchangée à
+ * l'unité près entre deux relevés espacés de `figeeH`, sans nourriture d'avance
+ * ni surproduction, elle bute sur la nourriture, sans qu'aucun affamé le dise.
  * @param {object} p planète
- * @returns {{nourriture:boolean, logement:boolean, vie:object}|null} null sans relevé
+ * @returns {{nourriture:boolean, logement:boolean, figeeS:number, vie:object}|null}
+ *   figeeS : secondes sans bouger, 0 si elle n'est pas figée ; null sans relevé
  */
 export function popFrein(p){
   const v = p && p.vie;
   if(!v || !(v.pop >= 0) || !(v.logement > 0)) return null;
   const prm = (regle('FDV_POP_LIMIT') || {}).parametres || {};
   const plein = Number.isFinite(prm.logementPlein) ? prm.logementPlein : 0.98;
-  return {vie:v, logement:v.pop >= v.logement * plein,
+  const logement = v.pop >= v.logement * plein, sans = v.fixe > 0 && v.at > v.fixe ? (v.at - v.fixe) / 1000 : 0;
+  const figeeH = Number.isFinite(prm.figeeH) ? prm.figeeH : 3;
+  const figeeS = !logement && !(v.nour > 0) && !(v.surprod > 0) && sans >= figeeH * 3600 ? sans : 0;
+  return {vie:v, logement, figeeS,
     /* ISS-381 : seuls des affamés disent que la nourriture manque. Une
        réserve à 0 sans surproduction est l'état normal d'une population qui
        croît : la croissance mange le surplus (constaté en jeu par Wilfried,
        tout le monde rassasié et +744 de croissance avec 0 en stock). */
-    nourriture:v.affames > 0};
+    nourriture:v.affames > 0 || figeeS > 0};
 }
 /* Les cases de base que la règle pousse, dans l'ordre : la nourriture d'abord,
    une population qu'on loge sans la nourrir ne tenant pas. */
@@ -424,7 +432,8 @@ function popTextes(p, b){
   if(!f) return {jeu, frein:'Le jeu ne dit pas si c\'est la nourriture ou le logement : la nourriture d\'abord, puis le logement.',
     action:`${nom(b.nourriture)}, puis ${nom(b.habitat)}`};
   const v = f.vie, chiffres = `${fmt(v.pop)} habitants pour ${fmt(v.logement)} de logement`;
-  const causes = [f.nourriture && `${fmt(v.affames)} affamés`, f.logement && 'logement plein'].filter(Boolean);
+  const causes = [v.affames > 0 && `${fmt(v.affames)} affamés`, f.logement && 'logement plein',
+    f.figeeS && `population inchangée depuis ${dur(f.figeeS)}, sans nourriture d'avance`].filter(Boolean);
   const croit = v.croissance > 0 ? ` (croissance ${String(v.croissance).replace('.', ',')} selon le jeu)` : '';
   const action = popPousse(p, b).map(nom).join(', puis ');
   return {jeu, frein:causes.length ? `${chiffres}, ${causes.join(' et ')} : c'est ce qui retient la population.`
@@ -446,7 +455,7 @@ EVAL.lifeformPop = p => {
    baisser la population (constat de Wilfried) : la ferme de la planète passe
    en tête de sa file. Quand une case est refusée faute de population,
    FDV_POP_LIMIT le dit déjà : pas de seconde carte pour le même manque. */
-const enFamine = p => { const f = popFrein(p); return !!(f && f.nourriture) && !(regleActive('FDV_POP_LIMIT') && casesPop(p).length); };
+const enFamine = p => { const f = popFrein(p); return !!(f && f.vie.affames > 0) && !(regleActive('FDV_POP_LIMIT') && casesPop(p).length); };
 function faimTextes(p, b){
   const v = p.vie;
   return {affames:fmt(v.affames), nourriture:lfNom(p, b.nourriture),

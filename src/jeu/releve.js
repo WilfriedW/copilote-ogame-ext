@@ -74,7 +74,15 @@ export function fondReleve(g){
         const v = Object.assign({}, p.lf[k], {lvl: 0}); delete v.monte; p.lf[k] = v;
       }
     }
-    if(gp.vie && Number.isFinite(gp.vie.pop)) p.vie = Object.assign({}, gp.vie);
+    if(gp.vie && Number.isFinite(gp.vie.pop)){
+      /* ISS-674 : depuis quand la population n'a pas bougé. Le jeu affiche un
+         taux de croissance même quand elle est bloquée : seuls deux relevés
+         identiques et espacés le disent. */
+      const av = p.vie, meme = av && av.pop === gp.vie.pop && av.logement === gp.vie.logement;
+      p.vie = Object.assign({}, gp.vie);
+      const depuis = meme ? av.fixe || av.at : gp.vie.at;
+      if(depuis > 0) p.vie.fixe = depuis;
+    }
     if(gp.lfSeen) p.lfSeen = Object.assign({}, p.lfSeen, gp.lfSeen);
     if(gp.tmax != null) p.tmax = gp.tmax;
     if(casesSaines(gp.cases)) p.cases = { pris: gp.cases.pris, max: gp.cases.max };
