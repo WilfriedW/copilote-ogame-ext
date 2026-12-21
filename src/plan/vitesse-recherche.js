@@ -31,11 +31,16 @@ export function sommeLabos(labs, centreId, irn, requis){
   return mien + autres.slice(0, n).reduce((a, b) => a + b, 0);
 }
 
-/** La recherche dont on chiffre la durée : la priorité du joueur, sinon la feuille de route. */
+/**
+ * La recherche dont on chiffre la durée : la priorité du joueur, sinon la
+ * feuille de route. Jamais celle qui tourne (ISS-674) : aucun labo ne monte
+ * pendant une recherche, le gain annoncé dessus serait impossible.
+ */
 export function rechercheVisee(){
-  const p = prios().find(x => x.kind === 't' && T[x.k]);
+  const tourne = x => (S.timers || []).some(t => t && t.kind === 't' && !t.done && t.end > Date.now() && t.k === x.k && x.lvl <= (S.tech[x.k] || 0) + 1);
+  const p = prios().find(x => x.kind === 't' && T[x.k] && !tourne(x));
   if(p) return {k:p.k, lvl:p.lvl};
-  const r = nextResearch().list[0];
+  const r = nextResearch().list.find(x => !tourne(x));
   return r && T[r.k] ? {k:r.k, lvl:r.lvl} : null;
 }
 

@@ -557,7 +557,7 @@
       "niveau": "important",
       "condition": "lifeformPop",
       "effet": "pousser",
-      "parametres": { "logementPlein": 0.98 },
+      "parametres": { "logementPlein": 0.98, "figeeH": 3 },
       "message": "Le jeu refuse {bloquees} faute de population{sur}",
       "raison": "Le jeu refuse {bloquees} faute de population{jeu}. {frein}",
       "action": "{action}",
