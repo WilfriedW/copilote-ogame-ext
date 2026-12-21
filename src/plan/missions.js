@@ -888,6 +888,9 @@ export function luneEnCarte(c){
   if(!c || !c.vars) return false;
   if(c.regle === 'LUNE_A_LIRE') return true;
   if(c.regle !== 'LUNE_PROCHAIN' || !Array.isArray(c.vars.stock) || !Array.isArray(c.cost)) return false;
+  /* La lune ne monte qu'un bâtiment à la fois : file prise, rien ne se lance
+     (cas de Wilfried, 2026-12-21, phalange proposée pendant un chantier). */
+  if(c.vars.occupee) return false;
   return c.cost.every((x, j) => x <= (+c.vars.stock[j] || 0));
 }
 /* ENH-636 : les transporteurs qu'un transport du plan fait partir de cette
@@ -969,7 +972,7 @@ export function missionsLune(){
     const lire = c.regle === 'LUNE_A_LIRE';
     /* L'identifiant porte le chantier : « Fait » ne met de côté que celui-là,
        le suivant revient seul. Le pid après les deux-points, comme ailleurs. */
-    out.push({id:`chantier-lune-${String(c.valeur).replace(/[^\w]/g, '')}:${p.id}`, q:'Installations', rubrique:'Lune', every:24, sev:lire ? 'warn' : 'info',
+    out.push({id:`chantier-lune-${String(c.valeur).replace(/[^\w]/g, '')}:${p.id}`, luneDe:p.id, q:'Installations', rubrique:'Lune', every:24, sev:lire ? 'warn' : 'info',
       what:c.what, why:c.why, url:lire ? c.vars.url : c.vars.go, tags:[planetRef(p)],
       how:lire ? ['Ouvre la page Installations de la lune : le copilote y lit ses niveaux.']
         : [`Coût : ${coutTexte(c.cost)}, payé sur le stock de la lune.`, 'Lance-le depuis la page de la lune, puis « Fait ».']});

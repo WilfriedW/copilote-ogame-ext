@@ -101,6 +101,18 @@ export function luneEnCours(p, now = Date.now()){
 }
 
 /**
+ * La file de bâtiments de la lune est-elle prise ? Un chantier dont le jeu
+ * n'a pas dit la case (techId inconnu) la prend quand même. Le chantier
+ * spatial de la lune a sa propre file : il ne compte pas.
+ * @returns {{end:number}|null}
+ */
+export function luneFileOccupee(p, now = Date.now()){
+  let fin = 0;
+  for(const t of S.timers || [])
+    if(t && t.kind === 'x' && t.k === 'lune' && t.pid === p.id && !t.done && t.end > now && t.fileJeu !== 'shipyard') fin = Math.max(fin, t.end);
+  return fin ? {end:fin} : null;
+}
+/**
  * Les cases de la lune, chantier en cours compris. Sur une lune, chaque niveau
  * de chaque bâtiment prend une case : la somme des niveaux est donc un plancher
  * sûr, et le jeu, qui redit les cases sur toutes les pages, l'emporte quand il

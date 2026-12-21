@@ -31,7 +31,7 @@ import { rankUpgrades, VOC_NOM } from './vocations.js';
 import { phaseVitesse } from './vitesse-recherche.js';
 import { EVAL, HANGARS, regleActive } from '../regles/moteur.js';
 import { aSoi } from '../regles/fichier.js';
-import { LUNE_B, luneCases, luneEnCours, luneNomDe, luneOrdre, luneProchain, lunePage, luneUrl } from '../lunes/lunes.js';
+import { LUNE_B, luneCases, luneEnCours, luneFileOccupee, luneNomDe, luneOrdre, luneProchain, lunePage, luneUrl } from '../lunes/lunes.js';
 import { quaiAGarer } from '../lunes/quai.js';
 import { shipList } from '../flotte/vaisseaux.js';
 /* L'option satellites est respectée par energyOptions : un satellite écarté
@@ -239,11 +239,13 @@ EVAL.luneProchain = (p, par) => {
     : x.pour ? `${nomDe(x.pour)} l'exige d'abord${x.source === 'prio' ? ' : c\'est ta priorité sur cette lune' : ''}.`
     : x.source === 'prio' ? `Ta priorité sur cette lune : ${LUNE_B[x.k].n} ${x.cible}.`
     : `Ordre par défaut des lunes : ${luneOrdre().map(nomDe).join(', ')}. Une priorité posée sur la lune passe devant.`;
-  const encours = x.enCours ? ` Après ${nomDe(x.enCours)}, en cours.` : '';
+  const occ = luneFileOccupee(p);
+  const encours = x.enCours ? ` Après ${nomDe(x.enCours)}, en cours jusqu'à ${formatTime(x.enCours.end)}.`
+    : occ ? ` La file de la lune est prise jusqu'à ${formatTime(occ.end)}.` : '';
   // ENH-639 : ce que l'ordre a écarté, et pourquoi
   const sautes = (x.sautes || []).map(e => ` ${nomDe(e)} sautée : ${e.raison}.`).join('');
   return [{valeur:x.k + x.lvl, cost:levelCost(def, x.lvl),
-    vars:{lune:luneNomDe(p), quoi:def.n, niveau:x.lvl, detail:pourquoi + sautes + encours,
+    vars:{lune:luneNomDe(p), quoi:def.n, niveau:x.lvl, detail:pourquoi + sautes + encours, occupee:!!occ,
       stock:L.stock ? [L.stock.m, L.stock.c, L.stock.d] : null, go:luneUrl(p, lunePage(x.k))}}];
 };
 /* ENH-636 : une planète vue par une phalange ennemie expose chaque retour de

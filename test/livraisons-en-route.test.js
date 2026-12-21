@@ -21,12 +21,20 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   const maintenant = g => { g.VIEWS.today(); g.REFRESH.today(); return lu(g.html().tdNow || ''); };
   const cartes = h => [...h.matchAll(/<li class="livraison"[^>]*>[\s\S]*?<\/li>/g)].map(x => x[0]);
   /* La ligne d'une planète dans Maintenant : son résumé et son corps. */
-  const ligne = (h, id) => {
-    const i = h.indexOf(`data-fold="maintenant:${id}"`);
+  const ligne = (h, id, cle = 'encours') => {
+    const i = h.indexOf(`data-fold="${cle}:${id}"`);
     if (i < 0) return null;
     const fin = h.indexOf('</details>', i);
     return { sum: h.slice(i, h.indexOf('</summary>', i)), corps: h.slice(i, fin) };
   };
+
+  t('une livraison en route se range dans En cours, pas dans À faire (2026-12-21)', () => {
+    const g = charge((s, at) => { s.moves = [convoi(at, 2 * H)]; });
+    const h = maintenant(g), vue = k => h.split(`data-mvue="${k}"`)[1].split('data-mvue=')[0];
+    assert.equal(cartes(vue('afaire')).length, 0, 'rien à lancer avant l\'arrivée');
+    assert.equal(cartes(vue('encours')).length, 1, 'elle est en cours');
+    assert.match(h, /data-mfiltre="encours"[^>]*>En cours <b>\d+/, 'et comptée dans la pastille En cours');
+  });
 
   t('ENH-311 : un convoi en vol fait une carte sous la planète qui reçoit', () => {
     const g = charge((s, at) => { s.moves = [convoi(at, 2 * H)]; });
@@ -36,7 +44,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.ok(l[0].chantier, 'le chantier que le convoi finance est nommé');
     assert.match(l[0].chantier.what, /Centrale électrique solaire/);
     const h = maintenant(g), mere = ligne(h, 'mere');
-    assert.ok(mere, 'la planète mère a sa ligne dans Maintenant : ' + h.slice(0, 600));
+    assert.ok(mere, 'la planète mère a sa ligne dans En cours : ' + h.slice(0, 600));
     const c = cartes(mere.corps);
     assert.equal(c.length, 1, 'la carte est sous sa planète : ' + mere.corps.slice(0, 800));
     assert.ok(c[0].includes('Livraison en route'), c[0]);
