@@ -122,7 +122,7 @@ export function fondReleve(g){
        planète, il aurait bloqué la planète, qui construit en même temps. */
     const pl = pi < 0 && !OG_TECH[t.techId] ? planeteDeLune(t.planetId) : null;
     if(pl){
-      tm.kind='x'; tm.k='lune'; tm.queue='lune'; tm.pid=pl.id;
+      tm.kind='x'; tm.k='lune'; tm.queue='lune'; tm.pid=pl.id; tm.fileJeu=t.type;
       const k = OG_LUNE[t.techId];
       if(k && LUNE_B[k]) tm.lune = {k, lvl:(pl.lune.b[k] || 0) + 1};
       tm.label = `${k && LUNE_B[k] ? `${LUNE_B[k].n} ${tm.lune.lvl}` : t.label} · ${luneNomDe(pl)}`;

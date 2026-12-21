@@ -6883,6 +6883,7 @@ require('./maintenant-filtres.test')({ t, assert, loadApp, fixtureState, SOIR, l
 require('./fins-de-file.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./menu-plus.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./lunes.test')({ t, assert, loadApp, fixtureState, runPage, lu, SOIR });
+require('./lunes-maintenant.test')({ t, assert, loadApp, fixtureState, lu, SOIR });
 require('./lune-ordre.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./ordre-planetes.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });
 require('./groupe-planete.test')({ t, assert, loadApp, fixtureState, SOIR, lu });

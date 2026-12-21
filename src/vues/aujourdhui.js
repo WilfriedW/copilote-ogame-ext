@@ -195,18 +195,16 @@ export function filtresMaint(vues){
  * @param {{html:string, crit:boolean, p:number}[]} cartes dans l'ordre du plan
  */
 function maintenantParPlanete(cartes){
-  const groupes = new Map(), empire = [];
+  const groupes = new Map(), empire = [], lunes = [];
   for(const c of cartes){
+    if(c.luneDe){ lunes.push(c); continue; }
     const p = S.planets[c.p];
     if(!p){ empire.push(c); continue; }
     if(!groupes.has(p)) groupes.set(p, []);
     groupes.get(p).push(c);
   }
-  /* Une livraison en route (ENH-311) se range sous sa planète, mais rien n'y
-     est à faire avant l'arrivée : elle ne compte pas, et le résumé replié dit
-     son heure pour qu'on la voie sans ouvrir. */
-  const resume = l => { const n = l.filter(c => !c.info).length, liv = l.filter(c => c.info);
-    return [n ? `${n} à faire` : '', ...liv.map(c => `livraison ${formatTime(c.arrivee)}`)].filter(Boolean).join(' · '); };
+  const resume = l => { const n = l.filter(c => !c.info).length;
+    return n ? `${n} à faire` : ''; };
   const ps = planetesEnOrdre().filter(p => groupes.has(p)), tete = teteDe(ps);
   const n = l => l.filter(c => !c.info).length, total = ps.reduce((a, p) => a + n(groupes.get(p)), 0);
   /* ENH-483 : une planète à la fois ; les points disent combien ailleurs, un
@@ -215,7 +213,19 @@ function maintenantParPlanete(cartes){
     return lignePlanete({p, cle:'maintenant', resume:resume(l), tete:p === tete, n:n(l), crit:l.some(c => c.crit), corps:listeCartes(l, 'advice cartes')}); },
     p => { const l = groupes.get(p); return {n:n(l), crit:l.some(c => c.crit), txt:resume(l) || 'rien à faire'}; },
     {tous: total ? `${total} à faire` : ''});
-  return lignes + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes(empire, 'advice cartes')}` : '');
+  return lignes + lunesHtml(lunes) + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes(empire, 'advice cartes')}` : '');
+}
+/**
+ * Les cartes de lune (demande de Wilfried, 2026-12-21) : une lune n'est pas
+ * l'empire entier. Elles ont leur section, après les planètes, dans l'ordre
+ * de leurs planètes.
+ * @param {{html:string, luneDe:string}[]} cartes
+ */
+function lunesHtml(cartes){
+  if(!cartes.length) return '';
+  const rang = new Map(planetesEnOrdre().map((p, i) => [p.id, i]));
+  const l = cartes.slice().sort((a, b) => (rang.get(a.luneDe) ?? 1e9) - (rang.get(b.luneDe) ?? 1e9));
+  return `<p class="note mt-2">Lunes</p>${listeCartes(l, 'advice cartes')}`;
 }
 /**
  * « En attente de ressources » et « Déjà en cours », rangés comme Maintenant
@@ -235,10 +245,14 @@ function rangeParPlanete(cle, cartes, mot){
     if(!groupes.has(p)) groupes.set(p, []);
     groupes.get(p).push(c);
   }
+  /* Une livraison en route (ENH-311) se dit par son heure d'arrivée, pour
+     qu'on la voie sans ouvrir la ligne. */
+  const resume = l => { const n = l.filter(c => !c.arrivee).length;
+    return [n ? `${n} ${mot}` : '', ...l.filter(c => c.arrivee).map(c => `livraison ${formatTime(c.arrivee)}`)].filter(Boolean).join(' · '); };
   const ps = planetesEnOrdre().filter(p => groupes.has(p));
   const lignes = unePlanete(cle, ps, p => { const l = groupes.get(p);
-    return lignePlanete({p, cle, resume:`${l.length} ${mot}`, n:0, corps:listeCartes(l, 'advice cartes')}); },
-    p => ({n:groupes.get(p).length, txt:`${groupes.get(p).length} ${mot}`}), {tous:`${cartes.length - empire.length} ${mot}`});
+    return lignePlanete({p, cle, resume:resume(l), n:0, corps:listeCartes(l, 'advice cartes')}); },
+    p => ({n:groupes.get(p).length, txt:resume(groupes.get(p))}), {tous:`${cartes.length - empire.length} ${mot}`});
   return lignes
     + (empire.length ? `<p class="note mt-2">Pour tout l'empire</p>${listeCartes(empire, 'advice cartes')}` : '');
 }
@@ -924,15 +938,16 @@ today(){
      les plafonds, puis les autres alertes. */
   const cartesNow = critiques.map(alerteCarte)
     .concat(a0.filter(a => !attendVol(a)).map(a=>({html: actHtml(a, true, {sousPlanete: !!S.planets[a.p]}), crit: false, p: a.p, sev: 'info'})))
-    .concat(nowMs.map(m => Object.assign(tache(m), {p: m.p, sev: m.sev, key: 'm:'+m.id})))
+    .concat(nowMs.map(m => Object.assign(tache(m), {p: m.p, sev: m.sev, key: 'm:'+m.id, luneDe: m.luneDe})))
     .concat(plafondsIci.map(plafondCarte).filter(Boolean), autres.map(alerteCarte));
   /* Le compteur dit tout ce que la liste porte, cartes masquées comprises. */
   const nN = document.getElementById('tdNowN'); if(nN) nN.textContent = cartesNow.length ? `(${cartesNow.length})` : '';
-  /* ENH-311 : en tête de leur planète, pour qu'aucune limite d'affichage ne
-     cache le rappel ; hors du compteur, rien ne se lance avant l'arrivée. */
+  /* ENH-311 : le rappel d'une livraison en route. Rien ne s'y lance avant
+     l'arrivée : il vit dans En cours, en tête de sa planète (demande de
+     Wilfried, 2026-12-21), pas dans À faire. */
   const livs = livraisonsEnRoute(plan, Date.now()).filter(l => meteoVoit({pid:S.planets[l.p].id}))
     .map(l => ({html: livraisonHtml(l), crit: false, p: l.p, info: true, arrivee: l.arrivee}));
-  const vues = {afaire: {n: cartesNow.length, html: cartesNow.length || livs.length ? maintenantParPlanete(livs.concat(cartesNow)) : ''}};
+  const vues = {afaire: {n: cartesNow.length, html: cartesNow.length ? maintenantParPlanete(cartesNow) : ''}};
   const RN = ['métal','cristal','deutérium'];
   const missTxt = w => { const parts = (w.miss||[]).map((x,j)=>x>0?`${fmt(x)} ${RN[j]}`:'').filter(Boolean); return parts.length ? 'Il manque '+parts.join(' · ') : ''; };
   /* Les conseils finançables plus tôt passent devant : ceux de maintenant sont
@@ -973,7 +988,8 @@ today(){
   const info = m => { const sur = !!S.planets[m.p], [wi, wb, lead] = whyParts([m.why], 'info:' + m.id, {complet:sur});
     return sur ? `<li class="busy">` + gabLigne({nom:`<span class="note">${rubrique(m.q, true)}</span> ${esc(m.what)}`, wi, wb}) + `</li>`
       : `<li class="busy"${gabNiv('info')}${goAttr(m.url ? missionGo(m) : null)}>` + gabCarte({sev:'info', sur:qHtml(m.q), titre:esc(m.what), faits:(m.faits || []).map(f => `<span>${esc(f)}</span>`).join('') + (lead ? `<span>${esc(lead)}</span>` : ''), wi, wb}) + `</li>`; };
-  vues.encours = {n: busy0.length + infoMs.length, html: busy0.length || infoMs.length ? rangeParPlanete('encours', busy0.map(b=>({crit:false, p:b.p, html:ligneEnCours(b)})).concat(infoMs.map(m=>({crit:false, p:m.p, html:info(m)}))), 'en cours') : ''};
+  const courants = livs.concat(busy0.map(b=>({crit:false, p:b.p, html:ligneEnCours(b)})), infoMs.map(m=>({crit:false, p:m.p, html:info(m)})));
+  vues.encours = {n: courants.length, html: courants.length ? rangeParPlanete('encours', courants, 'en cours') : ''};
   const nextS = plan.sessions.slice(1).find(x=>actsVus(x).length);
   if(!cartesNow.length) vues.afaire.html = `<p class="note">Rien à lancer pour l'instant.${nextS?` Prochaine action à <b>${formatTime(nextS.T)}</b>.`:''}</p>` + vues.afaire.html;
   const remets = noListe(toutes);
