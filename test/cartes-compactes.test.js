@@ -4,7 +4,7 @@
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   const fs = require('fs'), path = require('path');
   const lit = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const W = ['S', 'VIEWS', 'REFRESH', 'conseilsHtml', 'simulateDay', 'carteDetails', 'poseBloc'];
+  const W = ['S', 'VIEWS', 'REFRESH', 'simulateDay', 'carteDetails', 'poseBloc'];
   const charge = modifier => {
     const s = fixtureState();
     s.planets.forEach(p => { p.stock.at = SOIR; });
@@ -12,16 +12,6 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     return loadApp(s, SOIR, W);
   };
   const avantCorps = (h, cle) => h.slice(h.indexOf(`data-fold="${cle}"`), h.indexOf('</summary>', h.indexOf(`data-fold="${cle}"`)));
-
-  t('Conseils : les filtres sur la ligne de Tout ouvrir / Tout fermer, la carte se replie', () => {
-    const g = charge(s => { s.planets.forEach(p => { p.stock = { m: 9e9, c: 9e9, d: 9e9, at: SOIR }; }); });
-    const h = g.conseilsHtml(g.simulateDay());
-    assert.ok(h, 'préalable : des conseils');
-    assert.match(h, /<details class="card pliable"[^>]*><summary data-fold="alertes">/);
-    const barre = h.slice(h.indexOf('<div class="row plier-tout">'));
-    assert.ok(barre.indexOf('data-cf="domaine"') >= 0 && barre.indexOf('data-cf="domaine"') < barre.indexOf('</div>'), 'les filtres dans la barre');
-    assert.equal((h.match(/data-cf="domaine"/g) || []).length, 1, 'une seule fois');
-  });
 
   t('Cibles par planète : couleur des planètes, aide dans un ⓘ, cases sur une ligne', () => {
     const g = charge();

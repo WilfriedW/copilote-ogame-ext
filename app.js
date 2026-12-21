@@ -39,11 +39,7 @@ import { whyParts, majRebours } from './src/vues/carte-action.js';
 import { VIEWS_DEFENSE } from './src/vues/defense.js';
 import { VIEWS_EMPIRE, REFRESH_EMPIRE } from './src/vues/empire.js';
 import { bind, brancheEcoutes, allerVers } from './src/vues/evenements.js';
-import {
-  view, tab, UI, uiPurge, uiEcrit, fold, cardMode, VUES_ONGLETS, cartesSection,
-  cartesSync, carteEnHaut, cardLue, lierRenvois, setCardMode,
-  garderVue, barreHtml
-} from './src/vues/navigation.js';
+import { view, tab, UI, uiPurge, uiEcrit, cartesSync, lierRenvois, garderVue, barreHtml } from './src/vues/navigation.js';
 import { VIEWS_OUTILS, REFRESH_OUTILS } from './src/vues/outils.js';
 import { pushLook } from './src/vues/page-du-jeu.js';
 import { VIEWS_REGLAGES, REFRESH_REGLAGES } from './src/vues/reglages.js';
@@ -53,7 +49,7 @@ import { litVersions } from './src/vues/version.js';
 import './src/plan/constats.js';
 import { fondReleve } from './src/jeu/releve.js';
 
-const APP_VERSION = '2.197.0';
+const APP_VERSION = '2.198.0';
 
 
 
@@ -95,16 +91,6 @@ function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg
   }
   if(uiPurge(Date.now()) || migre) uiEcrit();
 })();
-/* Le minuteur qui attend que le défilement se pose, avant de noter `cardLue`. */
-var cardLueT = 0;
-if(typeof window !== 'undefined' && window.addEventListener) window.addEventListener('scroll', ()=>{
-  clearTimeout(cardLueT);
-  cardLueT = setTimeout(()=>{
-    const sec = cardMode === 'stacked' ? cartesSection() : null;
-    if(sec && !VUES_ONGLETS.has(sec.dataset.disposition)){ const id = carteEnHaut(sec); if(id) cardLue[sec.dataset.disposition] = id; }
-  }, 800);
-}, {passive:true});
-
 /* Le squelette de la vue posé au dernier dessin. Un relevé du jeu arrive
    toutes les cinq secondes : quand le squelette qu'il donnerait est le même,
    on garde celui en place (volets, survol, sélection, écoutes) et seul
@@ -384,8 +370,6 @@ if(typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync){
     if(ch.timeMode) setTimeMode(ch.timeMode.newValue);
     // le masquage changé ailleurs : on suit, sans réécrire ce qu'on reçoit
     if(ch.masque) setMasque(ch.masque.newValue, false);
-    // et la disposition des cartes
-    if(ch.cardLayout) setCardMode(ch.cardLayout.newValue, true);
     const d = {}; for(const k in ch) d[k] = ch[k].newValue;
     syncApply(d);
   });

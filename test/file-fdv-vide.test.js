@@ -5,7 +5,8 @@
    plus sous elle un « Ouvrir » que son clic fait déjà.
    Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
-  const W = ['S', 'simulateDay', 'conseilsHtml', 'conseilHtml', 'conseilLignes', 'conseilAFaire', 'constats', 'repondA'];
+  const pagePlan = require('./page-lue');
+  const W = ['VIEWS', 'REFRESH', 'S', 'simulateDay', 'conseilHtml', 'conseilLignes', 'conseilAFaire', 'constats', 'repondA'];
   /** La colonie Humains, file de bâtiments de forme de vie vide, vise une case
       qu'elle mettrait des heures à payer seule ; la mère, riche, a des
       transporteurs. */
@@ -33,7 +34,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   const fileVide = plan => plan.constats.find(c => c.regle === 'FDV_QUEUE_EMPTY' && c.pid === 'colo');
   const remplir = plan => plan.sessions[0].acts.filter(a => a.titre === 'Remplir la file · Transporter');
 
-  t('ISS-368 : sans convoi possible, la file de forme de vie vide se lit « Pour info » et ne compte pas', () => {
+  t('ISS-368 : sans convoi possible, la file de forme de vie vide se lit En attente et ne compte pas', () => {
     const g = empire(s => { s.planets[0].ships = {}; });
     const plan = g.simulateDay(), c = fileVide(plan);
     assert.ok(c && !c.servi, 'préalable : le constat, que rien ne sert');
@@ -41,9 +42,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.match(c.why, /Rien de payable, même avec le reste de l'empire : Ferme biosphérique 31 vers .+\./);
     const l = g.conseilLignes(plan).find(x => x.regle === 'FDV_QUEUE_EMPTY' && x.pid === 'colo');
     assert.ok(!g.conseilAFaire(l), 'pas « à faire » : rien de payable');
-    const h = lu(g.conseilsHtml(plan));
-    assert.match(h, /class="pour-info"[^>]*>[^]*File des bâtiments de forme de vie vide sur Colonie/, 'en ligne pour info');
-    assert.ok(!/Lancer le bâtiment conseillé/.test(h), 'plus d\'invitation à un chantier impayable');
+    const h = pagePlan(g);
+    assert.match(h.section('Colonie', 'attente'), /Ferme biosphérique 31/, 'ce qu\'elle attend se lit En attente');
+    assert.ok(!/File des bâtiments de forme de vie vide|Lancer le bâtiment conseillé/.test(h.tout), 'plus d\'invitation à un chantier impayable');
   });
 
   t('ISS-368 : l\'empire paie le bâtiment de forme de vie : un convoi remplit la file', () => {
@@ -55,7 +56,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.equal(a[0].remplitKind, 'lfbuilding');
     assert.match(a[0].why, /De quoi lancer Ferme biosphérique 31 sur .*Colonie/);
     assert.ok(c && c.servi, 'le convoi sert le constat');
-    assert.ok(!/File des bâtiments de forme de vie vide sur Colonie/.test(lu(g.conseilsHtml(plan))), 'plus de doublon dans Alertes');
+    assert.ok(!/File des bâtiments de forme de vie vide sur Colonie/.test(lu(pagePlan(g).tout)), 'plus de doublon');
   });
 
   t('ISS-368 : le convoi d\'une file de forme de vie ne répond pas à la file de construction', () => {

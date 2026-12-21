@@ -4,6 +4,7 @@
    « Livraison en route » sous la planète qui reçoit, jusqu'à l'arrivée.
    Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
+  const pagePlan = require('./page-lue');
   const W = ['S', 'simulateDay', 'REFRESH', 'VIEWS', 'livraisonsEnRoute', 'actHtml', 'envoiPrepare', 'envoisSuivis', 'mouvements', 'livPourRecoit', 'DEF'];
   const H = 3600e3, HOST = 's1-fr.ogame.gameforge.com';
   /* Un convoi de Colonie vers la planète mère, `dans` ms après le relevé. */
@@ -21,7 +22,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   const maintenant = g => { g.VIEWS.today(); g.REFRESH.today(); return lu(g.html().tdNow || ''); };
   const cartes = h => [...h.matchAll(/<li class="livraison"[^>]*>[\s\S]*?<\/li>/g)].map(x => x[0]);
   /* La ligne d'une planète dans Maintenant : son résumé et son corps. */
-  const ligne = (h, id, cle = 'encours') => {
+  const ligne = (h, id, cle = 'maintenant') => {
     const i = h.indexOf(`data-fold="${cle}:${id}"`);
     if (i < 0) return null;
     const fin = h.indexOf('</details>', i);
@@ -30,10 +31,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
 
   t('une livraison en route se range dans En cours, pas dans À faire (2026-12-21)', () => {
     const g = charge((s, at) => { s.moves = [convoi(at, 2 * H)]; });
-    const h = maintenant(g), vue = k => h.split(`data-mvue="${k}"`)[1].split('data-mvue=')[0];
-    assert.equal(cartes(vue('afaire')).length, 0, 'rien à lancer avant l\'arrivée');
-    assert.equal(cartes(vue('encours')).length, 1, 'elle est en cours');
-    assert.match(h, /data-mfiltre="encours"[^>]*>En cours <b>\d+/, 'et comptée dans la pastille En cours');
+    const h = pagePlan(g);
+    assert.equal(cartes(h.partout('afaire')).length, 0, 'rien à lancer avant l\'arrivée');
+    assert.equal(cartes(lu(h.partout('encours'))).length, 1, 'elle est en cours');
   });
 
   t('ENH-311 : un convoi en vol fait une carte sous la planète qui reçoit', () => {
@@ -45,7 +45,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.match(l[0].chantier.what, /Centrale électrique solaire/);
     const h = maintenant(g), mere = ligne(h, 'mere');
     assert.ok(mere, 'la planète mère a sa ligne dans En cours : ' + h.slice(0, 600));
-    const c = cartes(mere.corps);
+    const c = cartes(pagePlan(g).section('Planète mère', 'encours')).map(lu);
     assert.equal(c.length, 1, 'la carte est sous sa planète : ' + mere.corps.slice(0, 800));
     assert.ok(c[0].includes('Livraison en route'), c[0]);
     assert.ok(c[0].includes('Colonie'), 'elle dit d\'où : ' + c[0]);
@@ -53,22 +53,15 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.match(c[0], /data-impact="\d+"/, 'le compte à rebours de l\'arrivée');
     assert.ok(/À l.arrivée/.test(c[0]) && c[0].includes('Centrale électrique solaire'), 'et le chantier à lancer : ' + c[0]);
     assert.match(c[0], /data-go="[^"]*openTech=\d+&cpvise=\d+/, 'le lien ouvre la case du chantier');
-    assert.ok(mere.sum.includes('livraison'), 'le résumé de la ligne le dit replié : ' + mere.sum);
+    assert.match(mere.sum, /\d+ en cours/, 'le résumé de la ligne le dit replié : ' + mere.sum);
   });
 
-  t('ENH-311 : la carte de livraison ne compte pas dans le chiffre de Maintenant', () => {
-    const g = charge((s, at) => { s.moves = [convoi(at, 2 * H)]; });
-    const h = maintenant(g), n = +((g.html().tdNowN || '').match(/\d+/) || [0])[0];
-    assert.equal(cartes(h).length, 1, 'préalable : une carte de livraison');
-    /* les cartes à lancer portent leur clé ; ENH-419 : les alertes et les
-       plafonds qui se font maintenant comptent aussi (Non sur data-ign) */
-    const actions = (h.split('<details class="volet"')[0].match(/<li [^>]*data-ck=|<li[^>]*>(?:(?!<li).)*?data-ign=/g) || []).length;
-    assert.ok(actions > 0, 'préalable : des cartes à lancer');
-    assert.equal(n, actions, `le chiffre de Maintenant ne compte que les cartes à lancer (${n} / ${actions})`);
-    // les chiffres des lignes ne comptent pas la livraison non plus
-    const somme = [...h.split('<details class="volet"')[0].matchAll(/class="pl-afaire[^"]*"[^>]*>(\d+)</g)].reduce((t, x) => t + +x[1], 0);
-    const empire = h.includes("Pour tout l'empire") ? (h.split("Pour tout l'empire")[1].split('<details class="volet"')[0].match(/<li [^>]*data-ck=|<li[^>]*>(?:(?!<li).)*?data-ign=/g) || []).length : 0;
-    assert.equal(somme + empire, n, `les lignes comptent ${somme} + ${empire} pour l'empire`);
+  t('ENH-311 : la carte de livraison ne compte pas dans le chiffre de sa planète', () => {
+    const g = charge((s, at) => { s.moves = [convoi(at, 2 * H)]; }), h = pagePlan(g);
+    assert.equal(cartes(h.tout).length, 1, 'préalable : une carte de livraison');
+    const n = +((/À faire <span>(\d+)/.exec(h.section('Planète mère', 'afaire')) || [])[1] || 0);
+    assert.ok(n > 0, 'préalable : des cartes à lancer');
+    assert.match(h.planete('Planète mère').split('</summary>')[0], new RegExp(`class="pl-afaire[^"]*"[^>]*>${n}<`));
   });
 
   t('ENH-311 : ni arrivé, ni hostile, ni expédition, ni retour, ni sans cargaison', () => {

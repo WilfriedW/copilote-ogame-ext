@@ -32,6 +32,7 @@ import { REGLES_PAR_ID, regleParam } from '../regles/moteur.js';
 import { gauge, infoBulle } from './commun.js';
 import { fold, foldPlanete, plierTout, cardLayout, carteHtml, lignePlanete, unePlanete } from './navigation.js';
 import { VIEWS, REFRESH } from '../../app.js';
+import { prevuCompte, dessinePrevu } from './prevu.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
 import { donneesPerimees } from './entete.js';
 
@@ -207,7 +208,7 @@ empire(){ return cardLayout('empire', {planetes: VIEWS.planets()}); },
    la recherche, un niveau sur plusieurs planètes, puis planète par planète.
    Empire n'en garde que l'état. */
 niveaux(){
-  return `<section class="panel">${VIEWS.research()}${poseBloc()}${ciblesParPlanete()}</section>`;
+  return `<section class="panel">${prevuCompte() ? carteHtml('prevu', 'Prévu', '<div id="tdPrevu"></div>', {ouvert:true, pliable:true}) : ''}${VIEWS.research()}${poseBloc()}${ciblesParPlanete()}</section>`;
 },
 planets(){
   return `<section class="panel">
@@ -373,7 +374,7 @@ function totalRafraichir(){
 }
 export const REFRESH_EMPIRE = {
 empire(){ REFRESH.planets(); },
-niveaux(){ REFRESH.research(); },
+niveaux(){ REFRESH.research(); dessinePrevu(); },
 planets(){
   /* Les stocks se recalculent par la production, mais un relevé trop vieux
      ignore ce qui s'est passé depuis : on le dit en tête (2026-12-10). */

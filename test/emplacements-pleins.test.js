@@ -3,6 +3,7 @@
    le jeu refuse. Ils attendent qu'une flotte rentre, puis reviennent.
    Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, fcEmpire, MIDI, SOIR, lu, REGLES_REEQ_JOUR }) => {
+  const pagePlan = require('./page-lue');
   const W = ['S', 'fleetSlots', 'emplacementsPleins', 'simulateDay', 'aFaire', 'surplusListe', 'surplusCarte', 'dailyMissions', 'VIEWS', 'REFRESH', 'RESUMES', 'formatTime'];
   const retour = (k, min) => ({ mission: 3, ret: true, camp: 'own', origin: '1:142:8', dest: '1:150:8',
     arrival: Math.floor((MIDI + min * 60e3) / 1000), id: 'r' + k });
@@ -16,9 +17,8 @@ module.exports = ({ t, assert, loadApp, fixtureState, fcEmpire, MIDI, SOIR, lu, 
   };
   const PLEIN = s => { s.slots = { fleet: [15, 15], expo: [0, 3], at: MIDI - 5 * 60e3 }; };
   const vues = g => {
-    g.VIEWS.today(); g.REFRESH.today();
-    const h = lu(g.html().tdNow || ''), part = k => (h.split(`data-mvue="${k}"`)[1] || '').split('data-mvue=')[0];
-    return { afaire: part('afaire'), attente: part('attente') };
+    const h = pagePlan(g);
+    return { afaire: lu(h.partout('afaire') + h.empire), attente: lu(h.partout('attente')) };
   };
 
   t('ISS-481 : la liste des vols fait monter un compteur lu trop bas', () => {

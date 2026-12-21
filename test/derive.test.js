@@ -1,6 +1,6 @@
 /* ENH-446 : le chemin engagé d'une cible et sa dérive. Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
-  const W = ['S', 'suisChemins', 'cleCible', 'ciblesEnRetard', 'cheminOut', 'cheminIn', 'deriveHtml', 'prevuResume'];
+  const W = ['S', 'suisChemins', 'cleCible', 'ciblesEnRetard', 'cheminOut', 'cheminIn', 'deriveHtml'];
   const H = 3600e3, NOW = SOIR;
   const charge = mod => { const s = fixtureState(); s.planets.forEach(p => { p.stock.at = SOIR; }); s.prio = [{ kind: 'b', pid: 'mere', k: 'lab', lvl: 10 }]; if (mod) mod(s); return loadApp(s, SOIR, W); };
   const chemin = (fin, etapes) => [{ kind: 'b', pid: 'mere', k: 'lab', lvl: 10, p: 0, fin, etapes: etapes || [] }];

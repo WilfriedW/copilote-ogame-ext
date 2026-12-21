@@ -7,11 +7,13 @@ import { fmt, fmtLigne, esc, num, planetRef, planetTag } from '../core/format.js
 import { dur, formatTime } from '../core/temps.js';
 import { EXPO_LABELS, top1Tier, expoPts, expoRes, expoPropose, expoEtat, expoVitesses } from '../flotte/expeditions.js';
 import { SHIPS, SHIP_COURT, shipList } from '../flotte/vaisseaux.js';
-import { coordLink, fleetUrl } from '../jeu/liens.js';
+import { coordLink, fleetUrl, goAttr, missionGo } from '../jeu/liens.js';
 import { luneNomDe } from '../lunes/lunes.js';
 import { FS_MISSION } from '../securite/securite.js';
 import { whyParts } from './carte-action.js';
-import { gabCarte } from './carte.js';
+import { gabCarte, gabLigne } from './carte.js';
+import { dailyMissions, missionDone, missionPage } from '../plan/missions.js';
+import { refused } from '../plan/journee.js';
 import { donneesPerimees } from './entete.js';
 import { expoReglagesHtml, expoPlafondRefresh, expoTransporteursRefresh } from './expeditions-reglages.js';
 import { vitessesHtml } from './itineraire.js';
@@ -116,6 +118,14 @@ export function expoHtml(){
     + (props.length ? `<ul class="advice cartes">${props.map(ligne).join('')}</ul>` : ''));
   /* L'en-tête porte le compte, à la couleur de l'état : vert quand une
      expédition part, jaune quand la flotte bloque, bleu quand on attend. */
+  /* Les limites et les trouvailles qui se lisaient dans Maintenant : elles ne
+     servent qu'ici (ENH-678). */
+  const infos = dailyMissions().filter(m => missionPage(m) === 'expedition' && !missionDone(m) && !refused('m:' + m.id));
+  const astro = (S.timers || []).find(t => t.kind === 't' && t.k === 'astro' && !t.done && t.end > now);
+  if(infos.length) parts.push(`<ul class="advice cartes mt-2">${infos.map(m => { const url = missionGo(m), [wi, wb] = whyParts([m.why], 'info:' + m.id, {how:m.how, complet:true});
+    const suite = astro && /^expo(max|cargo)$/.test(m.id) ? `<p class="note c-manque">Astrophysique ${esc(astro.lvl || S.tech.astro + 1)} en cours, fin ${formatTime(astro.end)}</p>` : '';
+    const faits = (m.faits || []).map(f => `<p class="note">${esc(f)}</p>`).join('');
+    return `<li class="pour-info"${goAttr(url)}>` + gabLigne({nom:esc(m.what), wi, wb:suite + faits + wb}) + '</li>'; }).join('')}</ul>`);
   const sum = `<span class="pill ${bon ? 'good' : e.flotteBloquee ? 'warn' : 'info'}">${e.pris}/${e.max} · ${esc(etat)}</span>${bon && quand ? ` ${esc(quand)}` : ''}`;
   return {sum, html: parts.join(''), n: props.length};
 }

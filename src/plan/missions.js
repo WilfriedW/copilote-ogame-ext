@@ -258,6 +258,16 @@ function gardePourCibles(p){
   return g;
 }
 
+/* ENH-678 : une information se lit là où elle sert. Les emplacements pleins se
+   disent sur l'envoi bloqué et sur la page Expédition ; la marge des
+   satellites ne demande rien : ni l'une ni l'autre n'ont de carte. */
+const MISSION_PAGE = {expomax:'expedition', expocargo:'expedition', 'expo-trouves':'expedition', colomax:'colonie', fleetslots:'', 'sats-marge':''};
+/**
+ * La page où se lit une mission d'information.
+ * @param {{id:string}} m
+ * @returns {string} 'plan', 'expedition', 'colonie', ou '' : nulle part
+ */
+export function missionPage(m){ return MISSION_PAGE[String(m.id).split(':')[0]] ?? 'plan'; }
 /** Context-aware to-do items that sit outside the build and research queues. */
 export function dailyMissions(plan){
   const now = Date.now(), out = [], h = new Date(now).getHours();

@@ -4,8 +4,9 @@
 const fs = require('fs'), path = require('path');
 
 module.exports = ({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeWorker }) => {
+  const pagePlan = require('./page-lue');
   /* ---------- flottes en mouvement et plan de sécurité ---------- */
-  const SECU = ['S', 'ogFleetDetail', 'mouvements', 'livraisons', 'projectResources', 'whenAffordable', 'statutFinancement',
+  const SECU = ['S', 'fleetsavePlan', 'ogFleetDetail', 'mouvements', 'livraisons', 'projectResources', 'whenAffordable', 'statutFinancement',
     'attaquesEntrantes', 'espionnagesEntrants', 'coffreFortPour', 'transportSuggere', 'planSecurite', 'securiteHtml',
     'production', 'formatTime', 'simulateDay', 'wakeTime', 'RESUMES', 'sessionTimes', 'dayValue', 'isNight', 'hhmmDe', 'heureTxt', 'syncApply', 'secu', 'secuCard', 'armeRappel', 'fsRappelVu', 'shipCourt', 'VIEWS', 'REFRESH', 'flight', 'shipStats', 'fmtK'];
   const H = 3600e3;
@@ -125,7 +126,6 @@ module.exports = ({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeW
     g.REFRESH.today();
     const h = lu(g.html().tdNow || '');
     assert.ok(h.includes('(convoi Colonie, 30 GT)'), 'la liste des attentes porte le statut');
-    assert.ok(lu(g.html().tdSecu || '').includes('Plan de la nuit'), 'le bloc Sécurité est dessiné');
   });
 
   t('attaque entrante : alerte critique, compte à rebours, plan complet', () => {
@@ -186,77 +186,23 @@ module.exports = ({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeW
     assert.ok(h.includes('Important') && h.includes('Espionnage en cours sur Colonie, attaque possible'));
   });
 
-  t('le plan routine propose une vitesse qui arrive au réveil, à 10 min près', () => {
-    const g = appSecu();
-    const r = g.planSecurite('routine', SOIR, []);
-    const x = r.find(e => e.p.name === 'Tourtierion');
-    const wake = new Date(2026, 10, 9, 7, 0, 0).getTime();
-    assert.equal(x.wake, wake);
-    assert.ok(x.transport);
-    assert.ok(Math.abs(x.transport.arrivee - wake) <= 10 * 60e3, `arrivée ${new Date(x.transport.arrivee)} pour un réveil à 7 h`);
-    assert.ok(r.find(e => e.p.name === 'Poutinia').coffre, 'un coffre-fort ne part pas vers lui-même');
-    assert.equal(r.find(e => e.p.name === 'Poutinia').transport, null);
+  /* ENH-678 : un seul calcul de la mise à l'abri, celui des cartes du soir. Le
+     Plan de la nuit en avait un second, qui nommait une autre destination. */
+  const abris = (g, at) => { const fs = g.fleetsavePlan(at || SOIR); return fs ? [fs].concat(fs.rest) : []; };
+  t('ENH-678 : un coffre-fort ne quitte pas sa planète, les autres vont vers un coffre-fort', () => {
+    const l = abris(appSecu(s => { s.planets.find(p => p.id === 'pout').ships = { lc: 30 }; s.planets.find(p => p.id === 'pout').stock.m = 2e6; }));
+    assert.ok(l.some(x => x.from.name === 'Tourtierion'), 'préalable : Tourtierion part');
+    assert.ok(!l.some(x => x.from.name === 'Poutinia'), 'un coffre-fort défend ce qu\'il porte');
+    assert.ok(['1:300:8', '2:142:8'].includes(l.find(x => x.from.name === 'Tourtierion').dest), 'vers un coffre-fort');
   });
 
-  t('le plan routine liste exposé, à quai, files libres et convois de nuit', () => {
-    const g = appSecu((s, at) => { s.moves = [convoi(at, 3 * H, '1:142:8', [100, 0, 0]), convoi(at, 12 * H, '1:142:8', [100, 0, 0])]; });
-    const x = g.planSecurite('routine', SOIR, []).find(e => e.p.name === 'Tourtierion');
-    assert.ok(x.expose[0] >= 120000);
-    assert.equal(x.aQuai.lc, 30);
-    assert.ok(x.files.some(f => f.file === 'Bâtiments'), 'file de bâtiments vide avant le réveil');
-    assert.equal(x.nuit.length, 1, 'seul le convoi qui arrive entre le rappel et le réveil');
-    const h = lu(g.securiteHtml([]).bloc);
-    assert.ok(h.includes('Plan de la nuit') && h.includes('Convoi de nuit') && h.includes('File libre'));
-  });
-
-  t('plan de la nuit : un bloc par planète, son transport dedans (ENH-258)', () => {
-    const g = appSecu();
-    const r = g.planSecurite('routine', SOIR, []);
-    const h = lu(g.securiteHtml([]).bloc);
-    const blocs = h.split('<details class="card ligne nuit-pl').slice(1);
-    assert.equal(blocs.length, r.length, 'autant de blocs que de planètes au plan');
-    r.forEach((x, i) => assert.ok(blocs[i].includes(`<b>${x.p.name}</b>`), `bloc ${i} : ${x.p.name} en tête`));
-    const tour = blocs[r.findIndex(x => x.p.name === 'Tourtierion')];
-    /* ENH-327 (revue des cartes, accord de Wilfried du 2026-12-02 : le fond
-       reste, la forme change) : le transport est une ligne de remède. */
-    assert.ok(tour.includes('<span class="c-verbe">Mettre à l\'abri</span>') && tour.includes('<div class="c-rem">'), 'le transport vit dans le bloc de sa planète');
-    assert.ok(!blocs[r.findIndex(x => x.p.name === 'Poutinia')].includes('Mettre à l\'abri'), 'un coffre-fort ne se met pas à l\'abri');
-  });
-
-  t('plan de la nuit au format Empire : une ligne repliable par planète, à sa couleur, résumé à droite', () => {
-    const g = appSecu();
-    const r = g.planSecurite('routine', SOIR, []);
-    const h = lu(g.securiteHtml([]).bloc);
-    r.forEach((x, i) => {
-      const m = h.match(new RegExp(`<details class="card ligne nuit-pl[^"]*" style="--pc:var\\(--p(\\d)\\)"[^>]*>\\s*<summary data-fold="nuit:${x.p.id}" class="plsum"><b>${x.p.name}</b> <span class="note">${x.p.coords}</span><span class="mono" title="[^"]*">([^<]|<[^/]|</[^s])*`));
-      assert.ok(m, `ligne repliable de ${x.p.name}`);
-      assert.equal(+m[1], i % 6, 'la couleur de sa pastille');
-    });
-    const tour = h.split('data-fold="nuit:')[1 + r.findIndex(x => x.p.name === 'Tourtierion')];
-    const t0 = r.find(x => x.p.name === 'Tourtierion'), som = tour.split('</summary>')[0];
-    assert.ok(som.includes(g.fmtK(t0.expose.reduce((a, b) => a + b, 0)).replace(/ /g, '\u00a0')), 'le résumé dit l\'exposé : ' + som);
-    assert.ok(som.includes(`→\u00a0${t0.transport.dest.name}`), 'et où va la flotte');
-    const pout = h.split('data-fold="nuit:')[1 + r.findIndex(x => x.p.name === 'Poutinia')];
-    assert.ok(pout.split('</summary>')[0].includes('coffre\u2011fort'), 'un coffre-fort se dit dans le résumé');
-  });
-
-  t('plan de la nuit : rappel et réveil dans le fuseau affiché, comme le reste de la carte', () => {
-    /* Un serveur à trois heures du navigateur : en mode heure serveur, la
-       ligne des réglages recopiait l'heure locale pendant que le titre et les
-       transports parlaient en heure serveur. */
+  t('le bandeau du soir : coucher et réveil dans le fuseau affiché', () => {
+    /* Un serveur à trois heures du navigateur : l'heure locale se lisait à
+       côté d'heures serveur. */
     const g = appSecu(s => { s.srvTz = { off: -new Date(SOIR).getTimezoneOffset() * 60 + 3 * 3600, ok: true }; });
-    const x = g.planSecurite('routine', SOIR, [])[0];
-    const h = lu(g.securiteHtml([]).bloc);
-    assert.ok(h.includes(`Rappel ${g.formatTime(x.rappel)} · réveil ${g.formatTime(x.wake)}`), 'les deux heures en heure affichée');
-    assert.ok(h.includes(`réveil ${g.formatTime(x.wake)}</span>`), 'le titre dit la même heure');
-  });
-
-  t('la mise à l\'abri du soir part en Stationner, un aller seul (ENH-617)', () => {
-    const g = appSecu(s => { s.settings.secu.stationner = true; });
-    const x = g.planSecurite('routine', SOIR, []).find(e => e.p.name === 'Tourtierion');
-    assert.equal(x.transport.missionNom, 'Stationner');
-    assert.equal(x.transport.mission, 4);
-    assert.equal(x.transport.retour, null, 'la flotte reste là-bas');
+    g.REFRESH.today();
+    const h = lu(g.html().tdSoir || '');
+    assert.ok(h.includes(`réveil ${g.formatTime(g.wakeTime(SOIR))}`), h);
   });
 
   t('fret : hyperespace et classe comptent, les GT s’arrondissent au-dessus', () => {
@@ -282,9 +228,7 @@ module.exports = ({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeW
     // le réveil suit la fin de nuit, et rien d'autre : une ancienne clé `reveil` ne compte plus
     const g3 = appSecu(s => { s.day.nightEnd = 6; s.settings.secu.reveil = '09:30'; });
     assert.equal(g3.secu().reveil, '06:00');
-    const x = g3.planSecurite('routine', SOIR, []).find(e => e.p.name === 'Tourtierion');
-    assert.equal(x.wake, new Date(2026, 10, 9, 6, 0, 0).getTime());
-    assert.equal(x.wake, g3.wakeTime ? g3.wakeTime(SOIR) : x.wake, 'même réveil que le mode nuit');
+    assert.equal(g3.wakeTime(SOIR), new Date(2026, 10, 9, 6, 0, 0).getTime(), 'même réveil que le mode nuit');
   });
 
   t('le rappel est armé par chrome.alarms à l’heure choisie, sans notification', () => {
@@ -304,11 +248,11 @@ module.exports = ({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeW
   });
 
 
-  t('cartes : une attaque entrante ouvre son onglet, critique', () => {
+  t('ENH-678 : une attaque entrante se lit en tête de la page Plan', () => {
     const g = appSecu((s, at) => { s.moves = [attaque(at, 1 * H, '1:142:8')]; });
-    g.REFRESH.today();
-    assert.equal(g.RESUMES.attaque.count, 1);
-    assert.equal(g.RESUMES.attaque.maxLevel, 'crit', 'une alerte critique fait basculer sur sa carte');
+    pagePlan(g);
+    assert.match(lu(g.html().tdSecuAlerte || ''), /attaque/i);
+    assert.equal(appSecu().html().tdSecuAlerte || '', '', 'rien d\'hostile : rien');
   });
 
   t('le réveil se règle à la minute : champ horaire, et toute valeur douteuse refusée', () => {
@@ -330,7 +274,6 @@ module.exports = ({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeW
     const w = new Date(2026, 10, 9, 7, 30, 0).getTime();
     assert.equal(g.wakeTime(SOIR), w, 'le mode nuit rentre à 7 h 30');
     assert.equal(g.secu().reveil, '07:30');
-    assert.equal(g.planSecurite('routine', SOIR, []).find(e => e.p.name === 'Tourtierion').wake, w);
     assert.equal(g.isNight(new Date(2026, 10, 9, 7, 15, 0).getTime()), true);
     assert.equal(g.isNight(w), false);
     const t1 = g.sessionTimes(SOIR).find(t => t > SOIR + 3 * H);
@@ -423,24 +366,21 @@ module.exports = ({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeW
     assert.equal(vide.seuilAbri(tour(vide)), 10000, 'sans heures, le plancher');
   });
 
-  t('ENH-383 : 20 000 ressources ne se mettent pas à l\'abri le soir, ni en carte ni dans le plan de la nuit', () => {
+  t('ENH-383 : 20 000 ressources ne se mettent pas à l\'abri le soir', () => {
     const g = appAbri(DERISOIRE), p = tour(g);
     const fs = g.fleetsavePlan(SOIR), lots = fs ? [fs].concat(fs.rest) : [];
     assert.ok(!lots.some(l => l.from === p), 'pas de carte de nuit pour Tourtierion');
-    const x = g.planSecurite('routine', SOIR, []).find(e => e.p.name === 'Tourtierion');
-    assert.equal(x.transport, null, 'pas de « Mettre à l\'abri »');
   });
 
   t('ENH-383 : un vrai stock se met toujours à l\'abri le soir', () => {
     const g = appAbri(RICHE), p = tour(g);
     const fs = g.fleetsavePlan(SOIR), lots = fs ? [fs].concat(fs.rest) : [];
     assert.ok(lots.some(l => l.from === p), 'carte de nuit pour Tourtierion');
-    assert.ok(g.planSecurite('routine', SOIR, []).find(e => e.p.name === 'Tourtierion').transport, 'Mettre à l\'abri proposé');
   });
 
   t('ENH-383 : les heures se règlent dans Réglages › Sécurité, vide = rules.json', () => {
     const g = appAbri(DERISOIRE, s => { s.settings.abriHeures = 0; });
-    assert.ok(g.planSecurite('routine', SOIR, []).find(e => e.p.name === 'Tourtierion').transport, 'à 0 h, le plancher seul décide');
+    assert.ok(abris(g).some(l => l.from.name === 'Tourtierion'), 'à 0 h, le plancher seul décide');
     const h = lu(g.secuCard());
     assert.ok(/data-abri-heures[^>]*value="0"/.test(h), 'le champ montre le réglage : ' + h.slice(0, 200));
   });

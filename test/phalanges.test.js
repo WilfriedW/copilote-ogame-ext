@@ -6,7 +6,7 @@ const { loadApp, fixtureState } = require('./harness');
 
 module.exports = ({ t, assert }) => {
   const SOIR = new Date(2026, 11, 19, 20, 0, 0).getTime();
-  const W = ['S', 'porteePhalange', 'lunesEnnemies', 'planeteVue', 'securiteHtml'];
+  const W = ['VIEWS', 'S', 'porteePhalange', 'lunesEnnemies', 'planeteVue', 'securiteHtml'];
   /* [coords, joueur, id, nom, lune, taille] ; mes planètes en 1:142:8 et 1:142:6. */
   const API = {
     at: { universe: SOIR, players: SOIR },
@@ -84,10 +84,10 @@ module.exports = ({ t, assert }) => {
     assert.deepEqual(v.par.map(x => x.coords), ['1:142:9'], 'niveau 1 : seul le même système, inactif compris');
   });
 
-  t('ENH-635 : Sécurité dit qui voit chaque planète, et ouvre la Galaxie au système de la lune', () => {
+  t('ENH-635 : Défense dit qui voit chaque planète, et ouvre la Galaxie au système de la lune', () => {
     const g = charge();
     g.S.host = 's1-fr.ogame.gameforge.com';
-    const h = g.securiteHtml([]).bloc;
+    const h = g.VIEWS.defense();
     assert.ok(h.includes('Qui te voit à la phalange'), h.slice(0, 400));
     assert.ok(h.includes('Valerio'));
     assert.ok(/phalange supposée niveau 5/.test(h));
@@ -96,6 +96,6 @@ module.exports = ({ t, assert }) => {
 
   t('ENH-635 : sans univers lu, pas de bloc phalange', () => {
     const g = charge(null);
-    assert.ok(!g.securiteHtml([]).bloc.includes('Qui te voit à la phalange'));
+    assert.ok(!g.VIEWS.defense().includes('Qui te voit à la phalange'));
   });
 };

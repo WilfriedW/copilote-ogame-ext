@@ -811,9 +811,9 @@ module.exports = ({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_O
     assert.ok(c, 'le constat reste vrai tant que la ferme monte');
     assert.ok(c.enCours, 'la ferme en file le sert : ' + JSON.stringify(c.chantier || null));
     assert.equal(c.enCours.end, fin);
-    const h = g.conseilHtml(c, false);
-    assert.match(h, /class="en-cours"/, 'la carte dit « en cours », rien à lancer');
-    assert.doesNotMatch(h, /payable maintenant/);
+    const h = require('./page-lue')(g);
+    assert.ok(!/affamé/.test(h.tout), 'la page la tait');
+    assert.match(h.section('Planète mère', 'encours'), /Ferme biosphérique/, 'En cours montre déjà la ferme');
   });
 
   t('Famine : une autre case en construction ne sert pas la faim', () => {

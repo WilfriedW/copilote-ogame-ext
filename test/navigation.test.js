@@ -1,8 +1,8 @@
 /* ENH-75 : cinq onglets principaux, chacun un rôle, et tout se replie.
    Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
-  const W = ['S', 'VIEWS', 'REFRESH', 'render', 'ONGLETS', 'ongletsPrincipaux', 'barreHtml', 'TOOLS', 'CARTES', 'VUES_ONGLETS',
-    'allerVers', 'renvoiCible', 'cardTabs', 'ongletAffiche', 'CARTE_DEFAUT', 'carteDetails', 'simulateDay', 'carteHtml', 'ongletValide'];
+  const W = ['S', 'VIEWS', 'REFRESH', 'render', 'ONGLETS', 'ongletsPrincipaux', 'barreHtml', 'TOOLS', 'CARTES', 
+    'allerVers', 'renvoiCible', 'cardTabs', 'carteDetails', 'simulateDay', 'carteHtml', 'ongletValide'];
   const charge = (mod, mode) => {
     const s = fixtureState();
     s.planets.forEach(p => { p.stock.at = SOIR; });
@@ -45,11 +45,11 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   });
 
   /* ---------- Aujourd'hui ---------- */
-  t('ENH-75 : Aujourd\'hui sans Profil, et Maintenant par défaut', () => {
-    const g = charge();
-    assert.ok(!g.CARTES.today.some(c => c.cardId === 'profil'));
-    assert.equal(g.CARTE_DEFAUT.today(), 'maintenant');
-    assert.ok(!/data-carte="profil"/.test(g.VIEWS.today()));
+  t('ENH-678 : Plan est une seule page, sans onglet ni Profil', () => {
+    const g = charge(), h = g.VIEWS.today();
+    assert.deepEqual(g.CARTES.today.map(c => c.cardId), ['plan']);
+    assert.ok(!/carteTabs|data-carte-tab|data-carte="profil"/.test(h));
+    assert.ok(h.indexOf('tdSecuAlerte') < h.indexOf('tdSoir') && h.indexOf('tdSoir') < h.indexOf('tdNow'), 'l\'attaque, puis le soir, puis les planètes');
   });
 
   t('ENH-75 : le Profil vit en tête de Réglages › Mon jeu', () => {
@@ -66,30 +66,19 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.ok(!/data-goto="settings:jeu"/.test(lu(posé.html().tdNow)), 'profil posé : rien');
   });
 
-  t('ENH-75 : Tes priorités sort du volet Maintenant', () => {
+  t('ENH-75 : Tes priorités a sa carte, sous les planètes', () => {
     const g = charge(s => { s.prio = [{ kind: 'b', pid: 'mere', k: 'metal', lvl: 20 }]; });
     const h = g.VIEWS.today();
-    assert.ok(h.includes('id="tdPrios"'), 'son emplacement');
-    const m = h.slice(h.indexOf('data-carte="maintenant"'));
-    assert.ok(m.indexOf('</details>') < m.indexOf('id="tdPrios"'), 'après la fermeture du volet Maintenant');
+    assert.ok(h.indexOf('id="tdPrios"') > h.indexOf('id="tdNow"'), 'son emplacement');
     g.REFRESH.today();
     assert.match(lu(g.html().tdPrios), /Tes priorités/);
     assert.ok(!/Tes priorités/.test(lu(g.html().tdNow)));
-  });
-
-  t('ENH-75 : Maintenant se replie même rangé en onglets', () => {
-    const g = charge();
-    const h = g.VIEWS.today();
-    assert.match(h, /<details class="card pliable" open><summary data-fold="maintenant">Maintenant/);
-    assert.equal(g.carteDetails({ firstElementChild: { tagName: 'DETAILS', classList: { contains: c => c === 'pliable' } } }), null,
-      'l\'onglet ne force pas un volet pliable à rester ouvert');
   });
 
   /* ---------- Empire, Recherche / Cibles ---------- */
   t('ENH-75 : Empire ne garde que Planètes, sans sous-onglets', () => {
     const g = charge();
     assert.deepEqual(g.CARTES.empire.map(c => c.cardId), ['planetes']);
-    assert.ok(!g.VUES_ONGLETS.has('empire'));
     const h = g.VIEWS.empire();
     assert.ok(!/carteTabs/.test(h), 'pas de barre');
     assert.ok(!/Recherches et niveaux visés|Cible sur plusieurs planètes/.test(lu(h)));

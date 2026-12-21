@@ -4,7 +4,8 @@
    avec le fait qu'on attende telle ou telle ressource pour telle recherche ».
    Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
-  const W = ['S', 'simulateDay', 'conseilsHtml', 'conseilLignes', 'attenteDe', 'fileEnAttente'];
+  const pagePlan = require('./page-lue');
+  const W = ['VIEWS', 'REFRESH', 'S', 'simulateDay', 'conseilLignes', 'attenteDe'];
   /** La colonie, file vide, vise un chantier qu'elle ne paie pas ; aucun
       transporteur dans l'empire : rien ne la remplit. */
   const empire = modifier => {
@@ -34,45 +35,21 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.ok(a.quand, 'l\'heure où il sera payable');
   });
 
-  t('ENH-606 : la ligne le dit en clair, hors du ⓘ', () => {
+  t('ENH-606 : l\'attente le dit en clair sous sa planète, hors du ⓘ', () => {
     const g = empire();
-    const plan = g.simulateDay(), l = fileVide(g, plan);
-    const h = lu(g.conseilsHtml(plan));
-    const visible = h.replace(/<div class="why[\s\S]*?<\/div>/g, '');
-    assert.ok(visible.includes(`attend ${l.chantier.what}`), visible.slice(0, 1500));
+    const l = fileVide(g, g.simulateDay()), h = lu(pagePlan(g).section('Colonie', 'attente'));
+    const visible = h.replace(/<div class="why[\s\S]*?<\/div>/g, ''), nom = l.chantier.what.replace(/\s*\(prix.*$/, '');
+    assert.ok(visible.includes(`<b>${nom}</b>`), visible.slice(0, 1500));
     assert.match(visible, /manque (Métal|Cristal|Deutérium) /);
-    assert.ok(visible.includes(`vers ${l.vars.attente}`));
+    assert.match(visible, /class="c-ech">[^<]*\d\d:\d\d/, 'et l\'heure');
   });
 
-  t('ENH-606 : un seul bloc par planète pour ses files à l\'arrêt', () => {
-    const g = empire();
-    const plan = g.simulateDay();
-    const files = g.conseilLignes(plan).filter(x => x.pid === 'colo' && g.fileEnAttente(x));
-    assert.ok(files.length >= 1, 'préalable : une file à l\'arrêt');
-    const h = lu(g.conseilsHtml(plan));
-    const lignes = h.split('<div class="files-arret">').slice(1).map(x => x.split('</ul></div>')[0]);
-    assert.equal(lignes.length, 1, 'un seul bloc pour la colonie');
-    assert.equal((lignes[0].match(/<li/g) || []).length, files.length, 'une ligne par file');
-    assert.equal(h.split('<div class="files-arret">').length - 1, 1, 'pas d\'autre bloc');
-  });
-
-  t('ENH-606 : « Voir la carte » mène au convoi de Maintenant qui va vers la planète', () => {
-    const g = empire();
-    const plan = g.simulateDay();
-    const colo = g.S.planets[1];
-    const acts = [{kind:'transfer', p:0, dest:colo.coords, res:[1, 0, 0], what:'Transporter'}];
-    const sans = lu(g.conseilsHtml(plan));
-    assert.ok(!/data-voir=/.test(sans), 'rien à voir sans carte');
-    const avec = lu(g.conseilsHtml(plan, {maint:{acts, missions:[]}}));
-    assert.match(avec, /data-voir="transfer:mere:1:142:6"/);
-  });
-
-  t('ENH-606 : « Voir la carte » choisit la planète de la carte et ouvre Maintenant', () => {
-    const g = loadApp(fixtureState(), SOIR, ['montreCarte', 'choixPlaneteBrut', 'cardTabs']);
-    g.cardTabs.today = 'conseils';
-    g.montreCarte('transfer:mere:1:142:6', 'mere');
-    assert.equal(g.choixPlaneteBrut(), 'mere');
-    assert.equal(g.cardTabs.today, 'maintenant');
+  t('ENH-678 : un chantier attendu ne se lit qu\'une fois, En attente', () => {
+    const g = empire(), h = pagePlan(g), pl = h.planete('Colonie');
+    const noms = [...h.section('Colonie', 'attente').matchAll(/<li class="wait">.*?<b>([^<]+)<\/b>/g)].map(m => m[1]);
+    assert.ok(noms.length >= 1, 'préalable : une attente');
+    assert.equal(new Set(noms).size, noms.length, noms.join(' | '));
+    assert.ok(!/File de construction vide/.test(pl), 'la file vide ne se redit pas dans Conseils');
   });
 
   t('ENH-606 : une ligne sans chantier attendu ne dit rien de plus', () => {

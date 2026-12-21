@@ -2,8 +2,9 @@
    planète dans Empire ne comptent que ce qui se fait maintenant. Ce qui n'a
    aucun geste possible reste affiché pour information. Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
-  const W = ['S', 'simulateDay', 'aFaire', 'surplusListe', 'surplusCarte', 'niveauSurplus', 'surplusAFaire', 'conseilAFaire', 'conseilFaisable',
-    'conseilLignes', 'conseilsHtml', 'resumeAFaire', 'resumeDe', 'RESUMES', 'cartesPresentes', 'REFRESH', 'VIEWS', 'render', 'meteoElements',
+  const pagePlan = require('./page-lue');
+  const W = ['conseilUtile', 'surplusUtile', 'S', 'simulateDay', 'aFaire', 'surplusListe', 'surplusCarte', 'niveauSurplus', 'surplusAFaire', 'conseilAFaire', 'conseilFaisable',
+    'conseilLignes', 'RESUMES', 'REFRESH', 'VIEWS', 'render', 'meteoElements',
     'domainColor', 'sansAction', 'constats', 'ignKey', 'securiteHtml', 'poseRappel', 'lignePlanete', 'uiNote', 'renderReleve', 'UI'];
   const H = 3600e3;
   const charge = (modifier, now) => {
@@ -70,23 +71,14 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   /* ENH-419 : plus d'onglet Ressources en trop. Un plafond qui a un remède est
      une carte de Maintenant, et compte ; sans remède, il se lit dans Conseils,
      pour information, sans chiffre. */
-  t('ENH-419 : un plafond avec remède compte dans Maintenant, sans remède il se lit dans Conseils', () => {
-    const g = charge(HANGAR);
-    g.VIEWS.today(); g.REFRESH.today();
-    const now = lu(g.html().tdNow || ''), cons = lu(g.html().tdAlerts || '');
-    assert.match(now, /Métal au plafond sur Planète mère/, 'le métal de la mère, qui peut agrandir son hangar');
-    assert.match(now, /Agrandir/);
-    assert.ok(!/Métal au plafond[^<]*sur Colonie/.test(now), 'la colonie n\'a plus de remède : pas dans Maintenant');
-    assert.match(cons, /Métal au plafond[^<]*sur Colonie/, 'elle se lit dans Conseils');
-    assert.ok(!g.cartesPresentes('today').some(x => x.c.cardId === 'surplus'), 'plus d\'onglet Ressources en trop');
-    assert.equal(g.RESUMES.alertes.count, 0, 'Conseils sans chiffre le jour');
-  });
-
-  t('ENH-279 : resumeAFaire compte les éléments à faire, total compris', () => {
-    const g = charge();
-    assert.deepEqual(g.resumeAFaire([{ sev: 'bad', aFaire: false }, { sev: 'warn', aFaire: true }, { sev: 'info', aFaire: false }], 'x'),
-      { count: 1, total: 3, maxLevel: 'imp', critiques: [] });
-    assert.deepEqual(g.resumeAFaire([], 'x'), { count: 0, total: 0, maxLevel: null, critiques: [] });
+  t('ENH-678 : un plafond avec remède est à faire ; sans remède, le pourcentage en tête suffit', () => {
+    const g = charge(HANGAR), h = pagePlan(g);
+    const af = g.aFaire(g.simulateDay()), colo = ligneDe(af.surplus, 'colo');
+    assert.match(lu(h.section('Planète mère', 'afaire')), /Métal au plafond : [^<]*perdus|Métal au plafond sur Planète mère/, 'le métal de la mère, qui peut agrandir son hangar');
+    assert.match(h.section('Planète mère', 'afaire'), /Agrandir/);
+    assert.ok(colo && !colo.solutions.length && !g.surplusUtile(colo), 'préalable : la colonie n\'a plus de remède');
+    assert.ok(!/Métal au plafond/.test(h.planete('Colonie')), 'pas de carte pour dire qu\'il n\'y a rien à faire');
+    assert.match(h.planete('Colonie').split('data-sec')[0], /M(étal)? \d+ ?%/, 'le niveau du hangar se lit en tête');
   });
 
   t('ENH-279 : une ligne d\'Alertes ne compte que si elle est Important ou Critique et faisable', () => {
@@ -101,34 +93,23 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   });
 
   /* ENH-419 : ce qui se fait monte dans Maintenant ; Conseils garde le reste. */
-  t('ENH-419 : les alertes à faire comptent dans Maintenant, Conseils garde le reste sans chiffre', () => {
-    const g = charge(HANGAR);
-    g.REFRESH.today();
-    const af = g.aFaire(g.simulateDay()), faire = af.alertes.filter(x => x.aFaire);
-    assert.ok(faire.length && af.alertes.some(x => !x.aFaire), 'préalable : des lignes à faire et pour information');
-    assert.equal(g.RESUMES.alertes.count, 0);
-    // Conseils : les lignes qui ne se font pas, plus les plafonds sans remède
-    assert.equal(g.RESUMES.alertes.total, af.alertes.length - faire.length + af.surplus.filter(x => !x.aFaire).length);
-    const now = lu(g.html().tdNow || '');
-    for (const l of faire) assert.ok(now.includes(l.what), l.what + ' : dans Maintenant');
-    assert.ok(g.RESUMES.maintenant.count >= faire.length);
+  t('ENH-678 : les alertes à faire sont dans À faire, le reste ne se lit que s\'il sert', () => {
+    const g = charge(HANGAR), h = pagePlan(g);
+    const af = g.aFaire(g.simulateDay()), faire = af.alertes.filter(x => x.aFaire), reste = af.alertes.filter(x => !x.aFaire);
+    assert.ok(faire.length && reste.some(x => !g.conseilUtile(x)), 'préalable : des lignes à faire et des lignes sans intérêt');
+    const nom = l => (g.S.planets.find(p => p.id === l.pid) || {}).name, cle = l => `data-ign="${g.ignKey(l)}"`;
+    for (const l of faire) assert.ok(h.section(nom(l), 'afaire').includes(cle(l)), l.what + ' : à faire');
+    for (const l of reste) assert.equal(h.section(nom(l), 'conseils').includes(cle(l)), g.conseilUtile(l), l.what);
   });
 
   /* Wilfried : Alertes se lit comme Ressources en trop, une ligne par planète. */
-  t('ENH-279 : Alertes range chaque planète dans sa ligne, avec son chiffre', () => {
-    const g = charge(s => { s.planets[1].stock = { m: 0, c: 0, d: 0, at: SOIR }; s.cur = '102'; s.planets[1].gid = '102'; });
-    const plan = g.simulateDay(), h = lu(g.conseilsHtml(plan));
-    const af = g.aFaire(plan), info = af.alertes.filter(x => !x.aFaire);
-    assert.ok(info.length, 'préalable');
-    assert.equal((h.match(/<li[^>]* class="pour-info"/g) || []).length, info.length, 'chaque ligne sans geste est en retrait');
-    const l = h.split('<details class="card ligne pl-onglet"').slice(1);
-    assert.equal(l.length, g.S.planets.length, 'toutes les planètes');
+  t('ENH-678 : chaque planète a sa ligne, avec le chiffre de ce qui s\'y fait', () => {
+    const g = charge(s => { s.planets[1].stock = { m: 0, c: 0, d: 0, at: SOIR }; s.cur = '102'; s.planets[1].gid = '102'; }), h = pagePlan(g);
+    assert.equal(h.lignes.length, g.S.planets.length, 'toutes les planètes');
     g.S.planets.forEach(p => {
-      const ligne = l.find(x => x.includes(`<b>${p.name}</b>`)), tete = ligne.split('</summary>')[0];
-      const n = af.alertes.filter(x => x.aFaire && x.pid === p.id).length;
+      const n = +((/À faire <span>(\d+)/.exec(h.section(p.name, 'afaire')) || [])[1] || 0), tete = h.planete(p.name).split('</summary>')[0];
       if (n) assert.match(tete, new RegExp(`class="pl-afaire[^"]*"[^>]*>${n}</span>`), p.name);
       else assert.ok(!/pl-afaire/.test(tete), p.name + ' : rien à faire, pas de chiffre');
-      assert.equal((ligne.match(/<li/g) || []).length, af.alertes.filter(x => x.pid === p.id).length, p.name + ' : ses lignes, et elles seules');
     });
   });
 
@@ -149,35 +130,31 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.equal(g.domainColor(g.meteoElements(), 'colo', 'act'), 'warn');
   });
 
-  t('ENH-279 : Sécurité ne compte rien le jour, même rappel allumé', () => {
+  t('ENH-279 : le jour, rien à mettre à l\'abri, même rappel allumé', () => {
     const midi = new Date(2026, 10, 9, 14, 0, 0).getTime();
     const g = charge(null, midi);
     g.poseRappel({ at: midi - 2 * H });
-    g.REFRESH.today();
-    assert.ok(!g.RESUMES.securite, JSON.stringify(g.RESUMES.securite));
-    assert.equal(g.securiteHtml([]).abri, 0);
+    pagePlan(g);
+    assert.ok(!/à mettre à l'abri/.test((g.html().tdSoir || '').replace(/rien à mettre à l'abri/, '')), g.html().tdSoir);
   });
 
-  t('ENH-279 : la nuit, Sécurité compte les planètes qui ont un abri proposé', () => {
-    /* La mère, chargée et pourvue de transporteurs, a un coffre-fort où aller. */
+  t('ENH-678 : le soir, le bandeau compte les planètes qui ont leur mise à l\'abri à lancer', () => {
     const g = charge(s => {
       s.planets[0].ships = { lc: 30, sc: 2 }; s.planets[0].stock = { m: 2e6, c: 1e6, d: 3e5, at: SOIR };
       s.settings.secu = { vaults: ['colo'], rappel: '22:00', jours: [0, 1, 2, 3, 4, 5, 6] };
+      s.day = Object.assign({}, s.day, { night: true });
     });
-    const sc = g.securiteHtml([]);
-    assert.ok(sc.abri > 0, 'préalable : un abri proposé à 22:30');
-    g.REFRESH.today();
-    assert.equal(g.RESUMES.securite.count, sc.abri);
+    const h = pagePlan(g), n = (h.partout('afaire').match(/data-ck="securite:fleetsave-nuit:/g) || []).length;
+    assert.ok(n > 0, 'préalable : un abri proposé à 22:30 ' + h.tout.slice(0, 600));
+    assert.ok(g.html().tdSoir.includes(`${n} planète${n > 1 ? 's' : ''} à mettre à l'abri`), g.html().tdSoir);
   });
 
   /* ENH-419 : un plafond sans remède se lit dans Conseils, sous sa planète. */
-  t('ENH-419 : un plafond sans remède se lit dans Conseils, sous sa planète, pour information', () => {
-    const g = charge(s => { PLEINE(s); s.planets[1].stock = { m: 0, c: 0, d: 0, at: SOIR }; });
-    g.REFRESH.today();
-    const l = lu(g.html().tdAlerts || '').split('<details class="card ligne pl-onglet"').slice(1);
-    const mere = l.find(x => /<b>Planète mère<\/b>/.test(x)), colo = l.find(x => /<b>Colonie<\/b>/.test(x));
-    assert.ok(mere && /Métal au plafond sur Planète mère/.test(mere.split('Pour info')[1] || ''), 'sous la mère, pour information');
-    assert.ok(colo && !/au plafond/.test(colo), 'pas sous la colonie');
+  t('ENH-678 : un plafond gardé pour une cible s\'explique sous sa planète, dans Conseils', () => {
+    const g = charge();
+    assert.equal(g.surplusUtile({ solutions: [] }), false, 'rien à en dire');
+    assert.equal(g.surplusUtile({ solutions: [], epargne: ['Mine de métal 30'] }), true);
+    assert.equal(g.surplusUtile({ solutions: [], hangarPlusTard: 1 }), true);
   });
 
   /* Demande de Wilfried (2026-12-01) : passer sur une planète dans le jeu
@@ -206,7 +183,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     g.renderReleve();
     g.S.cur = colo.gid;
     g.renderReleve();
-    for (const cle of ['conseils'])
+    for (const cle of ['maintenant'])
       assert.equal(g.UI.etats[cle + ':' + colo.id], 'open', cle + ' : la ligne de la planète du jeu s\'ouvre au relevé');
     // ENH-410 : Expéditions ouvre la planète du jeu si elle a une expédition, sinon la première qui en a une
     const expo = g.S.planets.filter(p => g.UI.etats['expo:' + p.id] === 'open');

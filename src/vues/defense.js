@@ -6,11 +6,15 @@
    Module des vues (issue #49), calé sur l'issue #17. app.js réassemble `VIEWS` à
    partir des morceaux de chaque onglet. Les morceaux que les Réglages
    réemploient (`defModeleCarte`, `defPicker`, `defPersoLive`) vivent ici aussi. */
+import { gabCarte, gabNiv, gabRemede } from './carte.js';
+import { planeteVue } from '../securite/phalanges.js';
+import { API } from '../core/serveur.js';
+import { coordLink } from '../jeu/liens.js';
 import { S } from '../core/etat.js';
 import { meteoVoit, meteoFiltre } from '../meteo.js';
-import { carteHtml, lignePlanete, plierTout, planeteDuJeu, poseChoixPlanete, choixPlaneteBrut } from './navigation.js';
+import { fold, carteHtml, lignePlanete, plierTout, planeteDuJeu, poseChoixPlanete, choixPlaneteBrut } from './navigation.js';
 import { infoBulle } from './commun.js';
-import { fmt, esc, costHtml, nf, nf1, fmtCourt, num, planetRef, planetHue } from '../core/format.js';
+import { fmtLigne, fmt, esc, costHtml, nf, nf1, fmtCourt, num, planetRef, planetHue } from '../core/format.js';
 import {
   DEF, DEF_MODELES, defModele, defRatio, defAncre, defPalierDe,
   defBloqueTexte, defPlan, defPalierOpts, DEF_SOURCE, DEF_ABR, defAncreRecette,
@@ -138,14 +142,34 @@ defense(){
         ? `<p class="note">Posé par ton profil (<b>${esc(PROFILS.styles[S.profil.style].n)}</b>). En choisir un autre ici le détache du profil : refaire le questionnaire ne le remettra plus.</p>` : ''}
 `, {pliable:true, note:` <span class="note">${esc(DEF_MODELES[s.defModele].n)} · ${s.defPalier === 'fill' ? 'compléter l\'existant' : `${s.defPalier} ${esc(DEF[anc].p)}`}</span>`})}
     ${secuCard()}
+    ${phalangesHtml()}
     ${meteoFiltre() ? planetesEnOrdre().filter(p=>meteoVoit(p.id)).map(p=>defCarte(p)).join('') : defPlanetes()}
   </section>`;
 },
 };
+/**
+ * ENH-635 — qui te voit à la phalange : pour chaque planète, les lunes
+ * ennemies dont la phalange porte jusqu'à elle. Le niveau est supposé (aucune
+ * API ne le dit) ; le lien ouvre la Galaxie au système de la lune, la sonde
+ * reste le clic du joueur. Rien sans univers lu.
+ * @returns {string}
+ */
+function phalangesHtml(){
+  if(!API || !Array.isArray(API.planets) || !API.planets.length) return '';
+  const vues = planetesEnOrdre().map(p => ({p, v: planeteVue(p)})).filter(x => x.v.vue);
+  const ligne = ({p, v}) => gabRemede({objet:`<b>${esc(p.name)}</b> <span class="note">${esc(p.coords || '')}</span>`,
+    faits:v.par.map(l => `<span>${esc(l.nom)} · lune ${coordLink(l.coords)} · ${l.distance ? `${fmtLigne(l.distance)} système${l.distance > 1 ? 's' : ''}` : 'même système'} · ${l.suppose ? `phalange supposée niveau ${l.niveau}, espionne la lune pour savoir` : `phalange niveau ${l.niveau}`}</span>`).join('')});
+  const corps = vues.length
+    ? `<ul class="advice cartes"><li${gabNiv('warn')}>${gabCarte({sev:'warn', sur:'Phalange ennemie', titre:`${vues.length} planète${vues.length > 1 ? 's' : ''} vue${vues.length > 1 ? 's' : ''}`,
+        remedes:vues.map(ligne).concat(`<p class="note">Une flotte qui part d'une planète vue, ou y revient, se lit à la phalange ; une flotte qui part de la lune, non.</p>`)})}</li></ul>`
+    : '<p class="note">Aucune lune ennemie à portée de phalange d\'une de tes planètes (niveau supposé, univers publié).</p>';
+  return `<details class="card"${fold('phalange', false)}><summary data-fold="phalange">Qui te voit à la phalange <span class="note">${vues.length}</span></summary>${corps}</details>`;
+}
+
 /** Onglet Défense › Sécurité et mise à l'abri : coffres-forts, jours du rappel, seuil du soir (ENH-462). */
 export function secuCard(){
   const c = secu(), J = ['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'];
-  return carteHtml('def:abri', `Sécurité et mise à l'abri ${infoBulle('Les jours cochés, à l\'allumage du mode nuit, l\'icône du Copilote affiche « FS » jusqu\'à ce que tu ouvres le plan de la nuit. Aucune notification. Le réveil est la fin de ta nuit (Réglages › Ma journée).')}`, `
+  return carteHtml('def:abri', `Sécurité et mise à l'abri ${infoBulle('Les jours cochés, à l\'allumage du mode nuit, l\'icône du Copilote affiche « FS » jusqu\'à ce que tu cliques Vu sur « Ce soir », dans Plan. Aucune notification. Le réveil est la fin de ta nuit (Réglages › Ma journée).')}`, `
     <p class="note">Coffres-forts : les planètes où mettre ta flotte à l'abri. Le plan choisit le plus proche, même galaxie d'abord, jamais un coffre-fort attaqué.</p>
     <div class="chips">${planetesEnOrdre().filter(p=>meteoVoit(p.id)).map(p=>`<label class="chip"><input type="checkbox" data-secu-vault="${esc(p.id)}" ${c.vaults.includes(p.id)?'checked':''}> ${esc(p.name)} <span class="note">${esc(p.coords||'')}</span></label>`).join('')}</div>
     <div class="chips mt-2">${[1,2,3,4,5,6,0].map(j=>`<label class="chip"><input type="checkbox" data-secu-jour="${j}" ${c.jours.includes(j)?'checked':''}> ${J[j]}</label>`).join('')}</div>

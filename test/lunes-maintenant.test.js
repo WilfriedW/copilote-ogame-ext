@@ -4,6 +4,7 @@
    plus de carte, et ses cartes ont leur section « Lunes ».
    Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, lu, SOIR }) => {
+  const pagePlan = require('./page-lue');
   const W = ['S', 'applyGame', 'constats', 'dailyMissions', 'conseilLignes', 'simulateDay', 'VIEWS', 'REFRESH'];
   const LUNE = '33700001', HOST = 's1-fr.ogame.gameforge.com';
   const B0 = { lunarBase: 1, phalanx: 0, jumpGate: 0, robot: 0, shipyard: 0, smetal: 0, scrystal: 0, sdeut: 0 };
@@ -45,13 +46,8 @@ module.exports = ({ t, assert, loadApp, fixtureState, lu, SOIR }) => {
   });
 
   t('lune : ses cartes ont leur section, pas « Pour tout l\'empire »', () => {
-    const g = charge();
-    g.VIEWS.today(); g.REFRESH.today();
-    const h = lu(g.html().tdNow || ''), afaire = h.split('data-mvue="afaire"')[1].split('data-mvue=')[0];
-    const i = afaire.indexOf('<p class="note mt-2">Lunes</p>');
-    assert.ok(i >= 0, 'une section Lunes : ' + afaire.slice(0, 400));
-    assert.match(afaire.slice(i), /Phalange de capteurs 1/);
-    const empire = afaire.split("Pour tout l'empire")[1] || '';
-    assert.ok(!/Phalange de capteurs/.test(empire), 'pas sous l\'empire');
+    const h = pagePlan(charge());
+    assert.match(lu(h.lunes), /Phalange de capteurs 1/, 'une section Lunes');
+    assert.ok(!/Phalange de capteurs/.test(h.empire + h.lignes.join('')), 'pas sous l\'empire ni sous sa planète');
   });
 };

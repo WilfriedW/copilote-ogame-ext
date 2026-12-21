@@ -2,9 +2,10 @@
    — A Action, B Constat, C Ligne d'état — et les Alertes passent les
    premières dessus. Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
+  const pagePlan = require('./page-lue');
   /* ENH-419 : plus d'onglet Ressources en trop ; ses cartes se dessinent une à une (surplusCarte). */
   const plafondsHtml = (g, plan) => ({html: g.surplusListe(plan).map(x => g.surplusCarte(x)).join('')});
-  const W = ['S', 'simulateDay', 'conseilsHtml', 'conseilLignes', 'conseilAFaire', 'gabCarte', 'gabRemede', 'gabLigne', 'gabPuces', 'gabNiv', 'ignKey', 'conseilHtml', 'surplusCarte', 'volEnCours', 'HANGARS', 'aFaire', 'formatTime', 'surplusListe', 'colorieTexte', 'PLANET_COLORS', 'copyChips'];
+  const W = ['VIEWS', 'REFRESH', 'conseilUtile', 'S', 'simulateDay', 'conseilLignes', 'conseilAFaire', 'gabCarte', 'gabRemede', 'gabLigne', 'gabPuces', 'gabNiv', 'ignKey', 'conseilHtml', 'surplusCarte', 'volEnCours', 'HANGARS', 'aFaire', 'formatTime', 'surplusListe', 'colorieTexte', 'PLANET_COLORS', 'copyChips'];
   const charge = modifier => {
     const s = fixtureState();
     s.planets.forEach(p => { p.stock.at = SOIR; });
@@ -31,13 +32,11 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   t('ENH-324 : chaque conseil des Alertes suit le gabarit B, « Pour info » le gabarit C', () => {
     const g = charge();
     const plan = g.simulateDay(), toutes = g.conseilLignes(plan);
-    const h = g.conseilsHtml(plan), l = lis(h);
+    const l = toutes.map(x => lu(g.conseilHtml(x, true)));
     assert.ok(toutes.some(x => x.action), 'préalable : un conseil avec un remède');
     assert.ok(toutes.some(x => !g.conseilAFaire(x)), 'préalable : une ligne pour info');
-    assert.equal(l.length, toutes.length);
-    assert.ok(/<ul class="advice cartes"/.test(h), 'la liste prend les gabarits');
     for (const x of toutes) {
-      const li = l.find(y => y.includes(`data-ign="${x.regle ? g.ignKey(x).replace(/"/g, '&quot;') : ''}`)) || l.find(y => y.includes(x.what));
+      const li = l[toutes.indexOf(x)];
       assert.ok(li, x.what);
       assert.ok(li.includes(` data-niv="${x.sev}"`), x.what + ' : le liseré');
       assert.ok(!/^<li[^>]*><span class="pill/.test(li), x.what + ' : plus de pastille de niveau en colonne');
@@ -71,7 +70,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     const plan = g.simulateDay();
     const x = g.conseilLignes(plan).find(y => g.conseilAFaire(y) && /\.\s+\S/.test(y.why || ''));
     if (!x) return; // le décor n'a pas de raison en deux phrases : rien à vérifier
-    const li = lis(g.conseilsHtml(plan)).find(y => y.includes(x.what));
+    const li = lu(g.conseilHtml(x, true));
     assert.match(li, /<div class="c-faits">[^<]+<\/div>/, 'une phrase sur la carte');
     assert.match(li, /<div class="why"[^>]* hidden>/, 'la suite repliée');
   });
@@ -109,9 +108,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     const l = g.conseilLignes(plan).find(x => x.regle === 'RES_ENERGY_NEGATIVE');
     assert.ok(l && !g.conseilAFaire(l), 'il ne compte plus');
     assert.ok(!g.aFaire(plan).alertes.some(x => x.regle === 'RES_ENERGY_NEGATIVE' && x.aFaire), 'ni dans les onglets ni dans la météo');
-    const li = lis(g.conseilsHtml(plan)).find(y => y.includes('class="en-cours"'));
-    assert.ok(li, 'une ligne en cours');
-    assert.match(li, /<div class="c-ligne"><span class="c-nom"><span class="pill good">En cours<\/span> [^<]*olaire[^<]*<span class="note">· [^<]*énergie/i, li.slice(0, 400));
+    assert.ok(!g.conseilUtile(l), 'ENH-678 : le conseil se tait');
+    const li = lis(pagePlan(g).section(g.S.planets[0].name, 'encours')).find(y => /olaire/.test(y));
+    assert.ok(li, 'le chantier se lit En cours');
     assert.ok(li.includes(`<span class="c-ech">fin ${g.formatTime(FIN)}</span>`), 'la fin à droite');
     const ro = plan.constats.find(x => x.regle === 'INST_ROBOTS_TARGET');
     assert.ok(ro && !ro.enCours, 'un autre bâtiment en cours ne sert pas les robots');

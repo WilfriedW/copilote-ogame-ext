@@ -1,24 +1,25 @@
-/* ---------- l'onglet Prévu (ENH-445) ----------
+/* ---------- la carte Prévu (ENH-445) ----------
    Le chemin de chaque cible, tel que le plan simulé le prévoit sur plusieurs
    jours (`previsionnel`, ENH-444) : ses préalables, ses convois, son
    lancement, son heure de fin. Puis ce que le plan monte ensuite sans cible.
-   Le joueur y voit ce que Maintenant ne montre qu'une connexion à la fois.
+   Le joueur y voit ce que Plan ne montre qu'une connexion à la fois. La carte
+   vit dans Recherche / Cibles depuis ENH-678 : là où les cibles se posent.
 
    Le calcul coûte plusieurs centaines de millisecondes : il ne se fait que
-   quand l'onglet se montre (ou en mode empilé), jamais pour rien à chaque
-   relevé. */
+   quand cette page est ouverte, jamais pour rien à chaque relevé. */
 import { S } from '../core/etat.js';
 import { B_SHORT, T } from '../core/formules.js';
 import { esc, planetRef, planetTag } from '../core/format.js';
 import { formatTime } from '../core/temps.js';
-import { previsionnel } from '../plan/journee.js';
+import { previsionnel, previsionPrete, previsionPlusTard, planDecoupable } from '../plan/journee.js';
 import { prios, priosLf } from '../plan/priorites.js';
 import { ETAPES } from '../plan/chemin.js';
-import { cleCible, ciblesEnRetard } from '../plan/derive.js';
+import { cleCible } from '../plan/derive.js';
 import { save } from '../synchro/synchro.js';
 import { previsionnelReglages } from '../regles/moteur.js';
 import { chargeTexte } from './itineraire.js';
-import { lignePlanete, RESUMES, fold, choixPlanete } from './navigation.js';
+import { lignePlanete, fold, choixPlanete } from './navigation.js';
+import { donneesPerimees } from './entete.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
 import { nomCible } from '../plan/ordre-cibles.js';
 import { veilleCibles, propositionHtml } from './proposition.js';
@@ -118,19 +119,11 @@ function ensuiteHtml(jours, choisie){
   return `<details class="card ligne"${fold('prevu-ensuite', false)}><summary data-fold="prevu-ensuite" class="plsum"><b>Ensuite, le plan prévoit</b> <span class="note">sans cible posée${fin ? `, d'ici ${esc(fin)}` : ''}</span></summary><div class="ensuite">${lignes}</div></details>`;
 }
 
-/**
- * Le nombre de cibles qui ont un chemin, sans rien calculer : l'onglet
- * n'existe que s'il y en a une.
- */
-export function prevuResume(){
-  const n = prios().length + priosLf().length;
-  // ENH-446 : le compteur de l'onglet ne compte que les cibles en retard.
-  RESUMES.prevu = n ? {count:ciblesEnRetard(), total:n, maxLevel:null, critiques:[]} : null;
-  return RESUMES.prevu;
-}
+/** Combien de cibles ont un chemin, sans rien calculer : sans elles, pas de carte Prévu. */
+export function prevuCompte(){ return prios().length + priosLf().length; }
 
 /**
- * Le contenu de l'onglet Prévu.
+ * Le contenu de la carte Prévu.
  * @returns {string}
  */
 export function prevuHtml(){
@@ -152,4 +145,19 @@ export function prevuHtml(){
   const ordre = propositionHtml() || (chemins.length > 1 ? `<p class="note"><button class="btn sm ghost" data-ordre-compare="1" title="Compare les dates de tes cibles servies une à une, dans ton ordre et dans celui que le copilote conseille (la plus proche d'être payée d'abord). Rien ne change sans ton accord.">Comparer l'ordre</button></p>` : '');
   return ordre + `<p class="note prev-tete">${chemins.length} cible${chemins.length > 1 ? 's' : ''}, dont ${avecFin} atteinte${avecFin > 1 ? 's' : ''} dans les ${previsionnelReglages().heures} h du prévisionnel. Les heures sont des estimations : les expéditions n'y comptent pas.</p>`
     + barre + chemins.map(c => !choisie || S.planets[c.p] === choisie ? cibleHtml(c, suivi) : cache(cibleHtml(c, suivi))).join('') + ensuiteHtml(ensuite, choisie);
+}
+/** Remplit la carte Prévu de Recherche / Cibles, si elle est à l'écran. */
+export function dessinePrevu(dUnTrait){
+  const el = document.getElementById('tdPrevu');
+  if(!el) return;
+  if(donneesPerimees().perime){ el.innerHTML = ''; return; }
+  /* ENH-517 : le prévisionnel coûte une seconde ou plus. La page s'ouvre
+     tout de suite, avec l'ancien contenu ou une ligne d'attente, et se
+     remplit quand le calcul découpé finit. */
+  if(!dUnTrait && !previsionPrete() && planDecoupable()){
+    if(!el.innerHTML.trim()) el.innerHTML = '<p class="note">Calcul du prévisionnel…</p>';
+    previsionPlusTard(() => dessinePrevu(true));
+    return;
+  }
+  try{ el.innerHTML = prevuHtml(); }catch(e){ console.error('Copilote : prévisionnel', e); }
 }

@@ -1,4 +1,4 @@
-/* ENH-484 : Conseils, Prévu et le plan de la nuit montrent une planète à la
+/* ENH-484 : Plan et Prévu montrent une planète à la
    fois, celle choisie pour tout le panneau. Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
   const W = ['S', 'VIEWS', 'REFRESH', 'poseChoixPlanete', 'prevuHtml'];
@@ -13,7 +13,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
     .map(m => ({ id: m[2], cache: /\shidden\b/.test(m[1]), ouvert: /\sopen\b/.test(m[1]) }));
   const visibles = (h, cle) => lignes(h, cle).filter(l => !l.cache).map(l => l.id);
 
-  for (const [bloc, cle] of [['tdAlerts', 'conseils'], ['tdSecu', 'nuit']])
+  for (const [bloc, cle] of [['tdNow', 'maintenant']])
     t(`ENH-484 : ${cle}, une planète à la fois, la même partout`, () => {
       const g = charge(), id = g.S.planets[1].id;
       g.poseChoixPlanete(id);
@@ -25,11 +25,6 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
       g.poseChoixPlanete('');
       assert.deepEqual(visibles(html(g)[bloc], cle), g.S.planets.map(p => p.id), '« Toutes les planètes »');
     });
-
-  t('ENH-484 : le plan de la nuit cercle une planète qui a à se mettre à l\'abri', () => {
-    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'vues', 'aujourdhui.js'), 'utf8');
-    assert.match(src, /return \{ok:!x\.transport, txt:x\.transport \? `à mettre à l'abri`/);
-  });
 
   t('ENH-484 : Prévu ne montre que les cibles de la planète choisie', () => {
     const g = charge(s => { s.prio = [{ pid: s.planets[0].id, kind: 'b', k: 'metal', lvl: (s.planets[0].b.metal || 0) + 1 },

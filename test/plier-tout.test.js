@@ -2,7 +2,8 @@
    tête de chaque liste de planètes, et la ligne ouverte à l'arrivée sur une
    planète se referme quand on en part. Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
-  const W = ['S', 'UI', 'VIEWS', 'REFRESH', 'lignePlanete', 'teteDe', 'foldPlanete', 'plierTout', 'plierLesLignes', 'uiNote', 'poseDefChoix'];
+  const pagePlan = require('./page-lue');
+  const W = ['poseChoixPlanete', 'S', 'UI', 'VIEWS', 'REFRESH', 'lignePlanete', 'teteDe', 'foldPlanete', 'plierTout', 'plierLesLignes', 'uiNote', 'poseDefChoix'];
   const charge = (modifier, ui) => {
     const s = fixtureState();
     s.planets.forEach((p, i) => { p.stock.at = SOIR; p.gid = 100 + i; });
@@ -107,14 +108,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
     for (const cle of ['pl', 'cib', 'def']) assert.ok(h.includes(`data-plier="${cle}"`), cle + ' : la barre');
     const colo = g.S.planets[1].id;
     for (const cle of ['pl', 'cib', 'def']) assert.equal(g.UI.etats[`${cle}:${colo}`], 'open', cle + ' : la planète du jeu s\'ouvre');
-    const src = f => require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'vues', f), 'utf8');
-    const auj = src('aujourdhui.js');
-    /* ENH-419 : plus de liste Ressources en trop, ses cartes vivent dans Maintenant et Conseils. */
-    /* ENH-483 (accord de Wilfried) : Maintenant passe par unePlanete, qui pose
-       la barre avec « Toutes les planètes » ; Expéditions n'a plus de lignes. */
-    assert.ok(auj.includes("unePlanete('maintenant'"), 'maintenant : la barre');
-    for (const cle of ['nuit']) assert.ok(auj.includes(`plierTout('${cle}'`), cle + ' : la barre');
-    assert.match(auj, /foldPlanete\('nuit:' \+ x\.p\.id, x\.p,/, 'nuit : la planète du jeu s\'ouvre');
-    assert.ok(src('conseils.js').includes("plierTout('conseils'"), 'conseils : la barre');
+    /* ENH-678 : Plan aussi, avec « Toutes les planètes ». */
+    g.poseChoixPlanete('');
+    assert.ok(pagePlan(g).tout.includes('data-plier="maintenant"'), 'Plan : la barre');
+    assert.equal(g.UI.etats[`maintenant:${colo}`], 'open', 'Plan : la planète du jeu s\'ouvre');
   });
 };

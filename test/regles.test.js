@@ -3,6 +3,7 @@
    test/run.js. Les évaluateurs propres à un domaine (vagues 2 et 3) restent
    avec leur domaine dans run.js. */
 module.exports = ({ t, assert, app, appRegles, loadApp, fixtureState, lu, SOIR, REVEIL, chargeWorker }) => {
+  const pagePlan = require('./page-lue');
   /* ---------- les règles du moteur : le fichier ---------- */
 
   t('rules.json se lit, et chaque règle a ce qu\'il lui faut', () => {
@@ -224,31 +225,22 @@ module.exports = ({ t, assert, app, appRegles, loadApp, fixtureState, lu, SOIR, 
   t('chaque planète a sa ligne, dans l\'ordre du jeu', () => {
     const g = app(s => { s.planets[1].gid = '102'; s.cur = '102'; s.planets[0].stock.c = 1e9;
       s.planets[0].b.scrystal = 0; s.planets[0].stock.m = 0; s.planets[0].stock.d = 0; });
-    g.REFRESH.today();
-    const l = lu(g.el('tdAlerts').innerHTML).split('<details class="card ligne pl-onglet"').slice(1);
+    const l = pagePlan(g).lignes.map(lu);
     assert.equal(l.length, 2, 'une ligne par planète');
     assert.match(l[0], /<b>Planète mère<\/b>/, 'la première planète du jeu en tête, la Colonie a beau être ouverte');
     assert.match(l[1], /<b>Colonie<\/b>/);
     assert.ok(!/sur Planète mère/.test(l[1]), 'chaque ligne ne parle que de sa planète');
   });
 
-  t('un constat servi par une carte ne se répète pas dans le bloc', () => {
-    const g = app(CRISTAL_PLEIN); g.REFRESH.today();
-    assert.ok(!/Hangar de cristal plein/.test(lu(g.el('tdAlerts').innerHTML)), 'le plan dépense déjà : sa carte est la réponse');
+  t('un constat servi par une carte ne se répète pas', () => {
+    const h = pagePlan(app(CRISTAL_PLEIN));
+    assert.ok(!/Hangar de cristal plein/.test(lu(h.partout('conseils'))), 'le plan dépense déjà : sa carte est la réponse');
   });
 
-  t('une ligne sans réponse du plan dit son niveau, son domaine, et peut s\'ignorer', () => {
-    const g = app(s => { s.planets[1].stock = { m: 0, c: 0, d: 0, at: SOIR }; }); g.REFRESH.today();
-    const h = lu(g.el('tdAlerts').innerHTML);
-    assert.match(h, /Critique/); assert.match(h, /Installations/);
-    assert.match(h, /data-ign="INST_QUEUE_EMPTY\|colo\|0"/);
-  });
-
-  t('le filtre Données manquantes ne garde que FDV_DATA_MISSING', () => {
-    const g = app(s => { s.ui.cf = { manque: true }; s.planets[1].stock = { m: 0, c: 0, d: 0, at: SOIR }; });
-    g.REFRESH.today();
-    // ENH-279 : les filtres valent pour toutes les lignes de planète
-    assert.match(lu(g.el('tdAlerts').innerHTML), /Aucun conseil pour ces filtres/);
+  t('ENH-678 : une file vide que rien ne paie se lit une fois, En attente, pas en conseil', () => {
+    const h = pagePlan(app(s => { s.planets[1].stock = { m: 0, c: 0, d: 0, at: SOIR }; }));
+    assert.match(h.section('Colonie', 'attente'), /class="note c-manque">manque/);
+    assert.ok(!h.tout.includes('data-ign="INST_QUEUE_EMPTY|colo'), 'l\'alerte ne redit pas l\'attente');
   });
 
   /* ---------- les règles du moteur : ignorer ---------- */
