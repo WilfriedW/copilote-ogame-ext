@@ -434,7 +434,7 @@ export function flotteCibleHtml(now){
     <div class="tbl-wrap"><table class="fc-tab"><thead><tr><th>Planète</th><th>Kit noyau</th><th>Kit complet</th><th class="n">Soute (cible / actuelle)</th><th>Combat (écart)</th><th>Carburant</th></tr></thead><tbody>${lignes}</tbody></table></div>
     ${notes.join('')}
     <div class="grid"><label class="f">Seuil de rééquilibrage (%)<input type="number" min="1" max="100" data-set="reeqSeuil" value="${fcSeuil()}"></label></div>
-    <p class="note">Dans les ${fmtLigne(reeqAvantAbriH())} h qui précèdent la mise à l'abri, une carte Rééquilibrer sort quand la soute d'une planète tombe sous ce pourcentage de sa cible, ou qu'il lui manque son kit noyau. En journée, les convois déplacent déjà les transporteurs. Le plancher de soute de chaque planète est la <b>Réserve de grands transporteurs</b>, dans Aujourd'hui › Expéditions › Taille d'expédition.</p>
+    <p class="note">Dans les ${fmtLigne(reeqAvantAbriH())} h qui précèdent la mise à l'abri, une carte Rééquilibrer sort quand la soute d'une planète tombe sous ce pourcentage de sa cible, ou qu'il lui manque son kit noyau. En journée, les convois déplacent déjà les transporteurs. Le plancher de soute de chaque planète est la <b>Réserve de grands transporteurs</b>, dans Plan › Expéditions › Taille d'expédition.</p>
   </details>${surplusFlotteHtml(r)}`;
 }
 

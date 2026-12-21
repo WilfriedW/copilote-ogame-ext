@@ -1,14 +1,13 @@
-/* ENH-384 : la configuration des expéditions vit sous la liste d'Aujourd'hui ›
-   Expéditions, plus dans Outils › Flotte. Lancé par test/run.js. */
+/* ENH-384 : la configuration des expéditions vit sous la liste de la page
+   Expédition (ENH-676, accord de Wilfried), plus dans Outils › Flotte. Lancé par test/run.js. */
 module.exports = ({ t, assert, app, lu, JOUR, flotteDExpedition }) => {
   const carteExpeditions = h => {
-    const m = h.match(/<div class="carte" data-carte="expeditions">([\s\S]*?)<\/div><div class="carte"|<div class="carte" data-carte="expeditions">([\s\S]*)<\/section>$/);
-    return m ? (m[1] || m[2]) : '';
+    return h.includes('data-fold="expeditions"') ? h : '';
   };
 
-  t('ENH-384 : les volets d\'expédition sont dans Aujourd\'hui › Expéditions, sous la liste', () => {
+  t('ENH-384 : les volets d\'expédition sont dans Expédition, sous la liste', () => {
     const g = app(s => { flotteDExpedition(s); s.tech.astro = 7; }, JOUR);
-    const h = lu(g.VIEWS.today());
+    const h = lu(g.VIEWS.expedition());
     const c = carteExpeditions(h);
     for (const cle of ['fl:expo', 'fl:stats']) assert.ok(c.includes(`data-fold="${cle}"`), cle + ' dans la carte Expéditions');
     for (const id of ['expoFret', 'expoRes', 'expoHold', 'expoPf', 'expoOut', 'expoNote']) assert.ok(c.includes(`id="${id}"`), id + ' dans la carte Expéditions');
@@ -23,9 +22,9 @@ module.exports = ({ t, assert, app, lu, JOUR, flotteDExpedition }) => {
     assert.ok(/Flotte cible/.test(h) && /data-fold="fl:vol"/.test(h), 'le reste de la page demeure');
   });
 
-  t('ENH-384 : le plafond d\'expédition se calcule dans Aujourd\'hui', () => {
+  t('ENH-384 : le plafond d\'expédition se calcule dans Expédition', () => {
     const g = app(s => { flotteDExpedition(s); s.tech.astro = 7; }, JOUR);
-    g.REFRESH.today();
+    g.REFRESH.expedition();
     assert.match(lu(g.html().expoOut || ''), /Métal max/);
     assert.match(lu(g.html().expoNote || ''), /Expéditions simultanées/);
   });
@@ -58,7 +57,7 @@ module.exports = ({ t, assert, app, lu, JOUR, flotteDExpedition }) => {
 
   t('ENH-410 : les réglages d\'expédition sont fermés à l\'arrivée, même ouverts avant', () => {
     const g = app(s => { avecGid(s); s.cur = 100; s.__ui = { etats: { 'fl:expo': 'open', 'fl:stats': 'open', 'fl:calib': 'open' } }; }, JOUR);
-    const c = carteExpeditions(lu(g.VIEWS.today()));
+    const c = carteExpeditions(lu(g.VIEWS.expedition()));
     for (const k of ['fl:expo', 'fl:stats']) assert.ok(c.includes(`data-fold="${k}"`), k + ' dessiné');
     assert.deepEqual(ouvertes(c).filter(k => k.startsWith('fl:')), [], 'aucun réglage ouvert');
   });

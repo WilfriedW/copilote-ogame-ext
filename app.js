@@ -34,6 +34,7 @@ import {
 import { REGLES_ERR } from './src/regles/fichier.js';
 import { FS_RAPPEL_ON, poseRappel, armeRappel } from './src/securite/securite.js';
 import { VIEWS_AUJOURDHUI, REFRESH_AUJOURDHUI } from './src/vues/aujourdhui.js';
+import { VIEWS_EXPEDITION, REFRESH_EXPEDITION } from './src/vues/expedition.js';
 import { whyParts, majRebours } from './src/vues/carte-action.js';
 import { VIEWS_DEFENSE } from './src/vues/defense.js';
 import { VIEWS_EMPIRE, REFRESH_EMPIRE } from './src/vues/empire.js';
@@ -52,7 +53,7 @@ import { litVersions } from './src/vues/version.js';
 import './src/plan/constats.js';
 import { fondReleve } from './src/jeu/releve.js';
 
-const APP_VERSION = '2.196.1';
+const APP_VERSION = '2.197.0';
 
 
 
@@ -169,7 +170,7 @@ if(typeof MutationObserver !== 'undefined' && typeof Node !== 'undefined' && doc
     catch(e){ console.error('Copilote : infobulle des heures', e); }
   }).observe(document.body, {childList: true, subtree: true, characterData: true});
 }
-const VIEWS = {...VIEWS_AUJOURDHUI, ...VIEWS_RELEVE, ...VIEWS_EMPIRE, ...VIEWS_OUTILS, ...VIEWS_DEFENSE, ...VIEWS_REGLAGES};
+const VIEWS = {...VIEWS_AUJOURDHUI, ...VIEWS_EXPEDITION, ...VIEWS_RELEVE, ...VIEWS_EMPIRE, ...VIEWS_OUTILS, ...VIEWS_DEFENSE, ...VIEWS_REGLAGES};
 
 
 /**
@@ -186,7 +187,7 @@ const VIEWS = {...VIEWS_AUJOURDHUI, ...VIEWS_RELEVE, ...VIEWS_EMPIRE, ...VIEWS_O
  * posée sur les pages du jeu la porte toujours — c'est là, sur l'écran de
  * flotte, qu'elle sert encore.
  */
-const REFRESH = {...REFRESH_AUJOURDHUI, ...REFRESH_EMPIRE, ...REFRESH_OUTILS, ...REFRESH_REGLAGES};
+const REFRESH = {...REFRESH_AUJOURDHUI, ...REFRESH_EXPEDITION, ...REFRESH_EMPIRE, ...REFRESH_OUTILS, ...REFRESH_REGLAGES};
 /* La barre principale s'écrit avant les écoutes : son clic est délégué à #tabs. */
 document.getElementById('tabs').innerHTML = barreHtml();
 /* Les écoutes déléguées du panneau : à leur place d'avant, pour garder leur ordre. */

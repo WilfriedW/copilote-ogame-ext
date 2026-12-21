@@ -91,7 +91,7 @@ l'affichage des cartes** remet tout comme au premier jour.
 
 Quand un hangar est plein, la mine (ou le synthétiseur) de cette planète
 s'arrête tant que le stock ne redescend pas. La carte **Ressources en trop**
-d'**Aujourd'hui** dit, pour chaque ressource au plafond ou qui va l'atteindre,
+de **Plan** dit, pour chaque ressource au plafond ou qui va l'atteindre,
 ce que tu perds par heure — « Cristal au plafond sur Erablis : 12 k cristal/h
 perdus » — et de combien le stock dépasse. La planète qui perd le plus, en
 équivalent métal à ton ratio d'échange, passe devant.
@@ -144,7 +144,7 @@ défense. Une alerte que tu **ignores** cesse de la noircir.
 ## Les cartes en onglets
 
 **Réglages ⚙️ › Affichage › Empiler les sections** est cochée par défaut :
-les cartes d'**Aujourd'hui** (Profil, Maintenant, Ressources en trop, Alertes, Expéditions, Ta
+les cartes de **Plan** (Profil, Maintenant, Ressources en trop, Alertes, Ta
 journée, Minuteurs) s'affichent les unes sous les autres. Décochée, elle les
 range en onglets, avec la même barre que dans **Outils**. Une seule carte
 s'affiche, toujours dépliée ; ses sections internes gardent leur état.
@@ -167,7 +167,7 @@ s'affiche, toujours dépliée ; ses sections internes gardent leur état.
 
 ## Combien de cartes par liste
 
-Chaque liste d'Aujourd'hui — **Maintenant**, **Alertes**, **Expéditions**,
+Chaque liste de Plan — **Maintenant**, **Alertes**,
 **En attente de ressources**, **Déjà en cours** — montre d'office 3 cartes. Le
 menu **Afficher** en tête de liste change ce nombre pour cette liste seule
 (1, 3, 5, 10 ou Toutes) ; **Réglages › Affichage** change la valeur de toutes
@@ -194,7 +194,7 @@ garde un `save.json` d'avant sous la main.
 
 ## Les expéditions
 
-Le bloc **Expéditions** d'Aujourd'hui dit combien d'emplacements sont pris,
+La page **Expédition** dit combien d'emplacements sont pris,
 quand le prochain rentre, et pour chaque emplacement libre d'où partir, avec
 quoi, vers quelle position 16 et pour quel carburant. **Préparer** ouvre le
 formulaire de flotte du jeu avec la planète, les vaisseaux, la destination et
@@ -270,7 +270,7 @@ non. Un conseil en attente dit « Finançable à 07:12 (convoi Tourtierion,
 30 GT) », « Finançable à … (production) » ou « Non finançable sous 24 h ». À
 l'arrivée du convoi, il passe dans les actions de maintenant.
 
-**Attaque entrante.** Une carte critique en tête d'Aujourd'hui, avec compte à
+**Attaque entrante.** Une carte critique en tête de Plan, avec compte à
 rebours : ressources exposées à l'impact, constructions finançables pour
 dépenser, transport de la flotte à quai vers un coffre-fort, et les convois à
 toi qui arrivent avant l'impact + 10 min (« à rappeler ou à laisser » : ta
@@ -281,7 +281,7 @@ Importante.
 l'heure du rappel (22:00), les jours actifs, l'heure de réveil — la fin de
 nuit du plan du jour, un seul réglage pour les deux (7 h), à la minute près.
 À l'heure du rappel l'icône affiche « FS » — aucune
-notification — jusqu'à ce que tu ouvres **Plan de la nuit** dans Aujourd'hui.
+notification — jusqu'à ce que tu ouvres **Plan de la nuit** dans Plan.
 Le plan propose une vitesse, et au besoin une heure de départ, pour que la
 flotte se pose à ton réveil. Heures du rappel en heure locale du navigateur.
 

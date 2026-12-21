@@ -82,12 +82,15 @@ h3{font-family:var(--f-display);font-weight:600;font-size:var(--fs-lg);margin:0;
 nav.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;flex-wrap:nowrap;gap:var(--sp-1);padding-block:var(--sp-2)}
 nav.tabs>button,nav.tabs>.plus>summary{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:var(--sp-05);font-family:var(--f-display);font-weight:600;font-size:var(--fs-xs);letter-spacing:0;padding:var(--sp-1) var(--sp-05);border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);color:var(--muted);cursor:pointer;list-style:none;position:relative}
 nav.tabs>.plus{flex:1 1 0;min-width:0;display:flex}
+/* ENH-676 : à six entrées, des boutons égaux coupaient « Expédition » pendant que « Plan » avait de la place. */
+nav.tabs>button,nav.tabs>.plus{flex-basis:auto}
 nav.tabs>.plus>summary::-webkit-details-marker{display:none}
 nav.tabs>.plus>summary::after,nav.tabs>.plus[open]>summary::after{content:none}
 nav.tabs .ico{font-size:var(--fs-lg);line-height:1.2}
 nav.tabs .lib{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav.tabs>button[aria-selected="true"],nav.tabs>.plus>summary[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 nav.tabs>.plus[open]>summary{border-color:var(--accent)}
+.tab-n{position:absolute;top:2px;right:6px;padding:0 var(--sp-1);border-radius:999px;background:var(--good);color:var(--accent-ink);font-size:var(--fs-xs);line-height:1.4}
 .plus-pt{position:absolute;top:4px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--warn)}
 .plus-menu{position:absolute;right:0;top:100%;z-index:6;min-width:220px;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 14px 40px rgba(0,0,0,.5);padding:var(--sp-1)}
 .plus-menu button{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2);border:0;border-radius:var(--r-sm);background:none;color:var(--fg);font:var(--fs-md) var(--f-body);text-align:left;cursor:pointer}
@@ -169,6 +172,8 @@ textarea{font-family:var(--f-mono);font-size:var(--fs-sm);width:100%;min-height:
 .c-m{color:var(--metal)} .c-c{color:var(--crystal)} .c-d{color:var(--deut)} .c-e{color:var(--energy)}
 .bg-m{background:var(--metal)} .bg-c{background:var(--crystal)} .bg-d{background:var(--deut)} .bg-e{background:var(--energy)}
 .pill{display:inline-flex;align-items:center;gap:var(--sp-1);font-size:var(--fs-xs);font-weight:600;letter-spacing:.04em;padding:var(--sp-05) var(--sp-2);border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+/* L'état des emplacements est long : il passe à la ligne au lieu de sortir de la carte. */
+#expoSum .pill{white-space:normal}
 p.pill{white-space:normal;align-items:flex-start;max-width:100%;border-radius:var(--r-sm);padding:var(--sp-2)}
 .pill.good{color:var(--good)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)} .pill.info{color:var(--accent)}
 .tbl-wrap{overflow-x:auto;border-radius:var(--r-sm);border:1px solid var(--line)}
@@ -427,6 +432,7 @@ details.vitesses tr.choisie td{color:var(--fg);font-weight:600}
 :root[data-skin=domaine][data-page=niveaux]{--dom:#ffd84f}
 :root[data-skin=domaine][data-page=defense]{--dom:#ff7a8a}
 :root[data-skin=domaine][data-page=tools]{--dom:#c4a0ff}
+:root[data-skin=domaine][data-page=expedition]{--dom:#7fe0d0}
 :root[data-skin=domaine][data-page=settings]{--dom:#4fdeb0}
 :root[data-skin=domaine] header.top{background:linear-gradient(120deg,color-mix(in srgb,var(--dom) 22%,transparent),transparent 72%);border-radius:var(--r);padding:var(--sp-2);margin:calc(-1 * var(--sp-2)) calc(-1 * var(--sp-2)) 0}
 :root[data-skin=domaine] .card{border-left:3px solid color-mix(in srgb,var(--dom) 55%,var(--line))}

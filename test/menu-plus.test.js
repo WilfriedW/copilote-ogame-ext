@@ -1,4 +1,4 @@
-/* ENH-397 : la barre principale ne montre que quatre vues ; le reste attend
+/* ENH-397 : la barre principale ne montre que cinq vues ; le reste attend
    dans le menu « Plus ». Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
   const W = ['S', 'VIEWS', 'render', 'BARRE', 'PLUS', 'barreHtml', 'cibleActive', 'allerVers', 'header', 'outilOuvert'];
@@ -9,12 +9,12 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
     return loadApp(s, SOIR, W);
   };
 
-  t('ENH-397 : la barre montre Aujourd\'hui, Empire, Défense, Flotte, puis Plus', () => {
+  t('ENH-397 : la barre montre Plan, Empire, Défense, Flotte, Expédition, puis Plus', () => {
     const g = charge();
-    assert.deepEqual(g.BARRE.map(([k]) => k), ['today', 'empire', 'defense', 'tools:fleet']);
+    assert.deepEqual(g.BARRE.map(([k]) => k), ['today', 'empire', 'defense', 'tools:fleet', 'expedition']);
     const h = g.barreHtml();
     const ordre = [...h.matchAll(/role="tab" (?:data-tab="([^"]+)"|id="(plusBtn)")/g)].map(m => m[1] || m[2]);
-    assert.deepEqual(ordre, ['today', 'empire', 'defense', 'tools:fleet', 'plusBtn']);
+    assert.deepEqual(ordre, ['today', 'empire', 'defense', 'tools:fleet', 'expedition', 'plusBtn']);
   });
 
   t('ENH-397 : le menu Plus garde toutes les autres pages, Colonie en tête', () => {

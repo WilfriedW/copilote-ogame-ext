@@ -22,7 +22,8 @@ Quatre onglets :
 
 | Onglet | Ce qu'on y trouve |
 |---|---|
-| **Aujourd'hui** | La ou les actions à lancer maintenant, les conseils (§ 2.11), la journée à venir heure par heure, les minuteurs |
+| **Plan** | La ou les actions à lancer maintenant, les conseils (§ 2.11), la journée à venir heure par heure, les minuteurs |
+| **Expédition** | Les envois à faire, puis la taille, l'escorte, les transporteurs et les résultats |
 | **Empire** | Production par planète, niveaux de tous les bâtiments, niveaux visés — un par un ou posés sur toutes les planètes d'un coup —, recherches, le centre |
 | **Outils** | Cibles (inactifs à piller, positions libres, systèmes à explorer) · Colonie · Flotte (calculatrice) |
 | **Réglages** | Plan du jour, formes de vie, univers, bonus, page du jeu, sauvegarde |
@@ -335,7 +336,7 @@ déplace pas : l'ordre d'une connexion dit déjà « recherche avant les
 bâtiments » ou « formes de vie avant tout », et une file vide, critique sur
 presque chaque carte de bâtiment, renverserait ces deux réglages.
 
-**Le bloc des conseils**, en haut d'Aujourd'hui, remplace l'ancien bloc
+**Le bloc des conseils**, en haut de Plan, remplace l'ancien bloc
 Alertes : trois lignes pour la planète ouverte dans le jeu, puis « Voir tout »,
 l'empire entier, filtrable par domaine, niveau, planète et « Données
 manquantes ». Chaque ligne dit son action, son coût et si elle est payable
@@ -517,7 +518,7 @@ l'écran du relevé et le dessin du relevé en cours). Chaque onglet a son
 fichier : `aujourdhui.js`, `empire.js`, `outils.js`, `defense.js` (le
 sous-onglet Défense, et la carte et le sélecteur de modèle que les Réglages
 réemploient) et `reglages.js`, plus `conseils.js` pour le bloc des
-conseils d'Aujourd'hui. Chacun exporte ses morceaux de `VIEWS` et de
+conseils de Plan. Chacun exporte ses morceaux de `VIEWS` et de
 `REFRESH` (`VIEWS_EMPIRE`, `REFRESH_EMPIRE`…), qu'`app.js` réassemble.
 `evenements.js` tient les clics et les saisies : `bind`, reposé à chaque
 dessin, et `brancheEcoutes`, les écoutes posées une fois, qu'`app.js` appelle
@@ -540,7 +541,7 @@ Raideur, Fleeter, Explorateur), la classe que chacun conseille, le plan qu'il
 vise, le modèle de défense qu'il pose par défaut, et le poids de chaque
 catégorie de carte — 0 veut dire « ne la montre pas », 3 « mets-la devant ».
 `app.js` ne fait que les appliquer, par `poidsCat(catégorie)` : l'assistant en
-trois questions d'Aujourd'hui pose le style, la classe visée et la présence, et
+trois questions de Plan pose le style, la classe visée et la présence, et
 les focus ponctuels du panneau ajoutent +2 à leurs catégories sans remplacer le
 style. Changer l'ordre des conseils se fait donc dans ce fichier, pas dans le
 code.
@@ -638,7 +639,7 @@ alarme `nuit`, notification *Oui* / *Non* et bandeau du panneau, une heure avant
 `nightStart` — a été retirée. Ce qui la remplace est le **rappel de mise à
 l'abri** (Réglages › Sécurité) : à l'heure choisie, les jours cochés, l'icône
 affiche « FS » sans aucune notification, jusqu'à ce que le joueur ouvre *Plan
-de la nuit* dans Aujourd'hui. Le mode nuit s'allume désormais à la main.
+de la nuit* dans Plan. Le mode nuit s'allume désormais à la main.
 
 **Et il s'éteint tout seul.** L'allumage retient l'instant où la mise à l'abri
 cesse de valoir — le même `wakeTime` qui choisit la vitesse de la flotte, donc
@@ -908,7 +909,7 @@ depuis le facteur de besoin (§ 2.4) : comme cours pour convertir, et comme
 - **Relief** — la palette d'origine en volume : dégradé et ombre sous chaque
   carte, titre à l'accent, jauges teintées à la couleur de leur ressource.
   Seule peau qui suit le thème clair du système ; les trois autres sont sombres.
-- **Une couleur par page** — chaque onglet sa teinte : ambre pour Aujourd'hui,
+- **Une couleur par page** — chaque onglet sa teinte : ambre pour Plan,
   cyan pour Empire, violet pour Outils, vert pour Réglages. `--accent` suit, donc
   onglets et boutons changent avec la page.
 - **Console de bord** — fond quadrillé, angles coupés, chiffres en mono qui
@@ -940,7 +941,7 @@ Allure seulement : ni le panneau ni les calculs ne changent.
 | **Copier mes données** | Met tout l'état en JSON dans le presse-papiers et dans la zone de texte. **C'est la seule copie de tes réglages** : à faire avant de désinstaller ou de changer de machine |
 | **Importer** | Remplace l'état par un JSON collé (refusé s'il n'a ni `planets` ni `settings`) |
 | **Réinitialiser…** | Remet les données d'exemple. Demande confirmation (deux clics) |
-| **Cartes mises de côté** | Apparaît seulement s'il y a des « Non » en mémoire, ici comme sous les cartes d'Aujourd'hui. Une ligne par carte, nommée (« Bâtiment · Planète mère · Centrale électrique solaire »), avec son propre **Remettre** ; **Tout remettre** en dessous dès qu'il y en a deux. Le libellé se reconstruit depuis la clé, donc une vieille sauvegarde se nomme aussi bien |
+| **Cartes mises de côté** | Apparaît seulement s'il y a des « Non » en mémoire, ici comme sous les cartes de Plan. Une ligne par carte, nommée (« Bâtiment · Planète mère · Centrale électrique solaire »), avec son propre **Remettre** ; **Tout remettre** en dessous dès qu'il y en a deux. Le libellé se reconstruit depuis la clé, donc une vieille sauvegarde se nomme aussi bien |
 
 ### 6.8 Outils › Flotte
 
@@ -1165,15 +1166,15 @@ Armes, Bouclier, Protection des vaisseaux.
 
 | Geste | Où | Ce que ça règle |
 |---|---|---|
-| **Non** sur une carte | Aujourd'hui | Met cette carte de côté indéfiniment (`daily.no`). Sur tout ce que le plan propose de lui-même : chantier, recherche, case de forme de vie, satellites, vaisseaux, défense, rapatriement, flotte. Le refus est posé **avant** le choix du plan, pas sur la carte dessinée : la planète reçoit donc le pas suivant au lieu d'un trou — c'est ce qui permet de monter son usine quand le classement, lui, veut un hangar. Rien sur les cartes Lune, ni sur un raid ou un vaisseau de colonisation, que tu as demandés toi-même dans Outils |
-| **Fait** sur une carte | Aujourd'hui | Marque la mission faite pour sa période (1 h à 24 h selon la mission) |
-| **Ignorer** sur un conseil | Aujourd'hui | Masque la ligne jusqu'à ce que la situation change, ou 24 h (`daily.ign`). Ne change rien au plan |
-| **Scanner** sur « Données manquantes » | Aujourd'hui | Ouvre la page Formes de vie à relire ; le copilote la lit à son chargement |
-| Filtres de « Voir tout » | Aujourd'hui | Mémorisés sur ce poste (`ui.cf`) |
+| **Non** sur une carte | Plan | Met cette carte de côté indéfiniment (`daily.no`). Sur tout ce que le plan propose de lui-même : chantier, recherche, case de forme de vie, satellites, vaisseaux, défense, rapatriement, flotte. Le refus est posé **avant** le choix du plan, pas sur la carte dessinée : la planète reçoit donc le pas suivant au lieu d'un trou — c'est ce qui permet de monter son usine quand le classement, lui, veut un hangar. Rien sur les cartes Lune, ni sur un raid ou un vaisseau de colonisation, que tu as demandés toi-même dans Outils |
+| **Fait** sur une carte | Plan | Marque la mission faite pour sa période (1 h à 24 h selon la mission) |
+| **Ignorer** sur un conseil | Plan | Masque la ligne jusqu'à ce que la situation change, ou 24 h (`daily.ign`). Ne change rien au plan |
+| **Scanner** sur « Données manquantes » | Plan | Ouvre la page Formes de vie à relire ; le copilote la lit à son chargement |
+| Filtres de « Voir tout » | Plan | Mémorisés sur ce poste (`ui.cf`) |
 | Flotte partie dans le jeu | mouvements de flotte | Marque **Fait** la carte qui demandait ce mouvement (partie d'une de tes planètes, même destination, même mission ; Transporter et Stationner se valent, l'expédition est exclue) |
-| **Lancé** sur une action | Aujourd'hui | Crée un minuteur et débite le stock de la planète |
+| **Lancé** sur une action | Plan | Crée un minuteur et débite le stock de la planète |
 | Clic droit sur une tuile | page du jeu | Pose ou retire une priorité. Attend sa planète jusqu'à 24 h si elle n'a pas encore été relevée |
-| Replier / déplier une carte | Aujourd'hui | Mémorisé (`ui.fold`) |
+| Replier / déplier une carte | Plan | Mémorisé (`ui.fold`) |
 | Onglet d'Outils | Outils | Mémorisé (`ui.tool`) |
 
 ### 6.17 Ce qui n'est pas réglable — les choix figés
