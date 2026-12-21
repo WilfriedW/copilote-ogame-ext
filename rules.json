@@ -393,7 +393,7 @@
       "niveau": "important",
       "condition": "luneQuai",
       "effet": "signaler",
-      "parametres": { "garageDelaiMin": 60 },
+      "parametres": { "garageDelaiMin": 60, "ralentisseurRatio": 0.5 },
       "message": "{titre}",
       "raison": "{detail}",
       "action": "Stationner vers la lune",

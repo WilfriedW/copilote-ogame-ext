@@ -6,7 +6,9 @@
    planète ce qui doit en partir : le kit d'expédition et les grands
    transporteurs en réserve (convois, mise à l'abri du soir). Un transport
    chargé part forcément de la planète : le jeu charge là où la flotte décolle. */
-import { aQuai } from '../flotte/vaisseaux.js';
+import { aQuai, SHIPS, shipStats } from '../flotte/vaisseaux.js';
+import { SHIP_COST } from '../flotte/coques.js';
+import { convoiSeuils, regleParam } from '../regles/moteur.js';
 import { kitsReserves, expoRes } from '../flotte/expeditions.js';
 import { planeteVue } from '../securite/phalanges.js';
 
@@ -25,12 +27,30 @@ export function quaiAGarer(p, now, garde){
   const reste = Object.assign({}, kitsReserves(now).get(p.id) || {});
   reste.lc = (reste.lc || 0) + expoRes(p);
   for(const [k, n] of Object.entries(garde || {})) reste[k] = (reste[k] || 0) + n;
+  const quai = aQuai(p, now);
+  /* Un vaisseau bien plus lent que les transporteurs est le ralentisseur de
+     la planète : c'est lui qui cale la mise à l'abri du soir sur le réveil
+     (ENH-617). Wilfried y garde un recycleur exprès ; la carte du 21/12 le
+     montait sur la lune. Un exemplaire suffit, comme pour un prêteur. */
+  const vit = k => shipStats(k).speedEff;
+  const transp = Object.keys(quai).filter(k => quai[k] > 0 && SHIPS[k] && SHIPS[k].transporter);
+  if(transp.length){
+    const borne = Math.min(...transp.map(vit)) * regleParam('LUNE_QUAI', 'ralentisseurRatio', .5);
+    const lent = Object.keys(quai).filter(k => quai[k] > 0 && SHIPS[k] && k !== 'pr' && vit(k) <= borne)
+      .sort((a, b) => vit(a) - vit(b))[0];
+    if(lent) reste[lent] = (reste[lent] || 0) + 1;
+  }
   const ships = {};
-  for(const [k, n] of Object.entries(aQuai(p, now))){
+  for(const [k, n] of Object.entries(quai)){
     const g = n - (reste[k] || 0);
     if(g > 0) ships[k] = g;
   }
-  return Object.keys(ships).length ? {ships, vue} : null;
+  /* ISS-441 : un vol ne part que pour ce qui vaut un convoi. Un garage de
+     deux vaisseaux prenait une carte « Important » et un emplacement pour
+     rien qu'un attaquant viendrait chercher. */
+  const valeur = Object.entries(ships).reduce((a, [k, n]) => a + n*(SHIP_COST[k] || []).reduce((x, y) => x + y, 0), 0);
+  if(valeur < convoiSeuils().min) return null;
+  return {ships, vue};
 }
 
 /**

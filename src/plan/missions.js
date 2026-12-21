@@ -951,7 +951,7 @@ export function missionsQuai(plan, now){
         ships:x.ships, dest:p.coords, destLune:true, mission:4, p:i, ...(deut > 0 ? {res:[0, 0, deut]} : {}),
         why:`${planetRef(p)} est à portée de la phalange de ${joueurs} : chaque départ et chaque retour s'y voit, et une frappe peut se caler sur l'arrivée. Posée sur la lune, la flotte ne se voit plus.`,
         how:[`Mission <b>Stationner</b> vers ${esc(luneNomDe(p))}${fl ? ` : ${dur(fl.secs)} de vol, ${fmt(fl.fuel)} deutérium` : ''}.`,
-          'Restent sur la planète : le kit de la prochaine expédition, les grands transporteurs en réserve et ceux d\'un transport prévu dans l\'heure.',
+          'Restent sur la planète : le kit de la prochaine expédition, les grands transporteurs en réserve, ceux d\'un transport prévu dans l\'heure, et le vaisseau lent (un recycleur) qui ralentit la mise à l\'abri du soir.',
           ...(deut > 0 ? [`Emporte ${fmt(deut)} deutérium : le carburant des prochaines expéditions depuis la lune, qui n'en produit pas. Préparer le met dans les soutes.`] : [])]});
     }
     const r = retourVu(p, now, S.moves);
