@@ -31,7 +31,7 @@ export const view = document.getElementById('view');
 export const ONGLETS = [['today','Plan'],['empire','Empire'],['niveaux','Recherche / Cibles'],['defense','Défense'],['expedition','Expédition'],['tools','Outils']];
 /* Une entrée : [cible de allerVers, icône, libellé]. Flotte est une page
    d'Outils mise devant : c'est celle que Wilfried ouvre, pas les autres. */
-export const BARRE = [['today','☀️','Plan'],['empire','🪐','Empire'],['defense','🛡️','Défense'],['tools:fleet','🚀','Flotte'],['expedition','🧭','Expédition']];
+export const BARRE = [['today','☀️','Plan'],['empire','🪐','Empire'],['defense','🛡️','Défense'],['tools:fleet','🚀','Flotte'],['expedition','🛰️','Expédition']];
 /* Colonie en tête : elle sert dès qu'un emplacement de planète se libère, et
    l'entrée le dit. Le trait sépare ce qui sert parfois de ce qui ne sert pas. */
 export const PLUS = [['tools:colony','🌱','Colonie'],['niveaux','🔬','Recherche / Cibles'],['tools:explore','🎯','Pillage'],['tools:moon','🌙','Lune'],['tools:timers','⏱️','Minuteurs'],['tools:server','🖥️','Serveur']];
