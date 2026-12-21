@@ -129,3 +129,25 @@ module.exports.total = ({ t, assert, app, lu, SOIR }) => {
     assert.ok(f.includes(g.shipList({ sc: 5, lc: 5 })), f);
   });
 };
+
+/* Demande de Wilfried (2026-12-21) : « quand je regarde Empire je vois pas
+   les lunes ». Le stock d'une lune n'était lisible qu'en ouvrant la planète
+   puis son volet de lune ; la ligne repliée le montre à côté du sien. */
+module.exports.luneLigne = ({ t, assert, app, lu, SOIR }) => {
+  const rend = g => { g.VIEWS.planets(); g.REFRESH.planets(); return g.html(); };
+  const LUNE = { gid: '901', nom: 'Lune', b: {}, bLu: 1, stock: { m: 20543500, c: 120000, d: 10892, at: SOIR } };
+
+  t('Empire : la ligne repliée d\'une planète montre le stock de sa lune', () => {
+    const g = app(s => { s.planets[0].lune = JSON.parse(JSON.stringify(LUNE)); });
+    const html = lu(g.VIEWS.planets());
+    assert.match(html, /<summary data-fold="pl:mere" class="plsum">[^]*?id="plune-0"[^]*?<\/summary>/, 'dans le résumé de la ligne');
+    const h = lu(rend(g)['plune-0'] || '');
+    assert.match(h, />☾ Lune 20\s543\s500 · 120\s000 · 10\s892</, 'le stock de la lune : ' + h);
+    assert.match(h, /title="Stock de Lune de [^"]*, relevé à \d\d:\d\d/, 'l\'heure du relevé dans l\'infobulle : ' + h);
+  });
+
+  t('Empire : une planète sans lune ne montre rien de plus', () => {
+    const g = app();
+    assert.equal(lu(rend(g)['plune-0'] || ''), '');
+  });
+};

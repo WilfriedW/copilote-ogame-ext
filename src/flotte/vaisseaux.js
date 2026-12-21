@@ -468,6 +468,10 @@ export function flotteEnVol(m){
      au coucher, partie dans la mission demandée : le convoi de journée qui
      va vers la même planète se pose avant la nuit, et l'éteignait. */
   const ok = m.abri ? v => v.mission === m.mission && !(+m.couche && v.arrival * 1000 <= +m.couche) : v => vaut(v.mission, m.mission);
-  return (S.moves || []).some(v => !v.ret && v.dest === m.dest && ok(v)
+  /* Une lune et sa planète ont les mêmes coordonnées : le garage planète →
+     lune ressemblait au rapatriement lune → planète, et l'éteignait. Une
+     carte qui part de la lune ne s'éteint que sur un départ de la lune. */
+  const bouts = m.depuisLune ? v => !!v.originLune && !v.destLune : () => true;
+  return (S.moves || []).some(v => !v.ret && v.dest === m.dest && ok(v) && bouts(v)
     && (de && de.coords ? v.origin === de.coords : S.planets.some(p => p.coords === v.origin)));
 }

@@ -6835,6 +6835,7 @@ require('./cible-file-occupee.test')({ t, assert, loadApp, fixtureState, JOUR })
 require('./kit-expedition.test')({ t, assert, loadApp, fixtureState, JOUR });
 require('./empire-planetes.test')({ t, assert, app, lu, SOIR });
 require('./empire-planetes.test').total({ t, assert, app, lu, SOIR });
+require('./empire-planetes.test').luneLigne({ t, assert, app, lu, SOIR });
 require('./a-faire.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./tout-dans-maintenant.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./stock-cible-epargne.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
@@ -11987,6 +11988,7 @@ require('./soute-expedition.test')({ t, assert });
 require('./escorte-expedition.test')({ t, assert });
 require('./lune-socle.test')({ t, assert });
 require('./lune-quai.test')({ t, assert });
+require('./lune-stock.test')({ t, assert });
 require('./expo-lune.test')({ t, assert });
 require('./seuils-satellites.test')({ t, assert, app, SOIR });
 require('./pont-satellites.test')({ t, assert });
