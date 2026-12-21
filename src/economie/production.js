@@ -131,7 +131,68 @@ function positionDe(coords){
   return pos;
 }
 const aSoiProd = Object.prototype.hasOwnProperty;
-/** Hourly production and energy balance for a planet, with optional level overrides. */
+/**
+ * ISS-672 : le pourcentage du boosteur d'énergie d'une planète à un instant,
+ * 0 hors boosteur.
+ * @param {object} p planète
+ * @param {number} [t] l'instant, maintenant par défaut
+ * @returns {number}
+ */
+export function boostPct(p, t){
+  const b = p && p.boostE;
+  if(!b || !(b.pct > 0)) return 0;
+  const at = t == null ? Date.now() : t;
+  return at < b.fin && at >= (b.debut || 0) ? Math.min(+b.pct, 100) : 0;
+}
+/** L'énergie que consomme une foreuse de cette planète, surcharge comprise. */
+export function energieForeuse(p){
+  return CRAWLER_ENERGY * ((p.overload != null ? p.overload : !!S.settings.crawlerOverload) ? 2 : 1);
+}
+/**
+ * ISS-672 : la planète telle qu'elle sera le boosteur d'énergie fini. Une
+ * centrale et le classement des mines se jugent sur elle. Les foreuses
+ * construites pour le boosteur (au-delà de `foreusesAvant`) n'y consomment
+ * rien : à sa fin, le joueur baisse leur réglage (`foreusesFin`), et leur
+ * énergie ne doit pas réclamer de centrale.
+ * @param {object} p planète
+ * @returns {object} `p` elle-même quand aucun boosteur ne l'a touchée
+ */
+export function planeteDurable(p){
+  if(!p || (!p.boostE && p.foreusesAvant == null)) return p;
+  const q = Object.assign({}, p, {boostE:null});
+  if(p.foreusesAvant != null) q.crawlers = Math.min(p.crawlers || 0, p.foreusesAvant);
+  return q;
+}
+/**
+ * ISS-672 : combien de foreuses la planète porte sans boosteur, noté à la
+ * lecture de l'énergie. Le compte se fige dès que l'énergie permanente ne les
+ * porte plus toutes : ce qui s'ajoute ensuite tourne sur le boosteur. Il
+ * s'efface quand tout tient de nouveau sans lui.
+ * @param {object} p planète, modifiée sur place
+ * @param {number} lu l'instant où cette énergie a été lue
+ */
+export function noteForeusesAvant(p, lu){
+  const manque = -production(p, {boost:0}).eBal, actif = boostPct(p, lu) > 0, n = p.crawlers || 0;
+  if(manque <= 0){ if(actif) p.foreusesAvant = n; else delete p.foreusesAvant; }
+  else if(actif && p.foreusesAvant == null) p.foreusesAvant = Math.max(0, n - Math.ceil(manque / energieForeuse(p)));
+}
+/**
+ * ISS-672 : le réglage des foreuses qui rend l'équilibre d'énergie à la
+ * planète une fois le boosteur fini, par pas de 10 % comme le jeu.
+ * @param {object} p planète
+ * @returns {{pct:number, n:number, manque:number}|null} null quand aucune
+ *   foreuse ne tourne sur un boosteur, ou que l'énergie tient sans lui
+ */
+export function foreusesFin(p){
+  const n = (p && p.crawlers) || 0;
+  if(!p || p.foreusesAvant == null || n <= p.foreusesAvant) return null;
+  const manque = -production(p, {boost:0}).eBal;
+  if(!(manque > 0)) return null;
+  const reste = Math.max(0, n * energieForeuse(p) - manque);
+  return {pct:Math.min(100, Math.floor(reste / (n * CRAWLER_ENERGY) * 10) * 10), n, manque};
+}
+/** Hourly production and energy balance for a planet, with optional level overrides.
+    `ov.boost` remplace le pourcentage du boosteur d'énergie du moment. */
 export function production(p, ov){
   /* Les seuls niveaux lus, pris au remplacement s'il en porte : copier tout
      `p.b` à chaque appel coûtait plus que la formule. */
@@ -149,7 +210,10 @@ export function production(p, ov){
   const craw = crawlerBonus(nCraw, s.cls, surcharge);
   let eProd = Math.floor(20*g(b.solar)) + Math.floor(30*b.fusion*Math.pow(1.05+0.01*t.energy, b.fusion)) + p.sats*satEnergy(p.tmax);
   let eBonus = 1 + (s.cls==='collector'?.1:0) + (s.eng?.1:0);
-  eProd = Math.floor(eProd*eBonus) + (p.eAdj||0);
+  /* Le boosteur s'ajoute à la production de base, comme les autres bonus :
+     mesuré exact sur la page Empire de Wilfried. */
+  const eBoost = Math.floor(eProd * ((ov && ov.boost != null) ? ov.boost : p.boostE ? boostPct(p) : 0) / 100);
+  eProd = Math.floor(eProd*eBonus) + eBoost + (p.eAdj||0);
   const lf = lfBonusOf(p) || [0,0,0,0];
   eProd += Math.floor(lf[3]);
   const eCons = Math.ceil(10*g(b.metal)) + Math.ceil(10*g(b.crystal)) + Math.ceil(20*g(b.deut)) + nCraw*CRAWLER_ENERGY*(surcharge?2:1);
@@ -165,7 +229,7 @@ export function production(p, ov){
   const c = 15*e + 20*g(b.crystal)*e*factor*(1 + .0066*t.plasma + common + posC) + lf[1] + (+adj[1]||0);
   const dRaw = 10*g(b.deut)*(1.44 - .004*p.tmax)*e*factor*(1 + .0033*t.plasma + common);
   const dFus = 10*g(b.fusion)*e;
-  return {m, c, d:dRaw - dFus + lf[2] + (+adj[2]||0), eProd, eCons, eBal:eProd-eCons, factor,
+  return {m, c, d:dRaw - dFus + lf[2] + (+adj[2]||0), eProd, eCons, eBal:eProd-eCons, eBoost, factor,
           cap:[storageCap(b.smetal), storageCap(b.scrystal), storageCap(b.sdeut)]};
 }
 /** Le deutérium qu'une centrale de fusion de ce niveau brûle par heure. */
@@ -234,7 +298,8 @@ export function calePlanete(p){
   const borne = x => Math.min(Math.max(x, -1e9), 1e9);
   p.eAdjAt = r.at;
   p.eAdj = 0;
-  p.eAdj = borne(free) - production(p).eBal;
+  const lu = {boost:boostPct(p, r.at)};
+  p.eAdj = borne(free) - production(p, lu).eBal;
   /* Puis les trois ressources, sur « Total par heure » — le chiffre que le
      joueur a sous les yeux. L'énergie d'abord : elle décide du facteur, donc
      de la production. La formule connaît les niveaux, le plasma, la classe et
@@ -245,6 +310,6 @@ export function calePlanete(p){
   const t = r.perHour;
   if(!Array.isArray(t) || !t.every(x => Number.isFinite(x))) return;
   p.pAdj = [0,0,0];
-  const f = production(p);
+  const f = production(p, lu);
   p.pAdj = [borne(t[0]) - f.m, borne(t[1]) - f.c, borne(t[2]) - f.d];
 }

@@ -433,6 +433,37 @@ function decouverteDuJeu(lignes, now) {
 }
 
 /**
+ * ISS-672 : le boosteur d'énergie actif dans un bloc d'objets du jeu (page
+ * Empire, barre d'objets de la Vue d'ensemble). Son effet est écrit dans
+ * l'infobulle, encodée une ou deux fois selon l'endroit ; le reste à courir,
+ * en secondes juste après elle, ou en clair dedans (« 2j 1h 46m 42s »). Sans
+ * reste lisible, rien : une énergie sans date de fin passerait pour durable.
+ * @param {string} html
+ * @returns {{pct:number, reste:number, duree:number}|null} reste et durée en secondes
+ */
+function boosteurEnergie(html) {
+  const s = String(html || '');
+  const m = /(\d{1,3})(?:\s|&(?:amp;)?nbsp;)*%(?:\s|&(?:amp;)?nbsp;)*de production d[^\s"]{0,12}nergie/i.exec(s);
+  if (!m || !(+m[1] > 0)) return null;
+  const debut = s.lastIndexOf('title="', m.index), fin = s.indexOf('"', m.index);
+  if (debut < 0 || fin < 0) return null;
+  const suite = s.slice(fin, fin + 600), autre = suite.indexOf('title="');
+  const sec = /data-total-duration="(\d{1,9})"[^>]*>\s*(\d{1,9})\s*</.exec(autre < 0 ? suite : suite.slice(0, autre));
+  let reste = sec ? +sec[2] : 0;
+  if (!reste) {
+    const t = /Temps restant[^\d<&]*((?:\d+\s*[a-z]+\s*)+)/i.exec(s.slice(debut, fin));
+    const U = { s: 604800, j: 86400, h: 3600, m: 60 };
+    /* « s » vaut semaine en tête et seconde en queue. */
+    const parts = t ? [...t[1].matchAll(/(\d+)\s*([a-z]+)/gi)] : [];
+    parts.forEach((x, i) => {
+      const u = x[2][0].toLowerCase();
+      reste += +x[1] * (u === 's' && i === parts.length - 1 ? 1 : U[u] || 0);
+    });
+  }
+  return reste > 0 ? { pct: Math.min(+m[1], 100), reste, duree: sec ? +sec[1] : 0 } : null;
+}
+
+/**
  * La page Empire du jeu (`component=empire`, ENH-412) : le jeu passe à
  * `createImperiumHtml` un objet qui décrit toutes les planètes d'un coup —
  * stock, niveaux, vaisseaux, défense, formes de vie, recherches. Une page
@@ -477,7 +508,8 @@ function ogEmpire(texte) {
     const nombre = x => +x.replace(/\./g, '');
     planets.push({ id: String(p.id), type: +p.type || 0,
       stock: { m: n(p.metal), c: n(p.crystal), d: n(p.deuterium) }, levels,
-      energy: e ? nombre(e[2]) - nombre(e[1]) : null });
+      energy: e ? nombre(e[2]) - nombre(e[1]) : null,
+      boostE: typeof p.equipment_html === 'string' ? (boosteurEnergie(p.equipment_html) || { pct: 0, reste: 0, duree: 0 }) : null });
   }
   return { planets };
 }

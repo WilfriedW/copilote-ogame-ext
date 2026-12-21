@@ -18,7 +18,7 @@ import {
   fileDe, enCours, fileBat, mineEnRetard, mineDuGroupeEnRetard, signe, naniteRetard, naniteRentable,
   robotsOuNanites, laboEnRetard, labOkPour, profilVise, robotsEnRetard
 } from '../economie/chantiers.js';
-import { production, stockNow, upLabel, bridage, waitFor } from '../economie/production.js';
+import { production, stockNow, upLabel, bridage, waitFor, foreusesFin } from '../economie/production.js';
 import { planeteRecherche, labPlanet, reqOk } from '../economie/centre.js';
 import { rechercheEnCours, nextResearch, casesBasses, casesLibres, derniereCase, nanitesVars } from './journee.js';
 import { fmt, coutTexte } from '../core/format.js';
@@ -27,7 +27,7 @@ import { energyOptions, energyLine } from './missions.js';
 import { satsTemporaires } from './satellites.js';
 import { goulotDeut } from './goulot.js';
 import { prios } from './priorites.js';
-import { rankUpgrades, VOC_NOM } from './vocations.js';
+import { rankUpgrades, mineSurBoost, VOC_NOM } from './vocations.js';
 import { phaseVitesse } from './vitesse-recherche.js';
 import { EVAL, HANGARS, regleActive } from '../regles/moteur.js';
 import { aSoi } from '../regles/fichier.js';
@@ -53,7 +53,8 @@ function energieRetenue(p, opts){
 }
 EVAL.energyBalance = p => {
   const pr = production(p);
-  if(!(pr.factor < 1)) return [];
+  // ISS-672 : boosteur fini, la carte des foreuses à baisser répond seule.
+  if(!(pr.factor < 1) || foreusesFin(p)) return [];
   const {ok, paie, best} = energieRetenue(p), st = stockNow(p);
   let options = 'Monte la centrale solaire.';
   if(best){
@@ -80,7 +81,7 @@ EVAL.energyBalance = p => {
    repartent. Quand les satellites sont déjà la solution de la carte
    d'énergie, elle les dit seule. */
 EVAL.energySatsTemp = (p, par) => {
-  if(!(production(p).factor < 1) || !((p.b.shipyard || 0) >= 1)) return [];
+  if(!(production(p).factor < 1) || foreusesFin(p) || !((p.b.shipyard || 0) >= 1)) return [];
   const opts = energyOptions(p), lot = opts.find(o => o.kind === 'sats');
   if(!lot || !(lot.n >= 1)) return [];
   const {best} = energieRetenue(p, opts);
@@ -133,7 +134,7 @@ EVAL.nextLevelCost = p => {
    et son prix est compté dans celui de la mine (rankUpgrades). */
 EVAL.nextMineEnergy = p => {
   const u = rankUpgrades(p).filter(x => x.payback < Infinity && B[x.key]).slice(0, 2).find(x => x.extraSolar);
-  if(!u || p.satPending) return [];
+  if(!u || p.satPending || mineSurBoost(p, u)) return [];
   return [{valeur:`${u.key}${u.lvl}`, cost:levelCost(B.solar, p.b.solar + 1), repond:{kinds:['b', 'sats'], ks:['solar']},
     vars:{mine:`${B_SHORT[u.key]} ${u.lvl}`, niveau:p.b.solar}}];
 };
@@ -274,7 +275,7 @@ EVAL.minesThrottled = p => {
    l'avertissement ferait regretter un réglage qui ne changeait rien. Elle ne
    parle que quand l'énergie manque et que la règle d'énergie est allumée. */
 EVAL.energyOptionSkipped = p => {
-  if(!(production(p).factor < 1) || !regleActive('RES_ENERGY_NEGATIVE')) return [];
+  if(!(production(p).factor < 1) || foreusesFin(p) || !regleActive('RES_ENERGY_NEGATIVE')) return [];
   const opts = energyOptions(p), best = opts.filter(o => o.prete)[0];
   return opts.filter(o => !o.prete && (!best || o.perPoint < best.perPoint)).map(o => ({valeur:o.kind, vars:{sev:'warn',
     titre:o.kind === 'sats' ? 'Satellites écartés' : 'Fusion écartée',

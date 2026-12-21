@@ -197,6 +197,23 @@ function fondLuneEmpire(game, p, at) {
 }
 
 /**
+ * ISS-672 : le boosteur d'énergie lu, gardé avec ses dates plutôt qu'avec son
+ * reste à courir : il doit s'éteindre seul, sans nouvelle lecture.
+ * @param {object} cur la planète gardée, modifiée sur place
+ * @param {{pct:number, reste:number, duree:number}|null} b ce que rend `boosteurEnergie`
+ * @param {number} [at] l'instant de la lecture
+ */
+function fondBoosteur(cur, b, at) {
+  if (!b) return;
+  const lu = at || Date.now(), avant = cur.boostE;
+  let fin = b.pct > 0 ? lu + b.reste * 1000 : 0;
+  /* Une page Empire restée ouverte redit le reste de son chargement : la fin
+     reculerait à chaque relecture. Un vrai prolongement ajoute une durée entière. */
+  if (fin && avant && avant.pct === b.pct && avant.fin > lu && fin > avant.fin && fin - avant.fin < b.duree * 1000) fin = avant.fin;
+  cur.boostE = { pct: b.pct, fin, debut: fin && b.duree ? Math.min(lu, fin - b.duree * 1000) : 0, at: lu };
+}
+
+/**
  * La page Empire du jeu (ENH-412) : toutes les planètes lues d'un coup, comme
  * si chacune venait d'être relevée page par page. Le stock surtout : daté du
  * chargement de la page, il fait taire « Actualiser » sur toute la liste.
@@ -234,6 +251,7 @@ function fondEmpire(game, s) {
     cur.lf = lf;
     const st = p.stock || {};
     if (st.m != null && st.c != null && st.d != null) cur.stock = { m: st.m, c: st.c, d: st.d, at: s.at };
+    fondBoosteur(cur, p.boostE, s.at);
     if (p.energy != null) { cur.energy = p.energy; cur.energyLevels = JSON.stringify(cur.b); cur.energyAt = s.at || Date.now(); }
     if (!tech) { tech = {}; for (const [id, n] of Object.entries(lv)) if (OG_TECH[id]) tech[OG_TECH[id]] = n; }
   }
@@ -381,6 +399,7 @@ async function merge(s) {
     if (s.vie) cur.vie = { ...s.vie, at: s.at };
     if (s.lfSeen) cur.lfSeen = { ...(cur.lfSeen || {}), ...s.lfSeen };
     if (s.stock.m != null) cur.stock = { ...s.stock, at: s.at };
+    fondBoosteur(cur, s.boostE, s.at);
     if (s.energy != null) { cur.energy = s.energy; cur.energyLevels = JSON.stringify(cur.b); cur.energyAt = s.at || Date.now(); }
     if (s.ships && Object.keys(s.ships).length) {
       cur.ships = {};

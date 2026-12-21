@@ -27,13 +27,13 @@ import {
   labOkPour, reglesRecherche
 } from '../economie/chantiers.js';
 import {
-  stockNow, production, mse, NOM_RES, storageNote, upLabel
+  stockNow, production, planeteDurable, boostPct, foreusesFin, mse, NOM_RES, storageNote, upLabel
 } from '../economie/production.js';
 import { LF_MODE, lfMode } from './place-formes-de-vie.js';
 import { remplacementSats, satsReglages, satsTiennent } from './satellites.js';
 import { goulotDeut, goulot } from './goulot.js';
 import { sousTenue, dessinEnCours, sansTenue } from '../core/tenue.js';
-import { rankUpgrades, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
+import { rankUpgrades, mineSurBoost, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
   HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, enCoursPour, convoiSeuils, secoursEnergieMax,
   regle, NIVEAUX, gardeSourceReglages, uneCibleReglages, epargneHorizonH, lotDefenseHeures, previsionnelReglages, ordreChantiers, CAT_FAMILLE, siloReglages
@@ -888,7 +888,14 @@ function pickBuildingsTenu(p, ctx){
      comptent le temps du goulot, et la carte du soir rappelle le risque. */
   const ranked = rankUpgrades(satsOk(p) || goulotDeut() ? p : Object.assign({}, p, {sats:0})).filter(u=>u.payback<Infinity && B[u.key]);
   const satsSoon = p.satPending && p.satPending > ctx.T;
-  if(pr.factor<1 && !satsSoon && regleActive('RES_ENERGY_NEGATIVE')) add('solar', regleTexte('RES_ENERGY_NEGATIVE', 'plan', 'Énergie négative : tes mines tournent au ralenti'), true, 'energie');
+  /* ISS-672 : pendant un boosteur, la mine passe et sa centrale suit. Quand la
+     centrale doit passer d'abord, la carte dit pourquoi : à côté d'une grosse
+     énergie libre, elle passerait pour une erreur. */
+  const horsBoost = pr.eBoost > 0 ? ` : ton boosteur d'énergie s'arrête ${formatTime(p.boostE.fin)}, elle doit être prête avant` : '';
+  const boostDit = sb => `Ton boosteur d'énergie porte cette mine jusqu'à ${formatTime(sb.fin)}. Monte ensuite ${B.solar.n} ${sb.solar}, avant sa fin`;
+  /* ISS-672 : boosteur fini, ce sont ses foreuses qui bloquent : leur réglage
+     se baisse sur la page de production, gratuitement. */
+  if(pr.factor<1 && !satsSoon && !foreusesFin(p) && regleActive('RES_ENERGY_NEGATIVE')) add('solar', regleTexte('RES_ENERGY_NEGATIVE', 'plan', 'Énergie négative : tes mines tournent au ralenti'), true, 'energie');
   const plafond = regleParam('RES_STORAGE_FULL', 'seuil', .98), plafondOn = regleActive('RES_STORAGE_FULL'), bientotOn = regleActive('RES_STORAGE_SOON');
   /* Deux régimes, deux gestes. Avant la saturation, le hangar — mais assez tôt
      pour être MONTÉ avant le plafond : son propre temps de construction fait
@@ -1033,7 +1040,9 @@ function pickBuildingsTenu(p, ctx){
     const u = ranked.find(x => x.key === mg.k);
     const pourquoi = regleTexte('RES_MINE_GROUPE', 'plan', "Planète du groupe {groupe} : sa mine garde un niveau d'avance sur les autres (plus haute : {max}){pourquoi}",
       {groupe:VOC_NOM[mg.k].toLowerCase(), max:mg.max, niveau:mg.niveau, mine:B[mg.k].n, pourquoi:mineWhy(p, mg.k)});
-    if(u && u.extraSolar && !satsSoon) add('solar', `${regleTexte('RES_ENERGY_NEXT_MINE', 'raison', 'Énergie pour {mine}', {mine:`${B_SHORT[mg.k]} ${mg.niveau + 1}`})}. ${pourquoi}`, false, 'mine');
+    const sb = !satsSoon && mineSurBoost(p, u, ctx.T);
+    if(sb) add(mg.k, `${boostDit(sb)}. ${pourquoi}`, false, 'mine');
+    else if(u && u.extraSolar && !satsSoon) add('solar', `${regleTexte('RES_ENERGY_NEXT_MINE', 'raison', 'Énergie pour {mine}', {mine:`${B_SHORT[mg.k]} ${mg.niveau + 1}`})}${horsBoost}. ${pourquoi}`, false, 'mine');
     else add(mg.k, pourquoi, false, 'mine');
   }
   /* ENH-586 : tant que la mine du groupe pousse, les deux autres attendent.
@@ -1056,8 +1065,10 @@ function pickBuildingsTenu(p, ctx){
   /* Des satellites déjà en chantier apportent l'énergie : la centrale, même
      bien classée, serait payée en double (même garde que le secours). */
   for(const u of ranked.filter(u => !(u.key === 'solar' && satsSoon) && !autreMine(u.key)).slice(0,2)){
-    if(u.extraSolar && satsSoon) add(u.key, `Meilleur rendement, énergie fournie par les satellites`, false, 'mine');
-    else if(u.extraSolar) add('solar', regleTexte('RES_ENERGY_NEXT_MINE', 'raison', 'Énergie pour {mine}', {mine:`${B_SHORT[u.key]} ${u.lvl}`}), false, 'mine');
+    const sb = !satsSoon && mineSurBoost(p, u, ctx.T);
+    if(sb) add(u.key, boostDit(sb), false, 'mine');
+    else if(u.extraSolar && satsSoon) add(u.key, `Meilleur rendement, énergie fournie par les satellites`, false, 'mine');
+    else if(u.extraSolar) add('solar', regleTexte('RES_ENERGY_NEXT_MINE', 'raison', 'Énergie pour {mine}', {mine:`${B_SHORT[u.key]} ${u.lvl}`}) + horsBoost, false, 'mine');
     else add(u.key, `Meilleur rendement : amorti en ${dur(u.payback*3600)}${mineWhy(p, u.key)}`, false, 'mine');
   }
   /* Le premier candidat payable l'emporte : ranger la liste, c'est décider
@@ -1416,7 +1427,7 @@ function* etapesJournee(o = {}){
      formes de vie entre autres) voyage avec la copie. Sans lui, la journée
      simulée recalculait un bilan positif sur une planète que le jeu montre en
      négatif, et proposait une mine au lieu de la centrale. */
-  const P = S.planets.map((p,i)=>({i, id:p.id, name:p.name, coords:p.coords, tmax:p.tmax, cases:p.cases, sats:p.sats, eAdj:p.eAdj, energyAt:p.energyAt, b:Object.assign({},p.b), ships:flotteAuSol(p, now), st:projectResources(p, now), liv:livraisons(p).filter(l=>l.at>now), bq:now, bqKey:null, sq:now, flou:chantierFlou(p), lf:Object.assign({},p.lf||{}), lfq:{lfbuilding:now, lfresearch:now}, vie:p.vie, gid:p.gid, crawlers:p.crawlers, overload:p.overload, satsOk:p.satsOk, def:p.def, defs:p.defs ? Object.assign({},defsAuSol(p, now)) : p.defs, missiles:missilesAuSol(p, now) || undefined, defModele:p.defModele, defPalier:p.defPalier, regOff:p.regOff, race:p.race}));
+  const P = S.planets.map((p,i)=>({i, id:p.id, name:p.name, coords:p.coords, tmax:p.tmax, cases:p.cases, sats:p.sats, eAdj:p.eAdj, boostE:p.boostE, foreusesAvant:p.foreusesAvant, energyAt:p.energyAt, b:Object.assign({},p.b), ships:flotteAuSol(p, now), st:projectResources(p, now), liv:livraisons(p).filter(l=>l.at>now), bq:now, bqKey:null, sq:now, flou:chantierFlou(p), lf:Object.assign({},p.lf||{}), lfq:{lfbuilding:now, lfresearch:now}, vie:p.vie, gid:p.gid, crawlers:p.crawlers, overload:p.overload, satsOk:p.satsOk, def:p.def, defs:p.defs ? Object.assign({},defsAuSol(p, now)) : p.defs, missiles:missilesAuSol(p, now) || undefined, defModele:p.defModele, defPalier:p.defPalier, regOff:p.regOff, race:p.race}));
   /* Les lunes qui ont du stock, comme sources des convois de palier
      (demande de Wilfried, 2026-12-21) : 40 M de butin d'expédition sur une
      lune, et des cibles qui attendaient ce qu'elle a. Une lune ne produit
@@ -2605,7 +2616,7 @@ function* etapesJournee(o = {}){
         const pr = production(p), best = rankUpgrades(p).find(u=>u.payback<Infinity);
         const satE = satEnergy(p.tmax) * (1 + (S.settings.cls==='collector'?.1:0) + (S.settings.eng?.1:0));
         let need = pr.factor<1 ? pr.eCons-pr.eProd : 0;
-        if(best && best.extraSolar){ const after = production(p,{[best.key]:best.lvl}); need = Math.max(need, after.eCons-after.eProd); }
+        if(best && best.extraSolar){ const after = production(planeteDurable(p),{[best.key]:best.lvl}); need = Math.max(need, after.eCons-after.eProd); }
         if(need<=0) continue;
         const n = Math.ceil(need/satE) + 1, c = SAT_COST.map(x=>x*n);
         const solarAlt = rangeCost(B.solar, p.b.solar, p.b.solar + Math.max(1, best ? best.extraSolar : 1));
@@ -2784,7 +2795,9 @@ function* etapesJournee(o = {}){
              référence qui gardait cette ligne n'était jamais vraie et aucune
              foreuse n'a jamais été proposée. */
           const rk = rankUpgrades(p), cw = rk[0] && rk[0].key==='crawl' ? rk[0] : null;
-          if(cw) wants.unshift({k:'crawl', n:cw.n, garde:cw.garde, parE:cw.parE, why:`Meilleur amortissement de cette planète : ${dur(cw.payback*3600)}. ${fmt(cw.eLibre)} d'énergie sûre en trop, hors réserve des mines et hors satellites`});
+          if(cw) wants.unshift({k:'crawl', n:cw.n, garde:cw.garde, parE:cw.parE, why:cw.boost
+            ? `Ton boosteur d'énergie s'arrête ${formatTime(cw.boost)} : elles se remboursent avant, en ${dur(cw.payback*3600)}, sur ${fmt(cw.eLibre)} d'énergie en trop. À sa fin, une carte te dira à combien baisser le réglage des foreuses`
+            : `Meilleur amortissement de cette planète : ${dur(cw.payback*3600)}. ${fmt(cw.eLibre)} d'énergie sûre en trop, hors réserve des mines et hors satellites`});
           if(estHub && shipReqOk(big,p) && cargoNow < cargoTarget){ const miss = Math.ceil((cargoTarget-cargoNow)/unitC); wants.push({k:big, n:Math.max(1, Math.ceil(miss/4)), why:`Soute pour expéditions et pillages : ${fmt(cargoNow)} sur ${fmt(cargoTarget)} visés`}); }
           /* L'Éclaireur est donné pour exclusif à l'Explorateur par les pages
              Gameforge : le proposer à un Collectionneur envoyait vers un

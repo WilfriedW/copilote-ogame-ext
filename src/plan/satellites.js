@@ -6,7 +6,7 @@
 
 import { REGLES } from '../regles/fichier.js';
 import { B, rangeCost, SAT_COST } from '../core/formules.js';
-import { production, mse } from '../economie/production.js';
+import { production, mse, planeteDurable } from '../economie/production.js';
 import { reqOk } from '../economie/centre.js';
 import { mineurReglages } from '../flotte/surplus.js';
 
@@ -44,7 +44,8 @@ export function satsTiennent(p){
  */
 export function remplacementSats(p){
   if(!(p && p.sats > 0)) return null;
-  const sans = Object.assign({}, p, {sats:0}), base = production(sans);
+  // ISS-672 : la centrale restera après le boosteur, elle se mesure sans lui.
+  const sans = Object.assign({}, planeteDurable(p), {sats:0}), base = production(sans);
   const manque = Math.ceil(base.eCons * (1 + satsReglages().margeEnergie) - base.eProd);
   if(manque <= 0) return null;
   let best = null;

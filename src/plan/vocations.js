@@ -12,7 +12,7 @@ import {
 } from '../core/formules.js';
 import { REGLES } from '../regles/fichier.js';
 import { buildTime } from '../core/serveur.js';
-import { mse, production } from '../economie/production.js';
+import { mse, production, planeteDurable, boostPct, energieForeuse } from '../economie/production.js';
 import { shipReqOk, shipTime } from '../flotte/coques.js';
 import { S } from '../core/etat.js';
 import { planetRef } from '../core/format.js';
@@ -93,7 +93,7 @@ const TERRAIN_LVL = 20;
  */
 function terrainRates(p){
   if(!p || !parseC(p.coords)) return null;
-  const nu = Object.assign({}, p, {gid:null, crawlers:0, sats:0, eAdj:0, pAdj:null});
+  const nu = Object.assign({}, p, {gid:null, crawlers:0, sats:0, eAdj:0, pAdj:null, boostE:null});
   const ov = {metal:TERRAIN_LVL, crystal:TERRAIN_LVL, deut:TERRAIN_LVL, fusion:0, crawlers:0, solar:p.b.solar};
   /* Assez de centrales pour que rien ne soit bridé : un terrain se mesure à
      plein régime, sinon il dirait l'énergie posée plutôt que le sol. Même
@@ -248,11 +248,65 @@ export function foreusesReglages(){
   };
 }
 
+/**
+ * ISS-672 : la part du temps restant d'un boosteur dans laquelle des foreuses
+ * doivent s'être remboursées (`foreuses.boosteurAmorti` de rules.json).
+ */
+export function boosteurAmorti(){
+  const v = +(REGLES.foreuses || {}).boosteurAmorti;
+  return v > 0 && v <= 1 ? v : 0.8;
+}
+/**
+ * ISS-672 : les foreuses qu'un boosteur d'énergie paie avant de s'éteindre.
+ * L'énergie est celle du moment, sans les satellites et une fois gardée celle
+ * des prochaines mines.
+ * @param {object} p la planète du moment, boosteur compris
+ * @returns {object|null} une entrée du classement, ou null
+ */
+function foreusesBoosteur(p, have, cmax, reserve, w){
+  if(!boostPct(p)) return null;
+  const avec = production(p), sans = production(Object.assign({}, p, {sats:0})), parE = energieForeuse(p);
+  const eLibre = Math.floor(sans.eProd - sans.eCons - reserve);
+  const n = Math.min(cmax - have, Math.floor(Math.max(0, eLibre) / parE));
+  if(n < 1) return null;
+  const pr = production(p, {crawlers:have + n}), cost = CRAWLER_COST.map(x => x * n), time = shipTime('crawl', n, p);
+  const gain = mse(pr.m, pr.c, pr.d) - mse(avec.m, avec.c, avec.d), payback = gain > 0 ? mse(...cost) / gain : Infinity;
+  if(!(payback + time / 3600 <= (p.boostE.fin - Date.now()) / 36e5 * boosteurAmorti())) return null;
+  const gW = mseW(pr.m, pr.c, pr.d, w) - mseW(avec.m, avec.c, avec.d, w);
+  return {key:'crawl', n, lvl:have + n, extraSolar:0, cost, gain, payback, score:gW > 0 ? mseW(...cost, w) / gW : Infinity,
+    eLibre, garde:Math.max(0, Math.ceil(avec.eProd - sans.eProd + reserve)), parE, time, boost:p.boostE.fin};
+}
+/**
+ * ISS-672 : une mine que le boosteur porte tout de suite, sa centrale montant
+ * derrière. Une seule centrale de retard au plus, et seulement si la planète a
+ * le temps de la payer et de la bâtir avant la fin du boosteur : sinon la
+ * centrale passe d'abord, comme sans boosteur.
+ * @param {object} p planète du moment
+ * @param {object} u entrée de `rankUpgrades`
+ * @param {number} [t] l'instant, maintenant par défaut
+ * @returns {{solar:number, fin:number}|null}
+ */
+export function mineSurBoost(p, u, t){
+  const at = t == null ? Date.now() : t;
+  if(!u || u.extraSolar !== 1 || !B[u.key] || !boostPct(p, at)) return null;
+  const pr = production(p, {[u.key]:u.lvl, boost:boostPct(p, at)});
+  if(pr.factor < 1) return null;
+  const lvl = p.b.solar + 1, r = [pr.m, pr.c, pr.d];
+  const paie = Math.max(0, ...levelCost(B.solar, lvl).map((x, j) => x > 0 ? (r[j] > 0 ? x / r[j] : Infinity) : 0));
+  const h = paie + (buildTime(u.key, u.lvl, p) + buildTime('solar', lvl, p)) / 3600;
+  return h <= (p.boostE.fin - at) / 36e5 ? {solar:lvl, fin:p.boostE.fin} : null;
+}
+
 /** Les prochains niveaux de mine et les foreuses d'une planète, du plus vite amorti au plus lent.
     @param {object} p planète
     @param {number[]} [besoin] `besoinEmpire()` déjà calculé, pour un appelant
       qui classe plusieurs fois sans que l'empire bouge entre-temps */
 export function rankUpgrades(p, besoin){
+  /* ISS-672 : les mines se classent sans le boosteur d'énergie, centrale
+     comprise dans leur prix. `reel` garde la planète du moment : c'est elle
+     qui porte les foreuses du boosteur. */
+  const reel = p;
+  p = planeteDurable(p);
   const base = production(p), baseV = mse(base.m, base.c, base.d), out=[];
   /* Deux lectures du même pas. `payback` reste au cours du ratio : c'est le
      chiffre que la carte affiche et que le joueur peut refaire de tête, et il
@@ -283,29 +337,38 @@ export function rankUpgrades(p, besoin){
      une mine (ENH-301) : elles ne prennent que l'énergie SÛRE (sans les
      satellites, qu'un raid emporte, même autorisés) qui reste une fois réservée
      celle des prochains niveaux de mine. */
-  const cmax = crawlerMax(p.b.metal, p.b.crystal, p.b.deut), have = p.crawlers||0;
+  const cmax = crawlerMax(p.b.metal, p.b.crystal, p.b.deut), have = reel.crawlers||0;
   /* ISS-650 : une énergie relue il y a longtemps ne justifie pas de foreuse.
      Sans date (sauvegarde d'avant), le calcul reste celui d'ENH-301. */
   const energieVieille = Number.isFinite(p.energyAt) && Date.now() - p.energyAt > foreusesEnergieLueMaxH() * 36e5;
-  if(have < cmax && !energieVieille && shipReqOk('crawl', p)){
+  /* ISS-672 : objets de la planète relus trop tôt pour savoir si un boosteur a
+     été allumé depuis. Jamais relus (page Empire fermée au joueur), le calcul
+     reste celui d'avant. */
+  const boostLu = reel.boostE && reel.boostE.at;
+  const objetsVieux = Number.isFinite(boostLu) && Date.now() - boostLu > foreusesEnergieLueMaxH() * 36e5;
+  if(have < cmax && !energieVieille && !objetsVieux && shipReqOk('crawl', p)){
     const rg = foreusesReglages();
     const sure = rg.energieSure ? production(Object.assign({}, p, {sats:0})) : base;
     const reserve = out.filter(u => ['metal','crystal','deut'].includes(u.key) && u.score < Infinity)
       .sort((a,b) => a.score-b.score).slice(0, rg.reserveMinesN)
       .reduce((a, u) => a + Math.max(0, u.eCons), 0);
-    const surcharge = p.overload != null ? p.overload : !!S.settings.crawlerOverload;
     const eLibre = Math.floor(sure.eProd - sure.eCons - reserve);
-    const parForeuse = CRAWLER_ENERGY * (surcharge ? 2 : 1);
-    const n = Math.min(cmax-have, Math.ceil(cmax/10), Math.floor(Math.max(0, eLibre) / parForeuse));
-    if(n >= 1){
-      const ov = {crawlers:have+n}; let cost = CRAWLER_COST.map(x=>x*n), extra = 0;
+    const parForeuse = energieForeuse(p);
+    const n = Math.min(cmax-have, Math.ceil(cmax/10), Math.floor(Math.max(0, eLibre) / parForeuse) - (have - (p.crawlers||0)));
+    /* ISS-672 (choix de Wilfried) : pendant un boosteur, des foreuses de plus
+       sur son énergie, tant qu'elles se remboursent avant sa fin. Pas de
+       plafond par lot : chaque jour d'attente leur retire du temps. */
+    const surBoost = foreusesBoosteur(reel, have, cmax, reserve, w);
+    if(surBoost && surBoost.n > n) out.push(surBoost);
+    else if(n >= 1){
+      const ov = {crawlers:(p.crawlers||0)+n}; let cost = CRAWLER_COST.map(x=>x*n), extra = 0;
       let pr = production(p, ov);
       // Comme pour une mine, la centrale qu'elles obligent à monter fait partie de leur prix.
       while(pr.factor<1 && extra<15){ extra++; ov.solar = p.b.solar+extra; const sc=levelCost(B.solar, p.b.solar+extra); cost=cost.map((x,i)=>x+sc[i]); pr=production(p,ov); }
       const gain = mse(pr.m,pr.c,pr.d)-baseV;
       /* ISS-650 : ce que la planète garde d'énergie voyage avec la carte, pour
          que la page du jeu borne le nombre sur l'énergie qu'elle affiche. */
-      const garde = Math.max(0, Math.ceil(base.eProd - sure.eProd + reserve));
+      const garde = Math.max(0, Math.ceil(base.eProd - sure.eProd + production(reel).eBoost + reserve));
       pousse({key:'crawl', n, lvl:have+n, extraSolar:extra, cost, gain, eLibre, garde, parE:parForeuse, time:shipTime('crawl', n, p)}, pr);
     }
   }

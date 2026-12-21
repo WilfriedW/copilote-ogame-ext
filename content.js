@@ -451,6 +451,10 @@
       levels,
       stock: { m: raw('metal'), c: raw('crystal'), d: raw('deuterium') },
       energy: raw('energy'),
+      /* ISS-672 : la Vue d'ensemble montre les objets actifs de la planète, et
+         c'est là que le joueur les allume. Une barre sans boosteur d'énergie
+         ne conclut rien : seule la page Empire dit qu'il n'y en a pas. */
+      boostE: component === 'overview' ? boosteurEnergie(document.getElementById('buffBar')?.innerHTML) : null,
       planets,
       ships,
       flotteVide: flotteVide || undefined,
@@ -2358,7 +2362,7 @@ width:auto !important;max-width:none !important;background-image:none !important
     const libre = +brut - l.garde, n = Math.max(0, Math.min(l.n, Math.floor(libre / l.parE)));
     if (n >= l.n) return { n };
     const qte = x => Math.round(x).toLocaleString('fr-FR');
-    return { n, pourquoi: `Énergie du jeu ${qte(+brut)}, dont ${qte(l.garde)} à garder (satellites et prochaines mines) : `
+    return { n, pourquoi: `Énergie du jeu ${qte(+brut)}, dont ${qte(l.garde)} à garder (satellites, boosteur, prochaines mines) : `
       + (n ? `${n} foreuse${n > 1 ? 's' : ''} au plus, pas ${l.n}.` : `aucune foreuse, pas ${l.n}.`) };
   }
   function ditForeuses(champ, txt) {
