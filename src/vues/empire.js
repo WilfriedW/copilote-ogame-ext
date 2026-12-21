@@ -15,8 +15,7 @@ import {
 import { IS_EXT } from '../core/serveur.js';
 import { dur, formatTime } from '../core/temps.js';
 import {
-  centreIndex, centreWhy, labLevel, labEffectif, researchTime, reqOk,
-  FOCUS_VAISSEAU
+  centreIndex, centreWhy, labLevel, labEffectif, researchTime, reqOk
 } from '../economie/centre.js';
 import { production, mse, NOM_RES, stockNow } from '../economie/production.js';
 import { shipList } from '../flotte/vaisseaux.js';
@@ -24,10 +23,10 @@ import { lfNom, poseLfCles, lfIds } from '../formes-de-vie/cases.js';
 import { LF_PALIER, lfPopNourriture } from '../formes-de-vie/formes-de-vie.js';
 import { meteoVoit, meteoFiltre } from '../meteo.js';
 import {
-  lvLu, prioCount, prioLvl, prios, priosLf, poseK, poseVise, poseLignes, poseRien, FOCUS,
+  lvLu, prioCount, prioLvl, prios, priosLf, poseK, poseVise, poseLignes, poseRien,
   poseNom
 } from '../plan/priorites.js';
-import { besoinEmpire, VOC_NOM, vocations } from '../plan/vocations.js';
+import { besoinEmpire } from '../plan/vocations.js';
 import { LUNE_B, luneCases, luneEnCours, luneNomDe } from '../lunes/lunes.js';
 import { REGLES_PAR_ID, regleParam } from '../regles/moteur.js';
 import { gauge, infoBulle } from './commun.js';
@@ -51,19 +50,17 @@ function regOffHtml(p){
 function centreNoteHtml(p, i, ci){
   return i === ci ? `Un espionnage montre où tu bases ta flotte : mets-la à l'abri comme ailleurs.${labLaisse(p)}` : '';
 }
-/** La vocation d'une planète, en une pastille et sa raison. Rien à dire est
-    aussi une information : rien ne distingue cette planète des autres. */
-function vocPill(v){
-  if(!v) return `<span class="note">${S.planets.length < 2
-    ? 'Une seule planète : rien à comparer pour l\'instant.'
-    : 'Pas de vocation marquée : son sol ne la distingue d\'aucune autre.'}</span>`;
-  const nom = v.keys.length ? v.keys.map(k=>VOC_NOM[k]).join(' et ') : 'Vocation inconnue';
-  return `<span class="pill info">${nom}</span>`;
+/** Sous la case du centre : pourquoi le copilote l'a choisie, puis le risque
+    et le labo laissé derrière. Vide hors du centre. */
+function centreTexte(p, i, ci){
+  const w = i === ci ? centreWhy() : '';
+  return (w ? esc(w[0].toUpperCase() + w.slice(1)) + '. ' : '') + centreNoteHtml(p, i, ci);
 }
-/** La raison de la vocation. Elle vit dans le volet des raisons : le joueur
-    vient lire une production et poser des objectifs, pas relire pourquoi son
-    sol est ce qu'il est — mais il doit pouvoir y revenir. */
-function vocRaison(v){ return v && v.why ? `<span class="note">${esc(v.why)}</span>` : ''; }
+/** Le jeu a nommé cette planète : nom, coordonnées et température viennent
+    de sa liste et se relisent à chaque page. Les taper ne servirait qu'à se
+    faire écraser, et ces trois cases encombraient le haut de la fiche
+    (demande de Wilfried, 2026-12-21). */
+function identiteLue(p){ return IS_EXT && !S.sample && p.gid != null; }
 /** Ce qu'un centre sans labo laisse derrière lui. Le copilote obéit au joueur,
     mais il ne lui cache pas qu'un labo déjà payé ne suivra pas. */
 function labLaisse(p){
@@ -217,28 +214,18 @@ planets(){
     <div id="empAge"></div>
     ${S.sample ? `<div class="example">Données d'exemple : remplace-les par tes niveaux réels (planète mère, mine de métal 1). Les cases se sauvegardent dans ce navigateur.</div>` : ''}
     ${carteHtml('empireProd', 'Empire · production / heure', `<div class="row"><span id="empireFactor"></span>${infoBulle('<span class="note" id="empireMix"></span>', 'Pourquoi ce classement')}</div><div class="res" id="empireRes"></div>`, {ouvert:true})}
-    ${(()=>{ const voc = vocations(), ci = centreIndex(), auto = centreIndex(true); const ligne = ([p,i])=>`
+    ${(()=>{ const ci = centreIndex(), auto = centreIndex(true); const ligne = ([p,i])=>`
     <details class="card ligne" data-pi="${i}" style="--pc:var(--p${i % PLANET_COLORS})"${foldPlanete('pl:' + p.id, p, false)}${meteoVoit(p.id) ? '' : ' hidden'}>
       <summary data-fold="pl:${p.id}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords)}</span><span class="mono" id="psum-${i}"></span><span class="lune-resume" id="plune-${i}"></span></summary>
-      <div class="planet-head">
-        <input id="pn-${p.id}" data-p="name" value="${esc(p.name)}" aria-label="Nom de la planète">
-        <input id="pc-${p.id}" class="coords" data-p="coords" value="${esc(p.coords)}" aria-label="Coordonnées" placeholder="1:1:8">
-        <input id="pt-${p.id}" class="temp" type="number" data-p="tmax" value="${num(p.tmax)}" aria-label="Température max (°C)" title="Température max en °C (vue d'ensemble)">
-        <span class="note">°C max</span>
-        ${S.planets.length>1?`<button class="btn sm ghost" data-del="${i}">Retirer</button>`:''}
-      </div>
-      <div class="res" id="pres-${i}"></div>
-      <div class="row gap-2"><span class="voc" id="pvoc-${i}">${vocPill(voc[p.id])}</span>${ci<0
-        ? `<span class="note">${FOCUS_VAISSEAU[S.day.focus]
-            ? `${esc(FOCUS[S.day.focus])} : pas de centre, tes planètes doivent rester dispersées.`
-            : 'Un centre se choisit entre plusieurs planètes.'}</span>`
-        : `<label class="f coche"><input id="pcentre-${p.id}" type="checkbox" data-centre="${p.id}" ${i===ci?'checked':''} class="interrupteur"> Centre${auto===i?' (conseillé)':''}</label>`}</div>
-      <p class="note" id="pfleet-${i}"></p>
-      <details class="volet" id="pq-${i}"${fold('pq:' + p.id, false)}><summary data-fold="pq:${p.id}">Pourquoi cette planète</summary>
-      <div class="col-notes mt-2">
-        <span id="pvocw-${i}">${vocRaison(voc[p.id])}</span>
-        ${ci>=0&&i===ci&&centreWhy()?`<p class="note">${esc(centreWhy())}</p>`:''}
-        <p class="note" id="pctrn-${i}">${centreNoteHtml(p, i, ci)}</p>
+      <details class="volet"${fold('prod:' + p.id, false)}><summary data-fold="prod:${p.id}">Production <span class="mono note" id="pprod-${i}"></span></summary>
+      <div class="res mt-2" id="pres-${i}"></div>
+      </details>
+      <details class="volet"${fold('stock:' + p.id, false)}><summary data-fold="stock:${p.id}">Stock <span class="mono note" id="pstk-${i}"></span></summary>
+      <p class="note mt-2">Ce que cette planète a en magasin. Il avance tout seul avec ta production ; recale-le quand tu dépenses.</p>
+      <div class="grid tight mt-2">
+          <label class="f">Métal<input id="sm-${p.id}" type="number" data-s="m" value="${Math.round(stockNow(p)[0])}"></label>
+          <label class="f">Cristal<input id="sc-${p.id}" type="number" data-s="c" value="${Math.round(stockNow(p)[1])}"></label>
+          <label class="f">Deutérium<input id="sd-${p.id}" type="number" data-s="d" value="${Math.round(stockNow(p)[2])}"></label>
       </div>
       </details>
       <details class="volet"${fold('niv:' + p.id, false)}><summary data-fold="niv:${p.id}">Bâtiments <span class="note" id="pobj-${i}"></span></summary>
@@ -250,15 +237,19 @@ planets(){
         <label class="f">Satellites autorisés<select data-satsok="${p.id}"><option value="">Hériter (${S.settings.sats ? 'oui' : 'non'})</option><option value="1" ${p.satsOk === true ? 'selected' : ''}>Oui</option><option value="0" ${p.satsOk === false ? 'selected' : ''}>Non</option></select></label>
       </div>
       ${regOffHtml(p)}
+      ${ci >= 0 ? `<div class="row gap-1 mt-2"><label class="f coche"><input id="pcentre-${p.id}" type="checkbox" data-centre="${p.id}" ${i===ci?'checked':''} class="interrupteur"> Centre${auto===i?' (conseillé)':''}</label>${infoBulle('Le centre porte le labo : c\'est de là que partent tes recherches et tes vaisseaux. Le copilote le choisit seul ; coche une autre planète pour le déplacer.')}</div>
+      <p class="note" id="pctrn-${i}">${centreTexte(p, i, ci)}</p>` : ''}
+      <div class="planet-head mt-2">
+        ${identiteLue(p) ? '' : `<input id="pn-${p.id}" data-p="name" value="${esc(p.name)}" aria-label="Nom de la planète">
+        <input id="pc-${p.id}" class="coords" data-p="coords" value="${esc(p.coords)}" aria-label="Coordonnées" placeholder="1:1:8">
+        <input id="pt-${p.id}" class="temp" type="number" data-p="tmax" value="${num(p.tmax)}" aria-label="Température max (°C)" title="Température max en °C (vue d'ensemble)">
+        <span class="note">°C max</span>`}
+        ${S.planets.length>1?`<button class="btn sm ghost" data-del="${i}">Retirer cette planète</button>`:''}
+      </div>
       </details>
       ${luneVolet(p)}
-      <details class="volet"${fold('stock:' + p.id, false)}><summary data-fold="stock:${p.id}">Stock <span class="mono note" id="pstk-${i}"></span></summary>
-      <p class="note mt-2">Ce que cette planète a en magasin. Il avance tout seul avec ta production ; recale-le quand tu dépenses.</p>
-      <div class="grid tight mt-2">
-          <label class="f">Métal<input id="sm-${p.id}" type="number" data-s="m" value="${Math.round(stockNow(p)[0])}"></label>
-          <label class="f">Cristal<input id="sc-${p.id}" type="number" data-s="c" value="${Math.round(stockNow(p)[1])}"></label>
-          <label class="f">Deutérium<input id="sd-${p.id}" type="number" data-s="d" value="${Math.round(stockNow(p)[2])}"></label>
-      </div>
+      <details class="volet" id="pflv-${i}"${fold('flotte:' + p.id, false)}><summary data-fold="flotte:${p.id}">Flotte <span class="note" id="pflr-${i}"></span></summary>
+      <p class="note mt-2" id="pfleet-${i}"></p>
       </details>
     </details>`;
       /* ENH-485 : une planète à la fois, celle choisie pour tout le panneau ;
@@ -390,7 +381,7 @@ planets(){
   if(ea){ const d = donneesPerimees(), h = Math.floor(d.age / 3600e3), m = Math.floor(d.age / 60e3) % 60;
     ea.innerHTML = d.perime ? `<div class="example">Stocks ${isFinite(d.age) ? `relevés il y a ${h ? `${h} h` : `${m} min`}` : 'jamais relevés en entier'} : clique <button class="btn sm" data-maj>Actualiser</button> pour les relire.</div>` : ''; }
   let tm=0,tc=0,td=0, worst=1;
-  const voc = vocations(), ci = centreIndex();
+  const ci = centreIndex();
   S.planets.forEach((p,i)=>{
     const pr=production(p); tm+=pr.m; tc+=pr.c; td+=pr.d; worst=Math.min(worst,pr.factor);
     const st=stockNow(p), full = i2 => { const r=[pr.m,pr.c,pr.d][i2]; return r>0 && st[i2]<pr.cap[i2] ? `plein dans ${dur((pr.cap[i2]-st[i2])/r*3600)}` : (st[i2]>=pr.cap[i2]?'hangar plein':''); };
@@ -398,6 +389,10 @@ planets(){
       gauge('m','m','Métal',fmt(pr.m),full(0)) + gauge('c','c','Cristal',fmt(pr.c),full(1)) + gauge('d','d','Deutérium',fmt(pr.d),full(2)) +
       gauge('e','e','Énergie',(pr.eBal>=0?'+':'')+fmt(pr.eBal), `${fmt(pr.eProd)} produits / ${fmt(pr.eCons)}${p.eAdj<0?` · dont ${fmt(p.eAdj)} formes de vie`:''}`) +
       crawlerPill(p);
+    /* La production se lit sur la ligne du volet, comme le stock : on ne
+       l'ouvre que pour le détail (demande de Wilfried, 2026-12-21). */
+    const pp = document.getElementById('pprod-'+i);
+    if(pp) pp.innerHTML = `${[pr.m, pr.c, pr.d].map(fmtLigne).join(' · ')} /h · ${pr.eBal < 0 ? `<span class="st-bad">⚡ ${fmt(pr.eBal)}</span>` : `⚡ +${fmt(pr.eBal)}`}`;
     /* Le stock dans le résumé : la production se lit dans les jauges du
        détail, le stock obligeait à ouvrir le jeu (ENH-74). */
     const ps = document.getElementById('psum-'+i); if(ps) ps.innerHTML = stockResume(p, pr, st);
@@ -406,20 +401,17 @@ planets(){
        disent la production. Son résumé le rend lisible sans ouvrir le volet,
        qui ne sert qu'à le recaler. */
     const pk = document.getElementById('pstk-'+i); if(pk) pk.innerHTML = st.map(fmtLigne).join(' · ');
-    const fl = document.getElementById('pfleet-'+i); if(fl){ const l = shipList(p.ships); fl.innerHTML = l ? `<b>Flotte à quai :</b> ${esc(l)}` : (IS_EXT ? 'Flotte inconnue : ouvre la page Flotte du jeu sur cette planète.' : ''); }
-    /* La vocation et la note du centre suivent les coordonnées, la température
-       et les niveaux qu'on tape dans la carte : sans ça elles restaient
-       périmées jusqu'au prochain rendu complet. On ne réécrit que du texte —
-       la case du centre garde son écouteur, qu'un innerHTML emporterait. */
-    const vq = document.getElementById('pvoc-'+i); if(vq) vq.innerHTML = vocPill(voc[p.id]);
-    const vw = document.getElementById('pvocw-'+i); if(vw) vw.innerHTML = vocRaison(voc[p.id]);
+    /* La flotte d'une planète se regarde rarement : elle vit dans un petit
+       volet fermé, qui se cache quand il n'a rien à montrer (2026-12-21). */
+    const l = shipList(p.ships), fv = document.getElementById('pflv-'+i);
+    if(fv) fv.hidden = !l;
+    const fl = document.getElementById('pfleet-'+i); if(fl) fl.innerHTML = l ? esc(l) : '';
+    const fr = document.getElementById('pflr-'+i);
+    if(fr){ const n = Object.values(p.ships || {}).reduce((a, x) => a + (x > 0 ? x : 0), 0); fr.textContent = n ? `${fmt(n)} vaisseau${n > 1 ? 'x' : ''}` : ''; }
     const nb = prioCount(p.id);
     const po = document.getElementById('pobj-'+i); if(po) po.textContent = nb ? `${nb} priorité${nb > 1 ? 's' : ''}` : '';
-    /* Un volet qui promet une explication et s'ouvre sur du vide est du bruit
-       de plus, pas de moins. Il se cache quand les trois raisons sont muettes. */
-    const pq = document.getElementById('pq-'+i);
-    if(pq) pq.hidden = !(vocRaison(voc[p.id]) || (i === ci && centreWhy()) || centreNoteHtml(p, i, ci));
-    const cn = document.getElementById('pctrn-'+i); if(cn) cn.innerHTML = centreNoteHtml(p, i, ci);
+    const cn = document.getElementById('pctrn-'+i);
+    if(cn) cn.innerHTML = centreTexte(p, i, ci);
   });
   totalRafraichir();
   document.getElementById('empireRes').innerHTML = gauge('m','m','Métal',fmt(tm),fmt(tm*24)+' / jour')+gauge('c','c','Cristal',fmt(tc),fmt(tc*24)+' / jour')+gauge('d','d','Deutérium',fmt(td),fmt(td*24)+' / jour')+gauge('e','e','Planètes',S.planets.length,`max ${1+Math.ceil(S.tech.astro/2)} (Astro ${S.tech.astro})`);

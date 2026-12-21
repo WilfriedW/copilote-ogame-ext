@@ -133,7 +133,6 @@ abbr[title]{text-decoration:underline dotted;cursor:help}
 /* La pastille de vocation et sa raison ne sont plus enfants de .row : sans
    cette règle, l'espacement de la rangée ne les atteignait plus et la
    raison venait se coller à la pastille. */
-.voc{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap;min-width:0}
 label.f.coche{flex-direction:row;align-items:center;gap:var(--sp-2);width:auto;color:var(--fg);font-size:var(--fs-md)}
 label.f.coche input{width:auto;flex:0 0 auto;margin:0}
 /* La bascule : une par ligne, pleine largeur, l'interrupteur à droite au bout
