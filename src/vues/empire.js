@@ -219,7 +219,7 @@ planets(){
     ${carteHtml('empireProd', 'Empire · production / heure', `<div class="row"><span id="empireFactor"></span>${infoBulle('<span class="note" id="empireMix"></span>', 'Pourquoi ce classement')}</div><div class="res" id="empireRes"></div>`, {ouvert:true})}
     ${(()=>{ const voc = vocations(), ci = centreIndex(), auto = centreIndex(true); const ligne = ([p,i])=>`
     <details class="card ligne" data-pi="${i}" style="--pc:var(--p${i % PLANET_COLORS})"${foldPlanete('pl:' + p.id, p, false)}${meteoVoit(p.id) ? '' : ' hidden'}>
-      <summary data-fold="pl:${p.id}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords)}</span><span class="mono" id="psum-${i}"></span></summary>
+      <summary data-fold="pl:${p.id}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords)}</span><span class="mono" id="psum-${i}"></span><span class="lune-resume" id="plune-${i}"></span></summary>
       <div class="planet-head">
         <input id="pn-${p.id}" data-p="name" value="${esc(p.name)}" aria-label="Nom de la planète">
         <input id="pc-${p.id}" class="coords" data-p="coords" value="${esc(p.coords)}" aria-label="Coordonnées" placeholder="1:1:8">
@@ -307,6 +307,22 @@ function stockResume(p, pr, st){
   });
   return `<span title="Stock relevé à ${esc(formatTime(p.stock.at))}, projeté à maintenant">${cases.join(' · ')}</span>`;
 }
+/**
+ * Le stock de la lune sur la ligne repliée de sa planète (demande de
+ * Wilfried, 2026-12-21) : il ne se lisait qu'en ouvrant la planète puis le
+ * volet de sa lune, et 20 M de butin d'expédition y dormaient sans qu'il le
+ * voie. Un total court, le détail en infobulle : la ligne tient sur un
+ * panneau étroit. À part du stock de la planète, que la lune ne rejoint pas.
+ * @returns {string} HTML, vide sans stock de lune relevé
+ */
+function luneResume(p){
+  const s = p.lune && p.lune.stock;
+  if(!s) return '';
+  const st = [+s.m || 0, +s.c || 0, +s.d || 0], total = st[0] + st[1] + st[2];
+  if(!total) return '';
+  const titre = `Stock de ${luneNomDe(p)}${s.at ? `, relevé à ${formatTime(s.at)}` : ''} : ${st.map(fmtLigne).join(' · ')}`;
+  return `<span title="${esc(titre)}">☾ Lune ${st.map(fmtLigne).join(' · ')}</span>`;
+}
 /* ENH-193 : le total ne parle que de l'empire entier ; sous le filtre d'une
    planète il se cache comme les autres éléments d'empire. Une planète seule
    sans lune n'a rien à additionner : la ligne répéterait la sienne. */
@@ -385,6 +401,7 @@ planets(){
     /* Le stock dans le résumé : la production se lit dans les jauges du
        détail, le stock obligeait à ouvrir le jeu (ENH-74). */
     const ps = document.getElementById('psum-'+i); if(ps) ps.innerHTML = stockResume(p, pr, st);
+    const pl = document.getElementById('plune-'+i); if(pl) pl.innerHTML = luneResume(p);
     /* Le stock ne se lit en chiffres nulle part ailleurs — les jauges au-dessus
        disent la production. Son résumé le rend lisible sans ouvrir le volet,
        qui ne sert qu'à le recaler. */

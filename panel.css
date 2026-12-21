@@ -289,6 +289,11 @@ details.card.ligne{padding:var(--sp-2)}
 details.card.ligne:not([open]){gap:0;padding:0;border:0;background:transparent}
 details.card.ligne>summary.plsum{font-size:var(--fs-base);gap:var(--sp-2);text-transform:none;letter-spacing:0}
 summary.plsum .mono{margin-left:auto;color:var(--muted);font-size:var(--fs-sm)}
+/* Le stock de la lune (ENH-666) sur sa propre ligne, sous celui de la planète : à côté, les deux ne tenaient pas sur un panneau étroit. */
+summary.plsum:has(>.lune-resume:not(:empty)){flex-wrap:wrap;row-gap:0}
+summary.plsum:has(>.lune-resume:not(:empty))>.mono{flex:1 1 0;min-width:0;text-align:right}
+summary.plsum .lune-resume{order:9;flex-basis:100%;text-align:right;color:var(--muted);font:var(--fs-xs) var(--f-mono)}
+summary.plsum .lune-resume:empty{display:none}
 summary.plsum .st-warn{color:var(--warn)} summary.plsum .st-bad{color:var(--bad);font-weight:600}
 /* ENH-488 : ressources presque pleines dans l'en-tête d'une ligne de planète (pleinResume). */
 summary.plsum .pl-pleins{display:inline-flex;gap:var(--sp-1);flex:none}

@@ -6,7 +6,7 @@
    planète ce qui doit en partir : le kit d'expédition et les grands
    transporteurs en réserve (convois, mise à l'abri du soir). Un transport
    chargé part forcément de la planète : le jeu charge là où la flotte décolle. */
-import { aQuai, SHIPS, shipStats } from '../flotte/vaisseaux.js';
+import { aQuai, SHIPS, shipStats, flight } from '../flotte/vaisseaux.js';
 import { SHIP_COST } from '../flotte/coques.js';
 import { convoiSeuils, regleParam } from '../regles/moteur.js';
 import { kitsReserves, expoRes } from '../flotte/expeditions.js';
@@ -64,4 +64,50 @@ export function retourVu(p, now, moves){
       && m.origin === p.coords && !m.originLune && +m.arrival * 1000 > now)
     .sort((a, b) => a.arrival - b.arrival)[0];
   return r ? {at: +r.arrival * 1000, ships: r.ships || {}, mission: +r.mission} : null;
+}
+
+/* Grands transporteurs d'abord : un vol, un emplacement, la plus grosse soute. */
+const LUNE_TRANSPORTEURS = ['lc', 'sc'];
+/**
+ * Ce que la lune peut rendre à sa planète (demande de Wilfried, 2026-12-21) :
+ * 20 M de métal dormaient sur une lune, butin d'expéditions revenues sur
+ * elle, sans qu'aucune carte ne les déplace. Une lune ne produit rien et ne
+ * bâtit que ses installations : son stock ne travaille qu'une fois sur la
+ * planète, où les convois du plan le prennent ensuite.
+ * Le métal et le cristal seulement : le deutérium de la lune est le
+ * carburant de ses expéditions (ENH-660), qu'on vient d'y monter.
+ * Les transporteurs de la lune portent le stock, les grands d'abord, sans un
+ * de trop. Sans transporteur sur la lune, ceux de la planète y montent.
+ * @param {object} p planète de l'état
+ * @param {number} [now] ms
+ * @returns {{depuisLune:boolean, ships:object, res:number[]|null, soute:number, reste:number, fuel:number, secs:number}|null}
+ */
+export function stockARapatrier(p, now){
+  const L = p && p.lune, st = L && L.stock;
+  if(!st || !p.coords) return null;
+  const res = [Math.max(0, Math.floor(+st.m || 0)), Math.max(0, Math.floor(+st.c || 0)), 0];
+  const total = res[0] + res[1];
+  /* Le plancher des convois (ISS-137) : en dessous, le vol coûte un clic et
+     un emplacement pour presque rien. */
+  if(total < convoiSeuils().min) return null;
+  const choisir = dispo => {
+    const ships = {}; let soute = 0;
+    for(const k of LUNE_TRANSPORTEURS){
+      const cap = shipStats(k).cargoEff, n = Math.min(Math.max(0, +dispo[k] || 0), Math.ceil(Math.max(0, total - soute) / cap));
+      if(n > 0 && cap > 0){ ships[k] = n; soute += n*cap; }
+    }
+    return {ships, soute};
+  };
+  const surLune = choisir(L.ships || {});
+  const depuisLune = surLune.soute > 0;
+  const x = depuisLune ? surLune : choisir(aQuai(p, now));
+  if(!x.soute) return null;
+  const fl = flight(p.coords, p.coords, x.ships, 100);
+  if(!fl) return null;
+  if(!depuisLune) return {depuisLune, ships:x.ships, res:null, soute:x.soute, reste:total, fuel:fl.fuel, secs:fl.secs};
+  /* Ce qui ne tient pas dans la soute attend le vol suivant : le métal
+     d'abord, il est presque tout le butin. */
+  const charge = [Math.min(res[0], x.soute), 0, 0];
+  charge[1] = Math.min(res[1], x.soute - charge[0]);
+  return {depuisLune, ships:x.ships, res:charge, soute:x.soute, reste:total - charge[0] - charge[1], fuel:fl.fuel, secs:fl.secs};
 }
