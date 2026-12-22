@@ -12,22 +12,30 @@ import { formatTime } from '../core/temps.js';
 import { meteoVoit } from '../meteo.js';
 import { fsRappelActif, prochaineHeure } from '../securite/securite.js';
 import { isNight, wakeTime, nuitCoupee, hhmmDe } from '../plan/nuit.js';
-import { choixPlanete, lignePlanete, ligneOuverte, listeCartes, plierTout, pleinResume } from './navigation.js';
+import { fold, choixPlanete, lignePlanete, ligneOuverte, listeCartes, plierTout, pleinResume } from './navigation.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
 
 /* L'ordre des sections : ce que le joueur peut faire d'abord. */
 const SECTIONS = [['afaire', 'À faire'], ['attente', 'En attente'], ['encours', 'En cours'], ['soir', 'Ce soir'], ['conseils', 'Conseils']];
+/* Ce qui ne demande aucun geste tout de suite attend replié, son nombre
+   visible : dépliées, ces sections noyaient À faire (demande de Wilfried).
+   En cours reste ouvert : c'est lui qui mène au chantier. */
+const REPLIEES = new Set(['attente', 'soir', 'conseils']);
 
 /**
  * Les sections d'une planète (ou de l'empire), vides omises.
  * @param {Object<string, Object[]>} l les lignes par section
  * @param {string} [vide] ce que dit À faire quand il n'y a rien
+ * @param {string} [pid] la planète, pour retenir ce que le joueur y a déplié
  */
-export function sectionsHtml(l, vide = ''){
+export function sectionsHtml(l, vide = '', pid = ''){
   return SECTIONS.map(([k, nom]) => {
     const x = l[k] || [];
     if(!x.length) return k === 'afaire' && vide ? `<div class="plan-sec" data-sec="afaire"><p class="note">${vide}</p></div>` : '';
-    return `<div class="plan-sec" data-sec="${k}"><p class="plan-t">${nom} <span>${x.length}</span></p>${listeCartes(x, 'advice cartes')}</div>`;
+    const liste = listeCartes(x, 'advice cartes'), cle = `sec:${k}:${pid}`;
+    if(!REPLIEES.has(k)) return `<div class="plan-sec" data-sec="${k}"><p class="plan-t">${nom} <span>${x.length}</span></p>${liste}</div>`;
+    /* Repliée, une section ne doit pas taire un conseil critique : son nombre le porte. */
+    return `<div class="plan-sec" data-sec="${k}"><details class="volet plan-rep"${fold(cle, false)}><summary class="plan-t" data-fold="${esc(cle)}">${nom} <span${x.some(c => c.crit) ? ' class="crit"' : ''}>${x.length}</span></summary>${liste}</details></div>`;
   }).join('');
 }
 /** Le résumé d'une ligne repliée : les gestes en clair, puis l'attente, ce qui tourne et l'abri du soir. */
@@ -57,7 +65,7 @@ export function planetesHtml(vues, vide){
     /* La ligne masque son titre quand elle est seule : le sélecteur juste
        au-dessus nomme déjà la planète. Les hangars presque pleins, eux, n'y
        sont pas : ils se redisent en tête. */
-    corps:`<div class="plan-pleins">${pleinResume(p)}</div>` + sectionsHtml(par.get(p), vide(p))});
+    corps:`<div class="plan-pleins">${pleinResume(p)}</div>` + sectionsHtml(par.get(p), vide(p), p.id)});
   if(!choisie) return barre + plierTout('maintenant', ps.length) + ps.map(ligne).join('');
   /* Sans sélecteur (une seule planète), la ligne garde son titre. */
   return barre + ps.map(p => p === choisie ? ligneOuverte(ligne(p)).replace('pl-onglet', ps.length > 1 ? 'pl-onglet seule' : 'pl-onglet')

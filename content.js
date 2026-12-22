@@ -186,6 +186,10 @@
         const c = (el.closest('table') || box)?.querySelector('[onclick*="cancel"]');
         techId = c ? ogTechAnnulee(c.getAttribute('onclick')) : null;
       }
+      /* Un compte à rebours hors de toute file n'est pas un chantier : après
+         une attaque, celui de l'épave (trois jours) passait pour une
+         construction, et le plan croyait la planète occupée jusque-là. */
+      if (!techId && !box && !li) return;
       const tipEl = techId ? document.querySelector(`[data-technology="${techId}"][data-tooltip-title]`) : null;
       const tipName = clean(String(tipEl?.dataset.tooltipTitle || '').split(/<br\s*\/?>|\n/i)[0]);
       const label = (techId && OG_NAMES[techId]) || tipName

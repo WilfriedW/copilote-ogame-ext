@@ -851,3 +851,9 @@ table.rel-grille tr:last-child th{border-bottom:none}
 .rel-g,.rel-leg>span{display:inline-flex;align-items:center;gap:var(--sp-1);white-space:nowrap}
 .rel-leg{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-3);margin-top:var(--sp-2)}
 .rel-leg .rel-c{width:16px;height:16px;font-size:var(--fs-xs)}
+/* Les sections que le joueur déplie quand leur nombre l'intéresse : un volet
+   au style d'un titre de section, sans son cadre. */
+details.plan-rep.volet{margin:0;gap:0}
+details.plan-rep.volet>summary.plan-t:not(.plsum){margin:var(--sp-3) 0 0;padding:0;border:0;background:none;font:600 var(--fs-sm) var(--f-body);gap:var(--sp-1)}
+details.plan-rep.volet[open]>summary.plan-t{margin-bottom:var(--sp-1)}
+.plan-t>span.crit{color:var(--bad);font-weight:600}
