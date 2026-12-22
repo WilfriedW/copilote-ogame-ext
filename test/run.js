@@ -12129,6 +12129,7 @@ require('./plan-replie.test')({ t, ta, assert, loadApp, fixtureState, SOIR, lu, 
 require('./emplacements-pleins.test')({ t, assert, loadApp, fixtureState, fcEmpire, MIDI, SOIR, lu, REGLES_REEQ_JOUR });
 require('./emplacements-lance-apres.test')({ t, assert, loadApp, fixtureState, MIDI });
 require('./reequilibre-soir.test')({ t, assert, fcEmpire, MIDI });
+require('./allers-retours.test')({ t, assert });
 require('./reactivite.test')({ t, assert, loadApp, fixtureState });
 require('./theme-leger.test')({ t, assert, loadApp, fixtureState, SOIR });
 

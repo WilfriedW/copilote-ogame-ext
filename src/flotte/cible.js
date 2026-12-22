@@ -106,6 +106,8 @@ function fcRepartit(n, poids, rang){
  *   production horaire en équivalent métal, `besoin` le stock prévu à l'heure
  *   de la mise à l'abri (M + C + D), `reserve` la réserve de grands transporteurs.
  *   `sol` (facultatif) la part au sol de `ships` : seul le surplus posé se partage.
+ *   `expos` (facultatif) ses expéditions en vol, `exposVues` celles qui viennent
+ *   de rentrer : les kits vont d'abord là d'où le joueur lance.
  * @param {number} empire.nKits emplacements d'expédition
  * @param {string} [empire.cls] la classe du joueur
  * @param {{nExpos:number, margeEclaireurs:number}} [empire.mineur] le mode
@@ -152,8 +154,14 @@ function fleetTarget(empire){
   const type = expoFleet(fcPlus(pool, unNoyau), sansRes);
   const manqueKit = p => type ? Object.entries(type.ships).reduce((a, [k, n]) => a + Math.max(0, n - ((p.ships || {})[k] || 0)), 0) : 0;
   const ordreKits = P.map((p, i) => i).sort((a, b) => manqueKit(P[a]) - manqueKit(P[b]) || rang[a] - rang[b]);
+  /* ISS-688 : une expédition en vol EST un kit, et il revient d'où il est
+     parti. Placés à la seule flotte présente, les kits suivaient les vaisseaux :
+     une planète qui venait de recevoir sa soute devenait la mieux garnie,
+     gagnait un kit, et sa soute repassait sous le seuil. */
+  const lances = cle => ordreKits.flatMap(i => Array(Math.max(0, Math.floor(P[i][cle] || 0))).fill(i));
+  const departs = [...lances('expos'), ...lances('exposVues')].slice(0, nKits);
   for(let j = 0; j < nKits && ordreKits.length; j++){
-    const i = ordreKits[j % ordreKits.length], t = par[P[i].id];
+    const i = j < departs.length ? departs[j] : ordreKits[(j - departs.length) % ordreKits.length], t = par[P[i].id];
     /* Le noyau de la planète entre dans son premier kit : ce sont les mêmes vaisseaux. */
     const avail = t.kits.length ? pool : fcPlus(pool, t.noyau.ships);
     const kit = expoFleet(avail, sansRes);
@@ -326,14 +334,15 @@ function suggestMoves(gaps){
  * est parti. Le sol, c'est le relevé plus ce qui s'est posé depuis (`aQuai`) :
  * une flotte arrivée ne quitte pas les comptes en attendant qu'une page relise
  * sa planète (ISS-203).
+ * @param {number} [avant] ne compter que les vols posés à cette heure-là
  */
-function fcActuels(now){
+function fcActuels(now, avant = Infinity){
   /* ENH-636 : la flotte garée sur la lune reste celle de sa planète. Sans
      elle, chaque garage ferait proposer de ramener des vaisseaux. Elle ne
      compte pas « au sol » : rien ne part de la planète avec elle. */
   const out = new Map(S.planets.map(p => [p.id, fcPlus(aQuai(p, now), fcNet(flotteLune(p, now)))]));
   for(const v of mouvements()){
-    if(v.hostile || v.camp !== 'own' || v.arrivee <= now) continue;
+    if(v.hostile || v.camp !== 'own' || v.arrivee <= now || v.arrivee > avant) continue;
     let q;
     if(v.sens === 'retour') q = planeteEn(v.pose);
     else if(v.mission === 4) q = planeteEn(v.cible.coords);
@@ -344,6 +353,22 @@ function fcActuels(now){
     out.set(q.id, fcPlus(out.get(q.id), ships));
   }
   return out;
+}
+
+/**
+ * Les expéditions de chaque planète, en vol puis rentrées et encore connues du
+ * relevé. Le jeu montre un vol en plusieurs lignes (aller, fin d'exploration,
+ * retour) : seule celle du retour compte, une par flotte.
+ */
+function fcExpos(now){
+  const vol = new Map(), vues = new Map();
+  for(const m of (S.moves || []).concat(Array.isArray(S.arrived) ? S.arrived : [])){
+    if(!m || +m.mission !== 15 || !m.ret || m.hostile || (m.camp && m.camp !== 'own') || m.originLune) continue;
+    const q = planeteEn(m.origin); if(!q) continue;
+    const ou = +m.arrival * 1000 > now ? vol : vues;
+    ou.set(q.id, (ou.get(q.id) || 0) + 1);
+  }
+  return {vol, vues};
 }
 
 /** L'heure de la mise à l'abri qui vient, le réveil qui la suit, et si on est dedans. */
@@ -358,11 +383,12 @@ function fcFenetre(now){
  */
 export function flotteCible(now){
   now = now || Date.now();
-  const actuels = fcActuels(now), fen = fcFenetre(now);
+  const actuels = fcActuels(now), fen = fcFenetre(now), expos = fcExpos(now);
   const planets = S.planets.map(p => {
     const pr = production(p), st = projectResources(p, fen.heure);
     return {id: p.id, ships: actuels.get(p.id) || {}, sol: aQuai(p, now), prod: mse(Math.max(0, pr.m), Math.max(0, pr.c), Math.max(0, pr.d)),
-      besoin: st[0] + st[1] + st[2], reserve: expoRes(p)};
+      besoin: st[0] + st[1] + st[2], reserve: expoRes(p),
+      expos: expos.vol.get(p.id) || 0, exposVues: expos.vues.get(p.id) || 0};
   });
   const nKits = S.tech.astro ? expoCap() : 0;
   const mineur = modeMineur() ? {nExpos: exposPrevues(nKits, now), margeEclaireurs: mineurReglages().margeEclaireurs} : null;
@@ -554,6 +580,48 @@ export function ferrailleCartes(now, r){
 
 /* ---------- faire tendre vers la cible ---------- */
 
+/* Une source ne cède que la soute qu'elle a au-delà de la sienne : compté
+   type par type, l'écart lui faisait céder ses PT quand sa cible les
+   remplaçait par des GT qu'elle n'a pas, et la vidait (ISS-182). Les grands
+   d'abord : à soute égale, moins de vaisseaux à déplacer. */
+function souteCedable(t, moins){
+  let libre = Math.max(0, t.soute.actuelle - fcSouteDe(t.soute.ships));
+  const o = Object.assign({}, moins);
+  for(const k of FC_SOUTE){
+    if(!o[k]) continue;
+    const c = shipStats(k).cargoEff;
+    o[k] = c > 0 ? Math.min(o[k], Math.floor(libre / c)) : 0;
+    libre -= o[k] * c;
+  }
+  return fcNet(o);
+}
+/** Ce qu'une planète a au-delà de sa cible, et à quai : un départ ne prend que ce qui est posé. */
+function moinsAQuai(p, t, now){
+  const aq = aQuai(p, now);
+  return fcNet(Object.fromEntries(Object.entries(t.gap.moins).map(([k, n]) => [k, Math.min(n, aq[k] || 0)])));
+}
+
+/**
+ * Ce que « Ramener la soute » doit savoir de la flotte cible (ISS-688). Elle
+ * ne regardait que le sol : trois expéditions en vol faisaient passer leur
+ * planète pour vide, la carte y envoyait la soute des voisines, puis
+ * Rééquilibrer la leur renvoyait.
+ * @param {number} now horodatage courant
+ * @param {object} r la flotte cible du moment (flotteCible)
+ * @param {Array<object>} reeq les cartes Rééquilibrer du moment : ce qu'elles emportent n'est plus à prêter
+ * @returns {{attendue:Map<string, number>, cedable:Map<string, number>}} par planète,
+ *   la soute qui se posera avant la mise à l'abri, et celle qu'elle a en trop
+ */
+export function soutesDuSoir(now, r, reeq){
+  const la = fcActuels(now, r.fen.rappel), attendue = new Map(), cedable = new Map();
+  for(const p of S.planets){
+    const t = r.par[p.id], promis = (reeq || []).filter(m => S.planets[m.p] === p).reduce((a, m) => a + fcSouteDe(m.ships), 0);
+    attendue.set(p.id, Math.max(0, fcSouteDe(la.get(p.id)) - fcSouteDe(fcPlus(aQuai(p, now), fcNet(flotteLune(p, now))))));
+    cedable.set(p.id, Math.max(0, fcSouteDe(souteCedable(t, moinsAQuai(p, t, now))) - promis));
+  }
+  return {attendue, cedable};
+}
+
 /**
  * Les cartes « Rééquilibrer » : une par planète loin de sa cible — kit noyau
  * manquant, ou soute sous le seuil — avec les vaisseaux à y faire stationner.
@@ -590,25 +658,14 @@ export function reequilibreCartes(now, r){
     if(t.soute.cible > 0 && t.soute.actuelle < t.soute.cible * seuil) for(const k of FC_SOUTE) o[k] = t.gap.plus[k] || 0;
     return fcNet(o);
   };
-  /* Une source ne cède que la soute qu'elle a au-delà de la sienne : compté
-     type par type, l'écart lui faisait céder ses PT quand sa cible les
-     remplaçait par des GT qu'elle n'a pas, et la vidait (ISS-182). Les grands
-     d'abord : à soute égale, moins de vaisseaux à déplacer. */
-  const lcC = shipStats('lc').cargoEff, scC = shipStats('sc').cargoEff;
-  const souteCedable = (t, moins) => {
-    let libre = Math.max(0, t.soute.actuelle - fcSouteDe(t.soute.ships));
-    const o = Object.assign({}, moins);
-    for(const [k, c] of [['lc', lcC], ['sc', scC]]){
-      if(!o[k]) continue;
-      o[k] = c > 0 ? Math.min(o[k], Math.floor(libre / c)) : 0;
-      libre -= o[k] * c;
-    }
-    return fcNet(o);
-  };
-  const gaps = quai => S.planets.map(p => {
-    const t = r.par[p.id], aq = aQuai(p, now);
-    const moins = quai ? fcNet(Object.fromEntries(Object.entries(t.gap.moins).map(([k, n]) => [k, Math.min(n, aq[k] || 0)]))) : t.gap.moins;
-    return {id: p.id, plus: utile(p), moins: souteCedable(t, moins)};
+  /* ISS-688 : la plus démunie d'abord. Servies dans l'ordre de la liste, les
+     premières prenaient tout ce qui était à quai, et la dernière, à un
+     cinquième de sa cible, n'avait aucune carte. */
+  const remplie = p => { const s = r.par[p.id].soute; return s.cible > 0 ? s.actuelle / s.cible : 1; };
+  const servies = S.planets.slice().sort((a, b) => remplie(a) - remplie(b));
+  const gaps = quai => servies.map(p => {
+    const t = r.par[p.id];
+    return {id: p.id, plus: utile(p), moins: souteCedable(t, quai ? moinsAQuai(p, t, now) : t.gap.moins)};
   });
   /* ISS-441 : des transporteurs ne volent que pour une soute qui vaut un
      convoi ; le petit reste d'un rééquilibrage prenait un emplacement et un

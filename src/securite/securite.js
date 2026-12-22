@@ -342,17 +342,21 @@ export function ralentisseursManquants(depart, now = depart, couche = 0){
  * Les planètes dont la soute au sol ne lèvera pas ce qui dort dessus, et où
  * sont les transporteurs qui manquent. C'est l'inventaire : sans lui, « mes
  * grands transporteurs sont tous sur les colonies » reste invisible.
+ * @param {{attendue:Map<string, number>, cedable:Map<string, number>}} [soir]
+ *   ce que la flotte cible en dit (`soutesDuSoir`, ISS-688) : la soute en vol
+ *   qui sera posée ce soir n'est pas à remplacer, et un donneur ne descend pas
+ *   sous sa propre cible, sans quoi une autre carte la lui ramène.
  * @returns {Array<object>} {p, load, cargo, manque, ailleurs:[{p, dispo}]}
  */
-export function cargoGaps(){
+export function cargoGaps(soir){
   /* Un donneur ne prête que son surplus : ce qu'il a en soute moins ce qu'il
      devra lever lui-même le soir. Sinon le conseil déplace le trou. */
-  const dispo = S.planets.map(p=>({p, cargo:cargoCap(p), dispo:Math.max(0, cargoCap(p) - pickCargo(p, fsLoad(p)).cargo)}));
+  const dispo = S.planets.map(p=>({p, cargo:cargoCap(p), dispo:Math.min(soir ? soir.cedable.get(p.id) || 0 : Infinity, Math.max(0, cargoCap(p) - pickCargo(p, fsLoad(p)).cargo))}));
   const out = [];
   for(const {p, cargo} of dispo){
     const load = fsLoad(p);
-    if(load < seuilAbri(p) || cargo >= load) continue;
-    const manque = load - cargo;
+    const manque = load - cargo - (soir ? soir.attendue.get(p.id) || 0 : 0);
+    if(load < seuilAbri(p) || manque <= 0) continue;
     const libres = dispo.filter(x=>x.p!==p && x.dispo>0).sort((a,b)=>b.dispo-a.dispo);
     /* Le surplus d'un donneur ne se prête qu'une fois. Compté en entier pour
        chaque colonie, il promettait la même soute à toutes : cinq cartes
