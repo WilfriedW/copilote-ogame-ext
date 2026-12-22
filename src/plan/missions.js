@@ -18,7 +18,7 @@ import { DEF, defMixList } from '../defense/defense.js';
 import { MISSILES } from '../defense/missiles.js';
 import { production, mse, stockNow, combustionFusion, boostPct, foreusesFin } from '../economie/production.js';
 import { labPlanet, reqOk } from '../economie/centre.js';
-import { flotteCible, reequilibreCartes, flotteAjout, retourTrouvesCartes, ferrailleCartes, avantFenetreReeq } from '../flotte/cible.js';
+import { flotteCible, reequilibreCartes, flotteAjout, retourTrouvesCartes, ferrailleCartes, avantFenetreReeq, reeqAvantAbriH } from '../flotte/cible.js';
 import { expoFleet, expoCap, astroForExpo, expoWanted, expoInFlight } from '../flotte/expeditions.js';
 import {
   SHIPS, parseC, shipStats, flight, shipList, planeteEn, fleetSlots,
@@ -623,14 +623,17 @@ export function dailyMissions(plan){
     const trous = cargoGaps();
     /* ENH-617 : la planète dont la flotte se pose avant le réveil reçoit le
        vaisseau lent qui étire son vol. Il part en Stationner : il doit encore
-       y être au coucher, et les soirs suivants. */
-    const lents = ralentisseursManquants(now);
+       y être au coucher, et les soirs suivants. Il sort avec les cartes
+       Rééquilibrer, pas au rappel : à une heure de vol, il se posait à
+       l'heure du coucher, quand la mise à l'abri devait déjà être partie. */
+    const couche = (isNight(now) || abs) ? 0 : nightAt + 3600e3;
+    const lents = ralentisseursManquants(S.day.night || isNight(now) ? now : Math.max(now, nightAt), now, couche);
     for(const r of lents){
       if(!r.don) continue;
       const ships = {[r.k]:1}, fl = flight(r.don.coords, r.p.coords, ships, 100); if(!fl) continue;
       const arrive = now + fl.secs*1000;
       out.push({id:'ralentisseur:'+r.p.id, q:'Sécurité', rubrique:'Flotte', every:24, sev:'warn', tags:[planetRef(r.p)],
-        at:S.day.night ? now : nightAt,
+        at:S.day.night ? now : nightAt - reeqAvantAbriH()*3600e3,
         what:`Ramène ${shipList(ships)} de ${planetRef(r.don)} vers ${planetRef(r.p)}`,
         whatHtml:'Ralentir la mise à l\'abri · Stationner' + routeHtml({src:r.don, dest:r.p.coords, ships, dur:fl.secs, end:arrive}),
         ships, dest:r.p.coords, mission:4, p:S.planets.indexOf(r.don),
@@ -638,8 +641,22 @@ export function dailyMissions(plan){
         how:[`Mission <b>Stationner</b> vers ${esc(planetRef(r.p))}, avant de lancer sa mise à l'abri : ${dur(fl.secs)} de vol, arrivée vers ${formatTime(arrive)}.`,
           'Il reste ensuite sur place : il ralentira la flotte de cette planète chaque soir.']});
     }
-    const aConstruire = new Map(lents.filter(r => !r.don).map(r => [r.p, r.k]));
+    const aConstruire = new Map(lents.filter(r => !r.don && !r.route).map(r => [r.p, r.k]));
+    const attendus = new Map(lents.filter(r => r.avec).map(r => [r.p, r]));
+    /* Ce qui sépare ce vol du réveil, et le geste qui le règle : attendre
+       l'heure, attendre le ralentisseur, ou rien de possible ce soir. */
+    const versReveil = r => {
+      if(!r.court) return null;
+      if(r.partir <= couche) return {court:`pars à ${formatTime(r.partir)}, pas avant : la flotte se pose juste après ton réveil`,
+        long:`Attends <b>${formatTime(r.partir)}</b> pour l'envoyer : partie maintenant, la flotte se poserait vers ${formatTime(r.arrive)}, avant ton réveil.`};
+      const l = attendus.get(r.from);
+      if(!l) return {court:`se pose à ${formatTime(r.arrive)}, avant ton réveil`, long:null};
+      const nom = shipList({[l.k]:1}), tard = couche && l.avec.partir > couche;
+      return {court:`attends ${nom}, là vers ${formatTime(l.la)}${tard ? ', après ton coucher' : ''} : la flotte se posera vers ${formatTime(l.avec.arrive)}`,
+        long:`Attends ${esc(nom)} (${l.route ? 'déjà en vol' : `carte « Ramène » depuis ${esc(planetRef(l.don))}`}), posé vers <b>${formatTime(l.la)}</b>, puis envoie la mise à l'abri avec lui : elle se posera vers ${formatTime(l.avec.arrive)}, après ton réveil. Sans lui, elle se pose vers ${formatTime(r.arrive)} et le stock dort sur ${esc(r.dest)}.`};
+    };
     const carteLot = (r, tete) => {
+      const cale = versReveil(r);
       /* Ce qui part vraiment : la soute plafonne le stock, et l'annoncer entier
          mettrait à l'abri, sur le papier, ce qui passe la nuit au sol. */
       const porte = Math.min(r.load, r.cargo);
@@ -657,7 +674,7 @@ export function dailyMissions(plan){
         every:24, sev:'warn', tags:[planetRef(r.from)],
         /* Une mise à l'abri ne vaut que pour sa nuit, et seulement en l'air au
            coucher : `missionDone` et `flotteEnVol` le lisent. */
-        abri:true, couche:(isNight(now) || abs) ? 0 : nightAt + 3600e3,
+        abri:true, couche,
         what:`${quand} : envoie ${shipList(r.ships)} de ${planetRef(r.from)} en mission ${FS_MISSION_N[r.mission]} vers ${r.dest}`,
         whatHtml:`${esc(quand)} · ${esc(FS_MISSION_N[r.mission])} à ${r.pct} %` + routeHtml({src:r.from, dest:r.dest, ships:r.ships,
           res:partAbri(st, porte, r.fuel), dur:(r.arrive - now)/1000, end:r.arrive, retour:r.back, pct:r.pct}),
@@ -671,7 +688,7 @@ export function dailyMissions(plan){
            ligne : c'est le seul endroit où « j'ai un million de métal » se voit
            sans cliquer. Le ⓘ et le « Comment faire » demandent tous deux un
            geste, et un total ne dit pas s'il faut un hangar ou un plein. */
-        sol:`au sol : ${fmt(st[0])} métal · ${fmt(st[1])} cristal · ${fmt(st[2])} deutérium`,
+        sol:`${cale ? cale.court + ' · ' : ''}au sol : ${fmt(st[0])} métal · ${fmt(st[1])} cristal · ${fmt(st[2])} deutérium`,
         /* « Dépense d'abord » ne vaut qu'une fois : répété sur chaque carte, il
            rallongeait quatre « Comment faire » pour un seul geste. */
         how:(tete ? ['Dépense d\'abord ce que tu peux : lance une construction longue et une recherche.'] : []).concat([
@@ -682,7 +699,7 @@ export function dailyMissions(plan){
              évite au joueur de « simplifier » en Transporter le soir où il est
              pressé (ENH-617 : un Transport décharge à mi-chemin). */
           `Mission <b>Stationner</b>, <b>tous</b> les vaisseaux : un vaisseau resté au sol se fait détruire, et un Transport déchargerait à mi-chemin, en pleine nuit. Stationner garde la cargaison en vol jusqu'à l'arrivée, et se rappelle tant qu'il vole si un imprévu te réveille ; ce qu'un Transport ne permet plus une fois le retour commencé, et il se voit à la phalange.`
-        ]).concat(r.court ? [
+        ]).concat(cale && cale.long ? [cale.long] : r.court ? [
           /* ISS-505 : plus d'Expédition vers la 16 (trois emplacements seulement,
              et l'Espionner vers la 16 est refusé par le jeu). Le joueur doit
              savoir que ce vol ne couvre pas toute la nuit. */
