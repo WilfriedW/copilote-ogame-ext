@@ -27,7 +27,7 @@ import { LUNE_B, luneNomDe, priosLune } from '../lunes/lunes.js';
 import { routeHtml, vitessesHtml, vaisseauxTexte, chargeTexte } from './itineraire.js';
 import { trieAuSol } from '../plan/confronte.js';
 import { gabCarte, gabRemede, gabPuces, gabNiv, gabLigne } from './carte.js';
-import { fleetUrl, missionGo, coordLink, goAttr, goUrl, commandeUrl, prioUrl } from '../jeu/liens.js';
+import { fleetUrl, missionGo, coordLink, goAttr, goUrl, commandeUrl, prioUrl, enCoursUrl } from '../jeu/liens.js';
 import { meteoVoit } from '../meteo.js';
 import { donneesPerimees } from './entete.js';
 import { simulateDay, statutFinancement, refused } from '../plan/journee.js';
@@ -706,7 +706,7 @@ today(){
     .map(({l, a}) => { const [wi, wb] = whyParts([l.why], 'file:' + l.regle + ':' + l.pid, {complet:true}), manque = a.manque.map((x, j) => x > 0 ? `${RN[j]} ${fmt(x)}` : '').filter(Boolean).join(' · ');
       return {crit:false, p:iDe(l.pid), court:a.quoi, quand:esc(a.quand), html:`<li class="wait">` + gabLigne({nom:`${S.planets[iDe(l.pid)] ? '' : `<span class="note">${esc(FILES_A_L_ARRET[l.regle])}</span> `}<b>${esc(a.quoi)}</b>`, echeance:esc(a.quand || 'à livrer'), wi, wb:(manque ? `<p class="note c-manque">manque ${manque}</p>` : '') + wb}) + `</li>`}; });
   const lignesAttente = waits0.map(attente).concat(files, vols, refuseesSol.filter(r => meteoVoit(r.x)).map(attenteAuSol));
-  const ligneEnCours = b => `<li class="busy">` + gabLigne({nom:`<span class="note">${rubrique(b.q, !!S.planets[b.p])}</span> ${esc(S.planets[b.p] ? String(b.what || '').replace(` · ${S.planets[b.p].name}`, '') : b.what)}`, echeance:`fin ${formatTime(b.end)}`}) + `</li>`;
+  const ligneEnCours = b => `<li class="busy"${goAttr(enCoursUrl(b))}>` + gabLigne({nom:`<span class="note">${rubrique(b.q, !!S.planets[b.p])}</span> ${esc(S.planets[b.p] ? String(b.what || '').replace(` · ${S.planets[b.p].name}`, '') : b.what)}`, echeance:`fin ${formatTime(b.end)}`}) + `</li>`;
   /* Une info sans planète parle de l'empire : un constat (gabarit B). */
   const info = m => { const sur = !!S.planets[m.p], [wi, wb, lead] = whyParts([m.why], 'info:' + m.id, {complet:sur});
     return sur ? `<li class="busy">` + gabLigne({nom:`<span class="note">${rubrique(m.q, true)}</span> ${esc(m.what)}`, wi, wb}) + `</li>`

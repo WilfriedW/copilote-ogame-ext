@@ -124,7 +124,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
   prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [], briefing = null, fileChantier = null,
   ferrailleur = null, combats = [], joueur = null, infobulles = {}, barreVie = null, galaxie = null, evenements = [], scripts = [], avertissementFlotte = false, statutFlotte = null, solFlotte = false,
-  choixTechno = null, bonusFdv = null, espionnages = [], energie = null, buffBar = null }) {
+  choixTechno = null, bonusFdv = null, espionnages = [], energie = null, buffBar = null, comptes = [] }) {
   const html = el('html');
   const head = el('head');
   const body = el('body');
@@ -540,7 +540,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     // comme un vrai navigateur : la première du document, intruse comprise
     '.copilote-bande': () => page.children.find(estBande) || principal.children.find(estBande) || null,
     '[data-msg-id]': () => msgs,
-    '[data-end]': () => [],
+    '[data-end]': () => comptes,
     // `solFlotte` : les cases de la page Flotte se lisent comme sur la vraie page (ENH-644)
     '[data-technology]': () => (solFlotte ? tuiles : []),
     '[data-mission-type][data-arrival-time]': () => lignesEvenements,
@@ -634,6 +634,8 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
       if (/^#galaxyRow\d+$/.test(sel)) return all ? [rangees[sel]].filter(Boolean) : rangees[sel] || null;
       // les autres balises meta du jeu : absentes de ce faux DOM
       if (/^meta\[name="ogame-/.test(sel)) return all ? [] : null;
+      // le nom d'une case sur sa tuile : ces pages-là n'en portent pas
+      if (/^\[data-technology="\d+"\]\[data-tooltip-title\]$/.test(sel)) return all ? [] : null;
       throw new Error('sélecteur non prévu par le faux DOM : ' + sel);
     }
     const v = routes[sel]();

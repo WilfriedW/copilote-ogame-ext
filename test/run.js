@@ -11246,12 +11246,12 @@ t('garderVue dessine même sans fenêtre qui défile', () => {
 });
 
 /* Le service worker, évalué avec un navigateur factice : seul ce qui compose le badge et fusionne les mouvements nous intéresse. */
-function chargeWorker(local) {
+function chargeWorker(local, alarmes) {
   const noop = () => {};
   const ev = { addListener: noop };
   const chrome = { runtime: { onMessage: ev, onInstalled: ev, onStartup: ev, getManifest: () => ({ version: '2.9.0' }) },
     storage: { local: Object.assign({ get: async () => ({}), set: async () => {}, remove: async () => {} }, local), session: { get: async () => ({}), set: async () => {} }, onChanged: ev },
-    alarms: { create: noop, clear: noop, onAlarm: ev }, action: { setBadgeText: noop, setBadgeBackgroundColor: noop, onClicked: ev },
+    alarms: Object.assign({ create: noop, clear: noop, onAlarm: ev }, alarmes), action: { setBadgeText: noop, setBadgeBackgroundColor: noop, onClicked: ev },
     notifications: { create: noop, clear: noop, getAll: noop, onClicked: ev, onButtonClicked: ev },
     tabs: { onUpdated: ev, onActivated: ev, onRemoved: ev, query: noop, update: noop, create: noop }, sidePanel: { setOptions: noop, setPanelBehavior: () => ({ catch: noop }) },
     scripting: { executeScript: noop }, windows: { update: noop } };
@@ -12124,6 +12124,7 @@ require('./abri-au-reveil.test')({ t, assert, app, SOIR, REVEIL });
 require('./abri-marque-nuit.test')({ t, assert, app, SOIR, REVEIL });
 require('./nuit-lune.test')({ t, assert, app, SOIR, REVEIL });
 require('./page-lue.test')({ t, assert, lu });
+require('./plan-replie.test')({ t, ta, assert, loadApp, fixtureState, SOIR, lu, runPage, chargeWorker });
 require('./emplacements-pleins.test')({ t, assert, loadApp, fixtureState, fcEmpire, MIDI, SOIR, lu, REGLES_REEQ_JOUR });
 require('./emplacements-lance-apres.test')({ t, assert, loadApp, fixtureState, MIDI });
 require('./reequilibre-soir.test')({ t, assert, fcEmpire, MIDI });

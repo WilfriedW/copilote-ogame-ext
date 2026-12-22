@@ -442,7 +442,11 @@ async function merge(s) {
   if (s.prodUrl) game.prodUrl = s.prodUrl;
   // Cet univers a-t-il des formes de vie : su dès la première page lue, sur n'importe quel poste.
   if (s.lfMenu != null) game.lfMenu = s.lfMenu;
-  const timers = (game.timers || []).filter(t => t.end * 1000 > now - 10 * 60 * 1000);
+  /* Les minuteurs sans case ni nom de file qu'une version d'avant a gardés :
+     sans ce tri, une épave resterait un chantier jusqu'à sa fin. */
+  const sansFile = t => !t.techId && t.type === 'building' && t.label === 'Construction';
+  for (const t of game.timers || []) if (sansFile(t)) chrome.alarms.clear('tm|' + timerKey(t));
+  const timers = (game.timers || []).filter(t => t.end * 1000 > now - 10 * 60 * 1000 && !sansFile(t));
   for (const t of s.timers) {
     const k = timerKey(t);
     if (timers.some(x => timerKey(x) === k)) continue;

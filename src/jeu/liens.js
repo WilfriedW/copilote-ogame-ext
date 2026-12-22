@@ -240,6 +240,25 @@ export function commandeUrl(a){
   if(l[0][0] === 'crawl' && Number.isFinite(a.garde) && a.parE > 0) return `${base}&cpgarde=${Math.max(0, Math.ceil(a.garde))}&cpe=${Math.ceil(a.parE)}`;
   return base;
 }
+/**
+ * La page du jeu où tourne un chantier « En cours », sa case ouverte quand on
+ * la connaît. Pas de niveau visé : il n'y a rien à lancer, seulement à voir.
+ * @param {object} b une ligne de `plan.busy`
+ * @returns {string|null} null pour une flotte, ou tant que le serveur est inconnu
+ */
+export function enCoursUrl(b){
+  if(!b) return null;
+  const file = String(b.q || '').split(' · ')[0], id = +b.tuile || 0;
+  let url = null, tuile = id;
+  if(b.kind === 'b'){ url = actGo(b); tuile = BUILD_ID[b.k]; }
+  else if(b.kind === 't'){ url = actGo(b); tuile = TECH_ID[b.k]; }
+  else if(b.kind === 'lf'){ url = goUrl(b.queue === 'lfresearch' ? 'lfresearch' : 'lfbuildings', b.p); tuile = b.id; }
+  else if(b.kind === 'sats'){ url = goUrl('shipyard', b.p); tuile = CASE_ID.sat; }
+  else if(file === 'Chantier spatial') url = goUrl(OG_DEF[id] || OG_MISSILES[id] ? 'defenses' : 'shipyard', b.p);
+  else if(file === 'Recherche') url = rechercheUrl();
+  else if(file === 'Bâtiment') url = goUrl('supplies', b.p);
+  return url && +tuile > 0 ? `${url}&openTech=${+tuile}` : url;
+}
 /* Demande de Wilfried (2026-12-01) : une carte d'Alertes ouvre la page où se
    fait ce qu'elle dit, et plus la Vue d'ensemble. Une règle qui ne dit pas à
    quoi elle répond prend la page de sa table, sinon celle de son domaine. */
