@@ -290,6 +290,8 @@ export function abriReglages(){
      un impact ; `depenses`, les constructions qu'une carte d'attaque montre. */
   return {minimum:lit(f.minimum, 10000, 1e12), heures:lit(s.abriHeures, lit(f.heuresProduction, 3, 168), 168),
     margeDepart:lit(f.margeDepartMin, 2, 60), depenses:Math.floor(lit(f.depensesAttaque, 3, 20)),
+    // ENH-681 : la marge prise sur le réveil quand la mise à l'abri attend son heure
+    margeReveil:lit(f.margeReveilMin, 5, 60),
     // ENH-637 : l'aller rappelé depuis la lune, quand aucune destination n'échappe à la phalange
     rappelLune:f.rappelLune !== false};
 }

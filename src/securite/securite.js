@@ -234,6 +234,9 @@ function fsFor(p, now, wake, ajout){
   const lot = {from:p, ships:ch.ships, dest:ch.dest, mission:ch.mode, oneWay:ch.oneWay, pct:ch.pct, court:!!ch.court,
           arrive: now + ch.fl.secs*1000, back: ch.back, fuel:ch.fl.fuel,
           load:need, cargo:souteUtile(cargo, ch.fl.fuel), deborde:ch.deborde || []};
+  /* Le même vol, lancé à cette heure-là, se pose juste après le réveil : à
+     21 h un aller de 8 h 58 se pose à 5 h 58, à 21 h 10 il tient la nuit. */
+  if(ch.court) lot.partir = wake + abriReglages().margeReveil*60e3 - ch.fl.secs*1000;
   if(vue){
     const joueurs = [...new Set(vue.par.map(v => v.nom))];
     lot.lune = {gid:p.lune.gid, monte, joueurs, destLune:!!ch.destLune, arriveeVue};
@@ -277,29 +280,60 @@ export function fleetsavePlan(now){
  * voisines, des grands transporteurs à 10 % se posent vers 2 h, un recycleur
  * de plus les fait arriver après le réveil. On essaie les vaisseaux du moins
  * cher au plus cher, et on prend le premier qui suffit et qu'une autre
- * planète peut prêter sans perdre le sien. Sans prêteur, `don` est null : la
- * carte de nuit dit d'en construire un.
- * @param {number} now horodatage courant
- * @returns {Array<{p:object, k:string, don:object|null}>}
+ * planète peut prêter sans perdre le sien, la plus proche d'abord : il doit
+ * être là avant le coucher. Sans prêteur, `don` est null : la carte de nuit
+ * dit d'en construire un.
+ *
+ * On juge le vol à l'heure où il partira (`depart`), pas à l'heure où la
+ * question est posée : en fin d'après-midi aucun vol n'atteint le lendemain
+ * matin, et la carte ne sortait qu'au rappel, trop tard pour un recycleur à
+ * une heure de vol. Un départ que le joueur peut attendre avant de se coucher
+ * (`partir`) n'a besoin de personne.
+ * @param {number} depart quand la mise à l'abri décollera
+ * @param {number} [now] horodatage courant, `depart` par défaut
+ * @param {number} [couche] heure du coucher ; 0 quand il n'y a rien à attendre
+ * @returns {Array<{p:object, k:string, don:object|null, route:boolean, la:number|null, avec:object|null}>}
+ *   `la`, quand le ralentisseur se pose ; `route`, il vole déjà ; `avec`, la
+ *   mise à l'abri qu'il permet : {partir, arrive}
  */
-export function ralentisseursManquants(now){
-  const wake = wakeTime(now);
+export function ralentisseursManquants(depart, now = depart, couche = 0){
+  const wake = wakeTime(depart);
   if(!wake) return [];
   const prete = new Map(), out = [];
   const cout = k => (SHIP_COST[k] || []).reduce((a, x) => a + x, 0);
   const types = Object.keys(SHIPS).filter(k => k !== 'pr' && SHIP_COST[k]).sort((a, b) => cout(a) - cout(b));
+  const tient = x => !!x && (!x.court || x.partir <= couche);
+  const avecLui = (p, k, la) => {
+    const t = Math.max(depart, la), x = fsFor(p, t, wake, {[k]:1});
+    if(!x) return null;
+    if(!x.court) return {partir:t, arrive:x.arrive};
+    return x.partir <= couche ? {partir:x.partir, arrive:x.partir + x.arrive - t} : null;
+  };
   for(const p of S.planets){
-    const fs = fsFor(p, now, wake);
-    if(!fs || !fs.court) continue;
-    const suffit = types.filter(k => { const x = fsFor(p, now, wake, {[k]:1}); return x && !x.court; });
+    const fs = fsFor(p, depart, wake);
+    if(!fs || tient(fs)) continue;
+    const suffit = types.filter(k => tient(fsFor(p, depart, wake, {[k]:1})));
     if(!suffit.length) continue;
+    /* Déjà en vol vers elle : en demander un second viderait un prêteur pour rien. */
+    const vol = (S.moves || []).filter(m => m && !m.hostile && (!m.camp || m.camp === 'own') && m.ships
+      && (m.ret ? m.origin === p.coords && !m.originLune : +m.mission === 4 && m.dest === p.coords && !m.destLune)
+      && +m.arrival*1000 > now && +m.arrival*1000 < wake && suffit.some(k => m.ships[k] > 0))
+      .sort((a, b) => a.arrival - b.arrival)[0];
+    if(vol){
+      const k = suffit.find(x => vol.ships[x] > 0), la = vol.arrival*1000;
+      out.push({p, k, don:null, route:true, la, avec:avecLui(p, k, la)}); continue;
+    }
     let pris = null;
     for(const k of suffit){
       /* Un prêteur garde toujours un exemplaire : c'est lui qui tient sa propre nuit. */
-      const don = S.planets.find(q => q !== p && (flotteAuSol(q)[k] || 0) - (prete.get(q.id + k) || 0) >= 2);
-      if(don){ prete.set(don.id + k, (prete.get(don.id + k) || 0) + 1); pris = {p, k, don}; break; }
+      const [d] = S.planets.filter(q => q !== p && (flotteAuSol(q)[k] || 0) - (prete.get(q.id + k) || 0) >= 2)
+        .map(q => ({q, fl:flight(q.coords, p.coords, {[k]:1}, 100)})).filter(x => x.fl).sort((a, b) => a.fl.secs - b.fl.secs);
+      if(!d) continue;
+      prete.set(d.q.id + k, (prete.get(d.q.id + k) || 0) + 1);
+      const la = now + d.fl.secs*1000;
+      pris = {p, k, don:d.q, route:false, la, avec:avecLui(p, k, la)}; break;
     }
-    out.push(pris || {p, k: suffit[0], don: null});
+    out.push(pris || {p, k:suffit[0], don:null, route:false, la:null, avec:null});
   }
   return out;
 }

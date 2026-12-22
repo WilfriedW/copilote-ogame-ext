@@ -50,7 +50,7 @@ const FC_GARDE = ['rec', 'col', 'pr'];
 const FC_SEUIL = 80;
 
 /** Combien d'heures avant la mise à l'abri les cartes Rééquilibrer sortent (rules.json). */
-function reeqAvantAbriH(){
+export function reeqAvantAbriH(){
   const f = REGLES.reequilibre && typeof REGLES.reequilibre === 'object' ? +REGLES.reequilibre.avantAbriH : NaN;
   return Number.isFinite(f) && f >= 0 && f <= 24 ? f : 3;
 }
