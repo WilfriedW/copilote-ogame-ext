@@ -13,7 +13,7 @@ import { B, levelCost, energieRequise } from '../core/formules.js';
 import { IS_EXT } from '../core/serveur.js';
 import { formatTime } from '../core/temps.js';
 import { production, stockNow } from '../economie/production.js';
-import { shipStats, flight, SHIPS } from '../flotte/vaisseaux.js';
+import { shipStats, flight, SHIPS, shipList } from '../flotte/vaisseaux.js';
 import { SHIP_COST } from '../flotte/coques.js';
 import { SAT_COST, CRAWLER_COST } from '../core/formules.js';
 import { flotteCible } from '../flotte/cible.js';
@@ -24,7 +24,7 @@ import { defPlan, DEF } from '../defense/defense.js';
 import { commandeUrl, missionGo, BUILD_ID, planHints, chantierHints, prioHints, SHIP_ID } from '../jeu/liens.js';
 import { habillage } from './navigation.js';
 import { ordreListeJeu } from './ordre-planetes.js';
-import { livraisonsEnRoute } from '../plan/livraisons.js';
+import { livraisonsEnRoute, flottesEnRoute } from '../plan/livraisons.js';
 /**
  * Ce que la page du jeu doit savoir des autres planètes pour proposer une
  * tournée : leur nom, le niveau de chaque tuile, le prix du niveau suivant, la
@@ -316,7 +316,7 @@ export function ferrailleData(missions, now){
  * Les livraisons en vol, pour la page du jeu.
  * @param {object} plan simulateDay()
  * @param {number} [now]
- * @returns {Object<string, Array<{de:string, cargo:number[], arrivee:number, heure:string, pour:string}>>}
+ * @returns {Object<string, Array<{de:string, cargo:number[], arrivee:number, heure:string, pour:string, flotte?:string}>>}
  */
 export function livData(plan, now){
   const out = {};
@@ -327,6 +327,13 @@ export function livData(plan, now){
     // ENH-561 : le gid de l'envoyeur, pour que la page relie les deux tuiles
     (out[p.gid] = out[p.gid] || []).push({de: l.de.name || planetRef(l.de), deGid: l.de.gid || '', cargo: l.cargo, arrivee: l.arrivee,
       heure: formatTime(l.arrivee), pour: a ? (a.titre || a.what || '') : ''});
+  }
+  // ENH-686 : `flotte` dit à la page que ce vol amène des vaisseaux, pas une charge
+  for(const l of flottesEnRoute(now)){
+    const p = S.planets[l.p];
+    if(!p || !p.gid) continue;
+    (out[p.gid] = out[p.gid] || []).push({de: l.de.name || planetRef(l.de), deGid: l.de.gid || '', cargo: [0, 0, 0], arrivee: l.arrivee,
+      heure: formatTime(l.arrivee), pour: '', flotte: shipList(l.ships) || 'vaisseaux non lus'});
   }
   return out;
 }

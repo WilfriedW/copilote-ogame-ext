@@ -3592,7 +3592,7 @@ width:auto !important;max-width:none !important;background-image:none !important
   function livPhrase(l, now) {
     const charge = (Array.isArray(l.cargo) ? l.cargo : []).map((x, i) => +x > 0 ? court(+x) + ' ' + RES_NOMS[i] : '')
       .filter(Boolean).join(', ');
-    return ['Livraison en cours' + (l.pour ? ' pour ' + l.pour : ''), l.de ? 'de ' + l.de : '', charge,
+    return [l.flotte ? 'Flotte en route' : 'Livraison en cours' + (l.pour ? ' pour ' + l.pour : ''), l.de ? 'de ' + l.de : '', l.flotte || charge,
       'arrivée ' + (l.heure || '') + ' (dans ' + bref((+l.arrivee - now) / 1000) + ')'].filter(Boolean).join(' · ');
   }
   function peintLivraisons() {
@@ -3608,7 +3608,8 @@ width:auto !important;max-width:none !important;background-image:none !important
       if (c.title !== titre) c.title = titre;
     }
     peintTraits(now);
-    const l = livsDe(meta('planet-id'), now);
+    // ENH-686 : l'encart rappelle une charge attendue ; une flotte vide n'en porte pas
+    const l = livsDe(meta('planet-id'), now).filter(x => !x.flotte);
     const racine = document.querySelector('#middle .maincontent');
     const vieux = livsEl && racine && livsEl.parentNode === racine ? livsEl : null;
     if (!racine || !l.length) { if (livsEl) livsEl.remove(); livsEl = null; return; }
@@ -3728,7 +3729,9 @@ width:auto !important;max-width:none !important;background-image:none !important
       const c = [...sp.children].find(x => x.className === 'cp-liv');
       if (c) {
         if (couleur) {
-          const n = livsDe(g, now).length, txt = '⬇ ' + n + ' livraison' + (n > 1 ? 's' : '');
+          // ENH-686 : flottes vides et livraisons mêlées sont des « arrivées »
+          const ls = livsDe(g, now), n = ls.length, vides = ls.filter(x => x.flotte).length;
+          const txt = '⬇ ' + n + (vides === n ? ' flotte' : vides ? ' arrivée' : ' livraison') + (n > 1 ? 's' : '');
           if (c.dataset.trait !== '1') c.dataset.trait = '1';
           if (c.dataset.txt !== txt) c.dataset.txt = txt;
           if (!c.dataset.survol) {

@@ -6860,6 +6860,7 @@ require('./livraisons-en-route.test')({ t, assert, loadApp, fixtureState, SOIR, 
 require('./livraisons-page.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });
 require('./livraisons-trait.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });
 require('./livraisons-etiquettes.test')({ t, assert, runPage });
+require('./flottes-liste.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });
 require('./combats-page.test')({ t, assert, runPage });
 require('./empire-page.test')({ t, assert, runPage });
 require('./fdv-reinitialisees.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });

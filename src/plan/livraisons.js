@@ -114,3 +114,25 @@ export function livraisonsEnRoute(plan, now){
   }
   return out;
 }
+
+/**
+ * ENH-686 : les flottes à moi qui changent de planète sans rien porter. Un soir
+ * de rééquilibrage, neuf vols passaient d'une planète à l'autre et la liste
+ * du jeu n'en montrait aucun : Wilfried a cru l'affichage cassé. Elles ne
+ * paient aucun chantier, d'où cette liste à part de `livraisonsEnRoute`. Un
+ * vol entre une planète et sa lune ne relie rien dans la liste du jeu.
+ * @param {number} [now]
+ * @returns {Array<{p:number, de:object, ships:object, arrivee:number}>} triées par heure d'arrivée
+ */
+export function flottesEnRoute(now){
+  now = now || Date.now();
+  const out = [];
+  for(const v of mouvements()){
+    if(v.sens !== 'aller' || v.hostile || v.camp !== 'own' || ![3, 4].includes(v.mission)) continue;
+    if(!(v.arrivee > now) || (v.cargaison && v.cargaison.some(x => x > 0))) continue;
+    const d = indicePlanete(v.cible.coords), o = indicePlanete(v.origine.coords);
+    if(d < 0 || o < 0 || d === o) continue;
+    out.push({p: d, de: S.planets[o], ships: v.vaisseaux, arrivee: v.arrivee});
+  }
+  return out;
+}
