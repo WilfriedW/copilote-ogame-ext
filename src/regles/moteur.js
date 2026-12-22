@@ -334,6 +334,17 @@ export function siloReglages(){
   return {niveauMin, plafond:Math.max(niveauMin, Math.round(lit(f.plafond, 5, 2, 20))), casesParNiveau:lit(f.casesParNiveau, 60, 1, 1000),
     heuresProd:lit(f.heuresProd, 24, 0, 720), facteurCout:lit(f.facteurCout, 3, 0, 100)};
 }
+/**
+ * ISS-695 — quand équiper une colonie de ses propres transporteurs :
+ * `heuresProd` heures de production à porter, `lotMax` vaisseaux par carte.
+ * Lu dans `transporteurs` de rules.json ; illisible, 6 h et 10.
+ * @returns {{heuresProd:number, lotMax:number}}
+ */
+export function transporteursReglages(){
+  const f = REGLES.transporteurs && typeof REGLES.transporteurs === 'object' ? REGLES.transporteurs : {};
+  const lit = (v, d, min, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= min && +v <= max ? +v : d;
+  return {heuresProd:lit(f.heuresProd, 6, 0, 168), lotMax:Math.floor(lit(f.lotMax, 10, 1, 1000))};
+}
 export function lotDefenseHeures(){
   const f = REGLES.lotDefense && typeof REGLES.lotDefense === 'object' ? REGLES.lotDefense : {}, v = f.heures;
   return v != null && v !== '' && Number.isFinite(+v) && +v > 0 && +v <= 168 ? +v : 12;
