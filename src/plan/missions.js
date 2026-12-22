@@ -18,7 +18,7 @@ import { DEF, defMixList } from '../defense/defense.js';
 import { MISSILES } from '../defense/missiles.js';
 import { production, mse, stockNow, combustionFusion, boostPct, foreusesFin } from '../economie/production.js';
 import { labPlanet, reqOk } from '../economie/centre.js';
-import { flotteCible, reequilibreCartes, flotteAjout, retourTrouvesCartes, ferrailleCartes, avantFenetreReeq, reeqAvantAbriH } from '../flotte/cible.js';
+import { flotteCible, reequilibreCartes, soutesDuSoir, flotteAjout, retourTrouvesCartes, ferrailleCartes, avantFenetreReeq, reeqAvantAbriH } from '../flotte/cible.js';
 import { expoFleet, expoCap, astroForExpo, expoWanted, expoInFlight } from '../flotte/expeditions.js';
 import {
   SHIPS, parseC, shipStats, flight, shipList, planeteEn, fleetSlots,
@@ -566,7 +566,8 @@ export function dailyMissions(plan){
      qui ne sortait que là où Rééquilibrer se taisait, a pris sa place à 6 h du
      matin — sur le stock du moment, sans la flotte cible du donneur. Elle suit
      donc la même fenêtre : en journée, les convois déplacent la soute. */
-  for(const g of coupee || avantFenetreReeq(now, fcR) ? [] : cargoGaps()){
+  const soutes = soutesDuSoir(now, fcR, reeq);
+  for(const g of coupee || avantFenetreReeq(now, fcR) ? [] : cargoGaps(soutes)){
     if(reeqVers.has(g.p.id)) continue;
     const don = g.ailleurs[0]; if(!don) continue;
     const {ships, cargo} = pickCargo(don.p, Math.min(g.manque, don.dispo));
@@ -621,7 +622,7 @@ export function dailyMissions(plan){
        avec lui l'état des soirs passés et les avertissements d'empire. */
     /* Les trous de soute sont comptés une fois pour toute la rubrique : chaque
        carte y lit le sien, et les lignes d'empire le reste. */
-    const trous = cargoGaps();
+    const trous = cargoGaps(soutes);
     /* ENH-617 : la planète dont la flotte se pose avant le réveil reçoit le
        vaisseau lent qui étire son vol. Il part en Stationner : il doit encore
        y être au coucher, et les soirs suivants. Il sort avec les cartes
