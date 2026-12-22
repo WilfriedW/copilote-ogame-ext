@@ -43,6 +43,7 @@ import { echangeMarchand, echangePourCible, marchandReglages } from './goulot.js
 import { mineurReglages } from '../flotte/surplus.js';
 import { moonDf } from '../flotte/lune.js';
 import { quaiAGarer, retourVu, stockARapatrier } from '../lunes/quai.js';
+import { luneAbrite, luneAVider } from '../lunes/vider.js';
 import { luneNomDe } from '../lunes/lunes.js';
 import { poseHeure, heureTxt, isNight, nightLen, absenceJour, wakeTime, nuitCoupee, nuitCle } from './nuit.js';
 import { poidsCat, catMission } from './profil.js';
@@ -712,7 +713,12 @@ export function dailyMissions(plan){
        la lune (son gid), et une carte la précède : monter la flotte et le
        stock sur la lune, Stationner, vol court. */
     const avecLune = (r, c) => {
-      if(!r.lune) return [c];
+      if(!r.lune){
+        /* ENH-680 : cette mise à l'abri ne compte que la planète. Une lune
+           encore pleine se vide avant, sinon son stock passe la nuit dehors. */
+        if(!luneAbrite() && luneAVider(r.from, now)) c.how = [`Vide d'abord ${esc(luneNomDe(r.from))} (carte « Vider la lune ») : sa flotte et son stock ne sont pas dans ce vol.`].concat(c.how || []);
+        return [c];
+      }
       const L = r.lune, nomL = luneNomDe(r.from), st = stockNow(r.from);
       Object.assign(c, {gid:L.gid, destLune:L.destLune});
       const dest = L.destLune ? `la lune de ${esc(r.dest)}` : esc(r.dest);
@@ -767,7 +773,7 @@ export function dailyMissions(plan){
   }
   out.push(...missionsLune());
   out.push(...missionsQuai(plan, now));
-  out.push(...missionsLuneStock(now, plan));
+  out.push(...(luneAbrite() ? missionsLuneStock(now, plan) : missionsViderLune(now)));
   /* Le profil décide ici aussi de ce qui sort : une carte de défense n'a rien
      à dire à un raideur, un focus Expéditions remonte les siennes. */
   const tri = out.filter(m => poidsCat(catMission(m)) > 0)
@@ -1005,7 +1011,7 @@ export function missionsQuai(plan, now){
         what:`Gare ${shipList(x.ships)} de ${planetRef(p)} sur ${luneNomDe(p)}`,
         whatHtml:'Garer la flotte sur la lune · Stationner' + (fl ? routeHtml({src:p, dest:p.coords, ships:x.ships, dur:fl.secs, end:now + fl.secs*1000}) : ''),
         ships:x.ships, dest:p.coords, destLune:true, mission:4, p:i, ...(deut > 0 ? {res:[0, 0, deut]} : {}),
-        why:`${planetRef(p)} est à portée de la phalange de ${joueurs} : chaque départ et chaque retour s'y voit, et une frappe peut se caler sur l'arrivée. Posée sur la lune, la flotte ne se voit plus.`,
+        why:`${planetRef(p)} est à portée de la phalange de ${joueurs} : chaque départ et chaque retour s'y voit, et une frappe peut se caler sur l'arrivée. Posée sur la lune, la flotte échappe à la phalange, pas à une sonde : la lune n'a que sa propre défense.`,
         how:[`Mission <b>Stationner</b> vers ${esc(luneNomDe(p))}${fl ? ` : ${dur(fl.secs)} de vol, ${fmt(fl.fuel)} deutérium` : ''}.`,
           'Restent sur la planète : le kit de la prochaine expédition, les grands transporteurs en réserve, ceux d\'un transport prévu dans l\'heure, et le vaisseau lent (un recycleur) qui ralentit la mise à l\'abri du soir.',
           ...(deut > 0 ? [`Emporte ${fmt(deut)} deutérium : le carburant des prochaines expéditions depuis la lune, qui n'en produit pas. Préparer le met dans les soutes.`] : [])]});
@@ -1061,6 +1067,41 @@ export function missionsLuneStock(now, plan){
         .concat(x.reste > 0 ? [`La soute ne lève pas tout : ${fmt(x.reste)} restent sur ${esc(nomL)}, pour le vol suivant.`] : [])
         .concat((+st.d || 0) < x.fuel ? [`${esc(nomL)} n'a que ${fmt(+st.d || 0)} deutérium pour ${fmt(x.fuel)} de vol : monte-lui du carburant d'abord.`] : [])});
   }
+  return out;
+}
+/**
+ * ENH-680 : la flotte et le stock d'une lune redescendent sur sa planète.
+ * Rubrique Sécurité : c'est elle que garde le mode nuit, et une lune pleine
+ * est la première chose à vider avant de dormir.
+ * @param {number} [now]
+ */
+export function missionsViderLune(now){
+  const out = [];
+  now = now || Date.now();
+  (S.planets || []).forEach((p, i) => {
+    const x = luneAVider(p, now);
+    if(!x) return;
+    const nomL = luneNomDe(p), ref = planetRef(p), st = p.lune.stock || {}, total = x.stock[0] + x.stock[1] + x.stock[2];
+    const base = {id:`vider-lune:${p.id}`, luneDe:p.id, q:'Sécurité', rubrique:'Flotte', every:3, sev:'warn', tags:[ref], ships:x.ships, dest:p.coords, mission:4, p:i};
+    const why = `Une sonde voit tout ce qui dort sur ${nomL}, et rien ne l'y défend : ${fmt(total)} ressources${st.at ? ` (relevé à ${formatTime(st.at)})` : ''}. ${ref} a ta défense, et la mise à l'abri du soir part d'elle.`;
+    const vol = `${dur(x.secs)} de vol, ${fmt(x.fuel)} deutérium`;
+    const route = o => routeHtml(Object.assign({src:p, dest:p.coords, ships:x.ships, dur:x.secs, end:now + x.secs*1000}, o));
+    if(x.monter){
+      out.push(Object.assign(base, {id:`vider-lune-monter:${p.id}`, destLune:true, what:`Monte ${shipList(x.ships)} sur ${nomL} pour la vider`,
+        whatHtml:'Aller vider la lune · Stationner' + route(), why,
+        how:[`Aucun transporteur n'est posé sur ${esc(nomL)}. Mission <b>Stationner</b> vers elle, soutes vides : ${vol}.`,
+          'Une fois posés, ouvre la page Flotte de la lune : la carte revient pour tout redescendre.']}));
+      return;
+    }
+    const porte = x.res[0] + x.res[1] + x.res[2];
+    out.push(Object.assign(base, {gid:p.lune.gid, depuisLune:true, destLune:false, ...(porte > 0 ? {res:x.res} : {}),
+      what:`Redescends ${shipList(x.ships)}${porte > 0 ? ` et ${fmt(porte)} ressources` : ''} de ${nomL} sur ${ref}`,
+      whatHtml:'Vider la lune · Stationner' + route(porte > 0 ? {res:x.res} : {}), why,
+      how:[`Depuis ${esc(nomL)}, mission <b>Stationner</b> vers ${esc(ref)}, avec toute la flotte : ${vol}.`,
+        'Une expédition déjà partie de la lune y reviendra avec son butin : la carte ressort à son retour.']
+        .concat(x.reste > 0 ? [`La soute ne lève pas tout : ${fmt(x.reste)} restent sur ${esc(nomL)}. Fais un second voyage.`] : [])
+        .concat(x.manqueDeut ? [`${esc(nomL)} n'a que ${fmt(+st.d || 0)} deutérium pour ${fmt(x.fuel)} de vol : monte-lui du carburant d'abord.`] : [])}));
+  });
   return out;
 }
 /** Les cartes de lune de l'empire, une par lune au plus. */

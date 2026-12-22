@@ -258,7 +258,7 @@ EVAL.luneQuai = p => {
   const par = x.vue.par.map(v => v.nom).filter((j, i, a) => j && a.indexOf(j) === i);
   return [{valeur:p.lune.gid, vars:{lune:luneNomDe(p), ships:x.ships, joueurs:par,
     titre:`Gare ${shipList(x.ships)} de ${p.name} sur ${luneNomDe(p)}`,
-    detail:`${p.name} est à portée de la phalange de ${par.join(', ') || 'un voisin'} : chaque départ et chaque retour s'y voit, et une frappe peut se caler sur l'arrivée. Posée sur la lune, la flotte ne se voit plus.`}}];
+    detail:`${p.name} est à portée de la phalange de ${par.join(', ') || 'un voisin'} : chaque départ et chaque retour s'y voit, et une frappe peut se caler sur l'arrivée. Posée sur la lune, la flotte échappe à la phalange, pas à une sonde.`}}];
 };
 /* Le jeu dit son énergie libre mines bridées ; le moteur les compte à 100 %.
    La marge est donc ce qui resterait une fois le bridage levé. */

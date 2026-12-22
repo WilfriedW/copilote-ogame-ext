@@ -12,6 +12,7 @@
    de planète : ce cycle-là est toléré tant qu'app.js existe, et rien n'y est lu au
    chargement. */
 import { luneNomDe } from '../lunes/lunes.js';
+import { luneAbrite } from '../lunes/vider.js';
 import { planetIndexById } from '../core/planetes.js';
 import {
   DEF_ORDER, defRatio, computeDefenseGap, DEF, defPropositions, defPhrase,
@@ -1434,7 +1435,8 @@ function* etapesJournee(o = {}){
      rien et ne reçoit pas de convoi ici : seuls son stock et ses
      transporteurs comptent. Son deutérium reste, carburant de ses
      expéditions (ENH-660), sauf celui du vol. */
-  const LUNES = S.planets.map((p, i) => {
+  // ENH-680 : lunes coupées, leur stock redescend d'abord sur la planète.
+  const LUNES = !luneAbrite() ? [] : S.planets.map((p, i) => {
     const L = p.lune, st = L && L.stock;
     if(!st || !p.coords || !L.gid) return null;
     const ships = {}; for(const k of ['lc', 'sc']) if(+(L.ships || {})[k] > 0) ships[k] = +L.ships[k];

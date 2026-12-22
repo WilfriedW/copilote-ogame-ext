@@ -11,6 +11,7 @@ module.exports = ({ t, assert }) => {
   const charge = (o = {}) => {
     const s = fixtureState();
     s.me = 'moi'; s.host = 's284-fr.ogame.gameforge.com';
+    s.settings.regles = { LUNE_QUAI: { on: true } }; // ENH-680 : en option, ces vérifications la gardent
     const p = s.planets[0];
     p.ships = Object.assign({ lc: 200 }, o.ships || {}); p.shipsAt = MIDI - H;
     p.lune = { gid: '9001', nom: 'Lune', b: {}, bLu: true,
@@ -107,6 +108,7 @@ module.exports.convois = ({ t, assert, loadApp, fixtureState, JOUR }) => {
     s.prio = [{ kind: 'b', pid: 'colo', k: 'robot', lvl: 9 }];
     s.host = 's284-fr.ogame.gameforge.com';
     s.settings.convoiMin = 10000;
+    s.settings.regles = { LUNE_QUAI: { on: true } }; // ENH-680 : en option, ces vérifications la gardent
     s.day.nightStart = 4; s.day.nightEnd = 5;
     const g = loadApp(s, JOUR, ['simulateDay', 'S', 'fleetUrl', 'missionsLuneStock', 'actKey']);
     return { g, plan: g.simulateDay() };

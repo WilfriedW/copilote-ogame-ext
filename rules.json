@@ -392,7 +392,7 @@
     },
     {
       "id": "LUNE_QUAI",
-      "nom": "Flotte à garer sur la lune (planète vue à la phalange)",
+      "nom": "Faire vivre la flotte sur la lune : garage, expéditions, nuit et convois (une lune sans défense se fait piller)",
       "domaine": "installations",
       "cat": "infra",
       "niveau": "important",
@@ -404,7 +404,7 @@
       "action": "Stationner vers la lune",
       "source": "https://ogame.fandom.com/wiki/Sensor_Phalanx",
       "statut": "heuristique",
-      "actif_par_defaut": true
+      "actif_par_defaut": false
     },
     {
       "id": "INST_LAB_NETWORK",

@@ -11,6 +11,7 @@ module.exports = ({ t, assert, app, SOIR, REVEIL }) => {
   });
   const decor = (o = {}) => s => {
     s.me = 'moi'; s.settings.fleet = 4; s.host = 's284-fr.ogame.gameforge.com';
+    s.settings.regles = { LUNE_QUAI: { on: true } }; // ENH-680 : en option, ces vérifications la gardent
     s.planets[1].coords = '1:160:6';
     s.planets[0].ships = { lc: 300, rec: 1 };
     s.planets[0].stock = { m: 2e6, c: 1e6, d: 3e5, at: SOIR };

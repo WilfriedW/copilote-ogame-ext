@@ -11881,6 +11881,7 @@ require('./boosteur-expedition.test')({ t, assert });
 require('./soute-expedition.test')({ t, assert });
 require('./escorte-expedition.test')({ t, assert });
 require('./lune-socle.test')({ t, assert });
+require('./lune-coupee.test')({ t, assert });
 require('./lune-quai.test')({ t, assert });
 require('./lune-stock.test')({ t, assert });
 require('./lune-stock.test').convois({ t, assert, loadApp, fixtureState, JOUR });

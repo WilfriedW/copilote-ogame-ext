@@ -1,4 +1,5 @@
 /* ---------- le quai de jour sur la lune (ENH-636) ----------
+   En option depuis ENH-680 (`luneAbrite`), coupé par défaut.
    Une planète vue par une phalange ennemie expose chaque départ et chaque
    retour de sa flotte : un attaquant cale sa frappe sur l'arrivée. Posée sur
    la lune, la flotte ne se voit plus. Le plan validé par Wilfried
@@ -9,6 +10,7 @@
 import { aQuai, SHIPS, shipStats, flight } from '../flotte/vaisseaux.js';
 import { SHIP_COST } from '../flotte/coques.js';
 import { convoiSeuils, regleParam } from '../regles/moteur.js';
+import { luneAbrite, LUNE_TRANSPORTEURS } from './vider.js';
 import { kitsReserves, expoRes } from '../flotte/expeditions.js';
 import { planeteVue } from '../securite/phalanges.js';
 
@@ -21,7 +23,7 @@ import { planeteVue } from '../securite/phalanges.js';
  * @returns {{ships:object, vue:object}|null}
  */
 export function quaiAGarer(p, now, garde){
-  if(!p || !p.lune) return null;
+  if(!p || !p.lune || !luneAbrite()) return null;
   const vue = planeteVue(p);
   if(!vue.vue) return null;
   const reste = Object.assign({}, kitsReserves(now).get(p.id) || {});
@@ -66,8 +68,6 @@ export function retourVu(p, now, moves){
   return r ? {at: +r.arrival * 1000, ships: r.ships || {}, mission: +r.mission} : null;
 }
 
-/* Grands transporteurs d'abord : un vol, un emplacement, la plus grosse soute. */
-const LUNE_TRANSPORTEURS = ['lc', 'sc'];
 /**
  * Ce que la lune peut rendre à sa planète (demande de Wilfried, 2026-12-21) :
  * 20 M de métal dormaient sur une lune, butin d'expéditions revenues sur

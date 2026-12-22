@@ -27,6 +27,7 @@ import { hhmmDe, wakeTime } from '../plan/nuit.js';
 import { debordeA, autreCibleAvecPlace } from '../plan/surplus.js';
 import { abriReglages } from '../regles/moteur.js';
 import { SHIP_COST } from '../flotte/coques.js';
+import { luneAbrite } from '../lunes/vider.js';
 
 /* ---------- mise à l'abri ---------- */
 /* Vitesses proposées par le jeu, de la plus rapide à la plus lente. */
@@ -143,8 +144,9 @@ function fsFor(p, now, wake, ajout){
      essaie d'amener d'ailleurs (ralentisseursManquants). */
   /* ENH-637 : une planète vue par une phalange ennemie part de sa lune. La
      flotte et le stock y montent d'abord (Stationner, vol court), puis la
-     mise à l'abri décolle de la lune : le départ ne se voit plus. */
-  const vue = p.lune && planeteVue(p).vue ? planeteVue(p) : null;
+     mise à l'abri décolle de la lune : le départ ne se voit plus. En option
+     depuis ENH-680. */
+  const vue = p.lune && luneAbrite() && planeteVue(p).vue ? planeteVue(p) : null;
   const monte = flotteQuiVole(p, ajout);
   const ships = vue ? Object.assign({}, monte) : monte;
   if(vue) for(const [k, n] of Object.entries(flotteLune(p))) if(n > 0 && SHIPS[k] && k !== 'pr') ships[k] = (ships[k] || 0) + n;
