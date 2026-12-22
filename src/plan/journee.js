@@ -728,11 +728,16 @@ function prioAvant(p, k, depth){
  *   niveau suivant du bâtiment visé
  * @param {number} [enChantier] 1 quand le niveau suivant du bâtiment visé est
  *   déjà dans la file : le pas part du niveau d'après (ISS-443)
- * @returns {{k:string, lvl:number, why:string}|null} null pour une recherche
- *   qui tient dans les hangars : elle suit alors son propre chemin, la feuille
- *   de route, et n'a rien à construire ici.
+ * @param {boolean} [livrable] un convoi peut venir : le hangar n'est pas un
+ *   préalable
+ * @param {(k:string)=>boolean} [refuse] ce bâtiment est-il mis de côté sur
+ *   cette planète ?
+ * @returns {{k?:string, lvl?:number, livre?:number[], why:string}|null} null
+ *   pour une recherche qui tient dans les hangars : elle suit alors son propre
+ *   chemin, la feuille de route, et n'a rien à construire ici. Sans `k`, une
+ *   recherche qu'un convoi doit compléter.
  */
-function prioStep(p, pr, cost, enChantier, livrable){
+function prioStep(p, pr, cost, enChantier, livrable, refuse){
   const cap = production(p).cap, sk = ['smetal','scrystal','sdeut'], bat = pr.kind === 'b';
   const suivant = (p.b[pr.k]||0)+1+(enChantier||0), c = bat ? levelCost(B[pr.k], suivant) : cost;
   /* `pr.vise` : la phrase toute faite d'un pas qui n'est pas la cible elle-même
@@ -743,12 +748,23 @@ function prioStep(p, pr, cost, enChantier, livrable){
      un convoi peut venir, le bâtiment visé reste le pas : le convoi apporte ce
      que le hangar ne loge pas, et on perd seulement quelques heures de
      production de cette ressource. Le hangar devient une carte du soir. */
-  const dessus = bat && livrable ? [0,1,2].filter(j => c[j] > cap[j]) : [];
-  if(dessus.length){
-    const pas = `${B_SHORT[pr.k]} ${suivant}`, noms = dessus.map(j => `${fmt(c[j])} de ${NOM_RES[j]}`).join(' et ');
-    return {k:pr.k, lvl:suivant, livre:dessus, why:`${vise} ${pas} demande ${noms} d'un coup, plus que le hangar n'en loge : un convoi l'apporte, une livraison n'est pas plafonnée.`};
+  /* ISS-693 : la même règle vaut pour une recherche. Et un hangar que le joueur
+     a mis de côté n'est plus un pas : il ne reste que la livraison, même si
+     aucun convoi ne peut partir maintenant. */
+  const trop = [0,1,2].filter(j => c[j] > cap[j]), nonDits = trop.filter(j => refuse && refuse(sk[j]));
+  const dessus = livrable || nonDits.length === trop.length ? trop : [];
+  const nom = bat ? `${B_SHORT[pr.k]} ${suivant}` : `${T[pr.k].n} ${pr.lvl}`;
+  if(dessus.length && !livrable){
+    const why = `${vise} ${nom} demande ${dessus.map(j => `${fmt(c[j])} de ${NOM_RES[j]}`).join(' et ')} d'un coup, plus que le hangar n'en loge, et tu as mis ce hangar de côté : seule une livraison par transport peut le compléter.`;
+    return bat ? {k:pr.k, lvl:suivant, livre:dessus, why} : {livre:dessus, why};
   }
-  for(let j=0;j<3;j++) if(c[j] > cap[j]){
+  if(dessus.length){
+    const noms = dessus.map(j => `${fmt(c[j])} de ${NOM_RES[j]}`).join(' et ');
+    const why = `${vise} ${nom} demande ${noms} d'un coup, plus que le hangar n'en loge : un convoi l'apporte, une livraison n'est pas plafonnée.`;
+    return bat ? {k:pr.k, lvl:suivant, livre:dessus, why} : {livre:dessus, why};
+  }
+  for(const j of trop){
+    if(nonDits.includes(j)) continue;
     /* Le niveau qui logerait le coût est la destination, pas le pas : le jeu ne
        construit un hangar qu'un niveau à la fois, et viser le niveau 8 depuis le
        3 émettait une carte impossible, payait un seul niveau pour en poser
@@ -759,9 +775,8 @@ function prioStep(p, pr, cost, enChantier, livrable){
     /* ISS-197 : « Hangar trop petit : Hangar M 7 » laissait croire que le 7
        logeait le coût. Le montant, la capacité et le niveau qui suffit se
        disent, sinon le joueur ne voit pas pourquoi ce hangar-là. */
-    const pas = bat ? `${B_SHORT[pr.k]} ${suivant}` : `${T[pr.k].n} ${pr.lvl}`;
     const loin = but > L ? ` Il faudra monter jusqu'au ${B_SHORT[sk[j]]} ${but}, un niveau à la fois.` : '';
-    return {k:sk[j], lvl:L, why:`${vise} ${pas} demande ${fmt(c[j])} de ${NOM_RES[j]} d'un coup, le hangar n'en loge que ${fmt(cap[j])}.${loin} Ou fais arriver le transport juste avant de lancer : une livraison n'est pas plafonnée.`};
+    return {k:sk[j], lvl:L, why:`${vise} ${nom} demande ${fmt(c[j])} de ${NOM_RES[j]} d'un coup, le hangar n'en loge que ${fmt(cap[j])}.${loin} Ou fais arriver le transport juste avant de lancer : une livraison n'est pas plafonnée.`};
   }
   return bat ? {k:pr.k, lvl:suivant, why:vise} : null;
 }
@@ -1749,6 +1764,9 @@ function* etapesJournee(o = {}){
          l'objectif de cette priorité, il ne peut pas se l'interdire. */
       const prioDevant = p => epargnePrio(p) || (p === labP && !!(nr.list[0] || {}).prio);
       const launchR = (R, why, payeur)=>{ const pp = payeur || labP, c=levelCost(T[R.k],R.lvl); pay(pp,c); const d=researchTime(R.k,R.lvl), k=R.k, L=R.lvl, fin=Tm+d*1000; sim.rq=fin; sim.ev.push({at:fin, fn:()=>{ sim.tech[k]=Math.max(sim.tech[k],L); }}); acts.push({q:'Recherche · '+planetRef(pp), what:`${T[k].n} ${L}`, why: [why, R.why].filter(Boolean).join(' '), cost:c, dur:d, end:fin, kind:'t', k, lvl:L, p:pp.i}); };
+      /* La recherche en priorité qu'un convoi doit compléter, faute de place au
+         hangar (ISS-693) : posée par la boucle des priorités, lue ici. */
+      let rechLivre = null;
       const tryResearch = phase=>{
         if(sim.rq>Tm || !nr.k || labBusy) return;
         const R = nr.list[0], key='t:'+R.k+R.lvl, c = levelCost(T[R.k],R.lvl), mine = goals.find(g=>g.key===key);
@@ -1781,13 +1799,16 @@ function* etapesJournee(o = {}){
         /* `mine` d'abord : un objectif déjà posé se retrouve, même sous une
            priorité — et c'est lui que pose une priorité de recherche, qu'une
            règle lue trop largement tuerait. */
-        const g = (mine || ((R.crit || starving) && !epargnePrio(labP) && !laisser)) ? setGoal(key, `${T[R.k].n} ${R.lvl}`, c, labP, Tm) : null;
+        const livree = rechLivre && rechLivre.key === key ? rechLivre : null;
+        const g = (mine || ((R.crit || starving) && !epargnePrio(labP) && !laisser)) ? setGoal(key, `${T[R.k].n} ${R.lvl}`, c, labP, Tm, !!livree) : null;
+        // Relu à chaque session : le hangar a pu grandir, ou être remis.
+        if(g) g.livre = livree ? livree.livre : null;
         if(phase==='pre') return;
         const held = heldByOf(labP, Tm, g);
         // `R.why` porte le « tu l'as mise en priorité » quand c'est le joueur
         // qui a posé cette recherche : sans lui, la seule ligne de sa journée
         // ne dit que l'heure à laquelle les ressources seront réunies.
-        waits.push({q:'Recherche · '+planetRef(labP), what:`${T[R.k].n} ${R.lvl}`, why:R.why, eta:wait(labP,c), cost:c, held:!!held, heldBy:held, miss:missOf(labP,c), kind:'t', k:R.k, lvl:R.lvl, p:labP.i});
+        waits.push({q:'Recherche · '+planetRef(labP), what:`${T[R.k].n} ${R.lvl}`, why:livree ? livree.why : R.why, eta:wait(labP,c), cost:c, held:!!held, heldBy:held, miss:missOf(labP,c), kind:'t', k:R.k, lvl:R.lvl, p:labP.i});
         for(const F of nr.list.slice(1)){
           const fd = researchTime(F.k,F.lvl);
           if(g && Tm+fd*1000 > g.deadline) continue;
@@ -1862,6 +1883,13 @@ function* etapesJournee(o = {}){
         const avant = pr.kind === 'b' ? prioAvant(pp, pr.k) : null;
         const but = avant ? {kind:'b', pid:pr.pid, k:avant.k, lvl:avant.lvl,
           vise:`Tu as mis ${cible} en priorité : ${B[pr.k].n} demande ${reqOk(B[pr.k].req, pp).join(' et ')}. On commence par ${B_SHORT[avant.k]} ${avant.lvl}.`} : pr;
+        /* ISS-693 : un prérequis mis de côté ne se repropose pas. La priorité
+           attend, et la planète construit autre chose. */
+        if(avant && refused(cardKey('b', pr.pid, avant.k))){
+          prioVus.delete(pr.pid);
+          prioEtat.push({id, etat:`${B[pr.k].n} demande ${reqOk(B[pr.k].req, pp).join(' et ')}, et tu as mis ${B[avant.k].n} de côté : elle attend que tu remettes cette carte.`});
+          continue;
+        }
         // Ce qui reste bloquant après ce détour est une recherche ou un labo :
         // rien que cette planète puisse construire, donc elle attend vraiment.
         const bloque = but.kind === 'b' ? prioBloque(pp, but.k) : '';
@@ -1886,14 +1914,15 @@ function* etapesJournee(o = {}){
            colonie suffisait à arrêter le hangar pour un convoi qui ne part
            jamais (`convoiVaut`). */
         const souteLibre = q => { const f = libreDe(q); return (f.lc||0)*shipStats('lc').cargoEff + (f.sc||0)*shipStats('sc').cargoEff; };
-        const livrable = but.kind === 'b' && P.some(q => q !== pp && q.coords && souteLibre(q) >= convoiSeuils().min);
-        const pas = prioStep(pp, but, R ? levelCost(T[R.k], R.lvl) : null, enChantier, livrable);
-        if(!pas){
+        const livrable = P.some(q => q !== pp && q.coords && souteLibre(q) >= Math.max(1, convoiSeuils().min));
+        const pas = prioStep(pp, but, R ? levelCost(T[R.k], R.lvl) : null, enChantier, livrable, k => refused(cardKey('b', pr.pid, k)));
+        if(!pas || !pas.k){
           /* Une recherche qui tient dans les hangars n'a rien à construire ici :
              c'est `tryResearch` qui posera son objectif, sous la clé de la
              recherche. Son rang de pose la suit quand même — le joueur l'a mise
              devant une autre planète, pas devant une autre file. */
           const sien = `t:${R.k}${R.lvl}`;
+          if(pas) rechLivre = {key:sien, livre:pas.livre, why:pas.why};
           prioRang.set(sien, rang);
           prioEtat.push({id, key:sien, pi:pp.i, tk:R.k});
           continue;
@@ -2443,11 +2472,13 @@ function* etapesJournee(o = {}){
            plus lente, à l'échelle de l'empire. D'ici là, la destination
            produit elle-même une part du reste : la faire venir privait les
            sources de leurs chantiers (le métal d'Astrophysique 16, retenue
-           des jours par le cristal). L'intervalle des connexions sert de
-           marge : ce qui manquera encore partira à temps, plus tard. */
+           des jours par le cristal). Elle s'arrête à son hangar : ce qui le
+           dépasse ne peut venir que d'un convoi (ISS-693). L'intervalle des
+           connexions sert de marge : ce qui manquera encore partira à temps,
+           plus tard. */
         const prD = production(dst), rD = [prD.m, prD.c, prD.d].map(x=>Math.max(0, x||0));
         for(const g of goals) if(g.p===dst && !dort(g)){
-          const h = Math.max(0, attenteEmpire(g.cost) - iv), rh = isFinite(h) ? rD.map(x=>x*h) : [0,0,0];
+          const h = Math.max(0, attenteEmpire(g.cost) - iv), rh = isFinite(h) ? rD.map((x,j)=>Math.min(x*h, Math.max(0, prD.cap[j]-dst.st[j]))) : [0,0,0];
           g.cost.forEach((x,j)=>{ const d = x-dst.st[j]-rh[j]; if(d>0){ besoin[j]=Math.max(besoin[j], d); pourRes[j].push(g.label); pourCle[j].push(g.key); } });
         }
         /* Le manque d'une planète bridée est un besoin comme un objectif : sans
