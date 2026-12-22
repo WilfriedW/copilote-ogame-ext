@@ -1,4 +1,4 @@
-/* ENH-568 : choix de Wilfried (2026-12-13, maquette C). Cinq livraisons dont
+/* ENH-568, présentation revue par ENH-690 (maquette A, 2026-12-22). Cinq livraisons dont
    quatre vers la même planète donnaient cinq traits qui se croisent. Les
    planètes se parlent par étiquettes à la couleur de la destination ; le
    trait ne se montre qu'au survol. Lancé par test/run.js. */
@@ -15,14 +15,13 @@ module.exports = ({ t, assert, runPage }) => {
     assert.deepEqual(Object.keys(e).sort(), ['101', '104', '105'], JSON.stringify(e));
     assert.equal(e['101'].length, 1);
     assert.equal(e['101'][0].a, '102');
-    assert.match(e['101'][0].txt, /→ C 88 1$/);
+    assert.match(e['101'][0].txt, /^C 88 1$/);
     assert.match(e['101'][0].titre, /Livraison en cours pour Nanites 4/);
     assert.match(e['104'][0].titre, /Usine de robots 12/, 'l\'infobulle dit sa propre livraison');
     const p = r.pastillesLiv();
     assert.deepEqual(Object.keys(p).sort(), ['102', '103']);
-    assert.equal(p['102'].txt, '⬇ 2 livraisons');
-    assert.equal(p['103'].txt, '⬇ 1 livraison');
-    assert.ok(p['102'].cadre && p['103'].cadre, 'la tuile qui reçoit porte un cadre');
+    assert.equal(p['102'].txt, '↙ 2');
+    assert.equal(p['103'].txt, '↙ 1');
     assert.ok(p['102'].rc && p['103'].rc && p['102'].rc !== p['103'].rc, 'deux destinations, deux couleurs');
     assert.equal(e['101'][0].rc, p['102'].rc, 'l\'étiquette prend la couleur de sa destination');
     assert.equal(e['105'][0].rc, p['103'].rc);
@@ -41,7 +40,7 @@ module.exports = ({ t, assert, runPage }) => {
     assert.deepEqual(r.survolLiv(null, '102').pendant.sort(), ['101>102', '104>102'], 'tous ses traits au survol de la pastille');
   });
 
-  t('ENH-568 : étiquettes, pastille et cadre partent avec la livraison', () => {
+  t('ENH-568 : étiquettes et compte des arrivées partent avec la livraison', () => {
     const r = runPage({ skin: SKIN, planetId: '101', planetes: TUILES });
     r.majSkin({ livs: { '103': [liv('105')] } });
     assert.deepEqual(Object.keys(r.etiquettesLiv()), ['105']);
@@ -51,19 +50,29 @@ module.exports = ({ t, assert, runPage }) => {
     assert.deepEqual(r.pastillesLiv(), {});
   });
 
-  /* ISS-578 : sur la vraie liste (capture de Wilfried, 2026-12-13), la pastille
-     posée en haut à droite recouvrait le nom de la planète. Elle se pose en bas,
-     comme les étiquettes ; une planète qui reçoit et envoie empile ses
-     étiquettes au-dessus de la pastille. Le faux DOM ne mesure rien : on lit
+  /* ENH-690 : sur la vraie liste, les bulles empilées cachaient les coordonnées
+     et débordaient sur la tuile voisine. Le faux DOM ne mesure rien : on lit
      la feuille de style. */
-  t('ISS-578 : la pastille se pose en bas de la tuile, jamais sur le nom', () => {
+  t('ENH-690 : départs et arrivées tiennent sur une ligne en bas de la tuile, sans bulle ni cadre', () => {
     const css = runPage({ skin: SKIN, planetId: '101', planetes: TUILES }).styleTxt;
     const regle = sel => { const i = css.indexOf(sel + '{'); return i < 0 ? '' : css.slice(i, css.indexOf('}', i)); };
-    const p = regle('#planetList .smallplanet .cp-liv[data-trait]');
-    assert.ok(p, 'la règle de la pastille existe');
-    assert.match(p, /bottom:3px/, p);
-    assert.match(p, /top:auto/, p);
-    const e = regle('#planetList .smallplanet:has(.cp-liv[data-trait]) .cp-liv-envs');
-    assert.match(e, /bottom:2[0-9]px/, 'les étiquettes montent au-dessus de la pastille : ' + e);
+    const p = regle('#planetList .smallplanet .cp-liv[data-trait]'), e = regle('#planetList .smallplanet .cp-liv-envs');
+    for (const [nom, r] of [['arrivées', p], ['départs', e]]) {
+      assert.match(r, /bottom:4px/, nom + ' : ' + r);
+      assert.ok(!/column|background|border/.test(r), nom + ' : ' + r);
+    }
+    assert.match(e, /white-space:nowrap/);
+    assert.match(e, /overflow:hidden/, 'un nom long se coupe, il ne déborde pas');
+    assert.match(regle('#planetList .smallplanet:has(.cp-liv[data-trait]) .cp-liv-envs'), /right:2\dpx/, 'les départs laissent sa place au compte');
+    assert.ok(!css.includes('cp-liv-recoit'), 'plus de cadre sur la tuile qui reçoit');
+  });
+
+  t('ENH-690 : au-delà de deux destinations, « +N » dit le reste et montre ses traits', () => {
+    const r = runPage({ skin: { livs: { '102': [liv('101')], '103': [liv('101')], '104': [liv('101')], '105': [liv('101')] } }, planetId: '101', planetes: TUILES });
+    const e = r.etiquettesLiv()['101'];
+    assert.deepEqual(e.map(x => x.txt), ['C 88 1', 'C 90 1', '+2']);
+    assert.match(e[2].titre, /vers C 90 3[^]*vers D 92 11/, e[2].titre);
+    assert.ok(!e[2].titre.includes('C 88 1'), 'les noms déjà écrits n\'y sont pas');
+    assert.deepEqual(r.survolLiv('101', undefined).pendant.sort(), ['101>104', '101>105']);
   });
 };

@@ -902,10 +902,10 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
       return [sp.id.replace('planet-', ''), w ? w.children.map(c => ({ a: c.dataset.a, txt: c.textContent, titre: c.title,
         rc: c.style.props['--cp-rc'] })) : null];
     }).filter(([, l]) => l)),
-    /** La pastille et la couleur des planètes qui reçoivent (ENH-568) : { gid: { txt, rc, cadre } }. */
+    /** La pastille et la couleur des planètes qui reçoivent (ENH-568) : { gid: { txt, rc } }. */
     pastillesLiv: () => Object.fromEntries(tuilesPlanetes.map(sp => [sp, sp.children.find(c => c.className === 'cp-liv')])
       .filter(([, c]) => c && c.dataset.trait).map(([sp, c]) => [sp.id.replace('planet-', ''),
-        { txt: c.dataset.txt, rc: sp.style.props['--cp-rc'], cadre: sp.className.split(' ').includes('cp-liv-recoit') }])),
+        { txt: c.dataset.txt, rc: sp.style.props['--cp-rc'] }])),
     /** Passe la souris sur l'étiquette `de → a` (ou la pastille de `a` sans `de`) ; rend les traits montrés, puis la quitte. */
     survolLiv: (de, a) => {
       const cible = de ? (tuilesPlanetes.find(sp => sp.id === 'planet-' + de).children.find(c => c.className === 'cp-liv-envs') || { children: [] })

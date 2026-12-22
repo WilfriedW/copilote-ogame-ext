@@ -3700,12 +3700,16 @@ width:auto !important;max-width:none !important;background-image:none !important
     peintEtiquettes(tuiles, ordre, rc, liste, now);
   }
 
-  /* ENH-568 : choix de Wilfried (2026-12-13, maquette C). Cinq livraisons dont
-     quatre vers la même planète faisaient cinq traits qui se croisent. Chaque
-     planète qui reçoit prend une couleur (cadre et pastille « ⬇ N
-     livraisons ») ; chaque planète qui envoie porte une étiquette « → nom » à
-     cette couleur. Le trait ne se montre qu'au survol d'une étiquette (le
-     sien) ou d'une pastille (tous ceux de la planète). */
+  /* ENH-568 : cinq livraisons dont quatre vers la même planète faisaient cinq
+     traits qui se croisent. Chaque planète qui reçoit prend donc une couleur,
+     et le trait ne se montre qu'au survol d'un nom (le sien) ou du compte des
+     arrivées (tous ceux de la planète).
+     ENH-690 : choix de Wilfried (2026-12-22, maquette A). Les bulles
+     s'empilaient sur les coordonnées et débordaient sur la tuile voisine.
+     Tout tient sur une ligne sous les coordonnées : « ↗ Atlas, Cronos » pour
+     les départs, « ↙ 4 » pour les arrivées, sans bulle ni cadre. */
+  // au-delà, la ligne ne tient plus dans la tuile : le reste passe dans « +N »
+  const LIV_NOMS_MAX = 2;
   // une couleur par planète qui reçoit, dans l'ordre de la liste ; au-delà, on reprend
   const LIV_COULEURS = ['#8ea6ff', '#f0a050', '#6fd08c', '#e070c0', '#e0d060', '#60d0e0'];
   function montreTraits(liste, de, a, oui) {
@@ -3719,9 +3723,8 @@ width:auto !important;max-width:none !important;background-image:none !important
     const nomDe = g => { const sp = tuiles.find(x => gidDe(x) === g), n = sp && sp.querySelector('.planet-name'); return n ? n.textContent.trim() : g; };
     for (const sp of tuiles) {
       const g = gidDe(sp);
-      // la planète qui reçoit : cadre, couleur, et son camion devient la pastille
+      // la planète qui reçoit : sa couleur, et son camion devient le compte des arrivées
       const couleur = rc.get(g) || '';
-      if (sp.classList.contains('cp-liv-recoit') !== !!couleur) sp.classList.toggle('cp-liv-recoit', !!couleur);
       // n'écrire que ce qui change : la page observe ses mutations et redessine
       const avant = sp.style.getPropertyValue ? sp.style.getPropertyValue('--cp-rc') : sp.style.props && sp.style.props['--cp-rc'];
       if (couleur && avant !== couleur) sp.style.setProperty('--cp-rc', couleur);
@@ -3729,9 +3732,8 @@ width:auto !important;max-width:none !important;background-image:none !important
       const c = [...sp.children].find(x => x.className === 'cp-liv');
       if (c) {
         if (couleur) {
-          // ENH-686 : flottes vides et livraisons mêlées sont des « arrivées »
-          const ls = livsDe(g, now), n = ls.length, vides = ls.filter(x => x.flotte).length;
-          const txt = '⬇ ' + n + (vides === n ? ' flotte' : vides ? ' arrivée' : ' livraison') + (n > 1 ? 's' : '');
+          // flotte ou livraison : l'infobulle le dit, ligne par ligne
+          const txt = '↙ ' + livsDe(g, now).length;
           if (c.dataset.trait !== '1') c.dataset.trait = '1';
           if (c.dataset.txt !== txt) c.dataset.txt = txt;
           if (!c.dataset.survol) {
@@ -3741,7 +3743,7 @@ width:auto !important;max-width:none !important;background-image:none !important
           }
         } else if (c.dataset.trait) { delete c.dataset.trait; delete c.dataset.txt; }
       }
-      // la planète qui envoie : une étiquette par destination
+      // la planète qui envoie : le nom de chaque destination
       const vers = ordre.filter(p => p.de === g);
       let w = [...sp.children].find(x => x.className === 'cp-liv-envs');
       const cle = JSON.stringify(vers.map(p => [p.a, rc.get(p.a), nomDe(p.a), p.l.map(x => livPhrase(x, now))]));
@@ -3752,16 +3754,26 @@ width:auto !important;max-width:none !important;background-image:none !important
       w = sp.appendChild(document.createElement('span'));
       w.className = 'cp-liv-envs';
       w.dataset.cle = cle;
-      for (const p of vers) {
+      w.dataset.n = String(vers.length);
+      const dit = p => p.l.map(x => livPhrase(x, now) + ' · vers ' + nomDe(p.a)).join('\n');
+      // la rangée du haut ne montre que le nombre : l'infobulle y nomme tout
+      w.title = vers.map(dit).join('\n');
+      const pose = (ps, cls, txt) => {
         const e = w.appendChild(document.createElement('span'));
-        e.className = 'cp-liv-env';
+        e.className = cls;
+        e.textContent = txt;
+        e.title = ps.map(dit).join('\n');
+        e.addEventListener('mouseenter', () => { for (const p of ps) montreTraits(liste, g, p.a, true); });
+        e.addEventListener('mouseleave', () => { for (const p of ps) montreTraits(liste, g, p.a, false); });
+        return e;
+      };
+      for (const p of vers.slice(0, LIV_NOMS_MAX)) {
+        const e = pose([p], 'cp-liv-env', nomDe(p.a));
         e.dataset.a = p.a;
         e.style.setProperty('--cp-rc', rc.get(p.a));
-        e.textContent = '→ ' + nomDe(p.a);
-        e.title = p.l.map(x => livPhrase(x, now)).join('\n');
-        e.addEventListener('mouseenter', () => montreTraits(liste, g, p.a, true));
-        e.addEventListener('mouseleave', () => montreTraits(liste, g, p.a, false));
       }
+      const reste = vers.slice(LIV_NOMS_MAX);
+      if (reste.length) pose(reste, 'cp-liv-plus', '+' + reste.length);
     }
   }
 
@@ -4016,16 +4028,20 @@ border-left:3px solid var(--cp-accent);background:var(--cp-surface);font:400 12p
 #planetList .smallplanet{position:relative}
 #planetList .smallplanet .cp-liv{position:absolute;right:2px;bottom:2px;z-index:3;font:12px/1 Arial,sans-serif;cursor:help}
 #planetList .smallplanet .cp-liv::before{content:"🚚"}
-#planetList .smallplanet.cp-liv-recoit{outline:2px solid var(--cp-rc);outline-offset:-1px;border-radius:6px}
-#planetList .smallplanet .cp-liv[data-trait]{top:auto;bottom:3px;right:4px;padding:2px 6px;border-radius:9px;background:var(--cp-rc);
-color:#0b0e13;font:700 10px/1.2 Arial,sans-serif;white-space:nowrap}
+/* ENH-690 : une seule ligne, sous les coordonnées que le jeu pose à droite de l'image */
+#planetList .smallplanet .cp-liv[data-trait]{right:5px;bottom:4px;font:700 10px/12px Arial,sans-serif;color:var(--cp-rc);white-space:nowrap;text-shadow:0 1px 2px #000}
 #planetList .smallplanet .cp-liv[data-trait]::before{content:attr(data-txt)}
-/* ISS-578 : la pastille en haut recouvrait le nom ; en bas, les étiquettes d'envoi montent au-dessus d'elle */
-#planetList .smallplanet:has(.cp-liv[data-trait]) .cp-liv-envs{bottom:22px}
-#planetList .smallplanet .cp-liv-envs{position:absolute;right:4px;bottom:3px;z-index:3;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
-#planetList .smallplanet .cp-liv-env{padding:1px 6px;border-radius:9px;border:1px solid var(--cp-rc);background:var(--cp-surface);
-color:var(--cp-texte);font:400 10px/1.3 Arial,sans-serif;white-space:nowrap;cursor:help}
-#planetList .smallplanet .cp-liv-env::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--cp-rc);margin-right:4px}
+#planetList .smallplanet .cp-liv-envs{position:absolute;left:33%;right:5px;bottom:4px;z-index:3;display:flex;gap:3px;overflow:hidden;
+font:400 10px/12px Arial,sans-serif;white-space:nowrap;color:#8b95a8;text-shadow:0 1px 2px #000}
+#planetList .smallplanet:has(.cp-liv[data-trait]) .cp-liv-envs{right:23px}
+#planetList .smallplanet .cp-liv-envs::before{content:"↗"}
+#planetList .smallplanet .cp-liv-env{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--cp-rc);cursor:help}
+#planetList .smallplanet .cp-liv-plus{flex:none;cursor:help}
+/* la rangée du haut n'a qu'une ligne : les nombres suivent le nom, à la couleur du texte du panneau */
+#planetList.cp-planetes-haut .smallplanet .cp-liv[data-trait],#planetList.cp-planetes-haut .smallplanet .cp-liv-envs{position:static;margin-right:6px;
+color:var(--cp-texte);text-shadow:none;cursor:help}
+#planetList.cp-planetes-haut .smallplanet .cp-liv-envs::before{content:"↗ " attr(data-n)}
+#planetList.cp-planetes-haut .smallplanet .cp-liv-envs > span{display:none}
 #planetList.cp-liv-relie{position:relative}
 #planetList .cp-liv-trait{position:absolute;z-index:4;pointer-events:none;box-sizing:border-box;border:2px dashed var(--cp-rc,var(--cp-accent));
 opacity:0;transition:opacity .12s}
