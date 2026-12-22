@@ -233,6 +233,7 @@ function fondEmpire(game, s) {
     const lv = p.levels || {};
     for (const [id, n] of Object.entries(lv)) if (OG_BUILD[id]) cur.b[OG_BUILD[id]] = n;
     if (lv[212] != null) cur.sats = lv[212];
+    if (lv[45] != null) cur.scan = lv[45]; // ENH-697 : le Scanner d'anomalies
     if (lv[217] != null) cur.crawlers = lv[217];
     const ships = {};
     for (const [id, n] of Object.entries(lv)) if (OG_SHIPS[id]) ships[OG_SHIPS[id]] = n;
@@ -338,6 +339,23 @@ function fondDecouverte(game, d, at) {
   if (k.length > 300) k.sort((x, y) => game.decouvertes[x].at - game.decouvertes[y].at).slice(0, k.length - 300).forEach(x => delete game.decouvertes[x]);
 }
 
+/**
+ * ENH-697 : le relevé Orion. Chaque onglet n'en montre qu'une part : ce qu'il
+ * ne montre pas garde sa dernière valeur. `at` date la dernière page du
+ * scanner, `gainAt` la dernière page du jeu, qui dit toutes si une récompense
+ * attend.
+ * @param {object} game l'état du jeu tenu par le worker
+ * @param {object|null} o le relevé de la page
+ * @param {string} gid la planète ouverte
+ * @param {number} at heure du relevé (ms)
+ */
+function fondOrion(game, o, gid, at) {
+  if (!o || typeof o !== 'object') return;
+  const av = game.orion || {}, { gain, ...reste } = o;
+  game.orion = { ...av, ...reste, gain: !!gain, gainAt: at,
+    ...(Object.keys(reste).length ? { at } : {}), ...(reste.anomalies ? { gid: String(gid || '') } : {}) };
+}
+
 async function merge(s) {
   /* Les champs que la suite déréférence sans garde, comblés une fois ici plutôt
      que sept fois plus bas. `merge` est appelée sans `await` ni `catch` : un
@@ -388,6 +406,7 @@ async function merge(s) {
     for (const [id, lvl] of Object.entries(s.levels)) {
       if (OG_BUILD[id]) cur.b[OG_BUILD[id]] = lvl;
       else if (id === '212') cur.sats = lvl;
+      else if (id === '45') cur.scan = lvl;
     }
     /* Les formes de vie s'apprennent au fil des visites : on complète ce
        qu'une autre page avait appris. Seule une page de forme de vie lue en
@@ -433,6 +452,7 @@ async function merge(s) {
   if (s.artefacts != null) game.artefacts = s.artefacts;
   fondDecouverte(game, s.decouverte, s.at || now);
   fondEspions(game, s.espions);
+  fondOrion(game, s.orion, s.planetId, s.at || now);
   // ENH-611 : les bonus de forme de vie des vaisseaux, lus sur leur page ; la dernière lecture fait foi.
   if (s.bonusFdv && s.bonusFdv.vx) game.bonusFdv = { vx: s.bonusFdv.vx, expo: +s.bonusFdv.expo || 0, at: s.at || now };
   // Les rapports d'expédition lus dans la messagerie : la dernière page ouverte suffit, le panneau les garde.

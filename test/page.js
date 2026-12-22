@@ -116,6 +116,7 @@ function el(tag, attrs = {}) {
  * @param {boolean} solFlotte les cases de vaisseaux se lisent par `[data-technology]`, comme sur la vraie page Flotte (ENH-644)
  * @param {number} energie l'énergie de la barre du jeu (`#resources_energy`, `data-raw`) ; absente, la barre n'en a pas
  * @param {string} buffBar le HTML de la barre d'objets actifs (`#buffBar`, ISS-672) ; absente par défaut
+ * @param {object} orion le scanner d'anomalies (ENH-697) : un nœud par repère de la page, et ses `fiches`
  * @returns {object} { html, eta, dataset }
  */
 function runPage({ skin, planetId = '33657643', planetType = null, costs = [], stock = [0, 0, 0], details = true,
@@ -124,7 +125,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
   prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [], briefing = null, fileChantier = null,
   ferrailleur = null, combats = [], joueur = null, infobulles = {}, barreVie = null, galaxie = null, evenements = [], scripts = [], avertissementFlotte = false, statutFlotte = null, solFlotte = false,
-  choixTechno = null, bonusFdv = null, espionnages = [], energie = null, buffBar = null, comptes = [] }) {
+  choixTechno = null, bonusFdv = null, espionnages = [], energie = null, buffBar = null, comptes = [], orion = null }) {
   const html = el('html');
   const head = el('head');
   const body = el('body');
@@ -511,7 +512,12 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     r.querySelector = q2 => (q2 === 'a.planetDiscover' ? lien : q2 === '.planetDiscoverUnavailable' ? icone : null);
     rangees['#galaxyRow' + q] = r;
   }
+  const repere = k => () => (orion && orion[k]) || null;
   const routes = {
+    '#menuTable .menuImage.iascanner': repere('menu'), '#lithiumAmount, .orionLithiumAmount': repere('lithium'),
+    '.orionLithiumStorageCapacity': repere('reservoir'), '#orionTabs .orionTabIndicator[data-tab="missions"]': repere('sansFlotte'),
+    '#orionMission .missionLimit': repere('limite'), '#anomalyDiscoveryUsage': repere('places'), '#scanCostValue': repere('coutScan'),
+    '#scannerResultHolder': repere('liste'), '#scannerResultHolder .scannerResultCard': () => (orion && orion.fiches) || [],
     // les scripts de la page, lus comme du texte (page Empire, ENH-412)
     'script': () => scripts.map(t => el('script', { textContent: t })),
     // l'avertissement de la page Flotte quand la planète n'a aucun vaisseau (ISS-581)

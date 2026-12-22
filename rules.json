@@ -24,6 +24,7 @@
   "lotDefense": {"heures": 12},
   "silo": {"aide": "ENH-621 : niveau visé du Silo de missiles = min(plafond, cases max / casesParNiveau, plus haut niveau payé par heuresProd heures de production), jamais sous niveauMin (2 : premiers missiles d'interception). Le silo passe comme les robots : coût borné à facteurCout fois la meilleure mine. Le silo rempli de missiles d'interception (10 par niveau, un interplanétaire en prend 2).", "niveauMin": 2, "plafond": 5, "casesParNiveau": 60, "heuresProd": 24, "facteurCout": 3},
   "decouverte": {"rayon": 6, "joursSansLecture": 7, "heuresNon": 24},
+  "orion": {"aide": "ENH-697 : missions de livraison PvE. metalParLithium : ce que coûte 1 lithium (lu en jeu le 2026-12-22 : 3 métal, 2 cristal ou 1 deutérium). gainMin : gain net minimal d'une mission, en équivalent métal. scansReserve : lithium à garder avant de proposer un scan, en nombre de scans. heuresNon : durée d'un « Non » sur une anomalie.", "metalParLithium": 3, "gainMin": 50000, "scansReserve": 5, "heuresNon": 24},
   "secours": {"energieMax": 0.7},
   "meteo": {"manqueRougeH": 12},
   "phalange": {"aide": "ENH-635 : une lune ennemie voit une planète du joueur dans la même galaxie à niveau² − 1 systèmes (anneau compris). Le niveau d'une phalange n'est dans aucune API : niveauSuppose le remplace. Les lunes des inactifs et de l'alliance du joueur ne comptent pas quand ignorerInactifs et ignorerAllies sont vrais.", "niveauSuppose": 5, "ignorerInactifs": true, "ignorerAllies": true},

@@ -11901,6 +11901,7 @@ require('./marchand.test')({ t, assert });
 require('./marchand-cible.test')({ t, assert });
 require('./satellites-temporaires.test')({ t, assert });
 require('./decouverte.test')({ t, assert });
+require('./orion.test')({ t, assert });
 require('./bonus-fdv.test')({ t, assert });
 require('./attaque-evacuation.test')({ t, assert, lu });
 require('./qui-attaque.test')({ t, assert, lu });

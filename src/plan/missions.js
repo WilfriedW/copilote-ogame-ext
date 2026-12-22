@@ -26,6 +26,7 @@ import {
 } from '../flotte/vaisseaux.js';
 import { lfNom, LIFEFORMS, speciesOfPlanet } from '../formes-de-vie/cases.js';
 import { decouverteSystemes, decouverteReglages } from '../formes-de-vie/decouverte.js';
+import { orionCartes, orionRefusSain } from '../flotte/orion.js';
 import { lfMode } from './place-formes-de-vie.js';
 import {
   lfAOuvrirCase, lfCandidates, foundLifeforms, lfPourPos, lfRaisonPos,
@@ -457,6 +458,7 @@ export function dailyMissions(plan){
           .concat(fs && fs[1]-fs[0] <= 1 ? [leverFlotte()] : [])});
     }
   }
+  out.push(...orionCartes(now, fs));
   if(IS_EXT && S.syncAt && now - S.syncAt < 3600e3){
     // Trois situations, trois messages : page jamais ouverte, page lue mais
     // aucun prix affiché, ou tout est su — et alors c'est le plan qui parle.
@@ -857,6 +859,7 @@ export function noDecouvertesSain(now = Date.now()){
   if(!S.daily || !S.daily.no || typeof S.daily.no !== 'object') return;
   for(const k of Object.keys(S.daily.no))
     if(k.startsWith(NON_DECOUVERTE) && !decouverteRefusee(k.slice(NON_DECOUVERTE.length), now)) delete S.daily.no[k];
+  orionRefusSain(now);
 }
 /** Combien de cartes sont mises de côté en ce moment. */
 function noCount(){ return Object.keys(S.daily.no).length; }
@@ -873,6 +876,7 @@ const MISSION_NOM = {night:'Mettre à l\'abri', reequilibre:'Rééquilibrer',
   'expo-trouves':'Vaisseaux trouvés en expédition', 'colo-fly':'Colonisation en route',
   'colo-eval':'Évaluer ta nouvelle colonie', 'colo-taken':'Cible de colonisation occupée',
   fleetslots:'Emplacements de flotte pleins', discovery:'Missions de découverte',
+  'orion-gain':'Récompense Orion', 'orion-envoi':'Flotte vers une mission Orion', 'orion-mission':'Mission Orion', 'orion-scan':'Scan Orion',
   artefacts:'Artefacts', merchant:'Marchand', 'chantier-lune':'Chantier de lune'};
 /** « Rééquilibrer · M 79 8 → C 90 3 » : le genre d'une mission et ses
     planètes (après les deux-points, `a>b` pour un trajet), lus dans son
@@ -884,6 +888,7 @@ function missionCourte(id, m){
   if(!pl.length && m && S.planets[m.p]) pl.push(S.planets[m.p]);
   // Un système de découverte se nomme : la liste en garde un par « Non ».
   if(base === 'discovery' && i >= 0) return `${MISSION_NOM.discovery} · système ${id.slice(i + 1)}`;
+  if(base === 'orion-mission' && i >= 0) return `${MISSION_NOM[base]} · ${id.slice(i + 1)}`;
   return [MISSION_NOM[base] || `${NO_NOM.m} · ${base}`, pl.map(planetRef).join(' → ')].filter(Boolean).join(' · ');
 }
 /* Leur phrase du jour redit l'itinéraire entier, chargement compris : dans
