@@ -45,16 +45,17 @@ module.exports = ({ t, assert, loadApp, fixtureState, runPage, SOIR }) => {
   t('ENH-686 : la liste du jeu montre le trajet d\'une flotte, l\'encart reste aux livraisons', () => {
     const r = page([flotte]);
     const e = r.etiquettesLiv()['102'][0];
-    assert.equal(e.txt, '→ Nova');
+    assert.equal(e.txt, 'Nova');
     assert.match(e.titre, /^Flotte en route · de Echo · 35 grands transporteurs · arrivée 19:58/);
-    assert.equal(r.pastillesLiv()['101'].txt, '⬇ 1 flotte');
+    assert.equal(r.pastillesLiv()['101'].txt, '↙ 1');
     assert.equal(r.livraisons(), null, 'pas d\'encart sans charge attendue');
   });
 
-  t('ENH-686 : la pastille compte flottes, ou arrivées quand une livraison s\'y mêle', () => {
-    assert.equal(page([flotte, flotte]).pastillesLiv()['101'].txt, '⬇ 2 flottes');
+  t('ENH-686 : le compte des arrivées réunit flottes et livraisons, l\'infobulle les distingue', () => {
+    assert.equal(page([flotte, flotte]).pastillesLiv()['101'].txt, '↙ 2');
     const r = page([flotte, charge]);
-    assert.equal(r.pastillesLiv()['101'].txt, '⬇ 2 arrivées');
+    assert.equal(r.pastillesLiv()['101'].txt, '↙ 2');
+    assert.match(r.camions()['101'], /Flotte en route[^]*Livraison en cours pour Nanites 4/);
     assert.equal(r.livraisons().lignes.length, 1, 'l\'encart ne garde que la livraison');
   });
 };
