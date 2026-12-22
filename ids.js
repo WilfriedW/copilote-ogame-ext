@@ -543,3 +543,27 @@ function ogTechAnnulee(onclick) {
   const m = /\bcancel[a-z]*\(\s*(\d+)\s*,/i.exec(String(onclick || ''));
   return m ? m[1] : null;
 }
+
+/**
+ * Un nombre tel que la page Orion l'écrit (ENH-697) : « 31.678 », « ≈86.086 »,
+ * « 1,5M ». Le point sépare les milliers, la virgule les décimales, et une
+ * lettre abrège les grands nombres.
+ * @param {string} t
+ * @returns {number|null} null sans chiffre
+ */
+function orionNombre(t) {
+  const m = /(\d[\d.]*)(?:,(\d+))?\s*(Mrd|G|M|K)?/i.exec(String(t || ''));
+  if (!m) return null;
+  const n = +(m[1].replace(/\./g, '') + (m[2] ? '.' + m[2] : ''));
+  return Math.round(n * ({ k: 1e3, m: 1e6, g: 1e9, mrd: 1e9 }[(m[3] || '').toLowerCase()] || 1));
+}
+
+/**
+ * Une durée de mission Orion en minutes : « 1h 52m », « 0h 45m », « 1j 2h ».
+ * @param {string} t
+ * @returns {number|null} null sans durée lisible
+ */
+function orionMinutes(t) {
+  const n = u => +((new RegExp('(\\d+)\\s*' + u, 'i').exec(String(t || '')) || [])[1] || 0);
+  return n('j') * 1440 + n('h') * 60 + n('m') || null;
+}

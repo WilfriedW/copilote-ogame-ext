@@ -135,3 +135,11 @@ Déplacer durablement des vaisseaux d'une planète à une autre pour la
 rapprocher de sa flotte cible. Toujours en Stationner : un Transport ramène
 les vaisseaux à leur départ.
 _Éviter_ : rapatrier (un rapatriement déplace des ressources, pas la flotte).
+
+**mission Orion** :
+Une anomalie trouvée par le Scanner d'anomalies interstellaires, qu'une flotte
+va remplir par vagues. Sa récompense s'encaisse contre du lithium, dans
+l'heure qui suit la dernière vague. Une **livraison** se fait avec des
+transporteurs seuls, sans combat.
+_Éviter_ : expédition (position 16), découverte (formes de vie), mission du
+jour (une carte du plan).

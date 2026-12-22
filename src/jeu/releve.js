@@ -13,6 +13,7 @@ import { envoisSuivis } from '../flotte/envois.js';
 import { suisLaFile } from '../flotte/file-chantier.js';
 import { lfMetEnCommun, lfMerge, lfNomsRetiens } from '../formes-de-vie/formes-de-vie.js';
 import { decouvertesRecoit } from '../formes-de-vie/decouverte.js';
+import { orionRecoit } from '../flotte/orion.js';
 import { espionsRecoit } from '../securite/attaquant.js';
 import { casesSaines, dernierPlan } from '../plan/journee.js';
 import { retiensLotsDef } from '../defense/defense.js';
@@ -32,6 +33,8 @@ export function fondReleve(g){
   S.explored = g.explored || S.explored || {};
   // ENH-394 : l'exploration des systèmes, lue dans la Galaxie
   decouvertesRecoit(g.decouvertes);
+  // ENH-697 : le scanner d'anomalies et ses missions
+  orionRecoit(g.orion);
   // ENH-629 : les rapports d'espionnage du joueur, lus dans la messagerie
   espionsRecoit(g.espions);
   /* ENH-611 : les bonus de forme de vie des vaisseaux et des expéditions ; un
@@ -93,6 +96,7 @@ export function fondReleve(g){
        servir de preuve que ces niveaux viennent du jeu. */
     if(gp.b && Object.keys(gp.b).length){ delete p.bNeuve; p.bLu = 1; }
     if(gp.sats != null) p.sats = gp.sats;
+    if(gp.scan != null) p.scan = gp.scan;
     if(gp.crawlers != null) p.crawlers = gp.crawlers;
     if(gp.def != null) p.def = gp.def;
     if(gp.defs) p.defs = Object.assign({}, gp.defs);

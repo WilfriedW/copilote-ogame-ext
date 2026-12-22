@@ -69,6 +69,14 @@
      position explorable, une icône grise à infobulle sur une position qui attend. */
   const GALAXIE = { galaxie: '#galaxy_input', systeme: '#system_input', rangee: '#galaxyRow',
     libre: 'a.planetDiscover', attente: '.planetDiscoverUnavailable' };
+  /* ENH-697 : le Scanner d'anomalies (`component=orion`), relevé sur s284-fr le
+     2026-12-22. `gain` est la classe que le jeu pose sur l'icône du menu, sur
+     toutes ses pages, quand une récompense attend d'être encaissée. */
+  const ORION = { menu: '#menuTable .menuImage.iascanner', gain: 'iascanner_claimable',
+    lithium: '#lithiumAmount, .orionLithiumAmount', reservoir: '.orionLithiumStorageCapacity',
+    sansFlotte: '#orionTabs .orionTabIndicator[data-tab="missions"]', limite: '#orionMission .missionLimit',
+    places: '#anomalyDiscoveryUsage', coutScan: '#scanCostValue', liste: '#scannerResultHolder',
+    fiche: '#scannerResultHolder .scannerResultCard' };
   /* La page Ferrailleur (Marchand, `action=scrap`), relevée le 2026-12-03 :
      son cadre, une liste de cases par onglet, l'onglet ouvert, l'offre. */
   /* ISS-581 : une page Flotte sans aucun vaisseau n'a aucune case à lire ; le
@@ -509,8 +517,58 @@
       /* La file du chantier, avec ses quantités (ISS-246) : le minuteur seul
          dit ce qui se construit, jamais combien. */
       fileChantier: lireFileChantier(),
-      timers: unique
+      timers: unique,
+      orion: lireOrion(component)
     };
+  }
+
+  /**
+   * ENH-697 : ce que le jeu dit des missions Orion. Le menu, présent partout,
+   * dit si une récompense attend ; le reste se lit quand le joueur ouvre le
+   * scanner. Ce que l'onglet affiché ne montre pas reste absent de l'objet :
+   * le relevé d'avant garde sa valeur.
+   * @param {string} component la page ouverte
+   * @returns {object|null} null quand la page n'a pas de menu Orion
+   */
+  function lireOrion(component) {
+    const menu = document.querySelector(ORION.menu);
+    if (!menu) return null;
+    const o = { gain: menu.classList.contains(ORION.gain) };
+    if (component !== 'orion') return o;
+    const un = s => document.querySelector(s);
+    const li = un(ORION.lithium), res = un(ORION.reservoir), sf = un(ORION.sansFlotte), lim = un(ORION.limite), pl = un(ORION.places), cs = un(ORION.coutScan);
+    if (li && li.dataset.value != null) o.lithium = Math.floor(+li.dataset.value) || 0;
+    if (res) o.reservoir = orionNombre(res.textContent);
+    if (sf) o.sansFlotte = orionNombre(sf.textContent) || 0;
+    const m = pl ? [0, pl.dataset.value, pl.dataset.capacity] : /(\d+)\s*\/\s*(\d+)/.exec(clean(lim?.textContent));
+    if (m) o.places = [+m[1] || 0, +m[2] || 0];
+    if (cs) o.coutScan = orionNombre(cs.getAttribute('data-tooltip-title') || cs.textContent);
+    if (un(ORION.liste)) o.anomalies = [...document.querySelectorAll(ORION.fiche)].slice(0, 20).map(lireAnomalie).filter(Boolean);
+    return o;
+  }
+
+  /**
+   * Une fiche d'anomalie scannée. Les colonnes se lisent par leur rang :
+   * niveau, objectif, durée, vagues, distance, type, coût de la récompense.
+   * @param {Element} f
+   * @returns {object|null} null si la fiche ne se laisse pas lire, ou si sa
+   *   position est déjà prise par une autre anomalie
+   */
+  function lireAnomalie(f) {
+    const c = [...f.querySelectorAll('.scannerResultRow:not(.header) > .cell')], b = f.querySelector('.discoverButton');
+    const cible = (/\d+:\d+:\d+/.exec(clean(c[1]?.textContent)) || [])[0];
+    if (c.length < 7 || !cible || (b && b.getAttribute('data-position-taken') === '1')) return null;
+    const gains = [0, 0, 0];
+    let autres = 0;
+    f.querySelectorAll('.rewardLine').forEach(l => {
+      const n = orionNombre(l.querySelector('.rewardAmount')?.textContent) || 0;
+      const i = ['metal', 'crystal', 'deuterium'].findIndex(k => l.querySelector('resource-icon.' + k));
+      if (i >= 0) gains[i] += n; else autres++;
+    });
+    return { nom: clean(f.querySelector('.scannerResultName')?.textContent).slice(0, 60), cible,
+      niveau: orionNombre(c[0].textContent), minutes: orionMinutes(c[2].textContent), vagues: orionNombre(c[3].textContent),
+      livraison: !!c[5].querySelector('.delivery'), pvp: !!f.querySelector('.scannerResultTitle .pvp'),
+      cout: orionNombre(c[6].getAttribute('data-tooltip-title') || c[6].textContent), gains, autres };
   }
 
   /**
