@@ -16,6 +16,7 @@ module.exports = ({ t, assert }) => {
     s.me = 'moi'; s.host = 's284-fr.ogame.gameforge.com';
     s.tech.astro = 9; s.tech.hyperdrive = 6; s.tech.impulse = 6; s.tech.combustion = 6;
     s.settings.top1 = 5e9;
+    s.settings.regles = { LUNE_QUAI: { on: true } }; // ENH-680 : en option, ces vérifications la gardent
     const p = s.planets[0];
     p.ships = o.planete || { lc: 300, pr: 1, pf: 1 }; p.shipsAt = MIDI - H;
     p.lune = { gid: '9001', nom: 'Lune', b: {}, ships: o.luneVide ? { pr: 1 } : o.lune || { lc: 250, pr: 1, pf: 1 }, shipsAt: MIDI - H, stock: { m: 0, c: 0, d: o.deutLune != null ? o.deutLune : 5e6, at: MIDI - H } };

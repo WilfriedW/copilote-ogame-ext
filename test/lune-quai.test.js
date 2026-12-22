@@ -16,6 +16,7 @@ module.exports = ({ t, assert }) => {
     const s = fixtureState();
     s.me = 'moi'; s.host = 's284-fr.ogame.gameforge.com'; s.tech.astro = 0;
     s.settings.expoRes = 20;
+    s.settings.regles = { LUNE_QUAI: { on: true } }; // ENH-680 : en option, ces vérifications la gardent
     const p = s.planets[0];
     p.ships = { bs: 50, lc: 100, pr: 2 }; p.shipsAt = MIDI - H;
     if (o.lune !== false) p.lune = Object.assign({ gid: '9001', nom: 'Lune', b: {}, ships: { rp: 5 }, shipsAt: MIDI - H }, o.luneStock ? { stock: o.luneStock } : {});

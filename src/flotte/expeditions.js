@@ -19,6 +19,7 @@ import { stockNow } from '../economie/production.js';
 import { SHIP_COST } from './coques.js';
 import { SHIPS, parseC, shipStats, flight, fleetSlots, flotteAuSol, flotteLune, volsSelonVitesse, lanceesNonLues, minuteursNonLus } from './vaisseaux.js';
 import { planeteVue } from '../securite/phalanges.js';
+import { luneAbrite } from '../lunes/vider.js';
 import { bonusExpedition } from '../formes-de-vie/bonus.js';
 import { wakeTime } from '../plan/nuit.js';
 import { regle } from '../regles/moteur.js';
@@ -875,7 +876,8 @@ function expoCandidats(now, flottes, deja){
     const pos = (parseC(p.coords)||[0,0,16])[2];
     // Une lune ne produit rien : son deutérium est celui de sa dernière lecture.
     const deut = (lune ? +((p.lune.stock || {}).d) || 0 : stockNow(p)[2]) >= fuel;
-    const vue = lune ? null : (p.lune && planeteVue(p).vue ? planeteVue(p) : null);
+    // Lunes coupées (ENH-680) : pas de « gare d'abord ta flotte sur la lune ».
+    const vue = lune || !luneAbrite() ? null : (p.lune && planeteVue(p).vue ? planeteVue(p) : null);
     const {score, pourquoi} = expoScore(f, p.coords, now, deja, cible);
     return {p, i, f, fl, tgt, sys, fuel, heures, deut, score, pourquoi, pos, deplace:cible.deplace, lune, vue,
       retour: now + (2*fl.secs + heures*3600)*1000};
@@ -921,8 +923,11 @@ function expoAuSol(now){
   /* ENH-638 : la flotte de la lune, quand elle compose une expédition à
      elle seule. ISS-658 : vue ou non, une flotte garée sur la lune y reste
      après la menace, et c'est souvent la plus grosse de l'empire. */
+  /* ENH-680 : lunes coupées, aucune expédition n'en part, donc aucun butin ne
+     s'y pose ; la carte « Vider la lune » en redescend la flotte. */
+  const abrite = luneAbrite();
   out.lune = S.planets.map(p => {
-    if(!p.lune) return null;
+    if(!abrite || !p.lune) return null;
     const l = flotteLune(p, now);
     return expoFleet(l, p) ? l : null;
   });
