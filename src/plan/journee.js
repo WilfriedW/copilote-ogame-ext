@@ -37,7 +37,7 @@ import { sousTenue, dessinEnCours, sansTenue } from '../core/tenue.js';
 import { rankUpgrades, mineSurBoost, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
   HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, enCoursPour, convoiSeuils, secoursEnergieMax,
-  regle, NIVEAUX, gardeSourceReglages, uneCibleReglages, epargneHorizonH, lotDefenseHeures, previsionnelReglages, ordreChantiers, CAT_FAMILLE, siloReglages
+  regle, NIVEAUX, gardeSourceReglages, uneCibleReglages, epargneHorizonH, lotDefenseHeures, previsionnelReglages, ordreChantiers, CAT_FAMILLE, siloReglages, transporteursReglages
 } from '../regles/moteur.js';
 import { KITS, colShipAt, colSentNow, colBuilt, maxPlanets, coloTarget, coloFleet } from '../colonisation/colonisation.js';
 import { COL_SHIP_COST, SHIP_COST, shipReqOk, shipTime } from '../flotte/coques.js';
@@ -64,7 +64,7 @@ import { cheminDe, ensuiteDe } from './chemin.js';
 import { poidsCat, catActe, placeProfil } from './profil.js';
 import { stationnersEnRoute } from '../flotte/stationner.js';
 import { sortisDepuisSol, calendrier, dansFileLue } from '../flotte/file-chantier.js';
-import { palierDe, besoinPalier, placePalier, choisirSources, livraisonMode, LIVRAISON, flotteLibre, soutePour, surplusMin, convoiVaut } from './palier.js';
+import { palierDe, besoinPalier, placePalier, choisirSources, livraisonMode, LIVRAISON, flotteLibre, soutePour, surplusMin, convoiVaut, souteDesConvois } from './palier.js';
 import { planetAlerts } from '../../app.js';
 
 
@@ -1017,7 +1017,7 @@ function pickBuildingsTenu(p, ctx){
     else add('shipyard', 'Prérequis du vaisseau de colonisation.' + centreNote(), false, 'besoin');
   }
   if(ctx.labNeed && p===ctx.labP && p.b.lab<ctx.labNeed && !ctx.researchRunning) add('lab', POURQUOI_LABO + centreNote(), false, 'besoin');
-  if(needsOwnCargo(p, ctx.hub) && p.b.shipyard < 2){
+  if(needsOwnCargo(p, ctx.hub) && p.b.shipyard < 2 && ctx.souteManque() > 0){
     if(p.b.robot < 2) add('robot', 'Prérequis du chantier spatial', false, 'besoin');
     else add('shipyard', 'Pour que cette colonie ait ses propres transporteurs', false, 'besoin');
   }
@@ -1481,6 +1481,21 @@ function* etapesJournee(o = {}){
       sim.ev.push({at:lot.fin, fn:()=>addBuilt(p, {[lot.piece.k]:reste})});
     }
   });
+  /* ISS-695 : ce qu'il manque de soute à l'empire entier. Le plan envoie
+     lui-même les transporteurs d'une colonie, puis la voyait vide et lui en
+     faisait construire dix de plus, à chaque convoi. Aucun vol simulé ne perd
+     de vaisseau : le compte se fait une fois, ici, tant que S est encore
+     l'état réel (la simulation y met ses planètes), et ne bouge ensuite que
+     des lots que le plan commande. */
+  const transp = transporteursReglages();
+  const souteTransporteurs = ships => ['lc','sc'].reduce((a,k)=>a+((ships||{})[k]||0)*shipStats(k).cargoEff, 0);
+  let souteEmpire = souteDesConvois(now);
+  for(const p of P) for(const l of p.fileLots||[]) souteEmpire += souteTransporteurs({[l.k]:l.n});
+  for(const t of S.timers||[]){
+    const p = P[planetIndexById(t.pid)];
+    if(p && t.kind==='x' && t.k==='shipyard' && t.manual && t.ships && !t.done && t.end>now && !(p.fileLots && dansFileLue(S.planets[p.i], t))) souteEmpire += souteTransporteurs(t.ships);
+  }
+  const souteManque = () => P.reduce((a,p)=>{ const r = production(p); return a + r.m + r.c + r.d; }, 0) * transp.heuresProd - souteEmpire;
   const busy = [];
   for(const t of S.timers||[]){
     if(t.done || t.end<=now) continue;
@@ -2726,7 +2741,7 @@ function* etapesJournee(o = {}){
       for(const p of P){
         if(p.bq>Tm) continue;
         const gPrio = goals.find(g=>g.p===p && g.key.startsWith('prio:'));
-        const cands = pickBuildings(p, {T:Tm, iv, wantColony, dep, labNeed:nr.labNeed, labP, researchRunning:sim.rq>Tm, goals, hub:hubP, prio:gPrio ? prioPas.get(p.id) : null, livre:livreDe(p)});
+        const cands = pickBuildings(p, {T:Tm, iv, wantColony, dep, labNeed:nr.labNeed, labP, researchRunning:sim.rq>Tm, goals, hub:hubP, souteManque, prio:gPrio ? prioPas.get(p.id) : null, livre:livreDe(p)});
         if(!cands.length) continue;
         const res = reserveOf(p,Tm);
         /* La réserve se calcule par candidat, et pas une fois pour la liste :
@@ -2836,13 +2851,14 @@ function* etapesJournee(o = {}){
              Gameforge : le proposer à un Collectionneur envoyait vers un
              chantier qui ne l'affiche pas. */
           if(estHub && S.settings.cls==='explorer' && shipReqOk('pf',p) && total('pf')<1) wants.push({k:'pf', n:1, why:'Un éclaireur double les gains des expéditions (bonus communautaire, à vérifier en jeu)'});
-          // Une colonie compte SA soute, pas celle de l'empire : sinon la flotte
-          // du hub suffit toujours et aucune colonie ne s'équipe jamais.
+          // Une colonie vide ne s'équipe que si l'empire manque de soute
+          // (choix de Wilfried, ISS-695), et jamais au-delà de ce manque.
           if(needsOwnCargo(p, hubP) && shipReqOk(big,p)){
             const mien = (p.ships.lc||0)*lcC + (p.ships.sc||0)*scC;
-            const r = production(p), besoin = (r.m + r.c + r.d) * 6;
-            if(mien < besoin){
-              const miss = Math.min(10, Math.max(1, Math.ceil((besoin-mien)/unitC)));
+            const r = production(p), besoin = (r.m + r.c + r.d) * transp.heuresProd;
+            const manque = Math.min(besoin - mien, souteManque());
+            if(manque > 0){
+              const miss = Math.min(transp.lotMax, Math.ceil(manque/unitC));
               wants.unshift({k:big, n:miss, why:`Transporteurs à demeure : cette colonie rapatrie sans attendre une flotte venue d'ailleurs`});
             }
           }
@@ -2921,6 +2937,7 @@ function* etapesJournee(o = {}){
               }
             }
             pay(p,cout); const fin = Tm+duree*1000; p.sq = fin; sim.ev.push({at:fin, fn:()=>addBuilt(p, ships)});
+            souteEmpire += souteTransporteurs(ships);
             acts.push({q:(estDef?'Défense · ':'Chantier spatial · ')+planetRef(p), what:'Construire '+shipList(ships), why, cost:cout, dur:duree, end:fin, kind:estDef?'def':'shipbuild', ships, p:p.i, ...(k === 'crawl' ? {garde:w.garde, parE:w.parE} : {})});
             break;
           }

@@ -7,8 +7,9 @@
    en arguments, pour que le calcul se vérifie sans simulation. */
 
 import { B, rangeCost } from '../core/formules.js';
-import { expoRes, expoFleet } from '../flotte/expeditions.js';
-import { shipStats, flotteAuSol } from '../flotte/vaisseaux.js';
+import { expoRes, expoFleet, kitsReserves } from '../flotte/expeditions.js';
+import { shipStats, flotteAuSol, flotteLune, mouvements, planeteEn } from '../flotte/vaisseaux.js';
+import { S } from '../core/etat.js';
 import { regleParam, convoiSeuils } from '../regles/moteur.js';
 import { mse } from '../economie/production.js';
 
@@ -152,6 +153,36 @@ export function flotteLibre(p, kit){
   if(kit === undefined){ const f = expoFleet(sol, p); kit = f && f.ships; }
   if(kit) for(const k of ['lc', 'sc']) sh[k] = Math.max(0, sh[k] - (kit[k] || 0));
   return sh;
+}
+/**
+ * La soute de l'empire qui sert les convois, au sol et en vol (ISS-695) : une
+ * colonie que son convoi vient de vider retrouve ses transporteurs au retour,
+ * elle n'en manque pas. Comme `flotteLibre`, elle laisse de côté la réserve de
+ * GT de chaque planète et les expéditions, parties ou à partir : ces
+ * vaisseaux-là ne livrent rien.
+ * @param {number} now horodatage courant
+ * @returns {number} unités de soute
+ */
+export function souteDesConvois(now){
+  const kits = kitsReserves(now), par = new Map(), porte = (p, ships, sens = 1) => {
+    const o = par.get(p) || {lc:0, sc:0};
+    for(const k of ['lc', 'sc']) o[k] = Math.max(0, o[k] + sens * (+(ships || {})[k] || 0));
+    par.set(p, o);
+  };
+  for(const p of S.planets){ porte(p, flotteAuSol(p, now)); porte(p, flotteLune(p, now)); }
+  for(const v of mouvements()){
+    if(v.hostile || v.camp !== 'own' || v.arrivee <= now || v.mission === 15) continue;
+    // Un aller dont le retour est affiché est la même flotte : elle se compte au retour.
+    if(v.sens === 'aller' && v.retour) continue;
+    const p = planeteEn(v.sens === 'retour' || v.mission !== 4 ? v.origine.coords : v.cible.coords);
+    if(p) porte(p, v.vaisseaux);
+  }
+  let t = 0;
+  for(const [p, o] of par){
+    porte(p, {lc:expoRes(p)}, -1); porte(p, kits.get(p.id), -1);
+    t += o.lc * shipStats('lc').cargoEff + o.sc * shipStats('sc').cargoEff;
+  }
+  return t;
 }
 /** Les transporteurs libres pour lever `amount`, les grands d'abord. */
 export function soutePour(libres, amount){

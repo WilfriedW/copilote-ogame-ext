@@ -2844,14 +2844,16 @@ const surColonie = (g, motif) => g.simulateDay().sessions[0].acts
   .filter(a => /Colonie/.test(a.q) && motif.test(a.what));
 
 t('une colonie qui déborde sans chantier se voit proposer un chantier spatial', () => {
-  const g = app(colonieSansFlotte, JOUR);
+  // ISS-695 (choix de Wilfried) : la mère n'a rien à prêter, sinon la colonie n'a plus à s'équiper
+  const g = app(s => { colonieSansFlotte(s); s.planets[0].ships = {}; }, JOUR);
   const bati = surColonie(g, /Chantier spatial|Usine de robots/);
   assert.ok(bati.length, 'rien de proposé pour équiper la colonie : '
     + g.simulateDay().sessions[0].acts.map(a => a.q + ' → ' + a.what).join(' / '));
 });
 
 t('une colonie équipée construit ses propres transporteurs', () => {
-  const g = app(s => { colonieSansFlotte(s); s.planets[1].b.shipyard = 2; }, JOUR);
+  // ISS-695 (choix de Wilfried) : la mère n'a rien à prêter, sinon la colonie n'a plus à s'équiper
+  const g = app(s => { colonieSansFlotte(s); s.planets[0].ships = {}; s.planets[1].b.shipyard = 2; }, JOUR);
   const flotte = surColonie(g, /transporteur/);
   assert.ok(flotte.length, 'aucun transporteur construit sur la colonie');
   assert.ok(/Chantier spatial · Colonie/.test(flotte[0].q), flotte[0].q);
@@ -2863,6 +2865,8 @@ t('la planète principale garde sa logique habituelle', () => {
   const mere = s0.acts.filter(a => /Planète mère/.test(a.q));
   assert.ok(mere.length, 'la planète mère a toujours des actions');
 });
+
+require('./transporteurs.test')({ t, assert, loadApp, fixtureState, JOUR, colonieSansFlotte });
 
 /** Une flotte au sol capable de remplir plusieurs expéditions d'un coup. */
 function flotteDExpedition(s) {
