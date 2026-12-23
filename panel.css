@@ -298,6 +298,7 @@ summary.plsum .mono{margin-left:auto;color:var(--muted);font-size:var(--fs-sm)}
 summary.plsum .emp-res .st-warn{color:inherit;border-bottom:2px solid var(--warn)} summary.plsum .emp-res .st-bad{color:inherit;border-bottom:2px solid var(--bad)}
 @media (max-width:430px){summary.plsum:has(>.emp){flex-wrap:wrap;row-gap:var(--sp-05)} summary.plsum>.emp{flex:1 1 100%!important;order:8} .emp-res{grid-template-columns:repeat(3,6.5ch) 9.5ch} summary.plsum:has(>.emp)::after{margin-left:auto}}
 /* ENH-703 : des niveaux qui se lisent, dans le cadre du tableau de la flotte, sur plusieurs colonnes. */
+.tbl-wrap:has(>.niv-lus){margin-bottom:var(--sp-3)}
 .niv-lus{display:grid;grid-template-columns:repeat(3,1fr);margin:0;font-size:var(--fs-sm)}
 .niv-lus>div{display:flex;justify-content:space-between;align-items:baseline;gap:var(--sp-1);padding:var(--sp-1) var(--sp-3);border-bottom:1px solid var(--line);border-right:1px solid var(--line);min-width:0}
 .niv-lus>.tete{background:var(--surface-2);color:var(--muted);font-size:var(--fs-xs);font-weight:600;letter-spacing:.06em;text-transform:uppercase}
