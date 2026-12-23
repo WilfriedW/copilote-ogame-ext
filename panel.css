@@ -780,6 +780,10 @@ details.card.ligne[style*="--pc"][open]{border-left:3px solid var(--pc)}
 summary.plsum:has(>.pl-sous){flex-wrap:wrap;row-gap:var(--sp-05)}
 summary.plsum>.pl-sous{flex-basis:100%;order:9;font:400 var(--fs-sm)/1.45 var(--f-body);color:var(--muted);text-align:left;overflow-wrap:anywhere}
 summary.plsum>.pl-sous>b{display:block;color:var(--fg);font-weight:600}
+/* La ligne d'état ouvre toujours une phrase, qu'elle commence par « attend »,
+   « abri » ou « rien » : la majuscule tient à sa place, pas au mot. */
+summary.plsum>.pl-sous>span{display:block}
+summary.plsum>.pl-sous>span::first-letter{text-transform:uppercase}
 details[open]>summary.plsum>.pl-sous{display:none}
 .plan-pl+.card,.plan-empire{margin-top:var(--sp-3)}
 .plan-soir{display:flex;flex-wrap:wrap;justify-content:flex-start;text-align:left;align-items:center;gap:var(--sp-1) var(--sp-2);border-color:var(--warn)}
