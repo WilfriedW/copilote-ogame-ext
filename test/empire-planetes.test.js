@@ -7,8 +7,7 @@ module.exports = ({ t, assert, app, lu, SOIR }) => {
   t('ENH-74 : la ligne repliée montre le stock, pas la production', () => {
     const g = app(s => { s.planets[0].stock = { m: 123456, c: 65432, d: 4321, at: SOIR }; });
     const s = lu(resume(g)).replace(/<[^>]+>/g, '');
-    const stock = lu(g.html()['pstk-0'] || '');
-    assert.ok(stock && s.includes(stock), `le stock ${stock} dans ${s}`);
+    assert.match(s, /^123 k65 k4\s321⚡/, 'arrondi vers le bas (ENH-703) : ' + s);
     const pr = g.production(g.S.planets[0]);
     assert.ok(!s.includes(g.fmtLigne(pr.m)), 'la production reste dans le détail : ' + s);
   });
@@ -22,7 +21,7 @@ module.exports = ({ t, assert, app, lu, SOIR }) => {
 
   t('ENH-74 : l\'infobulle date le relevé et dit que le stock est projeté', () => {
     const g = app();
-    assert.match(lu(resume(g)), /title="Stock relevé à \d\d:\d\d, projeté à maintenant"/);
+    assert.match(lu(resume(g)), /title="Stock relevé à \d\d:\d\d, projeté à maintenant : Métal 120\s000 · Cristal 60\s000 · Deutérium 18\s000/, 'et garde les montants exacts');
   });
 
   t('ENH-74 : un hangar presque plein se colore, au seuil de la règle', () => {
@@ -30,7 +29,7 @@ module.exports = ({ t, assert, app, lu, SOIR }) => {
     const cap = g.production(g.S.planets[0]).cap;
     g.S.planets[0].stock = { m: Math.floor(cap[0] * 0.99), c: Math.floor(cap[1] * 0.93), d: Math.floor(cap[2] * 0.5), at: SOIR };
     const h = resume(g);
-    assert.match(h, /<span class="st-bad">[^<]+<\/span> · <span class="st-warn">[^<]+<\/span> · [^<]+<\/span>$/, h);
+    assert.match(h, /<span class="c-m"><span class="st-bad">[^<]+<\/span><\/span><span class="c-c"><span class="st-warn">[^<]+<\/span><\/span><span class="c-d">[^<]+<\/span>/, h);
   });
 
   t('ENH-74 : les seuils de couleur se lisent dans rules.json', () => {
@@ -47,7 +46,7 @@ module.exports = ({ t, assert, app, lu, SOIR }) => {
     const g = app(s => { s.planets[1].bNeuve = 1; });
     g.VIEWS.planets(); g.REFRESH.planets();
     const h = lu(g.html()['psum-1'] || '');
-    assert.match(h, /title="Stock pas encore relevé"[^>]*>— · — · —</, h);
+    assert.match(h, /title="Stock pas encore relevé">(<span class="c-[mcde]">—<\/span>){4}</, h);
   });
 
   t('ENH-74 : la carte s\'appelle « Cible sur plusieurs planètes » et garde son repli', () => {
@@ -86,7 +85,8 @@ module.exports = ({ t, assert, app, lu, SOIR }) => {
 
 /* ENH-193 : une ligne « Total » sous les planètes, au format des lignes. */
 module.exports.total = ({ t, assert, app, lu, SOIR }) => {
-  const nombres = h => lu(h).replace(/<[^>]+>/g, '').split(' · ').map(x => +x.replace(/\D/g, ''));
+  // les montants exacts vivent dans l'infobulle depuis que la ligne arrondit (ENH-703)
+  const nombres = h => ['Métal', 'Cristal', 'Deutérium'].map(n => +(lu(h).match(new RegExp(n + ' ([\\d\\s]+)')) || [])[1].replace(/\D/g, ''));
   const rend = g => { g.VIEWS.planets(); g.REFRESH.planets(); return g.html(); };
   const LUNE = { gid: '901', nom: 'Lune', b: {}, bLu: 1, stock: { m: 1000, c: 2000, d: 3000, at: SOIR } };
 
@@ -126,7 +126,7 @@ module.exports.total = ({ t, assert, app, lu, SOIR }) => {
       s.planets[0].lune = Object.assign(JSON.parse(JSON.stringify(LUNE)), { ships: { lc: 4 } });
     });
     const f = lu(rend(g)['ptot-flotte'] || '');
-    assert.ok(f.includes(g.shipList({ sc: 5, lc: 5 })), f);
+    assert.ok(f.includes(g.flotteTable({ sc: 5, lc: 5 })), f);
   });
 };
 
@@ -137,17 +137,80 @@ module.exports.luneLigne = ({ t, assert, app, lu, SOIR }) => {
   const rend = g => { g.VIEWS.planets(); g.REFRESH.planets(); return g.html(); };
   const LUNE = { gid: '901', nom: 'Lune', b: {}, bLu: 1, stock: { m: 20543500, c: 120000, d: 10892, at: SOIR } };
 
-  t('Empire : la ligne repliée d\'une planète montre le stock de sa lune', () => {
-    const g = app(s => { s.planets[0].lune = JSON.parse(JSON.stringify(LUNE)); });
+  t('ENH-703 : la lune a sa ligne sous sa planète, au même format', () => {
+    const g = app(s => { s.planets[0].lune = Object.assign(JSON.parse(JSON.stringify(LUNE)), { b: { lunarBase: 5 }, ships: { lc: 12 } }); });
+    g.poseChoixPlanete('');
     const html = lu(g.VIEWS.planets());
-    assert.match(html, /<summary data-fold="pl:mere" class="plsum">[^]*?id="plune-0"[^]*?<\/summary>/, 'dans le résumé de la ligne');
+    const i = html.indexOf('data-fold="pl:lune:mere"');
+    assert.ok(i > html.indexOf('data-fold="pl:mere"') && i < html.indexOf('data-fold="pl:colo"'), 'entre sa planète et la suivante');
+    const l = html.slice(i, html.indexOf('data-pi="1"'));
+    assert.match(l, /<b>☾ Lune<\/b> <span class="note">1:142:8</);
+    assert.match(l, /<dt>Base lunaire<\/dt><dd>5</);
+    assert.match(l, /Grand transporteur<\/td><td class="n">12</);
     const h = lu(rend(g)['plune-0'] || '');
-    assert.match(h, />☾ Lune 20\s543\s500 · 120\s000 · 10\s892</, 'le stock de la lune : ' + h);
-    assert.match(h, /title="Stock de Lune de [^"]*, relevé à \d\d:\d\d/, 'l\'heure du relevé dans l\'infobulle : ' + h);
+    assert.match(h.replace(/<[^>]+>/g, ''), /^20,5 M120 k10 k$/, 'le stock de la lune : ' + h);
+    assert.match(h, /title="Stock de Lune de [^"]*, relevé à \d\d:\d\d : Métal 20\s543\s500 · Cristal 120\s000 · Deutérium 10\s892/, 'exact dans l\'infobulle');
+  });
+
+  t('ENH-703 : la ligne d\'une lune se masque avec sa planète', () => {
+    const g = app(s => { s.planets.forEach((p, i) => { p.lune = Object.assign(JSON.parse(JSON.stringify(LUNE)), { gid: '90' + i }); }); });
+    g.poseChoixPlanete('colo');
+    const vues = [...g.VIEWS.planets().matchAll(/<details data-suite([^>]*)>\s*<summary data-fold="pl:lune:([^"]+)"/g)].map(m => [m[2], /\shidden\b/.test(m[1])]);
+    assert.deepEqual(vues.sort(), [['colo', false], ['mere', true]]);
   });
 
   t('Empire : une planète sans lune ne montre rien de plus', () => {
-    const g = app();
-    assert.equal(lu(rend(g)['plune-0'] || ''), '');
+    assert.ok(!/data-suite|☾/.test(app().VIEWS.planets()));
+  });
+};
+
+/* ENH-703 : la fiche se lit, elle ne se remplit plus. */
+module.exports.fiche = ({ t, assert, app, lu, SOIR }) => {
+  const LUES = s => { s.planets.forEach((p, i) => { p.gid = 100 + i; p.bLu = 1; }); };
+  const vue = (modif, ext = true) => { const g = app(s => { LUES(s); if (modif) modif(s); }, SOIR, null, ext); const h = lu(g.VIEWS.planets()); g.REFRESH.planets(); return { g, h, el: g.html() }; };
+  const ligne = (h, i) => h.slice(h.indexOf(`data-pi="${i}"`), i ? undefined : h.indexOf('data-pi="1"'));
+
+  t('ENH-703 : une planète relevée n\'a plus rien à taper, ni volet Stock', () => {
+    const { h } = vue();
+    const fiche = ligne(h, 0);
+    assert.ok(!/<input|<select/.test(fiche), fiche);
+    assert.ok(!/data-fold="stock:|Règles du moteur|Satellites autorisés|Centre|data-goto=/.test(fiche), fiche);
+    assert.ok(/data-fold="prod:/.test(fiche) && !/data-del=/.test(fiche), 'Production reste, Retirer part');
+    assert.match(fiche, /<dt>Satellites<\/dt>/);
+    assert.match(fiche, /<div class="nul"><dt>Nanites<\/dt><dd>0<\/dd>/, 'un bâtiment absent s\'efface');
+  });
+
+  t('ENH-703 : une colonie que le jeu n\'a pas lue garde ses champs de stock et de niveaux', () => {
+    const { h } = vue(s => { delete s.planets[1].bLu; delete s.planets[1].gid; });
+    const colo = ligne(h, 1);
+    assert.ok(/data-s="m"/.test(colo) && /data-b="metal"/.test(colo) && /data-p="name"/.test(colo));
+  });
+
+  t('ENH-703 : un déficit d\'énergie se voit sur la planète, et le total le compte au lieu de le noyer', () => {
+    const { g, el } = vue(s => { s.planets[1].eAdj = 500000; s.planets[0].b.solar = 1; s.planets[0].b.metal = 20; });
+    assert.ok(g.production(g.S.planets[0]).eBal < 0);
+    assert.match(lu(el['psum-0']), /<span class="e-bad">⚡ -/);
+    assert.match(lu(el['psum-1']), /<span class="c-e">⚡ \+\d/);
+    assert.match(lu(el['psum-total']), /<span class="e-bad">1 déficit<\/span>/);
+    const ok = vue(s => { s.planets.forEach(p => { p.eAdj = 500000; }); });
+    assert.match(lu(ok.el['psum-total']), /<span class="c-e">⚡ OK<\/span>/);
+  });
+
+  t('ENH-703 : la flotte est un tableau, le vaisseau le plus nombreux d\'abord', () => {
+    const { el } = vue(s => { s.planets[0].ships = { lc: 100, pr: 107, sc: 0 }; });
+    const f = lu(el['pfleet-0']).replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
+    assert.equal(f, "|Vaisseau|Nombre|Sonde d'espionnage|107|Grand transporteur|100|");
+  });
+
+  t('ENH-703 : un réglage par planète déjà posé se montre, et se retire', () => {
+    assert.ok(!/Réglé à la main/.test(vue().h), 'rien de posé, rien de plus');
+    const { g, h } = vue(s => { s.centre = 'colo'; Object.assign(s.planets[1], { satsOk: true, regOff: { INST_FIELDS_LOW: true } }); });
+    assert.ok(!/Réglé à la main/.test(ligne(h, 0)));
+    const p = g.S.planets[1], cles = () => [...lu(g.propresHtml(p)).matchAll(/data-propre="colo\|([^"]+)"/g)].map(m => m[1]);
+    assert.deepEqual(cles(), ['sats', 'centre', 'regle:INST_FIELDS_LOW']);
+    assert.match(ligne(h, 1), /Satellites autorisés/);
+    cles().forEach(c => g.propreRetire(p, c));
+    assert.deepEqual(cles(), []);
+    assert.deepEqual([p.satsOk, g.S.centre, p.regOff], [null, null, {}]);
   });
 };

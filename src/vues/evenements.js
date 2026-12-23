@@ -36,7 +36,7 @@ import {
 } from '../plan/priorites.js';
 import { compareOrdres, appliqueOrdre, fermeOrdre } from './proposition.js';
 import { profilConnu, poseProfilEtape, poseNiveau } from '../plan/profil.js';
-import { REGLES_PAR_ID, reglePose, ignores } from '../regles/moteur.js';
+import { reglePose, ignores } from '../regles/moteur.js';
 import { aSoi } from '../regles/fichier.js';
 import { secu, fsRappelVu, armeRappel } from '../securite/securite.js';
 import { save } from '../synchro/synchro.js';
@@ -53,6 +53,7 @@ import {
   garderVue, TOOLS, poseChoixPlanete
 } from './navigation.js';
 import { pushLook } from './page-du-jeu.js';
+import { propreRetire } from './empire.js';
 import {
   toast, render, refresh, VIEWS, REFRESH, on, msg, appliqueSauvegarde,
   publieLePlan
@@ -60,10 +61,9 @@ import {
 
 /* ---------- events ---------- */
 export function bind(){
-  /* Un centre et un seul : cocher ici décoche ailleurs, et comme le choix
-     déplace le « (conseillé) » des autres cartes et tout le plan, la vue se
-     redessine au lieu de se rafraîchir. */
-  view.querySelectorAll('[data-centre]').forEach(el=>el.addEventListener('change',()=>{ S.centre = el.checked ? el.dataset.centre : null; save(); render(); }));
+  /* Empire ne pose plus de réglage par planète (ENH-703), il rend seulement au
+     réglage commun ceux d'avant. Le plan entier peut en changer : on redessine. */
+  view.querySelectorAll('[data-propre]').forEach(el=>el.addEventListener('click',()=>{ const [pid, cle] = el.dataset.propre.split('|'), p = planetById(pid); if(p){ propreRetire(p, cle); save(); render(); } }));
   view.querySelectorAll('[data-raid]').forEach(el=>el.addEventListener(el.type==='checkbox'?'change':'input',()=>{ if(!S.raid) return; const k=el.dataset.raid; if(k==='paste'){ applyReport(el.value); save(); render(); return; } S.raid[k] = el.type==='checkbox' ? el.checked : (+el.value||0); if(k!=='safe') S.raid.at=Date.now(); save(); REFRESH.explore(); }));
   view.querySelectorAll('[data-lf]').forEach(el=>el.addEventListener('change',()=>{ const k=el.dataset.lf, f=new Set(S.lf.found); el.checked ? f.add(k) : f.delete(k); S.lf.found=[...f]; save(); render(); }));
   /* Répondre, c'est à la fois choisir et passer à la suite : le plan entier
@@ -144,9 +144,6 @@ export function bind(){
     card.querySelectorAll('input[data-b]').forEach(el=>el.addEventListener('input',()=>{ p.b[el.dataset.b]=Math.max(0,parseInt(el.value)||0); delete p.bNeuve; changed(); }));
     card.querySelectorAll('input[data-p]').forEach(el=>el.addEventListener('input',()=>{ const k=el.dataset.p; p[k] = (k==='tmax'||k==='sats') ? (parseInt(el.value)||0) : el.value; changed(); }));
     card.querySelectorAll('input[data-s]').forEach(el=>el.addEventListener('input',()=>{ const st=stockNow(p); p.stock={m:st[0],c:st[1],d:st[2],at:Date.now()}; p.stock[el.dataset.s]=parseFloat(el.value)||0; changed(); }));
-    /* Trois états, et le vide en est un : hériter du compte n'est pas la même
-       chose que dire non ici. */
-    card.querySelectorAll('[data-satsok]').forEach(el=>el.addEventListener('change',()=>{ p.satsOk = el.value === '' ? null : el.value === '1'; changed(); }));
   });
   view.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{ const p=S.planets[+b.dataset.del]; if(p) forgetPlanet(p.id); save(); render(); }));
   on('addPlanet','click',()=>{ S.planets.push(newPlanet('Colonie '+S.planets.length,'1:1:'+(S.planets.length+4),20,{})); S.sample=false; save(); render(); });
@@ -384,10 +381,6 @@ export function brancheEcoutes(){
     const rc = e.target.closest && e.target.closest('[data-race]');
     if(rc){ const p = planetById(rc.dataset.race);
       if(p){ if(aSoi(LIFEFORMS, rc.value)) p.race = rc.value; else delete p.race; save(); render(); }
-      return; }
-    const off = e.target.closest && e.target.closest('[data-regoff]');
-    if(off){ const [pid, id] = off.dataset.regoff.split('|'), p = planetById(pid);
-      if(p && aSoi(REGLES_PAR_ID, id)){ const o = Object.assign({}, p.regOff); if(off.checked) delete o[id]; else o[id] = true; p.regOff = o; save(); render(); }
       return; }
     const ro = e.target.closest && e.target.closest('[data-rg-on]');
     if(ro){ reglePose(ro.dataset.rgOn, {on:!!ro.checked}); save(); render(); return; }

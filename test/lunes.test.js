@@ -227,8 +227,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, runPage, lu, SOIR }) => {
     const g = charge();
     g.applyGame(releve({ cases: { pris: 1, max: 4 }, b: { ...B0, lunarBase: 1 } }));
     const h = lu(g.VIEWS.planets());
-    assert.match(h, /Lune de Planète mère <span class="note">1\/4 cases<\/span>/);
-    assert.match(h, /Base lunaire : niveau relevé/);
+    // ENH-703 : la lune a sa propre ligne, juste après celle de sa planète
+    assert.match(h, /<b>☾ Lune<\/b> <span class="note">1:142:8<\/span>[^]*?Bâtiments <span class="note">1\/4 cases<\/span>/);
+    assert.match(h, /<dt>Base lunaire<\/dt><dd>1<\/dd>/);
   });
 
   t('ISS-220 : le jeu compte plus de cases que les niveaux connus, le copilote demande de rouvrir la lune', () => {
