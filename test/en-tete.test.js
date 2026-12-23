@@ -4,7 +4,7 @@
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   const W = ['S', 'header', 'render', 'VIEWS', 'simulateDay', 'releveARelire', 'FRAIS_MS', 'carteSur', 'arriveesInconnues', 'RELEVE_PLAFONDS', 'stockNow', 'cargaisonsPosees',
     'nuitAuto', 'nuitAutoCle', 'modeNuit', 'finDeNuit', 'renderMeteo', 'meteoHtml', 'meteoElements', 'meteoOuvre', 'meteoFerme',
-    'meteoDehors', 'meteoTouche', 'meteoFiltre', 'REGLES_ERR', 'APP_VERSION', 'dailyMissions', 'releveDemande'];
+    'meteoDehors', 'meteoTouche', 'meteoFiltre', 'REGLES_ERR', 'APP_VERSION', 'dailyMissions', 'boutonMaj'];
   const MIN = 60e3;
   /** Deux planètes que le jeu nomme, relevées à SOIR. */
   const charge = (mod, now, rules) => {
@@ -71,7 +71,6 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     const g = charge(s => { s.planets[1].stock.at = SOIR - 25 * 60 * MIN; });
     const ar = g.releveARelire();
     assert.equal(ar.sort, true);
-    assert.equal(g.releveDemande(), undefined, 'tout se relit');
   });
 
   t('ENH-412 : le plafond se règle, et un ancien réglage en minutes retombe sur le défaut', () => {
@@ -98,7 +97,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.equal(ar.arrivees[0].quoi, 'expédition');
     /* Borné à Ressources, le relevé laissait vieillir tout le reste : le
        bouton ne sortait presque plus que pour ces faits (signalé par Wilfried). */
-    assert.equal(g.releveDemande(), undefined, 'tout le relevé, pas seulement Ressources');
+    g.boutonMaj();
+    assert.match(g.sent().filter(m => m.type === 'scan')[0].url, /component=empire/, 'tout le relevé, pas seulement Ressources');
+    g.boutonMaj();
     g.header();
     assert.match(g.el('majBtn').title, /Stock à relire : .*retour d'expédition/);
   });
@@ -139,7 +140,6 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   t('ENH-412 : un fait de stock et un chantier à recompter : tout se relit aussi', () => {
     const g = vols([], [{ mission: 15, ret: true, origin: COORDS[1], dest: '1:2:16', arrival: sec(SOIR - 30 * MIN), ships: { 203: 10 }, cargo: [0, 0, 0], camp: 'own' }]);
     g.S.planets[0].def = null; g.S.planets[0].b.shipyard = 2;
-    assert.equal(g.releveDemande(), undefined);
   });
 
   t('ENH-412 : une attaque arrivée fait sortir le bouton, un espion non', () => {
@@ -187,10 +187,10 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.match(g.el('majBtn').title, /Chantier à recompter/);
   });
 
-  t('chantier à recompter seul : le relevé se borne au chantier et à la défense', () => {
-    assert.deepEqual(lotSorti(10 * MIN).releveDemande(), ['shipyard', 'defenses']);
-    const vieux = lotSorti(10 * MIN, s => { s.planets.forEach(p => { p.stock.at = SOIR - 1500 * MIN; }); });
-    assert.equal(vieux.releveDemande(), undefined, 'stock trop vieux : tout se relit');
+  t('chantier à recompter seul : le clic relit tout l\'empire (ENH-707)', () => {
+    const g = lotSorti(10 * MIN);
+    g.boutonMaj();
+    assert.match(g.sent().filter(m => m.type === 'scan')[0].url, /component=empire/);
   });
 
   t('un lot encore en route ne fait pas sortir le bouton', () => {
@@ -204,7 +204,6 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     const ar = g.releveARelire();
     assert.equal(ar.sort, true);
     assert.equal(ar.defense.length, 1);
-    assert.deepEqual(g.releveDemande(), ['shipyard', 'defenses']);
     g.header();
     assert.match(g.el('majBtn').title, /Défense jamais lue/);
     const lue = charge(s => { s.planets.forEach(p => { p.b.shipyard = Math.max(p.b.shipyard || 0, 2); p.def = 0; }); });

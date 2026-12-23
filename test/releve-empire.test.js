@@ -10,7 +10,7 @@ const path = require('path');
 
 module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR, runPage }) => {
   const W = ['S', 'header', 'render', 'releveEtapes', 'releveManques', 'applyGame', 'faitLeReleve',
-    'releveEnCours', 'RELEVE_NUIT', 'releveARelire', 'releveDemande'];
+    'releveEnCours', 'RELEVE_NUIT', 'releveARelire', 'releveGrille', 'boutonMaj'];
   const MIN = 60e3;
   const horloge = () => {
     const liste = [];
@@ -37,7 +37,6 @@ module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR, runPage }) => {
   const lu = (g, extra) => g.applyGame(Object.assign({ planets: {}, timers: [], moves: [] }, extra));
   const arrets = e => e.map(x => `${x.page}:${x.gid}`);
   const SECOURS = ['supplies', 'shipyard', 'defenses', 'facilities', 'research'];
-  const ids = () => new Function(fs.readFileSync(path.join(__dirname, '..', 'ids.js'), 'utf8') + '\nreturn { prodSig };')();
 
   t('ENH-430 : le relevé part de la page Empire, puis la Vue d\'ensemble de chaque planète, et finit sur les vols', () => {
     const g = charge();
@@ -56,46 +55,44 @@ module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR, runPage }) => {
     assert.deepEqual(g.releveEtapes()[0].secours, SECOURS);
   });
 
-  t('ENH-430 : le paramétrage de production ne se relit que si une mine, l\'énergie ou la recherche ont changé', () => {
-    const { prodSig } = ids();
-    const g = charge();
-    const prod = () => g.releveEtapes().filter(x => x.page === 'resourcesettings').map(x => x.gid);
-    assert.deepEqual(prod(), ['101', '102'], 'jamais lu : relu');
-    g.S.prod = { 101: { at: SOIR - 600 * MIN, sig: prodSig(g.S.planets[0], g.S.tech) },
-      102: { at: SOIR - 600 * MIN, sig: prodSig(g.S.planets[1], g.S.tech) } };
-    assert.deepEqual(prod(), [], 'rien n\'a changé depuis sa lecture');
-    g.S.planets[1].b.metal++;
-    assert.deepEqual(prod(), ['102'], 'une mine a monté');
-    g.S.tech.plasma = (g.S.tech.plasma || 0) + 1;
-    assert.deepEqual(prod(), ['101', '102'], 'la recherche plasma vaut pour toutes');
-    g.S.prod[101] = { at: SOIR };
-    assert.ok(prod().includes('101'), 'lu sans signature (avant ENH-430) : relu une fois');
+  /* ENH-707 (Wilfried, 2026-12-23) : « même si ça prend 30 ou 40 secondes à
+     relire, je veux que ce soit le maximum à jour possible ». Remplace les
+     deux sauts d'ENH-430 (production inchangée, formes de vie de moins de 24 h). */
+  const TOUT_FRAIS = s => {
+    s.lfMenu = true;
+    s.lus = {};
+    s.prod = {};
+    s.planets.forEach(p => {
+      p.lf = { 11101: { lvl: 3, state: 'ok', next: 4, cost: [100, 50, 0], secs: 600 } };
+      s.prod[p.gid] = { at: SOIR };
+      for (const c of ['resourcesettings', 'lfbuildings', 'lfresearch']) s.lus[p.gid + '|' + c] = SOIR;
+    });
+  };
+
+  t('ENH-707 : production et formes de vie se relisent partout, même lues à l\'instant', () => {
+    const g = charge(TOUT_FRAIS);
+    const e = arrets(g.releveEtapes().filter(x => !x.global));
+    for (const page of ['overview', 'resourcesettings', 'lfbuildings', 'lfresearch'])
+      for (const gid of ['101', '102']) assert.ok(e.includes(`${page}:${gid}`), `${page}:${gid}`);
+    assert.equal(e.length, 8, 'et rien que cela : Empire donne le reste');
   });
 
-  t('ENH-430 : la signature de production suit mines, centrales, satellites, foreuses, plasma et énergie', () => {
-    const { prodSig } = ids();
-    const p = { b: { metal: 30, crystal: 25, deut: 20, solar: 20, fusion: 5, robot: 10 }, sats: 40, crawlers: 100 };
-    const t0 = { plasma: 10, energy: 12, astro: 9 };
-    const s = prodSig(p, t0);
-    assert.notEqual(prodSig({ ...p, sats: 41 }, t0), s);
-    assert.notEqual(prodSig({ ...p, crawlers: 99 }, t0), s);
-    assert.notEqual(prodSig({ ...p, b: { ...p.b, fusion: 6 } }, t0), s);
-    assert.notEqual(prodSig(p, { ...t0, energy: 13 }), s);
-    assert.equal(prodSig({ ...p, b: { ...p.b, robot: 11 } }, t0), s, 'les robots ne changent pas la production');
-    assert.equal(prodSig(p, { ...t0, astro: 10 }), s);
-    assert.equal(prodSig(null, null), prodSig({}, {}), 'rien de connu ne lève pas');
+  t('ENH-707 : la grille d\'un relevé complet n\'a aucun tiret', () => {
+    const g = charge(TOUT_FRAIS);
+    const r = g.releveGrille(g.releveEtapes(), [], 0);
+    assert.ok(r.lignes.every(l => l.cases.every(c => c.etat !== 'so')));
   });
 
-  t('ENH-430 : une page de forme de vie lue depuis le plafond, toutes cases chiffrées, n\'est pas relue', () => {
-    const chiffree = { lvl: 3, state: 'ok', next: 4, cost: [100, 50, 0], secs: 600 };
-    const g = charge(s => { s.lfMenu = true; s.planets.forEach(p => { p.lf = { 11101: chiffree, 11201: chiffree }; }); });
-    const lf = () => arrets(g.releveEtapes().filter(x => x.page.startsWith('lf')));
-    assert.equal(lf().length, 4, 'jamais lues sur ce poste : relues');
-    g.S.lus = { '101|lfbuildings': SOIR - 60 * MIN, '101|lfresearch': SOIR - 60 * MIN,
-      '102|lfbuildings': SOIR - 60 * MIN, '102|lfresearch': SOIR - 30 * 3600e3 };
-    assert.deepEqual(lf(), ['lfresearch:102'], 'seule la page plus vieille que le plafond (24 h)');
-    g.S.planets[0].lf[11102] = { lvl: 1, state: 'ok' };
-    assert.deepEqual(lf(), ['lfbuildings:101', 'lfresearch:102'], 'une case sans prix rouvre sa page');
+  ta('ENH-707 : page Empire muette, les formes de vie sont relues quand même, et on l\'a attendue 9 s', async () => {
+    const h = horloge();
+    const g = charge(TOUT_FRAIS, h);
+    const fin = g.faitLeReleve();
+    assert.equal(h.liste.filter(x => x.on).pop().ms, 9000, 'la page la plus lente a plus de temps');
+    for (let i = 0; i < 80 && h.expire(); i++) await attend();
+    await auBout(fin);
+    const vues = g.scans().map(m => m.url);
+    for (const page of ['supplies', 'lfbuildings', 'lfresearch', 'resourcesettings'])
+      for (const gid of ['101', '102']) assert.ok(vues.some(u => u.includes(`component=${page}&cp=${gid}`)), `${page}:${gid}`);
   });
 
   t('ENH-430 : le relevé du coucher passe par Empire, les files et les vols', () => {
@@ -164,17 +161,15 @@ module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR, runPage }) => {
     assert.equal(pageLue({ planetId: '1', page: 'empire', empire: { planets: [{ id: '9', type: 3 }] } }), false, 'des lunes seules ne sont pas les planètes');
     assert.equal(pageLue({ planetId: '1', page: 'empire', empire: { planets: [{ id: '9', type: 1 }] } }), true);
     assert.equal(pageLue({ page: 'supplies' }), false);
-    // le paramétrage lu garde la signature des niveaux qu'il reflète
+    // le paramétrage lu garde sa date
     const game = { planets: { 5: { b: { metal: 3 }, sats: 2 } }, tech: { plasma: 1 } };
     prodLu(game, { planetId: '5', prodPanel: 'Total par heure', at: 77 });
     assert.equal(game.prod[5].at, 77);
-    assert.equal(game.prod[5].sig, ids().prodSig(game.planets[5], game.tech));
   });
 
-  t('ENH-430 : le panneau garde la signature du paramétrage lu', () => {
+  t('ENH-430 : le panneau garde la date du paramétrage lu', () => {
     const g = charge();
-    lu(g, { prod: { 101: { text: 'Total par heure:\t1\t1\t1\t0/0', at: SOIR, sig: '1-2-3' } } });
-    assert.equal(g.S.prod[101].sig, '1-2-3');
+    lu(g, { prod: { 101: { text: 'Total par heure:\t1\t1\t1\t0/0', at: SOIR } } });
     assert.equal(g.S.prod[101].at, SOIR);
   });
 
@@ -195,7 +190,7 @@ module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR, runPage }) => {
     assert.match(src, /querySelector\('\[onclick\*="cancel"\]'\)/, 'content.js s\'en sert pour les minuteurs');
   });
 
-  t('ISS-477 : un manque sur une page globale seule (vols, lunes) se relit au clic', () => {
+  t('ISS-477 : un manque sur une page globale seule (vols, lunes) se relit au clic, avec tout le reste', () => {
     /* Wilfried, 2026-12-10 : après un relevé, le bouton restait rouge et le
        clic ne faisait rien. Le bilan ne gardait qu'une page globale ; sans
        page de planète, le relevé ciblé se croyait vide. */
@@ -205,8 +200,10 @@ module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR, runPage }) => {
         s.releveBilan = { at: SOIR - 60e3, manque: [{ gid: '101', page, global: true }] };
       });
       assert.equal(g.releveARelire().sort, true, page + ' : le bouton sort');
-      const e = g.releveEtapes(g.releveDemande());
-      assert.deepEqual(e.map(x => x.page), [page], page + ' : le clic relit cette page');
+      g.boutonMaj();
+      assert.match(g.scans()[0].url, /component=empire/, page + ' : le clic lance le relevé');
+      const pages = g.releveEtapes().map(x => x.page);
+      assert.ok(pages.includes(page) && pages.includes('resourcesettings'), page + ' : et il relit tout (ENH-707)');
     }
   });
 };

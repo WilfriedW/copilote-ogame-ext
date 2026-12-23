@@ -289,15 +289,13 @@ function pageDe(s) {
 }
 
 /**
- * Le paramétrage de production lu, daté, avec la signature des niveaux qu'il
- * reflète (ENH-430) : le relevé ne le relira que si elle change.
+ * Le paramétrage de production lu, daté.
  * @param {object} game état du worker
  * @param {object} s relevé de content.js
  */
 function prodLu(game, s) {
   if (!s.prodPanel || !s.planetId) return;
-  const sig = prodSig((game.planets || {})[s.planetId], game.tech);
-  game.prod = { ...(game.prod || {}), [s.planetId]: { text: s.prodPanel, at: s.at, sig } };
+  game.prod = { ...(game.prod || {}), [s.planetId]: { text: s.prodPanel, at: s.at } };
 }
 
 /**
