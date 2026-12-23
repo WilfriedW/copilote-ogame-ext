@@ -6153,6 +6153,8 @@ function nue(mod) {
     s.planets[0].ships = { pr: 4 };
     s.planets[0].stock = { m: 9e5, c: 4e5, d: 7e5, at: SOIR };
     s.planets[1].ships = { lc: 40, sc: 10 };
+    // ISS-699 : le vol de 44 minutes doit se poser avant le coucher, sans quoi la carte se tait
+    s.day.nightStart = 23.5;
     if (mod) mod(s);
   });
 }
@@ -6314,6 +6316,7 @@ t('la même soute n\'est promise qu\'une fois, et la colonie sans donneur est no
   const g = app(s => {
     relie(s);
     s.planets[0].name = 'Wesh';
+    s.day.nightStart = 23.75;  // ISS-699 : le vol se pose avant le coucher
     s.planets[0].ships = { lc: 4, pr: 4 };
     s.planets[0].stock = { m: 5e4, c: 2e4, d: 1e4, at: SOIR };
     s.planets[1].stock = { m: 3e5, c: 1e5, d: 5e4, at: SOIR };
@@ -6395,7 +6398,7 @@ t('« Ramène » passe Critique à rappel − (vol + 1 h)', () => {
 t('un vol long passe Critique plus tôt', () => {
   /* ISS-543 : la carte ne sort plus qu'à 19 h (rappel 22 h − 3 h). Un vol de
      plus de 3 h a passé son escalade : elle sort donc déjà Critique. */
-  const loinC = s => { s.planets[1].coords = '1:330:6'; };
+  const loinC = s => { s.planets[1].coords = '1:280:6'; };  // ISS-699 : posée avant le coucher de 23 h, sinon pas de carte
   const ref = ramene(AH(19, 5), loinC), m0 = carteRamene(ref);
   assert.ok(m0, 'la carte existe pour un donneur lointain');
   const e = escaladeDe(ref, m0, AH(22));
@@ -6405,12 +6408,15 @@ t('un vol long passe Critique plus tôt', () => {
   assert.ok(!carteRamene(ramene(AH(16), loinC)), 'à 16 h, pas encore de carte');
 });
 
-t('« Ramène » arrivant après le début de la nuit : niveau et texte inchangés', () => {
-  const g = nue();  // 22 h 30, vol de près d'une heure : arrivée après 23 h
-  const m = carteRamene(g);
-  assert.equal(m.sev, 'warn');
-  assert.match(m.how[1], /après le début de la nuit\. Pour cette nuit-là, dépense le stock sur place\./, m.how[1]);
-  assert.ok(!m.sol, 'pas d\'échéance sur une carte trop tardive');
+t('ISS-699 : « Ramène » qui arriverait après le coucher ne sort pas', () => {
+  /* Choix de Wilfried, qui remplace la carte tardive en Important : posée à
+     23 h 14 pour un coucher à 23 h, la soute ne protège plus rien ce soir. */
+  const tard = nue(s => { s.planets[0].ships = { pr: 4, lc: 2 }; s.day.nightStart = 23; });
+  assert.ok(!carteRamene(tard), 'la carte tardive sort encore');
+  const how = tard.dailyMissions().filter(m => m.abri).map(m => m.how.join(' ')).join(' ');
+  assert.match(how, /aucun vol utile ne l'amène ici avant ton coucher/, 'Caribou dit quoi faire du reste : ' + how);
+  assert.ok(!/« Ramène… »/.test(how), 'aucun texte ne renvoie à la carte retirée : ' + how);
+  assert.ok(carteRamene(nue()), 'posée avant le coucher, elle reste');
 });
 
 t('sans rappel réglé, l\'escalade se cale sur l\'heure d\'avant-nuit', () => {
@@ -12136,6 +12142,7 @@ require('./emplacements-pleins.test')({ t, assert, loadApp, fixtureState, fcEmpi
 require('./emplacements-lance-apres.test')({ t, assert, loadApp, fixtureState, MIDI });
 require('./reequilibre-soir.test')({ t, assert, fcEmpire, MIDI });
 require('./allers-retours.test')({ t, assert });
+require('./vaisseaux-promis.test')({ t, assert });
 require('./reactivite.test')({ t, assert, loadApp, fixtureState });
 require('./theme-leger.test')({ t, assert, loadApp, fixtureState, SOIR });
 

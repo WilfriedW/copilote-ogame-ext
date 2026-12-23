@@ -55,13 +55,20 @@ export function seuilAbri(p){
   const {minimum, heures} = abriReglages(), pr = production(p);
   return Math.max(minimum, heures * ((pr.m || 0) + (pr.c || 0) + (pr.d || 0)));
 }
+/** La flotte au sol d'une planète, sans ce qu'une autre carte lui a déjà promis de prendre. */
+function solSans(p, promis){
+  const sol = flotteAuSol(p);
+  for(const [k, n] of Object.entries(promis || {})) sol[k] = Math.max(0, (sol[k] || 0) - n);
+  return sol;
+}
 /**
  * Les transporteurs à prendre sur cette planète pour lever `amount` de soute.
  * Les grands d'abord : moins de vaisseaux, un seul temps de vol.
+ * @param {object} [promis] ce qu'une autre carte emporte déjà d'ici, par clé
  * @returns {object} {ships, cargo} — cargo plafonné par ce qui est au sol
  */
-export function pickCargo(p, amount){
-  const ships = {}, sol = flotteAuSol(p); let cargo = 0;
+export function pickCargo(p, amount, promis){
+  const ships = {}, sol = solSans(p, promis); let cargo = 0;
   for(const k of ['lc','sc']){
     const have = sol[k] || 0, unit = shipStats(k).cargoEff;
     if(!have || !unit || cargo >= amount) continue;
@@ -102,10 +109,11 @@ export function partAbri(st, cap, fuel){
  * sorties des vols de nuit.
  * @param {object} p la planète
  * @param {object} [ajout] des vaisseaux en plus, par clé
+ * @param {object} [promis] ce qu'une autre carte emporte déjà d'ici, par clé
  * @returns {object} vaisseaux par clé
  */
-function flotteQuiVole(p, ajout){
-  const sol = flotteAuSol(p), out = {};
+function flotteQuiVole(p, ajout, promis){
+  const sol = solSans(p, promis), out = {};
   for(const [k, n] of Object.entries(sol)) if(n > 0 && SHIPS[k] && k !== 'pr') out[k] = n;
   for(const [k, n] of Object.entries(ajout || {})) out[k] = (out[k] || 0) + n;
   return out;
@@ -130,13 +138,13 @@ function flotteQuiVole(p, ajout){
  * une phalange ennemie la voit (`planeteVue`, ENH-635) : le déploiement de
  * lune à lune, que le wiki met en tête, est l'objet d'ENH-637.
  */
-function fsFor(p, now, wake, ajout){
+function fsFor(p, now, wake, ajout, promis){
   /* En dessous du minimum (ENH-383), un vol coûte plus qu'il ne protège. On
      le juge sur ce que la soute emporte vraiment : une planète riche avec un
      seul petit transporteur ne mettrait à l'abri que sa soute. */
   const need = fsLoad(p), seuil = seuilAbri(p);
   if(need < seuil) return null;
-  const {cargo: soute} = pickCargo(p, need);
+  const {cargo: soute} = pickCargo(p, need, promis);
   if(!soute) return null;
   /* ENH-617 : toute la flotte décolle. Ne prendre que la soute utile laissait
      au sol le reste des transporteurs et les vaisseaux de combat, et c'est
@@ -147,7 +155,7 @@ function fsFor(p, now, wake, ajout){
      mise à l'abri décolle de la lune : le départ ne se voit plus. En option
      depuis ENH-680. */
   const vue = p.lune && luneAbrite() && planeteVue(p).vue ? planeteVue(p) : null;
-  const monte = flotteQuiVole(p, ajout);
+  const monte = flotteQuiVole(p, ajout, promis);
   const ships = vue ? Object.assign({}, monte) : monte;
   if(vue) for(const [k, n] of Object.entries(flotteLune(p))) if(n > 0 && SHIPS[k] && k !== 'pr') ships[k] = (ships[k] || 0) + n;
   const cargo = Object.entries(ships).reduce((a, [k, n]) => a + n*shipStats(k).cargoEff, 0);
@@ -258,15 +266,18 @@ function fsFor(p, now, wake, ajout){
  * pendant que la planète la plus riche passait la nuit à découvert.
  * Chaque planète part donc avec ce qu'elle a ; `rest` porte les autres lots,
  * et cargoGaps() dit où est la flotte quand elle manque.
+ * @param {number} now horodatage courant
+ * @param {Map<string, object>} [promis] par id de planète, les vaisseaux que
+ *   les cartes Stationner du moment emportent déjà : ils ne partent pas deux fois
  * @returns {object|null} le plus gros lot protégeable, plus `rest`
  */
-export function fleetsavePlan(now){
+export function fleetsavePlan(now, promis){
   const wake = wakeTime(now);
   if(!wake) return null;
   /* Un coffre-fort reçoit les flottes, il n'envoie pas la sienne (l'ancien
      plan de la nuit le disait déjà ainsi). */
   const coffres = new Set(secu().vaults);
-  const lots = S.planets.filter(p=>!coffres.has(p.id)).map(p=>fsFor(p, now, wake)).filter(Boolean)
+  const lots = S.planets.filter(p=>!coffres.has(p.id)).map(p=>fsFor(p, now, wake, null, promis && promis.get(p.id))).filter(Boolean)
     .sort((a,b)=>Math.min(b.load,b.cargo) - Math.min(a.load,a.cargo));
   if(!lots.length) return null;
   return Object.assign({}, lots[0], {rest:lots.slice(1)});
