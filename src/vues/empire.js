@@ -8,17 +8,17 @@
    à app.js le rendu et les calculs qui n'ont pas de module : ce cycle-là est
    toléré tant qu'app.js existe, et rien n'y est lu au chargement. */
 import { S } from '../core/etat.js';
-import { fmtLigne, fmt, esc, num, costHtml, planetRef, planetHue, PLANET_COLORS } from '../core/format.js';
+import { fmtLigne, fmtPlancher, fmt, nf, esc, num, costHtml, planetRef, planetHue, PLANET_COLORS } from '../core/format.js';
 import {
-  B, B_SHORT, T, levelCost, rangeCost, crawlerMax, crawlerBonus
+  B, B_SHORT, T, levelCost, crawlerMax, crawlerBonus
 } from '../core/formules.js';
 import { IS_EXT } from '../core/serveur.js';
 import { dur, formatTime } from '../core/temps.js';
 import {
-  centreIndex, centreWhy, labLevel, labEffectif, researchTime, reqOk
+  labLevel, labEffectif, researchTime, reqOk
 } from '../economie/centre.js';
-import { production, mse, NOM_RES, stockNow } from '../economie/production.js';
-import { shipList } from '../flotte/vaisseaux.js';
+import { production, NOM_RES, stockNow } from '../economie/production.js';
+import { SHIPS, SHIP_ONE, SHIP_PLURAL } from '../flotte/vaisseaux.js';
 import { lfNom, poseLfCles, lfIds } from '../formes-de-vie/cases.js';
 import { LF_PALIER, lfPopNourriture } from '../formes-de-vie/formes-de-vie.js';
 import { meteoVoit, meteoFiltre } from '../meteo.js';
@@ -31,44 +31,54 @@ import { LUNE_B, luneCases, luneEnCours, luneNomDe } from '../lunes/lunes.js';
 import { REGLES_PAR_ID, regleParam } from '../regles/moteur.js';
 import { gauge, infoBulle } from './commun.js';
 import { fold, foldPlanete, plierTout, cardLayout, carteHtml, lignePlanete, unePlanete } from './navigation.js';
+import { aSoi } from '../regles/fichier.js';
 import { VIEWS, REFRESH } from '../../app.js';
 import { prevuCompte, dessinePrevu } from './prevu.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
 import { donneesPerimees } from './entete.js';
 
-/* Les règles qu'on coupe pour une planète seulement — « pas de Terraformeur
-   sur mon coffre-fort ». Sur la planète, donc sur ce poste : un id local ne
-   voyage pas, comme le modèle de défense par planète. */
-function regOffHtml(p){
-  const ids = Object.keys(REGLES_PAR_ID).filter(id => REGLES_PAR_ID[id].parPlanete);
-  if(!ids.length) return '';
-  return `<p class="note mt-2"><b>Règles du moteur</b> — décoche celles qui ne valent pas pour cette planète.</p><div class="row gap-2">${ids.map(id =>
-    `<label class="note row gap-1"><input type="checkbox" data-regoff="${esc(p.id)}|${esc(id)}" ${(p.regOff || {})[id] ? '' : 'checked'} class="interrupteur">${esc(REGLES_PAR_ID[id].nom || id)}</label>`).join('')}</div>`;
+/**
+ * Les réglages propres à une planète, posés avant qu'Empire cesse de les
+ * proposer (ENH-703). Wilfried ne s'en servait pas, mais une valeur déjà
+ * enregistrée, ou venue de l'autre poste, agit encore sur le plan : elle se
+ * montre et se retire ici, au lieu de jouer dans l'ombre.
+ * @returns {Array<{cle:string, txt:string}>} vide pour une planète sans réglage à elle
+ */
+function reglagesPropres(p){
+  const l = [];
+  if(p.satsOk != null) l.push({cle:'sats', txt:`Satellites ${p.satsOk ? 'autorisés' : 'refusés'}`});
+  if(S.centre === p.id) l.push({cle:'centre', txt:'Centre des recherches choisi à la main'});
+  for(const id of Object.keys(p.regOff || {})) if(p.regOff[id] === true && aSoi(REGLES_PAR_ID, id)) l.push({cle:'regle:' + id, txt:`Règle « ${REGLES_PAR_ID[id].nom || id} » coupée`});
+  return l;
+}
+function propresHtml(p){
+  const l = reglagesPropres(p);
+  return l.length ? `<div class="propres"><p class="note"><b>Réglé à la main pour cette planète</b></p>${l.map(x =>
+    `<div class="row gap-2"><span>${esc(x.txt)}</span><button class="btn sm ghost" data-propre="${esc(p.id)}|${esc(x.cle)}">Par défaut</button></div>`).join('')}</div>` : '';
+}
+/** Rend une planète au réglage commun, pour un des choix de `reglagesPropres`. */
+export function propreRetire(p, cle){
+  if(cle === 'sats') p.satsOk = null;
+  else if(cle === 'centre'){ if(S.centre === p.id) S.centre = null; }
+  else if(cle.startsWith('regle:')){ const o = Object.assign({}, p.regOff); delete o[cle.slice(6)]; p.regOff = o; }
+}
+/** Des niveaux qui se lisent, sans rien à taper : [nom, niveau]. */
+function niveauxHtml(l){
+  return `<dl class="niv-lus mt-2">${l.map(([n, v]) => `<div${num(v) ? '' : ' class="nul"'}><dt>${esc(n)}</dt><dd>${fmt(num(v))}</dd></div>`).join('')}</dl>`;
+}
+/** Des vaisseaux en tableau, du plus nombreux au moins nombreux. Vide sans vaisseau. */
+function flotteTable(ships){
+  const nom = (k, n) => SHIPS[k] ? SHIPS[k].n : (x => x[0].toUpperCase() + x.slice(1))(String((n > 1 ? SHIP_PLURAL[k] : SHIP_ONE[k]) || SHIP_PLURAL[k] || k));
+  const l = Object.entries(ships || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  return l.length ? `<div class="tbl-wrap mt-2"><table class="flotte-t"><thead><tr><th>Vaisseau</th><th class="n">Nombre</th></tr></thead><tbody>${
+    l.map(([k, n]) => `<tr><td>${esc(nom(k, n))}</td><td class="n">${nf.format(n)}</td></tr>`).join('')}</tbody></table></div>` : '';
 }
 
-/** Ce que la carte du centre dit sous la case : le risque que le wiki nomme,
-    et ce qu'un centre sans labo laisse derrière lui. Vide ailleurs. */
-function centreNoteHtml(p, i, ci){
-  return i === ci ? `Un espionnage montre où tu bases ta flotte : mets-la à l'abri comme ailleurs.${labLaisse(p)}` : '';
-}
-/** Sous la case du centre : pourquoi le copilote l'a choisie, puis le risque
-    et le labo laissé derrière. Vide hors du centre. */
-function centreTexte(p, i, ci){
-  const w = i === ci ? centreWhy() : '';
-  return (w ? esc(w[0].toUpperCase() + w.slice(1)) + '. ' : '') + centreNoteHtml(p, i, ci);
-}
 /** Le jeu a nommé cette planète : nom, coordonnées et température viennent
     de sa liste et se relisent à chaque page. Les taper ne servirait qu'à se
     faire écraser, et ces trois cases encombraient le haut de la fiche
     (demande de Wilfried, 2026-12-21). */
 function identiteLue(p){ return IS_EXT && !S.sample && p.gid != null; }
-/** Ce qu'un centre sans labo laisse derrière lui. Le copilote obéit au joueur,
-    mais il ne lui cache pas qu'un labo déjà payé ne suivra pas. */
-function labLaisse(p){
-  const autre = S.planets.filter(x=>x!==p).reduce((a,x)=>(!a || (x.b.lab||0)>(a.b.lab||0)) ? x : a, null);
-  if(!autre || (autre.b.lab||0) <= (p.b.lab||0)) return '';
-  return ` Le labo ${autre.b.lab} de ${esc(planetRef(autre))} ne suit pas : repartir d'un labo 1 ici coûterait ${fmt(mse(...rangeCost(B.lab, 0, autre.b.lab)))} en équivalent métal.`;
-}
 /** Les cases de forme de vie dans la grille des niveaux. Elles ne sont pas
     dans B — qui ne porte que des prix fixes, alors que ceux d'une case changent
     d'une espèce à l'autre et s'apprennent au relevé —, d'où leur absence de
@@ -202,6 +212,26 @@ function ciblesParPlanete(){
     : unePlanete('cib', ps, p => lignes.get(p), p => { const n = prioCount(p.id); return {n, txt:n ? `${n} priorité${n > 1 ? 's' : ''}` : 'aucune cible'}; }, {tous:`${prios().length + priosLf().length} cibles`});
   return carteHtml('ciblesPl', `Cibles par planète ${infoBulle('Le niveau relevé à gauche, celui que tu vises à droite : le plan épargne pour l\'atteindre. Le clic droit dans le jeu pose les mêmes.')}`, corps, {pliable:true});
 }
+/* Une planète que le jeu n'a pas encore relevée (colonie ajoutée à la main,
+   données d'exemple, panneau hors extension) garde ses champs : personne
+   d'autre ne dirait son stock ni ses niveaux. Ailleurs, tout se lit (ENH-703). */
+function stockVolet(p, i){
+  return `<details class="volet"${fold('stock:' + p.id, false)}><summary data-fold="stock:${p.id}">Stock <span class="mono note" id="pstk-${i}"></span></summary>
+      <p class="note mt-2">Ce que cette planète a en magasin. Il avance tout seul avec ta production ; recale-le quand tu dépenses.</p>
+      <div class="grid tight mt-2">
+          <label class="f">Métal<input id="sm-${p.id}" type="number" data-s="m" value="${Math.round(stockNow(p)[0])}"></label>
+          <label class="f">Cristal<input id="sc-${p.id}" type="number" data-s="c" value="${Math.round(stockNow(p)[1])}"></label>
+          <label class="f">Deutérium<input id="sd-${p.id}" type="number" data-s="d" value="${Math.round(stockNow(p)[2])}"></label>
+      </div>
+      </details>`;
+}
+function saisieNiveaux(p){
+  return `<div class="row mt-2"><button class="btn sm ghost" data-goto="niveaux">Cibles de cette planète</button></div>
+      <div class="grid tight mt-2">
+        ${Object.keys(B).map(k=>`<label class="f">${B_SHORT[k]}<input id="pb-${p.id}-${k}" type="number" min="0" data-b="${k}" value="${num(p.b[k])}"></label>`).join('')}
+        <label class="f">Satellites<input id="ps-${p.id}" type="number" min="0" data-p="sats" value="${num(p.sats)}"></label>
+      </div>`;
+}
 export const VIEWS_EMPIRE = {
 empire(){ return cardLayout('empire', {planetes: VIEWS.planets()}); },
 /* Recherche / Cibles (ENH-75) : tout ce que le joueur vise, au même endroit —
@@ -215,31 +245,15 @@ planets(){
     <div id="empAge"></div>
     ${S.sample ? `<div class="example">Données d'exemple : remplace-les par tes niveaux réels (planète mère, mine de métal 1). Les cases se sauvegardent dans ce navigateur.</div>` : ''}
     ${carteHtml('empireProd', 'Empire · production / heure', `<div class="row"><span id="empireFactor"></span>${infoBulle('<span class="note" id="empireMix"></span>', 'Pourquoi ce classement')}</div><div class="res" id="empireRes"></div>`, {ouvert:true})}
-    ${(()=>{ const ci = centreIndex(), auto = centreIndex(true); const ligne = ([p,i])=>`
+    ${(()=>{ const ligne = ([p,i])=>`
     <details class="card ligne" data-pi="${i}" style="--pc:var(--p${i % PLANET_COLORS})"${foldPlanete('pl:' + p.id, p, false)}${meteoVoit(p.id) ? '' : ' hidden'}>
-      <summary data-fold="pl:${p.id}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords)}</span><span class="mono" id="psum-${i}"></span><span class="lune-resume" id="plune-${i}"></span></summary>
+      <summary data-fold="pl:${p.id}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords)}</span><span class="mono emp" id="psum-${i}"></span><span class="lune-resume" id="plune-${i}"></span></summary>
       <details class="volet"${fold('prod:' + p.id, false)}><summary data-fold="prod:${p.id}">Production <span class="mono note" id="pprod-${i}"></span></summary>
       <div class="res mt-2" id="pres-${i}"></div>
       </details>
-      <details class="volet"${fold('stock:' + p.id, false)}><summary data-fold="stock:${p.id}">Stock <span class="mono note" id="pstk-${i}"></span></summary>
-      <p class="note mt-2">Ce que cette planète a en magasin. Il avance tout seul avec ta production ; recale-le quand tu dépenses.</p>
-      <div class="grid tight mt-2">
-          <label class="f">Métal<input id="sm-${p.id}" type="number" data-s="m" value="${Math.round(stockNow(p)[0])}"></label>
-          <label class="f">Cristal<input id="sc-${p.id}" type="number" data-s="c" value="${Math.round(stockNow(p)[1])}"></label>
-          <label class="f">Deutérium<input id="sd-${p.id}" type="number" data-s="d" value="${Math.round(stockNow(p)[2])}"></label>
-      </div>
-      </details>
+      ${lvLu(p) ? '' : stockVolet(p, i)}
       <details class="volet"${fold('niv:' + p.id, false)}><summary data-fold="niv:${p.id}">Bâtiments <span class="note" id="pobj-${i}"></span></summary>
-      <!-- Les niveaux visés ont quitté ce volet pour Recherche / Cibles (ENH-75) : les niveaux, eux, se tapent encore ici tant que la planète n'est pas relevée. -->
-      <div class="row mt-2"><button class="btn sm ghost" data-goto="niveaux">Cibles de cette planète</button></div>
-      <div class="grid tight mt-2">
-        ${Object.keys(B).map(k=>`<label class="f">${B_SHORT[k]}<input id="pb-${p.id}-${k}" type="number" min="0" data-b="${k}" value="${num(p.b[k])}"${lvLu(p) ? ' readonly tabindex="-1"' : ''}></label>`).join('')}
-        <label class="f">Satellites<input id="ps-${p.id}" type="number" min="0" data-p="sats" value="${num(p.sats)}"${lvLu(p) ? ' readonly tabindex="-1"' : ''}></label>
-        <label class="f">Satellites autorisés<select data-satsok="${p.id}"><option value="">Hériter (${S.settings.sats ? 'oui' : 'non'})</option><option value="1" ${p.satsOk === true ? 'selected' : ''}>Oui</option><option value="0" ${p.satsOk === false ? 'selected' : ''}>Non</option></select></label>
-      </div>
-      ${regOffHtml(p)}
-      ${ci >= 0 ? `<div class="row gap-1 mt-2"><label class="f coche"><input id="pcentre-${p.id}" type="checkbox" data-centre="${p.id}" ${i===ci?'checked':''} class="interrupteur"> Centre${auto===i?' (conseillé)':''}</label>${infoBulle('Le centre porte le labo : c\'est de là que partent tes recherches et tes vaisseaux. Le copilote le choisit seul ; coche une autre planète pour le déplacer.')}</div>
-      <p class="note" id="pctrn-${i}">${centreTexte(p, i, ci)}</p>` : ''}
+      ${lvLu(p) ? niveauxHtml([...Object.keys(B).map(k => [B_SHORT[k], p.b[k]]), ['Satellites', p.sats]]) : saisieNiveaux(p)}
       <div class="planet-head mt-2">
         ${identiteLue(p) ? '' : `<input id="pn-${p.id}" data-p="name" value="${esc(p.name)}" aria-label="Nom de la planète">
         <input id="pc-${p.id}" class="coords" data-p="coords" value="${esc(p.coords)}" aria-label="Coordonnées" placeholder="1:1:8">
@@ -250,8 +264,9 @@ planets(){
       </details>
       ${luneVolet(p)}
       <details class="volet" id="pflv-${i}"${fold('flotte:' + p.id, false)}><summary data-fold="flotte:${p.id}">Flotte <span class="note" id="pflr-${i}"></span></summary>
-      <p class="note mt-2" id="pfleet-${i}"></p>
+      <div id="pfleet-${i}"></div>
       </details>
+      ${propresHtml(p)}
     </details>`;
       /* ENH-485 : une planète à la fois, celle choisie pour tout le panneau ;
          sous le filtre de la météo, la liste filtrée comme avant (ISS-132). */
@@ -283,28 +298,41 @@ function crawlerPill(p){
   return `<div class="wide"><span class="pill ${have>=max?'good':'info'}">Foreuses ${fmt(have)} / ${fmt(max)} utiles · +${pct} %</span></div>`;
 }
 /**
- * Le stock d'une ligne repliée, M · C · D, coloré près du plafond.
- * Les seuils sont ceux de la règle du hangar plein : la couleur annonce la
- * même chose que le constat, un peu plus tôt.
+ * Les ressources d'une ligne, chacune dans sa colonne et à sa couleur : d'une
+ * planète à l'autre, l'œil descend tout droit (demande de Wilfried, 2026-12-23).
+ * @param {string[]} cases le HTML des trois ressources, puis de l'énergie s'il y en a une
+ * @param {string} titre l'infobulle, qui garde les montants exacts
+ * @returns {string} HTML
+ */
+const colonnesRes = (cases, titre) => `<span class="emp-res" title="${esc(titre)}">${cases.map((x, j) => `<span class="c-${'mcde'[j]}">${x}</span>`).join('')}</span>`;
+const montantsExacts = st => ['Métal', 'Cristal', 'Deutérium'].map((n, j) => `${n} ${nf.format(Math.floor(st[j]))}`).join(' · ');
+/**
+ * Le stock d'une ligne repliée et son énergie, soulignés près du plafond.
+ * Les seuils sont ceux de la règle du hangar plein : le trait annonce la
+ * même chose que le constat, un peu plus tôt. Un trait et non une couleur :
+ * le chiffre porte déjà celle de sa ressource.
  * @returns {string} HTML
  */
 function stockResume(p, pr, st){
   /* Une planète que la liste du jeu vient de révéler porte un stock inventé :
      l'afficher le ferait passer pour lu. */
-  if(p.bNeuve || !p.stock || !p.stock.at) return `<span title="Stock pas encore relevé">— · — · —</span>`;
+  if(p.bNeuve || !p.stock || !p.stock.at) return colonnesRes(['—', '—', '—', '—'], 'Stock pas encore relevé');
   const plein = regleParam('RES_STORAGE_FULL', 'seuil', 0.98), avertir = regleParam('RES_STORAGE_FULL', 'avertir', 0.9);
+  const hauts = [];
   const cases = st.map((x, j) => {
     const r = pr.cap[j] > 0 ? x / pr.cap[j] : 0, c = r >= plein ? 'st-bad' : r >= avertir ? 'st-warn' : '';
-    return c ? `<span class="${c}">${fmtLigne(x)}</span>` : fmtLigne(x);
+    if(c) hauts.push(`${NOM_RES[j]} à ${Math.floor(r * 100)} % du hangar`);
+    return c ? `<span class="${c}">${fmtPlancher(x)}</span>` : fmtPlancher(x);
   });
-  return `<span title="Stock relevé à ${esc(formatTime(p.stock.at))}, projeté à maintenant">${cases.join(' · ')}</span>`;
+  const e = `⚡ ${pr.eBal >= 0 ? '+' : ''}${fmtPlancher(pr.eBal)}`;
+  return colonnesRes([...cases, pr.eBal < 0 ? `<span class="e-bad">${e}</span>` : e],
+    `Stock relevé à ${formatTime(p.stock.at)}, projeté à maintenant : ${montantsExacts(st)}${hauts.length ? ` · ${hauts.join(', ')}` : ''}`);
 }
 /**
  * Le stock de la lune sur la ligne repliée de sa planète (demande de
  * Wilfried, 2026-12-21) : il ne se lisait qu'en ouvrant la planète puis le
  * volet de sa lune, et 20 M de butin d'expédition y dormaient sans qu'il le
- * voie. Un total court, le détail en infobulle : la ligne tient sur un
- * panneau étroit. À part du stock de la planète, que la lune ne rejoint pas.
+ * voie. Sous les colonnes de la planète, avec sa pastille : à part du stock de la planète, que la lune ne rejoint pas.
  * @returns {string} HTML, vide sans stock de lune relevé
  */
 function luneResume(p){
@@ -312,8 +340,7 @@ function luneResume(p){
   if(!s) return '';
   const st = [+s.m || 0, +s.c || 0, +s.d || 0], total = st[0] + st[1] + st[2];
   if(!total) return '';
-  const titre = `Stock de ${luneNomDe(p)}${s.at ? `, relevé à ${formatTime(s.at)}` : ''} : ${st.map(fmtLigne).join(' · ')}`;
-  return `<span title="${esc(titre)}">☾ Lune ${st.map(fmtLigne).join(' · ')}</span>`;
+  return `<span class="lune-pastille">☾ Lune</span>${colonnesRes([...st.map(fmtPlancher), ''], `Stock de ${luneNomDe(p)}${s.at ? `, relevé à ${formatTime(s.at)}` : ''} : ${montantsExacts(st)}`)}`;
 }
 /* ENH-193 : le total ne parle que de l'empire entier ; sous le filtre d'une
    planète il se cache comme les autres éléments d'empire. Une planète seule
@@ -323,22 +350,23 @@ function totalLigne(){
   if(S.planets.length < 2 && !lunes) return '';
   const quoi = `${S.planets.length} planète${S.planets.length > 1 ? 's' : ''}${lunes ? ` · ${lunes} lune${lunes > 1 ? 's' : ''}` : ''}`;
   return `<details class="card ligne"${fold('pl:total', false)}${meteoVoit(null) ? '' : ' hidden'}>
-      <summary data-fold="pl:total" class="plsum"><b>Total</b> <span class="note">${quoi}</span><span class="mono" id="psum-total"></span></summary>
+      <summary data-fold="pl:total" class="plsum"><b>Total</b> <span class="note">${quoi}</span><span class="mono emp" id="psum-total"></span></summary>
       <div class="res" id="ptot-res"></div>
       <p class="note" id="ptot-lunes"></p>
-      <p class="note" id="ptot-flotte"></p>
+      <div id="ptot-flotte"></div>
     </details>`;
 }
 /**
  * Ce que la ligne Total additionne (ENH-193). La lune n'est pas une planète de
  * S.planets et sa planète ne compte pas son stock : il s'ajoute ici une fois.
  * Une lune ne produit rien, son stock relevé vaut tel quel.
- * @returns {{st:number[], cap:number[], pleins:number[], lune:number[]|null, nLu:number, hors:number, ships:object}}
+ * @returns {{st:number[], cap:number[], pleins:number[], lune:number[]|null, nLu:number, hors:number, ships:object, sombres:string[]}}
  */
 function totalEmpire(){
   const st = [0, 0, 0], cap = [0, 0, 0], pleins = [0, 0, 0], ships = {};
   const plein = regleParam('RES_STORAGE_FULL', 'seuil', 0.98);
   let lune = null, nLu = 0, hors = 0;
+  const sombres = [];
   const flotte = o => { for(const [k, n] of Object.entries(o || {})) if(n > 0) ships[k] = (ships[k] || 0) + n; };
   for(const p of S.planets){
     flotte(p.ships);
@@ -350,27 +378,32 @@ function totalEmpire(){
     if(p.bNeuve || !p.stock || !p.stock.at){ hors++; continue; }
     const pr = production(p), s = stockNow(p);
     nLu++;
+    if(pr.eBal < 0) sombres.push(`${planetRef(p)} ${fmtPlancher(pr.eBal)}`);
     for(let j = 0; j < 3; j++){
       st[j] += s[j]; cap[j] += pr.cap[j];
       if(pr.cap[j] > 0 && s[j] / pr.cap[j] >= plein) pleins[j]++;
     }
   }
   if(lune) for(let j = 0; j < 3; j++) st[j] += lune[j];
-  return {st, cap, pleins, lune, nLu, hors, ships};
+  return {st, cap, pleins, lune, nLu, hors, ships, sombres};
 }
 function totalRafraichir(){
   const ps = document.getElementById('psum-total'); if(!ps) return;
   const t = totalEmpire();
   const titre = [`Stock de ${t.nLu} planète${t.nLu > 1 ? 's' : ''}${t.lune ? ' et des lunes' : ''}, projeté à maintenant`,
     t.hors ? `${t.hors} planète${t.hors > 1 ? 's' : ''} pas encore relevée${t.hors > 1 ? 's' : ''}, hors total` : ''].filter(Boolean).join(' · ');
-  ps.innerHTML = `<span title="${esc(titre)}">${t.st.map(fmtLigne).join(' · ')}</span>`;
+  /* L'énergie ne passe pas d'une planète à l'autre : une somme cacherait le
+     déficit de l'une sous le surplus de l'autre. Le total compte les déficits. */
+  const n = t.sombres.length;
+  ps.innerHTML = colonnesRes([...t.st.map(fmtPlancher), !t.nLu ? '—' : n ? `<span class="e-bad">${n} déficit${n > 1 ? 's' : ''}</span>` : '⚡ OK'],
+    `${titre} : ${montantsExacts(t.st)} · ${n ? `énergie en déficit : ${t.sombres.join(', ')}` : 'aucune planète en déficit d\'énergie'}`);
   const sous = j => `hangars ${fmt(t.cap[j])}${t.pleins[j] ? ` · ${t.pleins[j]} plein${t.pleins[j] > 1 ? 's' : ''}` : ''}`;
   const res = document.getElementById('ptot-res');
   if(res) res.innerHTML = gauge('m','m','Métal',fmt(t.st[0]),sous(0)) + gauge('c','c','Cristal',fmt(t.st[1]),sous(1)) + gauge('d','d','Deutérium',fmt(t.st[2]),sous(2));
   const lu = document.getElementById('ptot-lunes');
   if(lu) lu.innerHTML = t.lune ? `<b>Dont lunes :</b> ${t.lune.map(fmtLigne).join(' · ')}` : '';
   const fl = document.getElementById('ptot-flotte');
-  if(fl){ const l = shipList(t.ships); fl.innerHTML = l ? `<b>Flotte à quai :</b> ${esc(l)}` : ''; }
+  if(fl){ const l = flotteTable(t.ships); fl.innerHTML = l ? `<p class="note"><b>Flotte à quai</b></p>${l}` : ''; }
 }
 export const REFRESH_EMPIRE = {
 empire(){ REFRESH.planets(); },
@@ -382,7 +415,6 @@ planets(){
   if(ea){ const d = donneesPerimees(), h = Math.floor(d.age / 3600e3), m = Math.floor(d.age / 60e3) % 60;
     ea.innerHTML = d.perime ? `<div class="example">Stocks ${isFinite(d.age) ? `relevés il y a ${h ? `${h} h` : `${m} min`}` : 'jamais relevés en entier'} : clique <button class="btn sm" data-maj>Actualiser</button> pour les relire.</div>` : ''; }
   let tm=0,tc=0,td=0, worst=1;
-  const ci = centreIndex();
   S.planets.forEach((p,i)=>{
     const pr=production(p); tm+=pr.m; tc+=pr.c; td+=pr.d; worst=Math.min(worst,pr.factor);
     const st=stockNow(p), full = i2 => { const r=[pr.m,pr.c,pr.d][i2]; return r>0 && st[i2]<pr.cap[i2] ? `plein dans ${dur((pr.cap[i2]-st[i2])/r*3600)}` : (st[i2]>=pr.cap[i2]?'hangar plein':''); };
@@ -398,21 +430,17 @@ planets(){
        détail, le stock obligeait à ouvrir le jeu (ENH-74). */
     const ps = document.getElementById('psum-'+i); if(ps) ps.innerHTML = stockResume(p, pr, st);
     const pl = document.getElementById('plune-'+i); if(pl) pl.innerHTML = luneResume(p);
-    /* Le stock ne se lit en chiffres nulle part ailleurs — les jauges au-dessus
-       disent la production. Son résumé le rend lisible sans ouvrir le volet,
-       qui ne sert qu'à le recaler. */
+    /* Seule une planète pas encore relevée garde ce volet. */
     const pk = document.getElementById('pstk-'+i); if(pk) pk.innerHTML = st.map(fmtLigne).join(' · ');
     /* La flotte d'une planète se regarde rarement : elle vit dans un petit
        volet fermé, qui se cache quand il n'a rien à montrer (2026-12-21). */
-    const l = shipList(p.ships), fv = document.getElementById('pflv-'+i);
+    const l = flotteTable(p.ships), fv = document.getElementById('pflv-'+i);
     if(fv) fv.hidden = !l;
-    const fl = document.getElementById('pfleet-'+i); if(fl) fl.innerHTML = l ? esc(l) : '';
+    const fl = document.getElementById('pfleet-'+i); if(fl) fl.innerHTML = l;
     const fr = document.getElementById('pflr-'+i);
     if(fr){ const n = Object.values(p.ships || {}).reduce((a, x) => a + (x > 0 ? x : 0), 0); fr.textContent = n ? `${fmt(n)} vaisseau${n > 1 ? 'x' : ''}` : ''; }
     const nb = prioCount(p.id);
     const po = document.getElementById('pobj-'+i); if(po) po.textContent = nb ? `${nb} priorité${nb > 1 ? 's' : ''}` : '';
-    const cn = document.getElementById('pctrn-'+i);
-    if(cn) cn.innerHTML = centreTexte(p, i, ci);
   });
   totalRafraichir();
   document.getElementById('empireRes').innerHTML = gauge('m','m','Métal',fmt(tm),fmt(tm*24)+' / jour')+gauge('c','c','Cristal',fmt(tc),fmt(tc*24)+' / jour')+gauge('d','d','Deutérium',fmt(td),fmt(td*24)+' / jour')+gauge('e','e','Planètes',S.planets.length,`max ${1+Math.ceil(S.tech.astro/2)} (Astro ${S.tech.astro})`);
