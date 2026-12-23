@@ -11,7 +11,7 @@
 import { LF_MODE, lfMode } from '../plan/place-formes-de-vie.js';
 import { lfCandidates } from '../formes-de-vie/formes-de-vie.js';
 import { S } from '../core/etat.js';
-import { fmtLigne, fmt, esc, planetRef, planetTag, qHtml, fmtK, majus } from '../core/format.js';
+import { fmtLigne, fmtPlancher, fmt, esc, planetRef, planetTag, qHtml, fmtK, majus } from '../core/format.js';
 import { B_SHORT, T } from '../core/formules.js';
 import { planetById } from '../core/planetes.js';
 import { IS_EXT } from '../core/serveur.js';
@@ -24,9 +24,9 @@ import { envoiEnAttente } from '../flotte/envois.js';
 import { finisHtml } from '../minuteurs/minuteurs.js';
 import { LF_NAMES } from '../formes-de-vie/cases.js';
 import { LUNE_B, luneNomDe, priosLune } from '../lunes/lunes.js';
-import { routeHtml, vitessesHtml, vaisseauxTexte, chargeTexte } from './itineraire.js';
+import { routeHtml, vitessesHtml, vaisseauxTexte } from './itineraire.js';
 import { trieAuSol } from '../plan/confronte.js';
-import { gabCarte, gabRemede, gabPuces, gabNiv, gabLigne } from './carte.js';
+import { gabCarte, gabDuo, gabMontants, gabRemede, gabPuces, gabNiv, gabLigne } from './carte.js';
 import { fleetUrl, missionGo, coordLink, goAttr, goUrl, commandeUrl, prioUrl, enCoursUrl } from '../jeu/liens.js';
 import { meteoVoit } from '../meteo.js';
 import { donneesPerimees } from './entete.js';
@@ -45,7 +45,7 @@ import { NIVEAU_SEV, regleParam, publieCritiques, ignKey, abriReglages } from '.
 import { espionnagesEntrants, planSecurite } from '../securite/securite.js';
 import { attaquants } from '../securite/attaquant.js';
 import {
-  copyChips, whyParts, actHtml, rebours, noBtn, noListe, coteN, rubrique
+  copyChips, whyParts, actHtml, detailCarte, volCarte, rebours, noBtn, noListe, coteN, rubrique
 } from './carte-action.js';
 import { conseilHtml, ignBouton } from './conseils.js';
 import { aFaire, niveauSurplus, niveauCompte, conseilUtile, surplusUtile, attenteDe, FILES_A_L_ARRET } from '../plan/a-faire.js';
@@ -253,7 +253,7 @@ export function depenseCarte(x, autres = []){
   const pourquoi = [x, ...autres].map(y => `${majus(NOM_RES[y.k])} : ${y.st[y.k] > y.cap ? `${fmt(y.st[y.k] - y.cap)} au-dessus de la capacité` : `${Math.floor(y.st[y.k] / y.cap * 100)} % de la capacité`} (${fmt(y.cap)}), ${fmtK(y.pertes.res)}/h ${y.plein ? 'perdus' : 'en jeu'}`).join('. ') + '.';
   const url = s.kind === 't' ? goUrl('research', s.p) : commandeUrl(s);
   const ouvrir = url ? `<button class="btn sm" data-prep="${esc(url)}" title="Ouvre la page du jeu où le lancer">Ouvrir</button>` : '';
-  return `<li${gabNiv(sev)}>` + gabCarte({sev, sur:`<span title="${esc(pourquoi)}">Dépenser · ${esc(res.join(', '))}</span>`, titre:esc(s.what), faits:gabPuces(s.cost),
+  return `<li${gabNiv(sev)}>` + gabDuo({sev, titre:esc(s.what), ligne:[`<span title="${esc(pourquoi)}">Dépenser · ${esc(res.join(', '))}</span>`, gabMontants(s.cost)],
     boutons:ouvrir + ignBouton(ignKey(x.c)).replace('<button ', autres.length ? `<button data-ign-plus="${esc(JSON.stringify(autres.map(y => ignKey(y.c))))}" ` : '<button '),
     remedes:[...dep.slice(1), ...x.solutions.filter(t => t.type !== 'depense')].map(t => solHtml(t, x))}) + `</li>`;
 }
@@ -510,11 +510,6 @@ today(){
 },
 };
 
-/* ENH-644 : une carte recomposée sur la page lue dit ses nouveaux vaisseaux
-   dans son itinéraire, pas ceux que le plan avait comptés. */
-export function vaisseauxRecomposes(x){
-  return x.recomposee && x.whatHtml ? Object.assign({}, x, {whatHtml: x.whatHtml.replace(/<span class="vx">[^<]*<\/span>/, `<span class="vx">${esc(vaisseauxTexte(x.ships))}</span>`)}) : x;
-}
 /**
  * ENH-644 : une carte que la page Flotte refuse se lit comme une attente : ce
  * que la page a montré, et le premier vol qui ramène ce qui manque.
@@ -531,13 +526,13 @@ export function attenteAuSol({x, v}){
 function garnis(id, html){ const el = document.getElementById(id); if(el) el.innerHTML = html; }
 /** « File vide sur C 90 3 », lu sous C 90 3, ne redit pas la planète. */
 function sansPlanete(t, p){ return p ? String(t || '').replace(` sur ${p.name}`, '') : t; }
+const RES_NOM_COURT = ['métal', 'cristal', 'deut'];
 /** Une carte du plan en quelques mots, pour la ligne repliée d'une planète. */
 function courtDe(x){
   const d = x.dest && planeteEn(x.dest), vers = d && !x.destLune ? ` → ${d.name}` : '';
   if(x.abri) return `Mettre à l'abri${vers}`;
-  if(x.kind === 'transfer') return `Envoyer ${chargeTexte(x.res)}${vers}`;
-  const tete = String(x.whatHtml || '').split('<')[0].split(' · ')[0].trim();
-  return tete && vers ? tete + vers : x.titre || x.what;
+  if(x.kind === 'transfer') return `Envoyer ${[0, 1, 2].filter(j => (x.res || [])[j] > 0).map(j => `${fmtPlancher(x.res[j])} ${RES_NOM_COURT[j]}`).join(' · ') || vaisseauxTexte(x.ships)}${vers}`;
+  return x.geste && vers ? x.geste + vers : x.titre || x.what;
 }
 export const REFRESH_AUJOURDHUI = {
 today(){
@@ -559,14 +554,14 @@ today(){
     const fcR = flotteCible(plan.now);
     a0.forEach((a, i) => { if(a.kind !== 'transfer') return;
       const dst = S.planets.find(p => p.coords === a.dest), aj = flotteAjout(fcR, S.planets[a.p], dst);
-      if(aj) a0[i] = Object.assign({}, a, {why: [a.why, aj].filter(Boolean).join(' ')}); });
+      if(aj) a0[i] = Object.assign({}, a, {why: [a.why, aj].filter(Boolean).join(' '), note: [a.note, aj].filter(Boolean).join(' ')}); });
   }
   const toutes = dailyMissions(night ? undefined : plan);
   /* ENH-644 : la page Flotte que le joueur vient d'ouvrir fait foi. Une carte
      qui demande plus de vaisseaux qu'elle n'en montrait est recomposée, ou
      attend avec ce que la page a dit, au lieu de rester dans À faire. */
   const sol = trieAuSol(toutes.filter(m=>!missionDone(m) && !refused('m:'+m.id)), a0, plan.now);
-  const lesMissions = sol.missions.map(vaisseauxRecomposes), refuseesSol = sol.refusees;
+  const lesMissions = sol.missions, refuseesSol = sol.refusees;
   a0.splice(0, a0.length, ...sol.acts);
   /* ISS-481 : tous les emplacements de flotte pris, un envoi proposé serait
      refusé par le jeu. Il attend, et revient au premier retour : le plan est
@@ -603,26 +598,19 @@ today(){
   /* Ce qui partira plus tard ce soir : l'heure et la destination, sans geste. */
   const soirMs = [].concat(...slotMs.values());
   const taskHtml = m=>{
-    /* Une carte à itinéraire (ENH-83, ENH-150) ne dit plus sa phrase : les
-       pastilles la remplacent. La phrase reste au survol, entière : c'est
-       aussi celle que la bande de la page du jeu affiche. Le libellé est la
-       rubrique affichée (`rubrique`), qui peut différer de la rubrique
-       logique (`q`). */
+    /* Sur deux lignes, comme les cartes du plan. Un envoi se titre par ce qui
+       part et vers où, son geste dessous ; une autre tâche par sa phrase, sa
+       rubrique dessous. La phrase entière reste au survol : c'est celle que la
+       bande de la page du jeu affiche. */
     const ck = missionKey(m); uiVu(ck);
-    // La carte de mission ne pose pas sa raison sur sa face : le ⓘ la garde entière.
-    const [wi, wb] = whyParts([m.why], ck, {how: m.how, complet: true});
-    /* Un itinéraire nomme déjà ses deux planètes : l'étiquette en pastille
-       redisait l'une d'elles sous le vol (ENH-205). */
-    const iti = /class="route"/.test(m.whatHtml || '');
-    /* ENH-325 : gabarit A. Une planète nommée dans la rubrique l'est déjà par
-       la ligne au-dessus ; une étiquette d'envoi garde sa pastille. « À
-       recopier » passe derrière le ⓘ : Préparer pose déjà les valeurs. */
-    const meta = (iti ? '' : (m.tags||[]).filter(t => !S.planets[m.p] || t !== S.planets[m.p].name).map(planetTag).join('')) + (m.sol ? `<span>${esc(m.sol)}</span>` : '');
-    const cp = copyChips(m);
-    let [wi2, wb2] = [wi, wb];
-    if(cp){ if(!wb2) [wi2, wb2] = whyParts(['Si la page du jeu ne reprend pas les valeurs :'], ck, {complet:true}); wb2 = wb2.replace(/<\/div>$/, cp + '</div>'); }
+    const v = m.vol && m.dest ? volCarte(Object.assign({}, m, m.vol)) : null;
+    const [wi, wb] = detailCarte(ck, {cols:(m.detail || []).map(([t, x]) => [esc(t), esc(x)]).concat(v ? v.cols : []), dit:[m.why, m.sol], how:m.how, plus:v ? v.plus : copyChips(m)});
+    /* Une planète nommée par la ligne au-dessus ou par le titre ne se redit pas. */
+    const tags = v ? '' : (m.tags||[]).filter(t => !S.planets[m.p] || t !== S.planets[m.p].name).map(planetTag).join(' ');
+    const ligne = v ? [esc(m.geste), `arrive ${formatTime(m.vol.end)}`] : [rubrique(m.rubrique||m.q||'À faire', !!S.planets[m.p]), tags];
     const btns = `<button class="btn sm" data-done="${esc(m.fait || m.id)}"${m.mark?` data-mark="${m.mark.join(',')}"`:''}>Fait</button>${noBtn(m.no || 'm:'+m.id)}`;
-    return `<li class="task" data-ck="${esc(ck)}"${gabNiv(m.sev || 'info')}${goAttr(missionGo(m))}>` + gabCarte({sev:m.sev, sur:rubrique(m.rubrique||m.q||'À faire', !!S.planets[m.p]), titre:`<span${m.whatHtml ? ` title="${esc(m.what)}"` : ''}>${m.whatHtml || esc(m.what)}</span>`, faits:meta, wi:wi2, wb:wb2, boutons:btns}) + `</li>`;
+    return `<li class="task" data-ck="${esc(ck)}"${gabNiv(m.sev || 'info')}${goAttr(missionGo(m))}>` + gabDuo({sev:m.sev, titre:`<span${v ? ` title="${esc(m.what)}"` : ''}>${v ? v.titre : esc(m.what)}</span>`,
+      ligne:ligne.concat(m.bref ? esc(m.bref) : ''), wi, wb, boutons:btns}) + `</li>`;
   };
   /* Une carte « Urgent » passe la limite. */
   const tache = m => ({html: taskHtml(m), crit: m.sev === 'bad'});
