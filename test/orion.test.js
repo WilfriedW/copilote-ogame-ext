@@ -45,6 +45,7 @@ module.exports = ({ t, assert }) => {
   /** L'application à midi, scanner sur toutes les planètes, 100 GT chacune ; `o` complète le relevé Orion. */
   const charge = (o, mod, now = MIDI) => {
     const s = fixtureState();
+    s.day.orion = true; // ENH-701 : en option, ces vérifications la gardent
     s.planets.forEach((p, i) => { p.stock.at = now; p.gid = String(101 + i); p.scan = 10; p.ships = { lc: 100 }; p.shipsAt = now; });
     s.host = 's1-fr.ogame.gameforge.com'; s.slots = { expo: [0, 2], fleet: [2, 7], at: now }; s.syncAt = now;
     s.orion = { gain: false, gainAt: now, at: now, gid: '101', lithium: 3550623, reservoir: 3785544, sansFlotte: 0, places: [0, 2], coutScan: 11267, anomalies: [A], ...o };
@@ -128,5 +129,16 @@ module.exports = ({ t, assert }) => {
     const g = charge();
     g.orionRecoit({ gain: 1, anomalies: [null, { cible: 'x', gains: [] }, { ...A, gains: ['a', 2, -1] }], places: ['0', '2'] });
     assert.deepEqual(g.S.orion.anomalies.map(a => [...a.gains]), [[0, 2, 0]]);
+  });
+  t('ENH-701 : sans l\'option, aucune carte Orion, récompense comprise', () => {
+    for (const v of [undefined, false]) assert.deepEqual(ids(charge({ gain: true, sansFlotte: 1 }, s => { s.day.orion = v; })), [], String(v));
+    assert.deepEqual(ids(charge({}, s => { delete s.day.orion; })), []);
+    assert.deepEqual(ids(charge({ gain: true }, s => { s.day.orion = false; })), []);
+  });
+  t('ENH-701 : la bascule des Réglages est éteinte au départ et suit le choix', () => {
+    const case_ = v => { const s = fixtureState(); if (v !== undefined) s.day.orion = v;
+      const g = loadApp(s, MIDI, ['VIEWS', 'dayValue']); return /<input[^>]*data-day="orion"[^>]*>/.exec(g.VIEWS.settings())[0]; };
+    assert.ok(!/checked/.test(case_())); assert.ok(/checked/.test(case_(true)));
+    const g = loadApp(fixtureState(), MIDI, ['dayValue']); assert.equal(g.dayValue('orion', '1'), true); assert.equal(g.dayValue('orion', '0'), false);
   });
 };
