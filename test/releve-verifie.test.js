@@ -4,7 +4,7 @@
    garde le bouton rouge. Demande de Wilfried (2026-12-09) : « je veux être
    capable de compter sur lui à 100 % ». Lancé par test/run.js. */
 module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR }) => {
-  const W = ['S', 'header', 'render', 'releveARelire', 'releveDemande', 'releveEtapes', 'releveManques', 'applyGame',
+  const W = ['S', 'header', 'render', 'releveARelire', 'boutonMaj', 'releveEtapes', 'releveManques', 'applyGame',
     'faitLeReleve', 'releveEnCours'];
   const MIN = 60e3;
   /** Des minuteries que le test déclenche lui-même. */
@@ -70,7 +70,6 @@ module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR }) => {
     assert.deepEqual(b.manque, [{ gid: '101', page: 'supplies', global: false }]);
     const ar = g.releveARelire();
     assert.equal(ar.sort, true, 'le bouton reste rouge');
-    assert.deepEqual(g.releveDemande(), { arrets: b.manque }, 'le clic ne relit que ce qui manque');
     g.header();
     assert.match(g.el('majBtn').title, /Relevé incomplet : .*\(ressources\)/);
     assert.match(g.el('toast').textContent, /Relevé incomplet/);
@@ -100,15 +99,16 @@ module.exports = ({ t, ta, assert, loadApp, fixtureState, SOIR }) => {
     ]), [{ gid: '102', page: 'lfbuildings', global: false }, { gid: '101', page: 'movement', global: true }]);
   });
 
-  t('ENH-428 : une lecture après le bilan efface le manque ; le relevé ciblé ne passe que là', () => {
+  t('ENH-428 : une lecture après le bilan efface le manque ; d\'ici là, le clic relit tout (ENH-707)', () => {
     const g = charge(s => {
       s.lfMenu = true;
       s.releveBilan = { at: SOIR - 10 * MIN, manque: [{ gid: '102', page: 'lfbuildings', global: false }] };
     });
     const ar = g.releveARelire();
     assert.equal(ar.sort, true);
-    const etapes = g.releveEtapes(g.releveDemande());
-    assert.deepEqual(etapes.map(x => x.gid + ' ' + x.page), ['102 lfbuildings']);
+    g.boutonMaj();
+    assert.match(g.scans()[0].url, /component=empire/, 'tout le relevé, pas la seule page manquée');
+    g.boutonMaj();
     g.S.lus = { '102|lfbuildings': SOIR - 5 * MIN };
     assert.equal(g.releveARelire().sort, false, 'relue depuis, par le joueur ou un relevé');
   });

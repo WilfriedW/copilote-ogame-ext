@@ -75,10 +75,11 @@ export function donneesPerimees(){
  * font sortir aussi : c'est le relevé qui les lit. Des cartes « Ouvrir la page
  * Chantier spatial / Défense » le réclamaient, à côté d'un bouton qui le fait
  * (ISS-268).
- * @returns {{sort:boolean, age:number, chantier:string[], defense:string[], arrivees:Array<{p:string, quoi:string, at:number}>, pages?:string[], seulChantier?:boolean}}
+ * @returns {{sort:boolean, age:number, chantier:string[], defense:string[], arrivees:Array<{p:string, quoi:string, at:number}>, manque:object[]}}
  *   `age` : celui de la planète qui fait sortir le bouton par le plafond ;
- *   `arrivees` : les faits inconnus, planète par planète ; `pages` : le relevé
- *   court qui suffit, quand ce ne sont que des faits de stock ou de chantier
+ *   `arrivees` : les faits inconnus, planète par planète ; `manque` : ce que
+ *   le dernier relevé n'a pas pu lire. Tous disent pourquoi relire, jamais
+ *   quoi : le clic relit tout (ENH-707)
  */
 function releveARelire(){
   const frais = releveFraisMs(), now = Date.now();
@@ -92,28 +93,10 @@ function releveARelire(){
   const ages = lues.map(p => p.bNeuve || !(p.stock && p.stock.at) ? Infinity : now - p.stock.at);
   const tropVieux = ages.filter(a => a > Math.min(frais, confianceMs()));
   if(tropVieux.length) return {sort:true, age:Math.max(...tropVieux), chantier, defense, arrivees, manque: bilanManque()};
-  /* Un chantier seul se recompte sur ses pages (ISS-268). Un fait de stock,
-     lui, demande tout le relevé : borné à Ressources, il laissait les vols,
-     les recherches, les installations et les formes de vie vieillir jusqu'au
-     plafond, puisque le bouton ne sortait presque plus que pour ces faits. */
   const aLire = chantier.length + defense.length > 0;
-  /* Ce que le dernier relevé n'a pas pu lire (ENH-428) : seul, le clic ne
-     relit que ces arrêts ; avec autre chose, tout se relit. */
+  // ce que le dernier relevé n'a pas pu lire (ENH-428)
   const manque = bilanManque();
-  const seulChantier = aLire && !arrivees.length && !manque.length;
-  const seulManque = manque.length > 0 && !aLire && !arrivees.length;
-  return {sort: aLire || arrivees.length > 0 || manque.length > 0, age:0, chantier, defense, arrivees, manque,
-    pages: seulChantier ? RELEVE_CHANTIER : seulManque ? {arrets: manque} : undefined, seulChantier};
-}
-/* Les pages qui recomptent un chantier. */
-const RELEVE_CHANTIER = ['shipyard', 'defenses'];
-/**
- * Les pages que le bouton relira : toutes, ou seulement celles qui suffisent.
- * @returns {string[]|undefined} le filtre de `faitLeReleve`, ou rien pour tout relire
- */
-function releveDemande(){
-  const ar = releveARelire();
-  return ar.pages && (ar.pages.length || ar.pages.arrets) ? ar.pages : undefined;
+  return {sort: aLire || arrivees.length > 0 || manque.length > 0, age:0, chantier, defense, arrivees, manque};
 }
 /**
  * L'âge du relevé le plus vieux de l'empire, en ms.
@@ -241,41 +224,20 @@ const RELEVE_SECOURS = ['supplies', 'shipyard', 'defenses', 'facilities', 'resea
 /* Les pages lues une fois pour tout l'empire, sur la planète de départ. */
 const RELEVE_GLOBALES = new Set(['empire', 'empirelunes', 'research', 'movement']);
 /* L'ordre des arrêts : Empire d'abord, puis les files de chaque planète, puis
-   ce qui ne se relit que s'il a changé, et les vols pour finir — le dernier
+   sa production et ses formes de vie, et les vols pour finir — le dernier
    arrêt est ainsi le plus frais au moment où le panneau se redessine. Page
    par page et non planète par planète : arrêté à moitié, le relevé rend un
    empire cohérent sur ce qu'il a déjà lu. */
 const RELEVE_ORDRE = ['empire', 'empirelunes', 'overview', ...RELEVE_PAGES, 'research', 'movement'];
 /**
- * Ce paramétrage de production est-il encore celui des niveaux connus ?
- * (ENH-430) Sans signature — lu avant ce relevé, ou jamais —, il se relit.
- * @param {object} p planète de S.planets
- */
-function prodAJour(p){
-  const r = (S.prod || {})[p.gid];
-  return !!(r && r.sig && typeof prodSig === 'function' && r.sig === prodSig(p, S.tech));
-}
-/**
- * Cette page de forme de vie vaut-elle l'arrêt ? (ENH-430) Oui si une case
- * attend son prix, si ce poste ne l'a jamais lue, ou si sa lecture a passé le
- * plafond de fraîcheur : les niveaux viennent de la page Empire, mais l'état
- * de chaque case (population, prérequis) ne se lit que là.
- * @param {object} p planète de S.planets
- * @param {string} page 'lfbuildings' ou 'lfresearch'
- */
-function lfAVoir(p, page){
-  if(lfAOuvrir(p, LF_FILE[page])) return true;
-  const at = (S.lus || {})[p.gid + '|' + page] || 0;
-  /* Le plafond, pas la durée de confiance : relire ces pages à chaque heure
-     doublerait le relevé pour l'état de cases qui bouge peu. */
-  return Date.now() - at > releveFraisMs();
-}
-/**
  * Les arrêts du relevé : {gid, page, url, tuile?, global?, secours?}, dans l'ordre.
- * Sans filtre : le relevé « Empire d'abord » (ENH-430). Avec une liste de
- * pages : ces pages-là ; si la liste nomme Empire, les pages qu'elle remplace
- * deviennent son secours au lieu d'arrêts. Avec `{arrets}` : ces arrêts précis.
- * @param {string[]|{arrets:object[]}} [filtre]
+ * Sans filtre : le relevé « Empire d'abord » (ENH-430), et toutes les pages
+ * qu'Empire ne remplace pas, sur toutes les planètes. Rien ne se saute, même lu
+ * à l'instant : tout le moteur repose sur ce relevé, et Wilfried préfère
+ * attendre quarante secondes que se fier à une page crue à jour (ENH-707).
+ * Avec une liste de pages : ces pages-là ; si la liste nomme Empire, les pages
+ * qu'elle remplace deviennent son secours au lieu d'arrêts.
+ * @param {string[]} [filtre]
  * @param {boolean} [secours] vrai pour bâtir le parcours de secours lui-même
  */
 function releveEtapes(filtre, secours){
@@ -290,26 +252,16 @@ function releveEtapes(filtre, secours){
      le relevé retomberait sur ce qu'il a vu plutôt que de s'arrêter. */
   const avecLf = !!S.lfMenu
     || S.planets.some(p=>Object.keys(p.lfSeen||{}).length || Object.keys(p.lf||{}).length);
-  /* Le filtre : des pages (le relevé court d'un chantier), ou les arrêts
-     précis qu'un relevé précédent n'a pas pu lire (ENH-428). */
-  const arrets = filtre && !Array.isArray(filtre) && Array.isArray(filtre.arrets) ? filtre.arrets : null;
-  const liste = arrets ? [...new Set(arrets.map(a => a.page))]
-    : Array.isArray(filtre) ? filtre
+  const liste = Array.isArray(filtre) ? filtre
     : ['empire', 'empirelunes', 'overview', 'resourcesettings', 'lfbuildings', 'lfresearch', 'movement', ...RELEVE_SECOURS];
   const parEmpire = liste.includes('empire') && !secours;
-  /* Sans filtre, ce qui ne change pas ne se relit pas : le paramétrage de
-     production suit des niveaux que la page Empire donne, et les cases de
-     forme de vie se relisent au plafond. */
-  const auBesoin = !filtre && !secours;
   const garde = c => liste.includes(c) && (!parEmpire || !RELEVE_SECOURS.includes(c))
     && (avecLf || !c.startsWith('lf'));
-  const gardeIci = (c, gid, global) => !arrets || arrets.some(a => a.page === c && (global || a.global || String(a.gid) === String(gid)));
   const i0 = releveDepart(), gid0 = (S.planets[i0]||{}).gid;
   const out = [];
   if(!S.planets.some(p => p.gid)) return out;
   for(const page of RELEVE_ORDRE.filter(garde)){
     if(RELEVE_GLOBALES.has(page)){
-      if(!gardeIci(page, gid0, true)) continue;
       /* Les lunes n'ont leur vue que s'il y en a une (ENH-432). */
       if(page === 'empirelunes' && !S.planets.some(p => p.lune)) continue;
       const url = page === 'empire' ? empireUrl(i0)
@@ -322,9 +274,7 @@ function releveEtapes(filtre, secours){
       continue;
     }
     S.planets.forEach((p,i)=>{
-      if(!p.gid || !gardeIci(page, p.gid)) return;
-      if(auBesoin && page === 'resourcesettings' && prodAJour(p)) return;
-      if(auBesoin && LF_FILE[page] && !lfAVoir(p, page)) return;
+      if(!p.gid) return;
       let url = page === 'resourcesettings' ? prodUrl(i) : goUrl(page, i);
       let tuile = null;
       if(url && LF_FILE[page]){
@@ -335,10 +285,8 @@ function releveEtapes(filtre, secours){
     });
   }
   /* Sans filtre, des pages globales seules ne font pas un relevé : sans
-     aucune page de planète, il n'y a rien à faire (serveur inconnu). Un
-     relevé ciblé, lui, peut ne viser qu'elles : le bilan qui ne garde que
-     les vols ou les lunes faisait sortir le bouton, et le clic ne relisait
-     rien (Wilfried, 2026-12-10). */
+     aucune page de planète, il n'y a rien à faire (serveur inconnu). Une
+     liste de pages, elle, se prend à la lettre. */
   if(filtre) return out;
   return out.some(e => !e.global) || out.some(e => e.page === 'empire') ? out : [];
 }
@@ -375,6 +323,10 @@ const RELEVE_DELAI = 4000;
    page simple ne lui laisse pas le temps — c'est ce qui faisait échouer les
    planètes les plus lentes alors que les autres passaient. */
 const RELEVE_DELAI_CASE = 9000;
+/* La page Empire décrit tout l'empire, et elle ouvre l'onglet du relevé : c'est
+   la plus lente. La croire muette trop tôt coûte bien plus que l'attendre,
+   quatre pages de secours par planète (ENH-707). */
+const RELEVE_DELAI_EMPIRE = 9000;
 export let releveEnCours = false;
 export let releveFin = null;
 /** Réveille le relevé dès que la page visitée a été lue. */
@@ -425,7 +377,8 @@ function relevePas(gid, page, tuile, global){
        montre plutôt que de laisser deviner. */
     const t0 = Date.now();
     const fin = muet=>{ clearTimeout(t); releveFin = null; res({muet, ms:Date.now()-t0}); };
-    const t = setTimeout(()=>fin(true), tuile ? RELEVE_DELAI_CASE : RELEVE_DELAI);
+    const t = page === 'empire' ? setTimeout(()=>fin(true), RELEVE_DELAI_EMPIRE)
+      : setTimeout(()=>fin(true), tuile ? RELEVE_DELAI_CASE : RELEVE_DELAI);
     /* La planète seule ne suffit pas : six arrêts de suite la gardent, et le
        battement de la page d'avant ferait avancer le relevé sans rien lire. */
     /* Le prix d'une case arrive après la page : le jeu le charge à part. Un
@@ -553,12 +506,11 @@ export async function faitLeReleve(filtre){
 /** Le bouton : lance le relevé, ou l'arrête s'il tourne. */
 export function boutonMaj(){
   if(releveEnCours){ releveEnCours = null; scanEcran = false; render(); return; }
-  faitLeReleve(releveDemande());
+  faitLeReleve();
 }
-/* Ce que l'infobulle dit de chaque fait inconnu, et de chaque page relue. */
+/* Ce que l'infobulle dit de chaque fait inconnu. */
 const ARRIVEE_NOM = {attaque:'attaque', livraison:'livraison sans cargaison lue', pillage:'retour de pillage, butin inconnu',
   recyclage:'retour de recyclage, débris inconnus', 'expédition':'retour d\'expédition, butin inconnu'};
-const PAGE_NOM = {supplies:'Ressources', shipyard:'Chantier spatial', defenses:'Défense'};
 /* Le bouton du haut : caché tant que le relevé est frais, et le seul moyen
    d'arrêter un relevé en route — à huit planètes il y a cinquante arrêts, et
    le joueur qui change d'avis ne doit pas attendre la fin. */
@@ -579,7 +531,7 @@ function majBouton(){
        au lieu de dire simplement que rien n'a encore été lu. La synchro, qui
        vivait dans l'en-tête, se lit ici : elle date la page sous les yeux,
        le bouton parle de la planète la moins souvent vue. */
-    const vieux = !Number.isFinite(ar.age) || ar.age > 7*864e5 ? 'Relevé jamais fait' : `Relevé vieux de ${dur(ar.age/1000)}`;
+    const vieux = !ar.age ? '' : !Number.isFinite(ar.age) || ar.age > 7*864e5 ? 'Relevé jamais fait : ' : `Relevé vieux de ${dur(ar.age/1000)} : `;
     const synchro = S.syncAt ? ` Dernière synchro ${formatTime(S.syncAt)}.` : '';
     /* Le jeu dit ce que son chantier construit, jamais combien : après un lot,
        seule la page relue redonne le compte. Le bouton dit pourquoi il sort,
@@ -593,12 +545,7 @@ function majBouton(){
     const arr = ar.arrivees && ar.arrivees.length
       ? `Stock à relire : ${ar.arrivees.map(a => `${a.p} (${ARRIVEE_NOM[a.quoi] || a.quoi} à ${formatTime(a.at)})`).join(', ')}. ` : '';
     const manque = ar.manque && ar.manque.length ? `Relevé incomplet : ${manqueTexte(ar.manque)}. ` : '';
-    const court = ar.pages && ar.pages.arrets
-      ? `Le relevé repasse par ${ar.pages.arrets.length > 1 ? `les ${ar.pages.arrets.length} pages` : 'la page'} qui manque${ar.pages.arrets.length > 1 ? 'nt' : ''}.`
-      : ar.pages && ar.pages.length ? `Le relevé repasse par ${ar.pages.map(c => PAGE_NOM[c] || c).join(', ')}.` : '';
-    b.title = court
-      ? `${manque}${arr}${chantier}${defense}${court}${synchro}`
-      : `${manque}${arr}${chantier}${defense}${vieux} : ${n} page${n>1?'s':''} à relire pour tout savoir, ou ouvre la page Empire du jeu, qui les dit toutes.${synchro}`;
+    b.title = `${manque}${arr}${chantier}${defense}${vieux}${n} page${n>1?'s':''} à relire pour tout savoir, ou ouvre la page Empire du jeu, qui dit l'essentiel.${synchro}`;
   }
 }
 export function header(){
@@ -734,7 +681,7 @@ const RELEVE_COURTS = {
   overview:'Files', movement:'Flotte'
 };
 const RELEVE_MARQUES = {attente:'', encours:'\u2026', lu:'\u2713', muet:'\u231b', so:'\u2013'};
-const RELEVE_LEGENDE = {attente:'à lire', encours:'en cours', lu:'lu', muet:'muette', so:'sans objet'};
+const RELEVE_LEGENDE = {attente:'à lire', encours:'en cours', lu:'lu', muet:'muette', so:'pas relue'};
 /* Plusieurs arrêts d'une même page pour une planète (une case de forme de vie
    à chiffrer en plus de la page) ne font qu'une case : la moins avancée
    l'emporte, et une page muette ne se laisse pas cacher par sa voisine lue. */
@@ -783,7 +730,7 @@ scan(){
   const nom = page => RELEVE_NOMS[page] || page;
   const marque = (c, quoi) => {
     const titre = esc(quoi + ' : ' + ({
-      so: 'rien à lire ici', attente: 'à lire', encours: 'en cours de lecture',
+      so: 'pas relue cette fois', attente: 'à lire', encours: 'en cours de lecture',
       lu: 'lu' + (c.ms ? ` en ${Math.round(c.ms)} ms` : ''),
       muet: `rien n'est revenu, ${Math.round((c.ms || 0) / 1000)} s d'attente pour rien`
     })[c.etat]);
@@ -799,7 +746,9 @@ scan(){
       `<td>${marque(c, n + ' · ' + nom(g.colonnes[j]))}</td>`).join('')}</tr>`;
   }).join('');
   const grille = g.colonnes.length ? `<div class="tbl-wrap"><table class="rel-grille"><thead><tr><th>Planète</th>${tete}</tr></thead><tbody>${lignes}</tbody></table></div>` : '';
-  const legende = `<p class="note rel-leg">${['attente', 'encours', 'lu', 'muet', 'so'].map(e =>
+  // un relevé complet n'a pas de tiret : l'expliquer ferait chercher ce qui manque
+  const tiret = g.lignes.some(l => l.cases.some(c => c.etat === 'so'));
+  const legende = `<p class="note rel-leg">${['attente', 'encours', 'lu', 'muet', ...(tiret ? ['so'] : [])].map(e =>
     `<span><span class="rel-c ${e}">${RELEVE_MARQUES[e]}</span>${RELEVE_LEGENDE[e]}</span>`).join('')}</p>`;
   const muets = etats.filter(x => x && x.muet).length;
   const ecoule = Math.max(0, Date.now() - (r.debut || Date.now())) / 1000;
