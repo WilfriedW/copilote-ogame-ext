@@ -38,7 +38,7 @@ import { REGLES } from '../regles/fichier.js';
 import { debordeTexte, horizonPlein } from '../economie/debordements.js';
 import { constatsDe, regleParam } from '../regles/moteur.js';
 import { raidPlan } from '../pillage/pillage.js';
-import { astroForPlanet, nextResearch, satsOk, cardKey, simulateDay, fileBatimentsTourne } from './journee.js';
+import { astroForPlanet, nextResearch, satsOk, cardKey, simulateDay, fileBatimentsTourne, refused } from './journee.js';
 import { remplacementSats, satsReglages, satsTiennent } from './satellites.js';
 import { echangeMarchand, echangePourCible, marchandReglages } from './goulot.js';
 import { mineurReglages } from '../flotte/surplus.js';
@@ -569,10 +569,25 @@ export function dailyMissions(plan){
      matin — sur le stock du moment, sans la flotte cible du donneur. Elle suit
      donc la même fenêtre : en journée, les convois déplacent la soute. */
   const soutes = soutesDuSoir(now, fcR, reeq);
+  /* ISS-699 : un vaisseau ne part qu'une fois. « Ramener la soute » et la mise à l'abri
+     lisaient chacune tout le sol : les mêmes 25 grands transporteurs
+     figuraient sur les deux cartes, et suivre la première rendait la seconde
+     impossible. Ce qu'une carte emporte est donc retiré à la suivante. Une
+     carte que le joueur ne voit pas (faite, refusée, tue par la nuit ou le
+     profil) n'emporte rien : ses vaisseaux doivent partir à l'abri. */
+  const promis = new Map();
+  const promet = m => {
+    const p = S.planets[m.p];
+    if(!p || !m.ships || (S.day.night && m.q !== 'Sécurité') || !(poidsCat(catMission(m)) > 0) || refused('m:' + m.id) || missionDone(m)) return;
+    const o = Object.assign({}, promis.get(p.id));
+    for(const [k, n] of Object.entries(m.ships)) o[k] = (o[k] || 0) + n;
+    promis.set(p.id, o);
+  };
+  reeq.forEach(promet);
   for(const g of coupee || avantFenetreReeq(now, fcR) ? [] : cargoGaps(soutes)){
     if(reeqVers.has(g.p.id)) continue;
     const don = g.ailleurs[0]; if(!don) continue;
-    const {ships, cargo} = pickCargo(don.p, Math.min(g.manque, don.dispo));
+    const {ships, cargo} = pickCargo(don.p, Math.min(g.manque, don.dispo), promis.get(don.p.id));
     if(!Object.keys(ships).length) continue;
     /* ISS-441 : ce que ce vol met à l'abri doit valoir une mise à l'abri ;
        sous ce minimum, une nuit à découvert coûte moins qu'un vol (ENH-383). */
@@ -599,9 +614,9 @@ export function dailyMissions(plan){
         `${dur(fl.secs)} de vol, ${fmt(fl.fuel)} deutérium${tard ? ` — arrivée vers ${formatTime(arrive)}, après le début de la nuit. Pour cette nuit-là, dépense le stock sur place.` : `, arrivée vers ${formatTime(arrive)}, avant la nuit.`}`,
         `Il te restera ${fmt(cargo)} de soute à demeure sur ${esc(planetRef(g.p))} : garde-la là, c'est elle qui part chaque soir.`]
         .concat(flotteAjout(fcR, don.p, g.p) ? [esc(flotteAjout(fcR, don.p, g.p))] : [])});
+    promet(out[out.length - 1]);
   }
   if(S.day.night || (!coupee && !isNight(now) && nightAt - now <= (+S.day.horizon||24)*3600e3)){
-    const fs = fleetsavePlan(now);
     /* « Avant la nuit (23 h) » à dix heures du matin ne veut rien dire : le
        mode nuit lancé en pleine journée est une absence, et la carte doit
        nommer le retour, pas le coucher. */
@@ -644,7 +659,9 @@ export function dailyMissions(plan){
         why:`Une flotte vole à la vitesse de son vaisseau le plus lent. Sans lui, la mise à l'abri de ${planetRef(r.p)} se pose avant ton réveil et la cargaison dort au sol ; avec ${shipList(ships)} dans le lot, l'aller tient toute la nuit.`,
         how:[`Mission <b>Stationner</b> vers ${esc(planetRef(r.p))}, avant de lancer sa mise à l'abri : ${dur(fl.secs)} de vol, arrivée vers ${formatTime(arrive)}.`,
           'Il reste ensuite sur place : il ralentira la flotte de cette planète chaque soir.']});
+      promet(out[out.length - 1]);
     }
+    const fs = fleetsavePlan(now, promis);
     const aConstruire = new Map(lents.filter(r => !r.don && !r.route).map(r => [r.p, r.k]));
     const attendus = new Map(lents.filter(r => r.avec).map(r => [r.p, r]));
     /* Ce qui sépare ce vol du réveil, et le geste qui le règle : attendre
@@ -703,7 +720,9 @@ export function dailyMissions(plan){
              évite au joueur de « simplifier » en Transporter le soir où il est
              pressé (ENH-617 : un Transport décharge à mi-chemin). */
           `Mission <b>Stationner</b>, <b>tous</b> les vaisseaux : un vaisseau resté au sol se fait détruire, et un Transport déchargerait à mi-chemin, en pleine nuit. Stationner garde la cargaison en vol jusqu'à l'arrivée, et se rappelle tant qu'il vole si un imprévu te réveille ; ce qu'un Transport ne permet plus une fois le retour commencé, et il se voit à la phalange.`
-        ]).concat(cale && cale.long ? [cale.long] : r.court ? [
+        ]).concat(promis.has(r.from.id) ? [
+          `Pas dans ce vol : ${esc(shipList(promis.get(r.from.id)))}, que d'autres cartes envoient ailleurs. Si tu ne fais pas ces cartes, « Non » les écarte et ces vaisseaux reviennent ici.`
+        ] : []).concat(cale && cale.long ? [cale.long] : r.court ? [
           /* ISS-505 : plus d'Expédition vers la 16 (trois emplacements seulement,
              et l'Espionner vers la 16 est refusé par le jeu). Le joueur doit
              savoir que ce vol ne couvre pas toute la nuit. */

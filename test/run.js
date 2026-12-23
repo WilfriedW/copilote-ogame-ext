@@ -12136,6 +12136,7 @@ require('./emplacements-pleins.test')({ t, assert, loadApp, fixtureState, fcEmpi
 require('./emplacements-lance-apres.test')({ t, assert, loadApp, fixtureState, MIDI });
 require('./reequilibre-soir.test')({ t, assert, fcEmpire, MIDI });
 require('./allers-retours.test')({ t, assert });
+require('./vaisseaux-promis.test')({ t, assert });
 require('./reactivite.test')({ t, assert, loadApp, fixtureState });
 require('./theme-leger.test')({ t, assert, loadApp, fixtureState, SOIR });
 
