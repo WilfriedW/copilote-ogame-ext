@@ -63,32 +63,76 @@ chrome.tabs.onActivated.addListener(({ tabId }) => chrome.tabs.get(tabId, t => {
 const timerKey = t => `${t.techId || t.type}|${t.planetId || 'g'}|${t.end}`;
 
 /**
+ * La file du jeu où tourne un minuteur.
+ * @param {object} t minuteur relevé
+ * @returns {string} fleet | research | shipyard | building | lfbuilding | lfresearch
+ */
+function fileDe(t) {
+  const id = +t.techId || 0;
+  if (t.type === 'fleet') return 'fleet';
+  if (OG_TECH[t.techId] || /^research$/.test(t.type)) return 'research';
+  /* La file d'une case de forme de vie se demande à `lfQueue`, et ne se
+     recalcule pas ici : cette ligne en portait une seconde version, qui ne
+     donnait la même réponse que sur la série des Humains. Pour une autre
+     race (11401, 11601, 11801, 12001…) elle classait une recherche comme un
+     bâtiment, la fusion d'en dessous l'écrasait contre un minuteur de
+     bâtiment finissant à moins de 5 s près, et l'alarme du survivant était
+     effacée : le joueur perdait une notification, sans trace. */
+  if (id >= 11000) return lfQueue(id);
+  if (/^lf/.test(t.type)) return /research/.test(t.type) ? 'lfresearch' : 'lfbuilding';
+  if (/shipyard|defen/.test(t.type) || (id >= 200 && id < 600)) return 'shipyard';
+  return 'building';
+}
+
+/** À qui est la file : la recherche est commune à l'empire, les autres vont par planète ou lune. */
+const porteeFile = t => fileDe(t) === 'research' ? 'g' : (t.planetId || 'g');
+
+/**
+ * Accorde les minuteurs gardés à la file que la page montre (ISS-709).
+ *
+ * Un objet du jeu avance la fin d'un chantier de 30 minutes ou plus. Garder
+ * l'ancienne fin à côté de la neuve affichait la même recherche plusieurs
+ * fois, tenait la file pour occupée jusqu'à la plus tardive, et taisait la
+ * vraie fin, crue suivie d'une autre. La page montre toute la file : ce
+ * qu'elle ne montre plus n'y est plus.
+ *
+ * Un onglet resté ouvert sur l'ancienne fin continue d'envoyer ses lectures :
+ * la page chargée le plus tard fait foi, file par file. Les flottes n'ont pas
+ * de file, elles restent à `fusionneMouvements`.
+ * @param {object} game l'état du jeu ; `filesLues` y retient l'âge de la page qui fait foi
+ * @param {object[]} gardes minuteurs connus
+ * @param {object[]} lus minuteurs de la page
+ * @param {number} ouverte heure de chargement de la page (ms)
+ * @param {number} now
+ * @returns {{gardes:object[], lus:object[]}} ce qui reste de chaque côté
+ */
+function accordeFiles(game, gardes, lus, ouverte, now) {
+  const cle = t => fileDe(t) + '|' + porteeFile(t), vues = { ...game.filesLues };
+  const files = new Set(lus.filter(t => fileDe(t) !== 'fleet').map(cle));
+  const perimees = new Set([...files].filter(f => (vues[f] || 0) > ouverte));
+  for (const f of files) if (!perimees.has(f)) vues[f] = ouverte;
+  game.filesLues = vues;
+  const neufs = lus.filter(t => !perimees.has(cle(t))), cles = new Set(neufs.map(timerKey));
+  /* Une fin déjà passée reste : elle attend d'être vue, et la file a pu repartir depuis. */
+  const reste = gardes.filter(t => {
+    const f = cle(t);
+    if (!files.has(f) || perimees.has(f) || t.end * 1000 <= now || cles.has(timerKey(t))) return true;
+    chrome.alarms.clear('tm|' + timerKey(t));
+    return false;
+  });
+  return { gardes: reste, lus: neufs };
+}
+
+/**
  * Keeps one timer per queue and end time, preferring the one that names its technology.
  * @param {object[]} list stored timers
  * @returns {object[]} deduplicated timers
  */
 function dedupe(list) {
-  const queue = t => {
-    const id = +t.techId || 0;
-    if (t.type === 'fleet') return 'fleet';
-    if (OG_TECH[t.techId] || /^research$/.test(t.type)) return 'research';
-    /* La file d'une case de forme de vie se demande à `lfQueue`, et ne se
-       recalcule pas ici : cette ligne en portait une seconde version, qui ne
-       donnait la même réponse que sur la série des Humains. Pour une autre
-       race (11401, 11601, 11801, 12001…) elle classait une recherche comme un
-       bâtiment, la fusion d'en dessous l'écrasait contre un minuteur de
-       bâtiment finissant à moins de 5 s près, et l'alarme du survivant était
-       effacée : le joueur perdait une notification, sans trace. */
-    if (id >= 11000) return lfQueue(id);
-    if (/^lf/.test(t.type)) return /research/.test(t.type) ? 'lfresearch' : 'lfbuilding';
-    if (/shipyard|defen/.test(t.type) || (id >= 200 && id < 600)) return 'shipyard';
-    return 'building';
-  };
-  for (const t of list) t.type = queue(t);
-  const scope = t => t.type === 'research' ? 'g' : (t.planetId || 'g');
+  for (const t of list) t.type = fileDe(t);
   const kept = [];
   for (const t of list) {
-    const i = kept.findIndex(u => u.type === t.type && scope(u) === scope(t) && Math.abs(u.end - t.end) <= 5);
+    const i = kept.findIndex(u => u.type === t.type && porteeFile(u) === porteeFile(t) && Math.abs(u.end - t.end) <= 5);
     if (i < 0) kept.push(t);
     else if (!kept[i].techId && t.techId) kept[i] = t;
   }
@@ -464,8 +508,9 @@ async function merge(s) {
      sans ce tri, une épave resterait un chantier jusqu'à sa fin. */
   const sansFile = t => !t.techId && t.type === 'building' && t.label === 'Construction';
   for (const t of game.timers || []) if (sansFile(t)) chrome.alarms.clear('tm|' + timerKey(t));
-  const timers = (game.timers || []).filter(t => t.end * 1000 > now - 10 * 60 * 1000 && !sansFile(t));
-  for (const t of s.timers) {
+  const accord = accordeFiles(game, (game.timers || []).filter(t => t.end * 1000 > now - 10 * 60 * 1000 && !sansFile(t)), s.timers, s.ouverte || s.at || now, now);
+  const timers = accord.gardes;
+  for (const t of accord.lus) {
     const k = timerKey(t);
     if (timers.some(x => timerKey(x) === k)) continue;
     const same = timers.findIndex(x => (x.techId || x.type) === (t.techId || t.type) && x.planetId === t.planetId && Math.abs(x.end - t.end) < 600);
