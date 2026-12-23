@@ -30,7 +30,7 @@ import { besoinEmpire } from '../plan/vocations.js';
 import { LUNE_B, luneCases, luneEnCours, luneNomDe } from '../lunes/lunes.js';
 import { REGLES_PAR_ID, regleParam } from '../regles/moteur.js';
 import { gauge, infoBulle } from './commun.js';
-import { fold, foldPlanete, plierTout, cardLayout, carteHtml, lignePlanete, unePlanete } from './navigation.js';
+import { fold, foldPlanete, foldVolet, plierTout, cardLayout, carteHtml, lignePlanete, unePlanete } from './navigation.js';
 import { aSoi } from '../regles/fichier.js';
 import { VIEWS, REFRESH } from '../../app.js';
 import { prevuCompte, dessinePrevu } from './prevu.js';
@@ -62,9 +62,19 @@ export function propreRetire(p, cle){
   else if(cle === 'centre'){ if(S.centre === p.id) S.centre = null; }
   else if(cle.startsWith('regle:')){ const o = Object.assign({}, p.regOff); delete o[cle.slice(6)]; p.regOff = o; }
 }
-/** Des niveaux qui se lisent, sans rien à taper : [nom, niveau]. */
+/**
+ * Des niveaux qui se lisent, dans le même cadre que la flotte (demande de
+ * Wilfried, 2026-12-23) mais sur trois colonnes, deux au panneau étroit : la
+ * liste tient en six lignes au lieu de dix-sept.
+ * @param {Array<[string, number]>} l nom et niveau
+ */
 function niveauxHtml(l){
-  return `<dl class="niv-lus mt-2">${l.map(([n, v]) => `<div${num(v) ? '' : ' class="nul"'}><dt>${esc(n)}</dt><dd>${fmt(num(v))}</dd></div>`).join('')}</dl>`;
+  /* Des cases vides ferment la dernière rangée, sinon son trait s'arrête au
+     milieu du cadre. Le compte dépend du nombre de colonnes à l'écran. */
+  const larges = (3 - l.length % 3) % 3, etroites = l.length % 2;
+  const vides = [...Array(Math.max(larges, etroites))].map((_, k) => `<div class="vide${k < larges ? '' : ' non-large'}${k < etroites ? '' : ' non-etroit'}"></div>`).join('');
+  const tete = c => `<div class="tete${c}" aria-hidden="true"><span>Bâtiment</span><span>Niv.</span></div>`;
+  return `<div class="tbl-wrap mt-2"><dl class="niv-lus">${tete('')}${tete('')}${tete(' non-etroit')}${l.map(([n, v]) => `<div${num(v) ? '' : ' class="nul"'}><dt>${esc(n)}</dt><dd>${fmt(num(v))}</dd></div>`).join('')}${vides}</dl></div>`;
 }
 /** Des vaisseaux en tableau, du plus nombreux au moins nombreux. Vide sans vaisseau. */
 function flotteTable(ships){
@@ -162,20 +172,25 @@ function lfBloc(p){
   return `${titre}<div class="grid tight lfgrid mt-2">${lfRows(p)}</div>`;
 }
 /**
- * La lune d'une planète (ENH-184) : ses cases, ses installations, son
- * chantier et son stock. Lecture seule : ses niveaux ne viennent que du jeu.
+ * La ligne d'une lune, sous celle de sa planète et au même format (demande de
+ * Wilfried, 2026-12-23) : c'est un lieu à part, avec son stock, ses
+ * installations et sa flotte. Lecture seule : tout vient du jeu.
+ * `data-suite` : elle se montre et se masque avec sa planète (unePlanete).
  * @returns {string} HTML, vide sans lune
  */
-function luneVolet(p){
+function luneLigne(p, i){
   const L = p.lune;
   if(!L) return '';
-  const c = luneCases(p), ec = luneEnCours(p);
-  const tete = `${c ? `${c.pris}/${c.max} cases` : ''}${ec ? ` · ${LUNE_B[ec.k].court} ${ec.lvl} jusqu'à ${formatTime(ec.end)}` : ''}`;
-  const corps = !L.bLu
-    ? `<p class="note mt-2">Jamais ouverte : ouvre sa page Installations dans le jeu pour que le copilote lise ses niveaux.</p>`
-    : `<div class="grid tight mt-2">${Object.keys(LUNE_B).map(k => `<label class="f">${LUNE_B[k].court}<input type="number" value="${num(L.b[k])}" readonly tabindex="-1" aria-label="${esc(LUNE_B[k].n)} : niveau relevé"></label>`).join('')}</div>`
-      + (L.stock ? `<p class="note mt-2">Stock relevé à ${esc(formatTime(L.stock.at))} : ${fmt(L.stock.m)} · ${fmt(L.stock.c)} · ${fmt(L.stock.d)}</p>` : '');
-  return `<details class="volet"${fold('lune:' + p.id, false)}><summary data-fold="lune:${p.id}">${esc(luneNomDe(p))} <span class="note">${esc(tete)}</span></summary>${corps}</details>`;
+  const k = 'pl:lune:' + p.id, c = luneCases(p), ec = luneEnCours(p);
+  const note = [c ? `${c.pris}/${c.max} cases` : '', ec ? `${LUNE_B[ec.k].court} ${ec.lvl} jusqu'à ${formatTime(ec.end)}` : ''].filter(Boolean).join(' · ');
+  const n = Object.values(L.ships || {}).reduce((a, x) => a + (x > 0 ? x : 0), 0);
+  return `<details data-suite class="card ligne" style="--pc:var(--p${i % PLANET_COLORS})"${foldVolet(k)}${meteoVoit(p.id) ? '' : ' hidden'}>
+      <summary data-fold="${k}" class="plsum"><b>☾ ${esc(L.nom || 'Lune')}</b> <span class="note">${esc(p.coords)}</span><span class="mono emp" id="plune-${i}"></span></summary>
+      <details class="volet"${fold('niv:lune:' + p.id, false)}><summary data-fold="niv:lune:${p.id}">Bâtiments <span class="note">${esc(note)}</span></summary>
+      ${L.bLu ? niveauxHtml(Object.keys(LUNE_B).map(b => [LUNE_B[b].court, L.b[b]])) : '<p class="note mt-2">Jamais ouverte : ouvre sa page Installations dans le jeu pour que le copilote lise ses niveaux.</p>'}
+      </details>
+      ${n ? `<details class="volet"${fold('flotte:lune:' + p.id, false)}><summary data-fold="flotte:lune:${p.id}">Flotte <span class="note">${fmt(n)} vaisseau${n > 1 ? 'x' : ''}</span></summary>${flotteTable(L.ships)}</details>` : ''}
+    </details>`;
 }
 /** Les niveaux visés de la lune, dans le volet de sa planète (ENH-184). */
 function luneCibles(p){
@@ -247,27 +262,26 @@ planets(){
     ${carteHtml('empireProd', 'Empire · production / heure', `<div class="row"><span id="empireFactor"></span>${infoBulle('<span class="note" id="empireMix"></span>', 'Pourquoi ce classement')}</div><div class="res" id="empireRes"></div>`, {ouvert:true})}
     ${(()=>{ const ligne = ([p,i])=>`
     <details class="card ligne" data-pi="${i}" style="--pc:var(--p${i % PLANET_COLORS})"${foldPlanete('pl:' + p.id, p, false)}${meteoVoit(p.id) ? '' : ' hidden'}>
-      <summary data-fold="pl:${p.id}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords)}</span><span class="mono emp" id="psum-${i}"></span><span class="lune-resume" id="plune-${i}"></span></summary>
+      <summary data-fold="pl:${p.id}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords)}</span><span class="mono emp" id="psum-${i}"></span></summary>
       <details class="volet"${fold('prod:' + p.id, false)}><summary data-fold="prod:${p.id}">Production <span class="mono note" id="pprod-${i}"></span></summary>
       <div class="res mt-2" id="pres-${i}"></div>
       </details>
       ${lvLu(p) ? '' : stockVolet(p, i)}
       <details class="volet"${fold('niv:' + p.id, false)}><summary data-fold="niv:${p.id}">Bâtiments <span class="note" id="pobj-${i}"></span></summary>
       ${lvLu(p) ? niveauxHtml([...Object.keys(B).map(k => [B_SHORT[k], p.b[k]]), ['Satellites', p.sats]]) : saisieNiveaux(p)}
-      <div class="planet-head mt-2">
-        ${identiteLue(p) ? '' : `<input id="pn-${p.id}" data-p="name" value="${esc(p.name)}" aria-label="Nom de la planète">
+      ${identiteLue(p) ? '' : `<div class="planet-head mt-2">
+        <input id="pn-${p.id}" data-p="name" value="${esc(p.name)}" aria-label="Nom de la planète">
         <input id="pc-${p.id}" class="coords" data-p="coords" value="${esc(p.coords)}" aria-label="Coordonnées" placeholder="1:1:8">
         <input id="pt-${p.id}" class="temp" type="number" data-p="tmax" value="${num(p.tmax)}" aria-label="Température max (°C)" title="Température max en °C (vue d'ensemble)">
-        <span class="note">°C max</span>`}
+        <span class="note">°C max</span>
         ${S.planets.length>1?`<button class="btn sm ghost" data-del="${i}">Retirer cette planète</button>`:''}
-      </div>
+      </div>`}
       </details>
-      ${luneVolet(p)}
       <details class="volet" id="pflv-${i}"${fold('flotte:' + p.id, false)}><summary data-fold="flotte:${p.id}">Flotte <span class="note" id="pflr-${i}"></span></summary>
       <div id="pfleet-${i}"></div>
       </details>
       ${propresHtml(p)}
-    </details>`;
+    </details>${luneLigne(p, i)}`;
       /* ENH-485 : une planète à la fois, celle choisie pour tout le panneau ;
          sous le filtre de la météo, la liste filtrée comme avant (ISS-132). */
       const ps = planetesEnOrdre(), html = p => ligne([p, S.planets.indexOf(p)]);
@@ -329,18 +343,15 @@ function stockResume(p, pr, st){
     `Stock relevé à ${formatTime(p.stock.at)}, projeté à maintenant : ${montantsExacts(st)}${hauts.length ? ` · ${hauts.join(', ')}` : ''}`);
 }
 /**
- * Le stock de la lune sur la ligne repliée de sa planète (demande de
- * Wilfried, 2026-12-21) : il ne se lisait qu'en ouvrant la planète puis le
- * volet de sa lune, et 20 M de butin d'expédition y dormaient sans qu'il le
- * voie. Sous les colonnes de la planète, avec sa pastille : à part du stock de la planète, que la lune ne rejoint pas.
- * @returns {string} HTML, vide sans stock de lune relevé
+ * Le stock d'une lune, dans les colonnes de sa ligne. L'énergie reste vide :
+ * une lune n'a ni centrale ni mine.
+ * @returns {string} HTML
  */
 function luneResume(p){
   const s = p.lune && p.lune.stock;
-  if(!s) return '';
-  const st = [+s.m || 0, +s.c || 0, +s.d || 0], total = st[0] + st[1] + st[2];
-  if(!total) return '';
-  return `<span class="lune-pastille">☾ Lune</span>${colonnesRes([...st.map(fmtPlancher), ''], `Stock de ${luneNomDe(p)}${s.at ? `, relevé à ${formatTime(s.at)}` : ''} : ${montantsExacts(st)}`)}`;
+  if(!s || !s.at) return colonnesRes(['—', '—', '—', ''], 'Stock pas encore relevé');
+  const st = [+s.m || 0, +s.c || 0, +s.d || 0];
+  return colonnesRes([...st.map(fmtPlancher), ''], `Stock de ${luneNomDe(p)}, relevé à ${formatTime(s.at)} : ${montantsExacts(st)}`);
 }
 /* ENH-193 : le total ne parle que de l'empire entier ; sous le filtre d'une
    planète il se cache comme les autres éléments d'empire. Une planète seule

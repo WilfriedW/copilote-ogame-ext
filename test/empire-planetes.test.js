@@ -137,19 +137,30 @@ module.exports.luneLigne = ({ t, assert, app, lu, SOIR }) => {
   const rend = g => { g.VIEWS.planets(); g.REFRESH.planets(); return g.html(); };
   const LUNE = { gid: '901', nom: 'Lune', b: {}, bLu: 1, stock: { m: 20543500, c: 120000, d: 10892, at: SOIR } };
 
-  t('Empire : la ligne repliée d\'une planète montre le stock de sa lune', () => {
-    const g = app(s => { s.planets[0].lune = JSON.parse(JSON.stringify(LUNE)); });
+  t('ENH-703 : la lune a sa ligne sous sa planète, au même format', () => {
+    const g = app(s => { s.planets[0].lune = Object.assign(JSON.parse(JSON.stringify(LUNE)), { b: { lunarBase: 5 }, ships: { lc: 12 } }); });
+    g.poseChoixPlanete('');
     const html = lu(g.VIEWS.planets());
-    assert.match(html, /<summary data-fold="pl:mere" class="plsum">[^]*?id="plune-0"[^]*?<\/summary>/, 'dans le résumé de la ligne');
+    const i = html.indexOf('data-fold="pl:lune:mere"');
+    assert.ok(i > html.indexOf('data-fold="pl:mere"') && i < html.indexOf('data-fold="pl:colo"'), 'entre sa planète et la suivante');
+    const l = html.slice(i, html.indexOf('data-pi="1"'));
+    assert.match(l, /<b>☾ Lune<\/b> <span class="note">1:142:8</);
+    assert.match(l, /<dt>Base lunaire<\/dt><dd>5</);
+    assert.match(l, /Grand transporteur<\/td><td class="n">12</);
     const h = lu(rend(g)['plune-0'] || '');
-    assert.match(h.replace(/<[^>]+>/g, ''), /^☾ Lune20,5 M120 k10 k$/, 'le stock de la lune : ' + h);
-    assert.match(h, /Métal 20\s543\s500 · Cristal 120\s000 · Deutérium 10\s892/, 'exact dans l\'infobulle');
-    assert.match(h, /title="Stock de Lune de [^"]*, relevé à \d\d:\d\d/, 'l\'heure du relevé dans l\'infobulle : ' + h);
+    assert.match(h.replace(/<[^>]+>/g, ''), /^20,5 M120 k10 k$/, 'le stock de la lune : ' + h);
+    assert.match(h, /title="Stock de Lune de [^"]*, relevé à \d\d:\d\d : Métal 20\s543\s500 · Cristal 120\s000 · Deutérium 10\s892/, 'exact dans l\'infobulle');
+  });
+
+  t('ENH-703 : la ligne d\'une lune se masque avec sa planète', () => {
+    const g = app(s => { s.planets.forEach((p, i) => { p.lune = Object.assign(JSON.parse(JSON.stringify(LUNE)), { gid: '90' + i }); }); });
+    g.poseChoixPlanete('colo');
+    const vues = [...g.VIEWS.planets().matchAll(/<details data-suite([^>]*)>\s*<summary data-fold="pl:lune:([^"]+)"/g)].map(m => [m[2], /\shidden\b/.test(m[1])]);
+    assert.deepEqual(vues.sort(), [['colo', false], ['mere', true]]);
   });
 
   t('Empire : une planète sans lune ne montre rien de plus', () => {
-    const g = app();
-    assert.equal(lu(rend(g)['plune-0'] || ''), '');
+    assert.ok(!/data-suite|☾/.test(app().VIEWS.planets()));
   });
 };
 
@@ -164,7 +175,7 @@ module.exports.fiche = ({ t, assert, app, lu, SOIR }) => {
     const fiche = ligne(h, 0);
     assert.ok(!/<input|<select/.test(fiche), fiche);
     assert.ok(!/data-fold="stock:|Règles du moteur|Satellites autorisés|Centre|data-goto=/.test(fiche), fiche);
-    assert.ok(/data-fold="prod:/.test(fiche) && /data-del="0"/.test(fiche), 'Production et Retirer restent');
+    assert.ok(/data-fold="prod:/.test(fiche) && !/data-del=/.test(fiche), 'Production reste, Retirer part');
     assert.match(fiche, /<dt>Satellites<\/dt>/);
     assert.match(fiche, /<div class="nul"><dt>Nanites<\/dt><dd>0<\/dd>/, 'un bâtiment absent s\'efface');
   });
