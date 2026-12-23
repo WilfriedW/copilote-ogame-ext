@@ -41,6 +41,9 @@ export function orionRecoit(o){
     sansFlotte:n(o.sansFlotte) || 0, places:Array.isArray(o.places) ? [n(o.places[0]) || 0, n(o.places[1]) || 0] : null, coutScan:n(o.coutScan), anomalies};
 }
 
+/** Le joueur a-t-il demandé les cartes Orion ? Réglages › Ma journée, coupé par défaut. */
+export function orionActif(){ return !!(S.day && S.day.orion); }
+
 /** L'adresse d'un onglet du scanner, sur une planète si elle est nommée. */
 function orionUrl(onglet, p){
   return S.host ? `https://${S.host}/game/index.php?page=ingame&component=orion&tab=${onglet}${p && p.gid ? `&cp=${p.gid}` : ''}` : null;
@@ -90,7 +93,8 @@ export function orionRefusSain(now = Date.now()){
  */
 export function orionCartes(now, fs){
   const o = S.orion, out = [];
-  if(!o) return out;
+  // ENH-701 : le gain par mission reste petit face à une expédition ; qui n'y joue pas n'a pas à voir ces cartes.
+  if(!o || !orionActif()) return out;
   const r = orionReglages();
   if(o.gain) out.push({id:'orion-gain', q:'Exploration', every:1, sev:'warn', url:orionUrl('missions'),
     what:'Récupérer ta récompense Orion',
