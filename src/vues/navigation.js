@@ -295,9 +295,10 @@ export function unePlanete(cle, ps, ligne, info, o = {}){
   const {p, barre} = choixPlanete(ps, info, o);
   if(!p || ps.length < 2) return barre + plierTout(cle, ps.length, o.menu) + ps.map(ligne).join('');
   /* Les autres lignes restent écrites, masquées : ce qu'elles portent reste
-     dans la page (chiffres, cartes retenues), seul l'œil n'en voit qu'une. */
+     dans la page (chiffres, cartes retenues), seul l'œil n'en voit qu'une.
+     `data-suite` marque la ligne qui suit sa planète, comme sa lune (ENH-703). */
   return barre + (o.menu ? plierTout(cle, 1, o.menu) : '')
-    + ps.map(x => x === p ? ligneOuverte(ligne(x)) : ligne(x).replace(/^(\s*<details\b[^>]*?)>/, '$1 hidden>')).join('');
+    + ps.map(x => x === p ? ligneOuverte(ligne(x)) : ligne(x).replace(/^(\s*<details\b[^>]*?)>/, '$1 hidden>').replace(/<details data-suite\b/g, '<details data-suite hidden')).join('');
 }
 /**
  * Un volet hors liste de planètes (les réglages d'Expéditions) : fermé à
@@ -342,7 +343,7 @@ export function plierTout(cle, n, menu = ''){
  * @returns {number} combien de lignes ont été touchées
  */
 export function plierLesLignes(racine, cle, ouvert){
-  const cles = new Set(S.planets.map(p => `${cle}:${p.id}`));
+  const cles = new Set(S.planets.flatMap(p => [`${cle}:${p.id}`, `${cle}:lune:${p.id}`]));
   let n = 0;
   for(const sm of racine.querySelectorAll('summary[data-fold]')){
     if(!cles.has(sm.dataset.fold)) continue;

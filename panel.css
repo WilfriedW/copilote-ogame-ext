@@ -136,8 +136,6 @@ abbr[title]{text-decoration:underline dotted;cursor:help}
 /* La pastille de vocation et sa raison ne sont plus enfants de .row : sans
    cette règle, l'espacement de la rangée ne les atteignait plus et la
    raison venait se coller à la pastille. */
-label.f.coche{flex-direction:row;align-items:center;gap:var(--sp-2);width:auto;color:var(--fg);font-size:var(--fs-md)}
-label.f.coche input{width:auto;flex:0 0 auto;margin:0}
 /* La bascule : une par ligne, pleine largeur, l'interrupteur à droite au bout
    de son libellé, la précision dessous. En colonnes, les interrupteurs
    flottaient à des hauteurs différentes — chaque note décalait sa voisine — et
@@ -293,13 +291,23 @@ details.card.ligne{padding:var(--sp-2)}
 details.card.ligne:not([open]){gap:0;padding:0;border:0;background:transparent}
 details.card.ligne>summary.plsum{font-size:var(--fs-base);gap:var(--sp-2);text-transform:none;letter-spacing:0}
 summary.plsum .mono{margin-left:auto;color:var(--muted);font-size:var(--fs-sm)}
-/* Le stock de la lune (ENH-666) sur sa propre ligne, sous celui de la planète : à côté, les deux ne tenaient pas sur un panneau étroit. */
-summary.plsum:has(>.lune-resume:not(:empty)){flex-wrap:wrap;row-gap:0}
-summary.plsum:has(>.lune-resume:not(:empty))>.mono{flex:1 1 0;min-width:0;text-align:right}
-summary.plsum .lune-resume{order:9;flex-basis:100%;text-align:right;color:var(--muted);font:var(--fs-xs) var(--f-mono)}
-/* Wilfried ne la distinguait pas du stock de la planète (2026-12-21) : une pastille à la couleur de la planète la signale comme la lune. */
-summary.plsum .lune-resume>span{display:inline-block;margin-top:var(--sp-05);padding:0 var(--sp-2);border:1px solid color-mix(in srgb, var(--pc, var(--accent)) 55%, transparent);border-radius:999px;background:color-mix(in srgb, var(--pc, var(--accent)) 14%, transparent);color:var(--pc, var(--accent));font-weight:600}
-summary.plsum .lune-resume:empty{display:none}
+/* ENH-703 : métal, cristal, deutérium et énergie en colonnes, les mêmes sur toutes les lignes d'Empire. */
+.emp-res{display:inline-grid;grid-template-columns:repeat(3,7ch) 10.5ch;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.emp-res .e-bad{color:var(--bad);font-weight:600}
+/* Le chiffre garde la couleur de sa ressource : le hangar presque plein se dit par un trait. */
+summary.plsum .emp-res .st-warn{color:inherit;border-bottom:2px solid var(--warn)} summary.plsum .emp-res .st-bad{color:inherit;border-bottom:2px solid var(--bad)}
+@media (max-width:430px){summary.plsum:has(>.emp){flex-wrap:wrap;row-gap:var(--sp-05)} summary.plsum>.emp{flex:1 1 100%!important;order:8} .emp-res{grid-template-columns:repeat(3,6.5ch) 9.5ch} summary.plsum:has(>.emp)::after{margin-left:auto}}
+/* ENH-703 : des niveaux qui se lisent, dans le cadre du tableau de la flotte, sur plusieurs colonnes. */
+.tbl-wrap:has(>.niv-lus){margin-bottom:var(--sp-3)}
+.niv-lus{display:grid;grid-template-columns:repeat(3,1fr);margin:0;font-size:var(--fs-sm)}
+.niv-lus>div{display:flex;justify-content:space-between;align-items:baseline;gap:var(--sp-1);padding:var(--sp-1) var(--sp-3);border-bottom:1px solid var(--line);border-right:1px solid var(--line);min-width:0}
+.niv-lus>.tete{background:var(--surface-2);color:var(--muted);font-size:var(--fs-xs);font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.niv-lus dd{margin:0;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.niv-lus .nul>*{opacity:.5} .niv-lus .non-large{display:none}
+@media (min-width:431px){.niv-lus>div:nth-child(3n){border-right:0}}
+@media (max-width:430px){.niv-lus{grid-template-columns:1fr 1fr} .niv-lus .non-large{display:flex} .niv-lus .non-etroit{display:none}}
+table.flotte-t :is(th,td){padding:var(--sp-1) var(--sp-3)}
+.propres{font-size:var(--fs-sm)} .propres .row{justify-content:space-between;flex-wrap:nowrap} .propres .btn{flex:none}
 summary.plsum .st-warn{color:var(--warn)} summary.plsum .st-bad{color:var(--bad);font-weight:600}
 /* ENH-488 : ressources presque pleines dans l'en-tête d'une ligne de planète (pleinResume). */
 summary.plsum .pl-pleins{display:inline-flex;gap:var(--sp-1);flex:none}
