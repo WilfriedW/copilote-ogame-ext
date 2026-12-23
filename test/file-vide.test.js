@@ -111,4 +111,14 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.equal(g.stored().critiques.n, crit.length - 1, 'et la publication sans plan s\'en souvient');
   });
 
+  t('ENH-705 : le convoi dit son but en deux mots, et quand la planète paierait seule', () => {
+    const g = empire(), a = remplir(g.simulateDay())[0];
+    const chantier = /^De quoi lancer (.+?) sur /.exec(a.why)[1].replace(/ \(prix.*/, '');
+    assert.equal(a.but, 'Pour ' + chantier);
+    assert.equal(a.detail[0][0], 'Payable sans envoi');
+    assert.match(a.detail[0][1], /^(demain |[a-z]{5,8} |\d\d\/\d\d )?\d\d:\d\d$/, 'le jour en entier : ' + a.detail[0][1]);
+    const carte = lu(pagePlan(g).section('Planète mère', 'afaire'));
+    assert.ok(carte.includes(`${a.but} · arrive `), carte);
+    assert.ok(!/dont la file est vide/.test(carte), 'la phrase ne se lit plus');
+  });
 };

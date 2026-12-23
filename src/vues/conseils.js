@@ -12,8 +12,8 @@ import { formatTime } from '../core/temps.js';
 import { planetById } from '../core/planetes.js';
 import { DOMAINES, ignKey, statutPill } from '../regles/moteur.js';
 import { goAttr, conseilUrl } from '../jeu/liens.js';
-import { whyParts } from './carte-action.js';
-import { gabCarte, gabRemede, gabLigne, gabPuces, gabNiv, gabNiveau } from './carte.js';
+import { whyParts, detailCarte } from './carte-action.js';
+import { gabDuo, gabMontants, gabRemede, gabLigne, gabPuces, gabNiv, gabNiveau } from './carte.js';
 import { conseilPayable, conseilAFaire, conseilFaisable, conseilFileOccupee } from '../plan/a-faire.js';
 import { retardTexte, cleQuandMeme } from '../plan/declasse.js';
 
@@ -64,8 +64,9 @@ export function conseilHtml(l, avecPlanete){
     return `<li${goAttr(conseilUrl(l))}${gabNiv(l.sev)} class="pour-info${l.retarde ? ' declassee' : ''}" title="${l.retarde ? 'Déclassée : elle prendrait sur ce que la planète réserve pour sa cible.' : conseilFaisable(l) ? 'Un conseil : faisable maintenant, sans urgence.' : 'À préparer : pas encore faisable, cette ligne ne compte pas.'}">`
       + gabLigne({nom:`${gabNiveau(l.sev)}${tete ? `<span class="note">${esc(tete)}</span> ` : ''}${titre}${retard}`, wi, wb, boutons:quand + boutons}) + `</li>`;
   }
-  /* La raison tient en une phrase sur la carte ; la suite dans le ⓘ (ENH-324). */
-  const [wi, wb, lead] = whyParts([l.why], cle);
+  /* Le geste d'abord, le constat dessous ; la raison derrière le ⓘ. */
+  const constat = titre, prixCourt = prix ? gabMontants(prix) + payable : '';
+  const [wi, wb] = detailCarte(cle || 'conseil:' + l.what, {dit:[l.why]});
   return `<li${goAttr(conseilUrl(l))}${gabNiv(l.sev)}>`
-    + gabCarte({sev:l.sev, sur:tete ? esc(tete) : '', titre, faits:lead ? esc(lead) : '', wi, wb, boutons, remedes:[remede]}) + `</li>`;
+    + gabDuo({sev:l.sev, titre:l.action ? esc(l.action) : constat, ligne:[tete ? esc(tete) : '', l.action ? constat : '', prixCourt], wi, wb, boutons}) + `</li>`;
 }

@@ -48,7 +48,7 @@ import {
   satEnergy, energieRequise
 } from '../core/formules.js';
 import { ecoSpeed, hyperCargoPct, buildTime, API } from '../core/serveur.js';
-import { dur, formatTime } from '../core/temps.js';
+import { dur, formatTime, jourEnClair } from '../core/temps.js';
 import { hangarSiJustifie, debordeTexte, horizonPlein } from '../economie/debordements.js';
 import {
   expoFind, expoFleet, EXPO_READ_TTL, expoInFlight, expoCap,
@@ -2300,7 +2300,8 @@ function* etapesJournee(o = {}){
             const nomQ = q.lune ? q.nom : planetRef(q);
             acts.push({q:'Flotte · '+nomQ, what:`Transporter ${fmt(sent[0])} M, ${fmt(sent[1])} C, ${fmt(sent[2])} D ${q.lune ? `de ${nomQ} ` : ''}vers ${planetRef(dst)}`,
               why:`De quoi monter ${cible}${pal.a < pal.vise ? `, vers ta cible ${pal.vise}` : ''}. ${q.lune ? `Depuis ${nomQ} : ` : ''}${shipList(ships)} · mission Transporter · arrivée vers ${formatTime(arrive)}.${q.lune ? ' La flotte revient se poser sur la lune.' : ''}${avis}`,
-              dur:fl.secs, end:arrive, kind:'transfer', ships, p:q.i, dest:dst.coords, res:sent, mission:3, titre:q.lune ? 'Livrer le palier depuis la lune · Transporter' : 'Livrer le palier · Transporter', livrePrio:true, pour:[g.key],
+              dur:fl.secs, end:arrive, kind:'transfer', ships, p:q.i, dest:dst.coords, res:sent, mission:3, titre:q.lune ? 'Livrer le palier depuis la lune · Transporter' : 'Livrer le palier · Transporter',
+              but:`Pour ${pal.nom || B[pal.k].n} ${pal.a}${q.lune ? ', depuis la lune' : ''}`, detail:pal.a < pal.vise ? [['Ta cible', `Niveau ${pal.vise}`]] : [], note:avis.trim(), livrePrio:true, pour:[g.key],
               /* Le lien part de la lune (`gid`, ENH-400). */
               ...(q.lune ? {gid:q.gid, depuisLune:true, actId:q.id} : {})});
             parts.push(nomQ); envoie.add(q);
@@ -2453,7 +2454,8 @@ function* etapesJournee(o = {}){
             acts.push({q:'Flotte · '+(q.lune ? q.nom : planetRef(q)), what:`Transporter ${fmt(sent[0])} M, ${fmt(sent[1])} C, ${fmt(sent[2])} D ${q.lune ? `de ${q.nom} ` : ''}vers ${planetRef(dst)}`,
               ...(q.lune ? {gid:q.gid, depuisLune:true, actId:q.id} : {}),
               why:`De quoi lancer ${w.what} sur ${planetRef(dst)}, ${kind === 't' ? 'dont le labo' : kind === 'lfresearch' ? 'dont la recherche de forme de vie' : kind === 'lfbuilding' ? 'dont la file de forme de vie' : 'dont la file'} est vide : seule, la planète le paierait vers ${formatTime(Tm + w.eta*1000)}. ${shipList(ships)} · mission Transporter · arrivée vers ${formatTime(arrive)}.`,
-              dur:fl.secs, end:arrive, kind:'transfer', ships, p:q.i, dest:dst.coords, res:sent, mission:3, titre:q.lune ? 'Remplir la file depuis la lune · Transporter' : 'Remplir la file · Transporter', remplit:dst.i, remplitKind:kind});
+              dur:fl.secs, end:arrive, kind:'transfer', ships, p:q.i, dest:dst.coords, res:sent, mission:3, titre:q.lune ? 'Remplir la file depuis la lune · Transporter' : 'Remplir la file · Transporter',
+              but:`Pour ${w.what.replace(/\s*\(prix et durée estimés\)$/, '')}${q.lune ? ', depuis la lune' : ''}`, detail:isFinite(w.eta) ? [['Payable sans envoi', jourEnClair(Tm + w.eta*1000)]] : [], remplit:dst.i, remplitKind:kind});
             libres--;
           }
         }
@@ -2587,14 +2589,19 @@ function* etapesJournee(o = {}){
         [0,1,2].filter(j=>sent[j]>0).forEach(j=>{ const r = raisonDe(j), g = groupes.find(x=>x.r===r); if(g) g.js.push(j); else groupes.push({r, js:[j]}); });
         const liste = js => js.map(j=>NOM_RES[j]).join(', ').replace(/, ([^,]*)$/, ' et $1');
         const motif = groupes.map(g=>`${majus(liste(g.js))} : ${g.r}.`).join(' ') + ' ';
+        /* La carte ne dit qu'un but, en deux mots : le premier motif. Plusieurs
+           ressources parties pour des raisons différentes se détaillent. */
+        const j0 = [0,1,2].find(j=>sent[j]>0), but = besoin[j0] > 0 && secours && manqueDe.get(dst)[j0] > 0 ? 'Pour sa centrale, énergie en déficit'
+          : besoin[j0] > 0 && pourRes[j0].length ? `Pour ${[...new Set(pourRes[j0])].join(' et ')}` : `${j0 === 2 ? 'Réservoir' : 'Hangar'} ${pleinA[j0]}`.trim();
+        const note = [groupes.length > 1 ? motif.trim() : '', avert.trim()].filter(Boolean).join(' ');
         acts.push(own
           ? {q:'Flotte · '+planetRef(q), what:`Rapatrier vers ${planetRef(dst)} : ${charge}`,
              why:`${motif}${shipList(ships)} déjà sur place · mission Transporter · arrivée vers ${formatTime(arrive)}${avert}`,
-             dur:(arrive-Tm)/1000, end:arrive, kind:'transfer', ships, p:src.i, dest:dst.coords, res:sent, mission:3, titre:'Rapatrier · Transporter',
+             dur:(arrive-Tm)/1000, end:arrive, kind:'transfer', ships, p:src.i, dest:dst.coords, res:sent, mission:3, titre:'Rapatrier · Transporter', but, note,
              pour:pourDe(sent, besoin, pourCle)}
           : {q:'Flotte · '+planetRef(src), what:`Envoie ${shipList(ships)} vers ${planetRef(q)}`,
              why:`${motif}À vide : il n'y a aucun transporteur sur ${planetRef(q)}. Mission Stationner, arrivée vers ${formatTime(aller)}. Tu lances ensuite depuis ${planetRef(q)} un Transporter chargé de ${charge} vers ${planetRef(dst)}, arrivée vers ${formatTime(arrive)} — il repart à vide, ces vaisseaux restent basés sur ${planetRef(q)}.${avert}`,
-             dur:(aller-Tm)/1000, end:aller, kind:'transfer', ships, p:src.i, dest:q.coords, mission:4, titre:'Envoyer à vide · Stationner',
+             dur:(aller-Tm)/1000, end:aller, kind:'transfer', ships, p:src.i, dest:q.coords, mission:4, titre:'Envoyer à vide · Stationner', but:'À vide, pour charger là-bas', note:[motif.trim(), avert.trim()].filter(Boolean).join(' '),
              suite:`Puis, depuis ${planetRef(q)} : Transporter ${charge} vers ${planetRef(dst)}, arrivée vers ${formatTime(arrive)}.`});
         libres--;
       }

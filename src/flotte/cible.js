@@ -36,7 +36,6 @@ import { REGLES } from '../regles/fichier.js';
 import { secu, prochaineHeure, attaquesEntrantes, transportSuggere } from '../securite/securite.js';
 import { tab, fold } from '../vues/navigation.js';
 import { infoBulle } from '../vues/commun.js';
-import { routeHtml } from '../vues/itineraire.js';
 import { planetesEnOrdre } from '../vues/ordre-planetes.js';
 
 /** Les transporteurs : ce qui compte dans la soute du soir. */
@@ -693,14 +692,12 @@ export function reequilibreCartes(now, r){
     const raison = [];
     if(t.soute.actuelle < t.soute.cible * seuil) raison.push(`soute ${fmtCourt(t.soute.actuelle)} pour ${fmtCourt(t.soute.cible)} visés`);
     if(t.noyau.ships && NOYAU.some(k => t.noyau.ships[k] && !(t.actuel[k] > 0))) raison.push('kit noyau incomplet');
-    /* Le même itinéraire que les cartes du plan (ENH-83) : Stationner, donc pas de retour. */
-    const iti = routeHtml({src, dest: dst.coords, ships: mv.ships, res: charge, dur: fl.secs, end: now + fl.secs*1000});
     /* Un kit noyau à compléter n'a pas d'heure : seule une soute qui manque
        pour ce soir est Important (ISS-441). */
     const pourSoute = FC_SOUTE.some(k => mv.ships[k]);
     out.push({id: 'reequilibre:' + src.id + '>' + dst.id, q: 'Flotte', every: 12, sev: pourSoute ? 'warn' : 'info', tags: [planetRef(dst)],
       what: `Rééquilibrer : ${shipList(mv.ships)} de ${planetRef(src)} vers ${planetRef(dst)}`,
-      whatHtml: `Rééquilibrer · Stationner${iti}`,
+      geste: 'Rééquilibrer', vol: {dur: fl.secs, end: now + fl.secs*1000},
       ships: mv.ships, dest: dst.coords, mission: 4, p: S.planets.indexOf(src), res: charge, dstId: dst.id,
       why: `${planetRef(dst)} est loin de sa flotte cible (${raison.join(', ') || 'écart'}). ${planetRef(src)} a ces vaisseaux en trop.`,
       how: ['<b>Stationner</b> : les vaisseaux restent sur la planète cible. En Transport, ils reviendraient à leur départ et l\'écart resterait.',

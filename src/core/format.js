@@ -17,6 +17,21 @@ export const nf = new Intl.NumberFormat('fr-FR');
     `1200000`, un « 1,20 M » n'aide pas à le recaler. La place ne manque pas
     sur cette ligne : on les écrit en entier. */
 export const fmtLigne = n => isFinite(n) ? nf.format(Math.round(n)) : '∞';
+/**
+ * Un stock arrondi vers le bas, « 14,7 M », « 966 k » (demande de Wilfried,
+ * 2026-12-23) : la ligne d'Empire se lit d'un coup d'œil, et ce qu'elle annonce
+ * est toujours vraiment là. Sous dix mille, le nombre entier tient aussi bien.
+ * Un négatif descend lui aussi : un déficit d'énergie ne paraît jamais plus
+ * petit qu'il n'est.
+ * @param {number} n
+ * @returns {string}
+ */
+export function fmtPlancher(n){
+  if(!isFinite(n)) return '∞';
+  const x = Math.floor(n), a = Math.abs(x);
+  const M = (d, u) => `${(Math.floor(x / (d / 10)) / 10).toFixed(1).replace('.', ',')} ${u}`;
+  return a >= 1e9 ? M(1e9, 'G') : a >= 1e6 ? M(1e6, 'M') : a >= 1e4 ? `${Math.floor(x / 1e3)} k` : nf.format(x);
+}
 /** Un coût en clair, sans nommer les ressources qu'il ne demande pas. */
 export const coutTexte = c => { const l = ['métal','cristal','deutérium'].map((n,i)=>c[i]>0?`${fmt(c[i])} de ${n}`:'').filter(Boolean);
   return l.length < 2 ? (l[0] || 'rien') : `${l.slice(0,-1).join(', ')} et ${l[l.length-1]}`; };

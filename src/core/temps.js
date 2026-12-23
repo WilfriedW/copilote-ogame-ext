@@ -78,6 +78,10 @@ export function formatTime(timestampUtc, opts){
   return txt;
 }
 
+const JOURS_LONGS = {'dim.':'dimanche', 'lun.':'lundi', 'mar.':'mardi', 'mer.':'mercredi', 'jeu.':'jeudi', 'ven.':'vendredi', 'sam.':'samedi'};
+/** La même heure, jour en entier : « vendredi 03:54 ». Seule sous un titre de colonne, l'abréviation se lisait mal. */
+export function jourEnClair(ms){ return formatTime(ms).replace(/^[a-z]{3}\./, j => JOURS_LONGS[j] || j); }
+
 /** Ce que dit l'infobulle d'une heure : la même dans l'autre fuseau. */
 export function timeTitle(ms){
   if(srvOffSec() == null) return 'heure locale · heure serveur pas encore lue : ouvre une page du jeu';

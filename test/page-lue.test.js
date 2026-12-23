@@ -7,7 +7,7 @@ const { loadApp, fixtureState } = require('./harness');
 
 module.exports = ({ t, assert, lu }) => {
   const MIDI = new Date(2026, 11, 20, 14, 0, 0).getTime(), MIN = 60e3, H = 3600e3;
-  const W = ['S', 'confronte', 'confronteCarte', 'lectureFlotte', 'trieAuSol', 'noteEcartFlotte', 'shipStats', 'applyGame', 'attenteAuSol', 'vaisseauxRecomposes', 'VIEWS', 'REFRESH'];
+  const W = ['S', 'confronte', 'confronteCarte', 'lectureFlotte', 'trieAuSol', 'noteEcartFlotte', 'shipStats', 'applyGame', 'attenteAuSol', 'VIEWS', 'REFRESH'];
   const charge = (o = {}) => {
     const s = fixtureState();
     s.host = 's284-fr.ogame.gameforge.com';
@@ -120,7 +120,7 @@ module.exports = ({ t, assert, lu }) => {
 
   t('ENH-644 : Maintenant range la carte refusée en attente et redit les vaisseaux recomposés', () => {
     const g = charge({ ships: {} });
-    const tri = g.trieAuSol([carte({ whatHtml: '<div class="route"><span class="vx">14 GT</span></div>' })], [], MIDI);
+    const tri = g.trieAuSol([carte()], [], MIDI);
     const l = g.attenteAuSol(tri.refusees[0]);
     assert.equal(l.p, 0);
     assert.match(lu(l.html), /<li class="wait">/);
@@ -128,9 +128,9 @@ module.exports = ({ t, assert, lu }) => {
     assert.match(lu(l.html), /à la prochaine lecture/);
     assert.match(lu(l.html), /aucun vaisseau sur cette planète/);
     const pt = charge();
-    const r = pt.trieAuSol([carte({ whatHtml: '<div class="route"><span class="vx">14 GT</span></div>' })], [], MIDI).missions[0];
-    assert.match(pt.vaisseauxRecomposes(r).whatHtml, /<span class="vx">\d+ PT<\/span>/);
-    assert.equal(pt.vaisseauxRecomposes(carte()).ships.lc, 14, 'une carte non recomposée reste telle quelle');
+    const r = pt.trieAuSol([carte()], [], MIDI).missions[0];
+    // la carte se dessine depuis `ships` : recomposés, ils se lisent sans retouche
+    assert.ok(r.recomposee && r.ships.sc > 0 && !r.ships.lc, JSON.stringify(r.ships));
   });
 
   t('ENH-644 : Aujourd\'hui se dessine avec une page Flotte fraîche', () => {
