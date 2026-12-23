@@ -282,6 +282,9 @@ details.volet>summary,details.card.ligne>summary{font-family:var(--f-display);fo
 .col-notes{display:flex;flex-direction:column;gap:var(--sp-2)}
 /* Le résumé d'une planète est la ligne qu'on lit sept fois : le nom porte, et
    les chiffres de production s'alignent à droite, avant le « Ouvrir + ». */
+/* Repliée, une carte n'est que son titre. Le `gap` de .card s'applique même à
+   un corps replié : il laissait sous le titre un vide aussi haut que lui. */
+details.card:not([open]){gap:0;padding-block:var(--sp-1)}
 /* Un nom de planète est un nom propre, pas un titre de section : il garde la
    casse que le joueur a tapée, contrairement aux titres de carte. */
 details.card.ligne{padding:var(--sp-2)}
