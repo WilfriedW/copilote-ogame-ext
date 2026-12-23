@@ -145,4 +145,12 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.match(tete('Colonie'), /attend [^<]+ \([^)]*\d\d:\d\d\)/);
     assert.match(tete('Planète mère'), /1 en cours/);
   });
+  t('la ligne d\'état d\'une planète repliée commence par une majuscule', () => {
+    const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'panel.css'), 'utf8');
+    // ::first-letter ne s'applique qu'à un bloc : les deux règles vont ensemble.
+    assert.match(css, /\.pl-sous>span\{display:block\}/);
+    assert.match(css, /\.pl-sous>span::first-letter\{text-transform:uppercase\}/);
+    const h = pagePlan(charge());
+    assert.ok(h.lignes.length && h.lignes.every(x => /<div class="pl-sous">(<b>[^<]*<\/b>)*(<span>|<\/div>)/.test(x)), 'la phrase est dans son propre span');
+  });
 };

@@ -43,7 +43,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
       if (x.regle) assert.match(li, /<span class="c-bt">[^]*data-ign=/, x.what + ' : Ignorer en haut à droite');
       if (g.conseilAFaire(x)) {
         assert.ok(li.includes('<div class="c-titre">'), x.what + ' : un titre');
-        if (x.action) assert.match(li, /<div class="c-rem">[^]*<span class="c-objet"><b>/, x.what + ' : le remède à plat');
+        if (x.action) assert.equal(li.match(/<div class="c-titre">([^<]*)/)[1].toLowerCase().replace(/&[^;]+;/g, ''), lu(x.action).toLowerCase().replace(/['"&<>]/g, ''), x.what + ' : le remède en titre');
       } else {
         assert.ok(li.includes('<div class="c-ligne">'), x.what + ' : une ligne');
         assert.ok(!li.includes('<div class="c-titre">'), x.what + ' : pas de titre de carte');
@@ -58,11 +58,10 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.ok(g.conseilAFaire(l), 'préalable : à faire');
     const li = lu(g.conseilHtml(l, false));
     assert.ok(li.includes(' data-niv="warn"'), 'le liseré');
-    assert.match(li, /<span class="c-sur"><span class="pill warn">Important<\/span> Installations<button class="i"/, 'niveau d\'un mot, domaine, ⓘ');
-    assert.match(li, /<span class="c-bt"><button[^>]*data-ign="INST_QUEUE_EMPTY/, 'Ignorer en haut à droite');
-    assert.match(li, /<div class="c-titre">File de construction vide<\/div><div class="c-faits">Rien ne se construit ici\.<\/div>/, 'la raison en une phrase');
-    assert.match(li, /<div class="c-rem">[^]*<b>Usine de robots 7<\/b><span class="c-faits"><span class="puces"><span class="c-m">M 25.600<\/span><span class="c-c">C 7.680<\/span><\/span> <span class="note">payable maintenant<\/span>/, 'le remède et son coût');
-    assert.match(li, /<div class="why"[^>]*hidden><p>Le plan propose Usine de robots 7\.<\/p><\/div><\/li>$/, 'la suite dans le ⓘ');
+    // ENH-705 (accord de Wilfried, 2026-12-23) : le remède en titre, le constat et le prix dessous, la raison dans le ⓘ.
+    assert.match(li, /<div class="c-titre">Usine de robots 7<\/div><div class="c-sous"><span class="pill warn">Important<\/span> Installations · File de construction vide · <span class="c-m" title="25.600">25 k métal<\/span> · <span class="c-c" title="7.680">7.680 cristal<\/span> <span class="note">payable maintenant<\/span>\u00a0<button class="i"/, li);
+    assert.match(li, /<span class="c-bt"><button[^>]*data-ign="INST_QUEUE_EMPTY/, 'Non à droite');
+    assert.match(li, /<div class="why"[^>]*hidden><p>Rien ne se construit ici\. Le plan propose Usine de robots 7\.<\/p><\/div><\/li>$/, 'la raison dans le ⓘ');
   });
 
   t('ENH-324 : la raison d\'un conseil tient en une phrase, la suite dans le ⓘ', () => {
@@ -71,7 +70,6 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     const x = g.conseilLignes(plan).find(y => g.conseilAFaire(y) && /\.\s+\S/.test(y.why || ''));
     if (!x) return; // le décor n'a pas de raison en deux phrases : rien à vérifier
     const li = lu(g.conseilHtml(x, true));
-    assert.match(li, /<div class="c-faits">[^<]+<\/div>/, 'une phrase sur la carte');
     assert.match(li, /<div class="why"[^>]* hidden>/, 'la suite repliée');
   });
 

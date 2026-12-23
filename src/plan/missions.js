@@ -53,7 +53,6 @@ import {
   cargoGaps, secu, prochaineHeure, seuilAbri, ralentisseursManquants
 } from '../securite/securite.js';
 import { save } from '../synchro/synchro.js';
-import { routeHtml } from '../vues/itineraire.js';
 import { occupied } from '../univers/univers.js';
 /**
  * Les sources d'énergie posables sur cette planète, chiffrées, de la moins
@@ -609,7 +608,7 @@ export function dailyMissions(plan){
     out.push({id:'cargo-split:'+g.p.id, q:'Sécurité', rubrique:'Flotte', every:12, sev, tags:[planetRef(g.p)],
       ...(sev === 'info' ? {sol:`À faire avant ${formatTime(escalade)} (vol de ${dur(fl.secs)}, rappel à ${formatTime(rappelAt)})`} : {}),
       what:`Ramène ${shipList(ships)} de ${planetRef(don.p)} vers ${planetRef(g.p)}`,
-      whatHtml:'Ramener la soute · Stationner' + routeHtml({src:don.p, dest:g.p.coords, ships, dur:fl.secs, end:arrive}),
+      geste:'Ramener la soute', vol:{dur:fl.secs, end:arrive}, ...(sev === 'info' ? {bref:`à faire avant ${formatTime(escalade)}`} : {}),
       ships, dest:g.p.coords, mission:4, p:S.planets.indexOf(don.p),
       why:`${planetRef(g.p)} garde ${fmt(g.load)} de ressources et ${g.cargo ? `seulement ${fmt(g.cargo)} de soute au sol` : 'aucun transporteur'} : ce soir, il n'y a rien pour les mettre à l'abri. ${fmt(don.dispo)} de soute libre dorment sur ${planetRef(don.p)}.`,
       /* taskHtml pose `how` tel quel dans innerHTML — c'est ce qui fait rendre
@@ -660,7 +659,7 @@ export function dailyMissions(plan){
       out.push({id:'ralentisseur:'+r.p.id, q:'Sécurité', rubrique:'Flotte', every:24, sev:'warn', tags:[planetRef(r.p)],
         at:S.day.night ? now : nightAt - reeqAvantAbriH()*3600e3,
         what:`Ramène ${shipList(ships)} de ${planetRef(r.don)} vers ${planetRef(r.p)}`,
-        whatHtml:'Ralentir la mise à l\'abri · Stationner' + routeHtml({src:r.don, dest:r.p.coords, ships, dur:fl.secs, end:arrive}),
+        geste:'Ralentir la mise à l\'abri', vol:{dur:fl.secs, end:arrive},
         ships, dest:r.p.coords, mission:4, p:S.planets.indexOf(r.don),
         why:`Une flotte vole à la vitesse de son vaisseau le plus lent. Sans lui, la mise à l'abri de ${planetRef(r.p)} se pose avant ton réveil et la cargaison dort au sol ; avec ${shipList(ships)} dans le lot, l'aller tient toute la nuit.`,
         how:[`Mission <b>Stationner</b> vers ${esc(planetRef(r.p))}, avant de lancer sa mise à l'abri : ${dur(fl.secs)} de vol, arrivée vers ${formatTime(arrive)}.`,
@@ -703,8 +702,8 @@ export function dailyMissions(plan){
            coucher : `missionDone` et `flotteEnVol` le lisent. */
         abri:true, couche,
         what:`${quand} : envoie ${shipList(r.ships)} de ${planetRef(r.from)} en mission ${FS_MISSION_N[r.mission]} vers ${r.dest}`,
-        whatHtml:`${esc(quand)} · ${esc(FS_MISSION_N[r.mission])} à ${r.pct} %` + routeHtml({src:r.from, dest:r.dest, ships:r.ships,
-          res:partAbri(st, porte, r.fuel), dur:(r.arrive - now)/1000, end:r.arrive, retour:r.back, pct:r.pct}),
+        geste:quand, vol:{dur:(r.arrive - now)/1000, end:r.arrive, retour:r.back, pct:r.pct}, bref:cale ? cale.court : '',
+        detail:[['Mission', FS_MISSION_N[r.mission]], ['Vitesse', `${r.pct} %`]],
         ships:r.ships, dest:r.dest, p:S.planets.indexOf(r.from), mission:FS_MISSION[r.mission], vitesse:r.pct,
         /* Les trois nombres à taper dans le formulaire de chargement, en
            pastilles copiables : c'est la seule chose que le lien ne prépare
@@ -758,7 +757,7 @@ export function dailyMissions(plan){
       const fl = flight(r.from.coords, r.from.coords, L.monte, 100);
       const monte = {id:'nuit-lune:' + r.from.id, q:'Sécurité', rubrique:'Flotte', at:c.at, every:24, sev:'warn', tags:[planetRef(r.from)],
         what:`Monte la flotte et le stock de ${planetRef(r.from)} sur ${nomL}`,
-        whatHtml:'Monter sur la lune · Stationner' + (fl ? routeHtml({src:r.from, dest:r.from.coords, ships:L.monte, res:partAbri(st, Math.min(r.load, r.cargo), fl.fuel), dur:fl.secs, end:now + fl.secs*1000}) : ''),
+        geste:'Monter sur la lune', vol:fl ? {dur:fl.secs, end:now + fl.secs*1000} : null,
         ships:L.monte, dest:r.from.coords, destLune:true, mission:4, p:S.planets.indexOf(r.from),
         res:fl ? partAbri(st, Math.min(r.load, r.cargo), fl.fuel) : undefined,
         why:`Avant la mise à l'abri : posés sur la lune, la flotte et le stock en repartent sans que la phalange de ${L.joueurs.join(', ')} voie le départ.`,
@@ -1041,7 +1040,7 @@ export function missionsQuai(plan, now){
       const joueurs = x.vue.par.map(v => v.nom).filter((j, n, a) => j && a.indexOf(j) === n).join(', ') || 'un voisin';
       out.push({id:`quai:${p.id}`, q:'Flotte', rubrique:'Flotte', every:12, sev:'warn', tags:[planetRef(p)],
         what:`Gare ${shipList(x.ships)} de ${planetRef(p)} sur ${luneNomDe(p)}`,
-        whatHtml:'Garer la flotte sur la lune · Stationner' + (fl ? routeHtml({src:p, dest:p.coords, ships:x.ships, dur:fl.secs, end:now + fl.secs*1000}) : ''),
+        geste:'Garer la flotte sur la lune', vol:fl ? {dur:fl.secs, end:now + fl.secs*1000} : null,
         ships:x.ships, dest:p.coords, destLune:true, mission:4, p:i, ...(deut > 0 ? {res:[0, 0, deut]} : {}),
         why:`${planetRef(p)} est à portée de la phalange de ${joueurs} : chaque départ et chaque retour s'y voit, et une frappe peut se caler sur l'arrivée. Posée sur la lune, la flotte échappe à la phalange, pas à une sonde : la lune n'a que sa propre défense.`,
         how:[`Mission <b>Stationner</b> vers ${esc(luneNomDe(p))}${fl ? ` : ${dur(fl.secs)} de vol, ${fmt(fl.fuel)} deutérium` : ''}.`,
@@ -1082,7 +1081,7 @@ export function missionsLuneStock(now, plan){
     if(!x.depuisLune){
       out.push({id:`lune-stock:${p.id}`, luneDe:p.id, q:'Flotte', rubrique:'Lune', every:12, sev:'info', tags:[ref],
         what:`Monte ${shipList(x.ships)} sur ${nomL} pour en ramener ${fmt(x.reste)} ressources`,
-        whatHtml:'Rapatrier le stock de la lune · Stationner' + routeHtml({src:p, dest:p.coords, ships:x.ships, dur:x.secs, end:now + x.secs*1000}),
+        geste:'Rapatrier le stock de la lune', vol:{dur:x.secs, end:now + x.secs*1000},
         ships:x.ships, dest:p.coords, destLune:true, mission:4, p:S.planets.indexOf(p),
         why:`${esc(nomL)} garde ${fmt(st.m)} métal et ${fmt(st.c)} cristal${releve}. Une lune ne produit rien : ce stock ne sert qu'une fois redescendu sur ${esc(ref)}, et aucun transporteur n'est posé sur la lune pour le porter.`,
         how:[`Mission <b>Stationner</b> vers ${esc(nomL)}, soutes vides : ${vol}.`, 'Une fois posés, la carte revient pour charger le stock depuis la lune.']});
@@ -1091,7 +1090,7 @@ export function missionsLuneStock(now, plan){
     const porte = x.res[0] + x.res[1];
     out.push({id:`lune-stock:${p.id}`, luneDe:p.id, q:'Flotte', rubrique:'Lune', every:12, sev:'info', tags:[ref],
       what:`Rapatrie ${fmt(porte)} ressources de ${nomL} sur ${ref}`,
-      whatHtml:'Rapatrier le stock de la lune · Transporter' + routeHtml({src:p, dest:p.coords, ships:x.ships, res:x.res, dur:x.secs, end:now + x.secs*1000}),
+      geste:'Rapatrier le stock de la lune', vol:{dur:x.secs, end:now + x.secs*1000, retour:now + 2*x.secs*1000},
       ships:x.ships, res:x.res, soute:x.soute, dest:p.coords, destLune:false, gid:p.lune.gid, depuisLune:true, mission:3, p:S.planets.indexOf(p),
       why:`${esc(nomL)} garde ${fmt(st.m)} métal et ${fmt(st.c)} cristal${releve}. Une lune ne produit rien : ce stock ne sert qu'une fois redescendu sur ${esc(ref)}, où les convois du plan le prennent.`,
       how:[`Depuis ${esc(nomL)}, mission <b>Transporter</b> vers ${esc(ref)} avec ${shipList(x.ships)} : ${vol}. La flotte revient se poser sur la lune.`,
@@ -1116,20 +1115,20 @@ export function missionsViderLune(now){
     const nomL = luneNomDe(p), ref = planetRef(p), st = p.lune.stock || {}, total = x.stock[0] + x.stock[1] + x.stock[2];
     const base = {id:`vider-lune:${p.id}`, luneDe:p.id, q:'Sécurité', rubrique:'Flotte', every:3, sev:'warn', tags:[ref], ships:x.ships, dest:p.coords, mission:4, p:i};
     const why = `Une sonde voit tout ce qui dort sur ${nomL}, et rien ne l'y défend : ${fmt(total)} ressources${st.at ? ` (relevé à ${formatTime(st.at)})` : ''}. ${ref} a ta défense, et la mise à l'abri du soir part d'elle.`;
-    const vol = `${dur(x.secs)} de vol, ${fmt(x.fuel)} deutérium`;
-    const route = o => routeHtml(Object.assign({src:p, dest:p.coords, ships:x.ships, dur:x.secs, end:now + x.secs*1000}, o));
+    const trajet = `${dur(x.secs)} de vol, ${fmt(x.fuel)} deutérium`;
+    const vol = {dur:x.secs, end:now + x.secs*1000};
     if(x.monter){
       out.push(Object.assign(base, {id:`vider-lune-monter:${p.id}`, destLune:true, what:`Monte ${shipList(x.ships)} sur ${nomL} pour la vider`,
-        whatHtml:'Aller vider la lune · Stationner' + route(), why,
-        how:[`Aucun transporteur n'est posé sur ${esc(nomL)}. Mission <b>Stationner</b> vers elle, soutes vides : ${vol}.`,
+        geste:'Aller vider la lune', vol, why,
+        how:[`Aucun transporteur n'est posé sur ${esc(nomL)}. Mission <b>Stationner</b> vers elle, soutes vides : ${trajet}.`,
           'Une fois posés, ouvre la page Flotte de la lune : la carte revient pour tout redescendre.']}));
       return;
     }
     const porte = x.res[0] + x.res[1] + x.res[2];
     out.push(Object.assign(base, {gid:p.lune.gid, depuisLune:true, destLune:false, ...(porte > 0 ? {res:x.res} : {}),
       what:`Redescends ${shipList(x.ships)}${porte > 0 ? ` et ${fmt(porte)} ressources` : ''} de ${nomL} sur ${ref}`,
-      whatHtml:'Vider la lune · Stationner' + route(porte > 0 ? {res:x.res} : {}), why,
-      how:[`Depuis ${esc(nomL)}, mission <b>Stationner</b> vers ${esc(ref)}, avec toute la flotte : ${vol}.`,
+      geste:'Vider la lune', vol, why,
+      how:[`Depuis ${esc(nomL)}, mission <b>Stationner</b> vers ${esc(ref)}, avec toute la flotte : ${trajet}.`,
         'Une expédition déjà partie de la lune y reviendra avec son butin : la carte ressort à son retour.']
         .concat(x.reste > 0 ? [`La soute ne lève pas tout : ${fmt(x.reste)} restent sur ${esc(nomL)}. Fais un second voyage.`] : [])
         .concat(x.manqueDeut ? [`${esc(nomL)} n'a que ${fmt(+st.d || 0)} deutérium pour ${fmt(x.fuel)} de vol : monte-lui du carburant d'abord.`] : [])}));

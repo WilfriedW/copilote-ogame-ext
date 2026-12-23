@@ -8,13 +8,14 @@ import { esc, qHtml, fmtLigne, planetRef, planetTag } from '../core/format.js';
 import { dur, formatTime } from '../core/temps.js';
 import { SHIPS, parseC, SHIP_PLURAL, planeteEn, volsSelonVitesse } from '../flotte/vaisseaux.js';
 import { fleetUrl, commandeUrl, goAttr, goNote } from '../jeu/liens.js';
+import { luneNomDe } from '../lunes/lunes.js';
 import { clock } from '../minuteurs/minuteurs.js';
 import { whyLead } from '../plan/journee.js';
 import { dailyMissions, NO_KINDS, actKey, noLabel, noCourt } from '../plan/missions.js';
 import { NIVEAU_SEV, constatsIgnores } from '../regles/moteur.js';
-import { uiOuvert, uiVu } from './navigation.js';
+import { fold, uiOuvert, uiVu } from './navigation.js';
 import { vitessesHtml, vaisseauxTexte } from './itineraire.js';
-import { gabCarte, gabPuces, gabNiv, gabLigne } from './carte.js';
+import { gabDuo, gabColonnes, gabMajus, gabMontants, gabNiv, gabLigne } from './carte.js';
 /* Les valeurs à retaper dans le jeu, en pastilles cliquables. Le presse-papier
    reste du côté du joueur : c'est lui qui colle, l'extension ne remplit aucun
    champ — ce serait jouer à sa place, et c'est ce qui fait bannir un compte.
@@ -79,40 +80,45 @@ export function whyParts(parts, key, opt = {}){
     lead];
 }
 /**
- * Une carte d'action du plan, au gabarit A (ENH-325, revue des cartes) : le
- * niveau au liseré, la rubrique en sur-titre, Lancé et Non en haut à droite,
- * le titre, puis une ligne de faits (coût en puces étiquetées, durée, fin).
- * La raison se lit entière derrière le ⓘ : coupée sur la carte, elle
- * s'arrêtait au milieu d'une phrase (« pour ne pas perdre la… »).
+ * Le ⓘ d'une carte à faire : des colonnes, les seules phrases qui ne tiennent
+ * pas dans une colonne, et les étapes repliées. Rien de ce que la carte dit
+ * déjà ne s'y répète (demande de Wilfried, 2026-12-23).
+ * @param {string} key la carte : le ⓘ ouvert le reste au rendu suivant
+ * @param {{cols?:Array<[string,string]>, dit?:string[], how?:string[], plus?:string}} o
+ *   `cols`, `how` et `plus` en HTML déjà échappé, `dit` en texte brut
+ * @returns {string[]} [le bouton ⓘ, le détail replié] ; vides sans rien à dire
+ */
+export function detailCarte(key, o){
+  const dit = (o.dit || []).filter(Boolean), how = (o.how || []).filter(Boolean);
+  const corps = gabColonnes(o.cols) + dit.map(x => `<p>${esc(gabMajus(x))}</p>`).join('')
+    + (how.length ? `<details class="how c-comment"${fold(key + '.comment', false)}><summary data-fold="${esc(key + '.comment')}">Comment faire</summary><ol>${how.map(x => `<li>${x}</li>`).join('')}</ol></details>` : '')
+    + (o.plus || '');
+  if(!corps) return ['', ''];
+  const id = 'why' + (++whyN), sec = key + '.pourquoi', ouvert = uiOuvert(sec, false);
+  return [`<button class="i" type="button" aria-expanded="${ouvert ? 'true' : 'false'}" aria-controls="${id}" data-ui="${esc(sec)}" aria-label="Détail de la carte">ⓘ</button>`,
+    `<div class="why" id="${id}"${ouvert ? '' : ' hidden'}>${corps}</div>`];
+}
+/**
+ * Une carte d'action du plan, sur deux lignes : ce qu'on lance, puis son prix
+ * et sa fin. La raison et la durée se lisent derrière le ⓘ.
  * @param {object} a l'action
  * @param {boolean} withBtn avec ses boutons
  * @param {{sousPlanete?: boolean}} [opt] la carte se lit sous la ligne de sa
- *   planète : la rubrique ne la renomme pas
+ *   planète ; sinon elle la nomme
  */
 export function actHtml(a, withBtn, opt = {}){
   if(a && a.kind === 'transfer' && a.dest && S.planets[a.p]) return volHtml(a, withBtn);
   const ck = actKey(a); uiVu(ck);
-  const sources = [a.why,
-    a.src==='estimé' ? 'Prix et durée estimés d\'après les niveaux déjà vus, pas lus sur le jeu ; la durée est probablement sous-estimée.' : a.src==='lu' && a.at ? `Prix lu à ${formatTime(a.at)}.` : '',
-    goNote(a)];
-  /* Ce que Préparer pose déjà n'a pas à se lire sur la carte : « À recopier »
-     reste derrière le ⓘ, pour le jour où le jeu changerait ses champs. */
-  const cp = copyChips(a);
-  /* La raison en entier sur la carte, sa première phrase sans coupe : coupée
-     à 120 signes, elle s'arrêtait en plein milieu (« pour ne pas perdre
-     la… »). Le ⓘ garde la suite, sans redire cette phrase. */
-  const why = String(a.why || '').trim(), fin = why.search(/(?:[.!?](?=\s)|\s·\s)/);
-  const lead = fin > 0 ? why.slice(0, fin + 1).replace(/[\s·]+$/, '') : why;
-  sources[0] = fin > 0 ? why.slice(fin + 1).replace(/^[\s·.]+/, '') : '';
-  let [wi, wb] = whyParts(sources, ck, {complet:true});
-  if(cp) { if(!wi) [wi, wb] = whyParts(['Si la page du jeu ne reprend pas les valeurs :'], ck, {complet:true}); wb = wb.replace(/<\/div>$/, cp + '</div>'); }
-  const faits = [a.cost ? gabPuces(a.cost) : '', a.dur ? `<span class="mono">${dur(a.dur)}</span>` : '', a.end ? `<span>fin ${formatTime(a.end)}</span>` : '',
-    lead ? `<div class="but">${esc(lead)}</div>` : ''].filter(Boolean).join('');
+  const cols = [['Durée', a.dur ? dur(a.dur) : ''],
+    a.src === 'estimé' ? ['Prix et durée', 'Estimés'] : a.src === 'lu' && a.at ? ['Prix lu à', formatTime(a.at)] : null];
+  const [wi, wb] = detailCarte(ck, {cols, dit:[a.why], plus:copyChips(a)});
   const sev = a.niveau ? NIVEAU_SEV[a.niveau] : '';
   /* Le même lien que Ressources en trop : la case ouverte, et la quantité
      ou le niveau visé que la page sait poser ou entourer. */
-  return `<li data-ck="${esc(ck)}"${gabNiv(sev)}${goAttr(commandeUrl(a))}${envoiAttr(a)}>`
-    + gabCarte({sev, sur:rubrique(a.q, opt.sousPlanete), titre:esc(a.titre || a.what), faits, wi, wb, boutons:boutonsAct(a, withBtn)}) + `</li>`;
+  const note = goNote(a);
+  return `<li data-ck="${esc(ck)}"${gabNiv(sev)}${goAttr(commandeUrl(a))}${envoiAttr(a)}${note ? ` title="${esc(note)}"` : ''}>`
+    + gabDuo({sev, titre:esc(a.titre || a.what), ligne:[opt.sousPlanete ? '' : rubrique(a.q), gabMontants(a.cost), a.end ? `fin ${formatTime(a.end)}` : ''],
+      wi, wb, boutons:boutonsAct(a, withBtn)}) + `</li>`;
 }
 /**
  * La rubrique d'une carte : « Bâtiment · Planète mère » nomme sa planète, que
@@ -140,38 +146,46 @@ function envoiAttr(a){
   return a.kind === 'transfer' && (a.mission === 3 || a.mission === 4) && de && de.coords && (a.res || []).some(x => x > 0) && fleetUrl(a)
     ? ` data-envoi="${esc(JSON.stringify({de:de.coords, dest:a.dest, mission:a.mission, ships:a.ships, charge:a.res}))}"` : '';
 }
-const RES_COURT = ['métal', 'cristal', 'deut'];
-/* La carte de flotte de Maintenant tient en un titre et une ligne (maquette
-   B, choisie par Wilfried) : elle se lit sous la ligne de sa planète, qui
-   nomme déjà le départ ; la redire en pastille deux fois, puis recopier la
-   charge en bas, faisait trois lignes pour une seule information. Ce qui sert
-   rarement (les valeurs à copier, que le lien pose déjà, et le tableau des
-   vitesses) passe derrière le ⓘ. La raison et les heures prennent toute la
-   largeur, au lieu de laisser la moitié droite vide sous les boutons. */
+/**
+ * Ce qu'une carte d'envoi dit de son vol, qu'elle vienne du plan ou des
+ * missions : le titre (quoi, vers où) et les colonnes du ⓘ. Le départ est la
+ * ligne de planète qui porte la carte ; il ne se redit pas.
+ * @param {{p:number, dest:string, ships:object, res?:number[], mission:number, dur?:number, end?:number, retour?:number, pct?:number, destLune?:boolean}} v
+ *   `dur` en secondes, `end` et `retour` en millisecondes
+ * @returns {{titre:string, cols:Array<[string,string]>, plus:string}} HTML déjà échappé
+ */
+export function volCarte(v){
+  const de = S.planets[v.p], dst = planeteEn(v.dest);
+  const charge = gabMontants(v.res), vx = vaisseauxTexte(v.ships);
+  /* Une lune partage les coordonnées de sa planète : la nommer, sinon la
+     carte semble envoyer la flotte d'où elle part. */
+  const vers = !dst ? `<span class="mono">${esc(v.dest)}</span>`
+    : v.destLune && luneNomDe(dst) ? planetTag(planetRef(dst)).replace(esc(planetRef(dst)), () => esc(luneNomDe(dst))) : planetTag(planetRef(dst));
+  const depart = v.end && v.dur ? v.end - v.dur*1000 : Date.now();
+  const vols = de && de.coords && vx ? volsSelonVitesse(de.coords, v.dest, v.ships, {depart, retour:!!v.retour}) : [];
+  const vol = vols.find(x => x.pct === v.pct) || vols[0];
+  /* Ce que Préparer pose dans la page Flotte n'a pas à se relire ici. Sans ce
+     lien, le joueur saisit tout lui-même : les valeurs et les vitesses restent. */
+  const main = !fleetUrl(v);
+  return {
+    titre:`${charge || esc(vx) || 'Flotte'} <span class="c-vers"><span class="fleche" aria-label="vers">→</span> ${vers}</span>`,
+    cols:[charge ? ['Flotte', esc(vx)] : null, v.retour ? ['Retour', formatTime(v.retour)] : null,
+      vol && vol.fuel > 0 ? ['Carburant', `<span class="c-d">${fmtLigne(vol.fuel)} deut</span>`] : null],
+    plus:main ? copyChips(v) + vitessesHtml(vols, v.pct) : ''
+  };
+}
+/* Une carte d'envoi du plan : « 1,4 M cristal → Iris », puis le chantier
+   qu'elle sert et son arrivée. */
 function volHtml(a, withBtn){
   const ck = actKey(a); uiVu(ck);
-  const de = S.planets[a.p], dst = planeteEn(a.dest);
-  const charge = (a.res || []).map((x, j) => x > 0 ? `${fmtLigne(x)} ${RES_COURT[j]}` : '').filter(Boolean).join(' · ');
-  const vx = vaisseauxTexte(a.ships);
-  const quoi = charge || vx || 'Flotte';
-  const vers = `${dst ? planetTag(planetRef(dst)) + ' ' : ''}<span class="mono">${esc(a.dest)}</span>`;
-  const retour = a.mission === 3 && a.end && a.dur ? a.end + a.dur*1000 : 0;
-  const depart = a.end && a.dur ? a.end - a.dur*1000 : Date.now();
-  const vols = de.coords && vx ? volsSelonVitesse(de.coords, a.dest, a.ships, {depart, retour:!!retour}) : [];
-  const fuel = vols.length ? vols[0].fuel : 0;
-  const temps = [charge ? vx : '', a.dur ? `vol ${dur(a.dur)}` : '', a.end ? `arrivée ${formatTime(a.end)}` : '', retour ? `retour ${formatTime(retour)}` : '',
-    fuel > 0 ? `${fmtLigne(fuel)} deut de carburant` : ''].filter(Boolean).join(' · ');
-  const replie = copyChips(a) + vitessesHtml(vols);
-  let [wi, wb, lead] = whyParts([a.why, goNote(a)], ck);
-  if(replie && !wi) [wi, wb, lead] = whyParts([a.why, goNote(a)], ck, {complet:true});
-  if(replie && wb) wb = wb.replace(/<\/div>$/, replie + '</div>');
+  const v = volCarte(Object.assign({}, a, {retour:a.mission === 3 && a.end && a.dur ? a.end + a.dur*1000 : 0}));
+  /* Le plan dit en deux mots ce que l'envoi sert (`but`) ; à défaut, la
+     première phrase de sa raison, et la suite dans le ⓘ. */
+  const [wi, wb] = detailCarte(ck, {cols:(a.detail || []).map(([t, x]) => [esc(t), esc(x)]).concat(v.cols), dit:a.but ? [a.note] : [a.why], plus:v.plus});
   const sev = a.niveau ? NIVEAU_SEV[a.niveau] : '';
-  /* ENH-325 : au gabarit A. Le sur-titre dit le geste, le titre quoi et vers
-     où ; la raison et les heures sur la ligne de faits. */
-  const faits = (lead ? `<div class="but">${esc(lead)}</div>` : '') + (temps ? `<div class="vol-t">${esc(temps)}</div>` : '');
   return `<li class="vol" data-ck="${esc(ck)}"${gabNiv(sev)}${goAttr(commandeUrl(a))}${envoiAttr(a)}>`
-    + gabCarte({sev, sur:esc(a.titre || 'Flotte'), titre:`${esc(quoi)} <span class="fleche" aria-label="vers">→</span> ${vers}`, faits, wi, wb,
-      boutons:boutonsAct(a, withBtn), remedes:a.suite ? [`<div class="c-faits">${esc(a.suite)}</div>`] : []}) + `</li>`;
+    + gabDuo({sev, titre:v.titre, ligne:[esc(a.but || whyLead(a.why)).replace(/\.$/, ''), a.end ? `arrive ${formatTime(a.end)}` : ''], wi, wb,
+      boutons:boutonsAct(a, withBtn), remedes:a.suite ? [`<div class="c-sous">${esc(a.suite)}</div>`] : []}) + `</li>`;
 }
 /** Le compte à rebours, « 1 h 02 min 05 s », relu chaque seconde. */
 export function rebours(ms){ const s = Math.max(0, Math.round((ms - Date.now()) / 1000)); return clock(s); }

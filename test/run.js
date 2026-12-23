@@ -512,7 +512,7 @@ t('planètes proches : le vol le plus long, jamais l\'Expédition (ISS-505, Stat
   assert.ok(!fs.ships.pr, 'pas de sonde embarquée');
   assert.ok(fs.court && fs.arrive < REVEIL, 'se pose avant le réveil, et le sait');
   const nuit = g.dailyMissions().find(m => m.id === 'night');
-  const tout = nuit.what + nuit.whatHtml + nuit.how.join(' ');
+  const tout = nuit.what + JSON.stringify(nuit.detail) + nuit.how.join(' ');
   assert.doesNotMatch(tout, /mission Exp[ée]dition|Exp[ée]dition à|:16\b/i, 'plus d\'expédition : ' + tout);
   assert.match(nuit.how.join(' '), /avant ton réveil/, 'l\'heure d\'arrivée est dite franchement : ' + nuit.how.join(' '));
 });
@@ -542,9 +542,11 @@ t('la carte du soir chiffre les trois ressources, pas seulement leur somme', () 
   const st = g.S.planets[0].stock;
   for (const [v, nom] of [[st.m, 'métal'], [st.c, 'cristal'], [st.d, 'deutérium']])
     assert.ok(n.sol.includes(`${g.fmt(v)} ${nom}`), `${nom} manque : ${n.sol}`);
-  // et sans cliquer : la ligne est sur la carte fermée, pas derrière le ⓘ
+  // ENH-705 (accord de Wilfried, 2026-12-23) : la carte fermée chiffre ce qui part, le sol se lit dans le ⓘ
   g.REFRESH.today();
-  assert.ok(lu(g.html().tdNow || '').includes(n.sol), 'la ligne n\'est pas rendue');
+  const h = lu(g.html().tdNow || ''), i = h.indexOf(`data-ck="${g.missionKey(n)}"`), carte = h.slice(i, h.indexOf('<div class="why"', i));
+  for (const nom of ['métal', 'cristal', 'deut']) assert.match(carte, new RegExp(`class="c-[mcd]" title="[^"]+">[^<]+ ${nom}</span>`), nom);
+  assert.ok(h.includes('A' + n.sol.slice(1)), 'le stock au sol n\'est pas rendu');
 });
 
 t('ce que la flotte emporte n\'est plus compté comme exposé au matin', () => {
@@ -5073,7 +5075,7 @@ t('la carte dit combien de cases elle compare et combien elle ne sait pas chiffr
 
 t('la durée d\'une estimation est dite estimée, et l\'attente porte sa provenance', avant143(() => {
   const g = vieSur({ 11101: { lvl: 2, state: 'ok', secs: 60, seen: DEUX_VUS } });
-  assert.ok(/durée estimés/.test(g.actHtml(premierLf(g), false)), 'durée');
+  assert.ok(/<dt>Prix et durée<\/dt><dd>Estimés<\/dd>/.test(g.actHtml(premierLf(g), false)), 'durée');
   const h = vieSur({ 11101: { lvl: 2, state: 'short', secs: 60, seen: { 1: [1e6, 0, 0], 2: [2e6, 0, 0] } } });
   const w = h.simulateDay().sessions[0].waits.find(x => /Secteur résidentiel/.test(x.what));
   assert.equal(w.src, 'estimé');
@@ -5109,8 +5111,9 @@ t('la carte porte la raison de l\'action', () => {
   const g = app();
   const a = g.simulateDay().sessions[0].acts.find(x => x.why);
   const h = g.actHtml(a, false);
-  const lead = h.match(/<div class="but">([^<]+)<\/div>/);
-  assert.ok(lead, 'la raison est posée sur la carte');
+  // ENH-705 (accord de Wilfried, 2026-12-23) : elle se lit derrière le ⓘ, la carte tient en deux lignes.
+  const lead = h.match(/<div class="why"[^]*?<p>([^<]+)<\/p>/);
+  assert.ok(lead, 'la raison est dans le détail');
   assert.ok(a.why.startsWith(lead[1].replace(/…$/, '').trim().slice(0, 20)), 'c\'est bien le début du pourquoi');
 });
 
@@ -6456,16 +6459,14 @@ t('ENH-150 : « Ramène… » est une carte Flotte, avec son itinéraire', () =>
   const g = nue();
   const m = g.dailyMissions().find(x => /^cargo-split/.test(x.id));
   assert.equal(m.rubrique, 'Flotte', 'la rubrique affichée');
-  assert.ok(/^Ramener la soute · Stationner<div class="route">/.test(m.whatHtml), 'l\'itinéraire des cartes de flotte (ENH-83) : ' + m.whatHtml);
-  assert.match(m.whatHtml, /Colonie/, 'le départ est nommé');
-  assert.match(m.whatHtml, /1:142:8/, 'l\'arrivée a ses coordonnées : ' + m.whatHtml);
-  assert.match(m.whatHtml, /Vol \d+m \d+s · arrivée \d\d:\d\d/, 'vol et arrivée : ' + m.whatHtml);
-  assert.match(m.whatHtml, /class="vx"/, 'les vaisseaux');
+  assert.equal(m.geste, 'Ramener la soute');
+  assert.match(m.what, /de Colonie/, 'le départ est nommé');
+  assert.ok(m.vol.dur > 0 && m.vol.end > SOIR, 'vol et arrivée');
   const h = carteRendue(g, m.id);
-  // ENH-325 : la rubrique se lit en sur-titre du gabarit A.
-  assert.match(h, /<span class="c-sur">(<span class="pill [a-z]+">[^<]+<\/span> )?Flotte/, 'le libellé affiché est Flotte : ' + h.slice(0, 200));
-  assert.ok(!/<span class="c-sur">(<span[^>]*>[^<]+<\/span> )?Sécurité/.test(h), 'plus de Sécurité sur la carte');
-  assert.match(h, /class="route"/, 'l\'itinéraire est rendu');
+  // ENH-705 (accord de Wilfried, 2026-12-23) : deux lignes, les vaisseaux et la destination, puis le geste et l'arrivée.
+  assert.match(h, /<div class="c-titre"><span title=[^>]+>\d+ [GP]T[^<]* <span class="c-vers"><span class="fleche"[^>]*>→<\/span> <span class="ptag"[^>]*>[^<]+</, h.slice(0, 400));
+  assert.match(h, /<div class="c-sous">(<span class="pill [a-z]+">[^<]+<\/span> )?Ramener la soute · arrive \d\d:\d\d/, h.slice(0, 700));
+  assert.ok(!/Sécurité/.test(h), 'plus de Sécurité sur la carte');
 });
 
 t('ENH-150 : « Ramène… » garde son échéance, son rappel et sa logique', () => {
@@ -6482,14 +6483,15 @@ t('ENH-150 : une mise à l\'abri par planète est une carte Flotte, avec son arr
   const fs = g.fleetsavePlan(SOIR);
   const n = g.dailyMissions().find(m => m.id === 'night');
   assert.equal(n.rubrique, 'Flotte');
-  assert.ok(new RegExp('^Avant la nuit \\([^)]*\\) · (Stationner|Transport|Expédition) à ' + fs.pct + ' %<div class="route">').test(n.whatHtml), n.whatHtml);
-  assert.match(n.whatHtml, new RegExp(fs.dest.replace(/:/g, ':')), 'la destination : ' + n.whatHtml);
+  assert.match(n.geste, /^Avant la nuit \([^)]*\)$/);
+  assert.deepEqual(JSON.parse(JSON.stringify(n.detail)), [['Mission', 'Stationner'], ['Vitesse', fs.pct + ' %']]);
+  assert.equal(n.dest, fs.dest, 'la destination');
   // ENH-617 : Stationner, un aller seul, donc pas de retour annoncé
-  assert.match(n.whatHtml, /arrivée [^<]*\d\d:\d\d/, 'l\'arrivée : ' + n.whatHtml);
+  assert.ok(n.vol.end > SOIR && !n.vol.retour, 'l\'arrivée, sans retour');
   assert.match(n.sol, /^au sol : /, 'le stock au sol reste');
   const h = carteRendue(g, 'night');
-  assert.match(h, /<span class="c-sur">(<span class="pill [a-z]+">[^<]+<\/span> )?Flotte/, h.slice(0, 200));
-  assert.match(h, /au sol : /);
+  assert.match(h, /<div class="c-sous">(<span class="pill [a-z]+">[^<]+<\/span> )?Avant la nuit \([^)]*\) · arrive /, h.slice(0, 600));
+  assert.match(h, /Au sol : /);
   assert.equal(g.catMission(n), 'abri');
 });
 
@@ -6497,7 +6499,7 @@ t('ENH-150 : la mise à l\'abri sans envoi chiffré reste en Sécurité', () => 
   const g = app(s => { s.planets.forEach(p => { p.ships = {}; }); });
   const n = g.dailyMissions().find(m => m.id === 'night');
   assert.ok(n, 'la carte générale du soir sort');
-  assert.ok(!n.rubrique && !n.whatHtml, 'un conseil général n\'est pas un mouvement : ' + n.what);
+  assert.ok(!n.rubrique && !n.vol, 'un conseil général n\'est pas un mouvement : ' + n.what);
 });
 
 /* ---------- une planète, une identité ---------- */
@@ -11115,11 +11117,11 @@ t('une carte à itinéraire ne répète pas sa planète en pastille', () => {
   const g = app();
   g.REFRESH.today();
   const m = nuitDe(g), k = g.missionKey(m);
-  assert.ok(/class="route"/.test(m.whatHtml) && m.tags.length, 'préalable : la carte du soir a un itinéraire et une étiquette');
+  assert.ok(m.vol && m.tags.length, 'préalable : la carte du soir a un itinéraire et une étiquette');
   const carte = carteDe(g.html().tdNow, k);
-  // ENH-325 : la ligne du bas est la ligne de faits du gabarit A.
-  const bas = carte.slice(carte.indexOf('<div class="c-faits">'));
-  assert.ok(carte.includes('<div class="c-faits">'), 'préalable : la ligne du bas existe (stock)');
+  // ENH-705 : la seconde ligne de la carte.
+  const bas = carte.slice(carte.indexOf('<div class="c-sous">'));
+  assert.ok(carte.includes('<div class="c-sous">'), 'préalable : la ligne du bas existe');
   assert.ok(!/class="ptag"/.test(bas), 'pas de pastille de planète sous le vol : ' + bas);
   assert.deepEqual(nuitDe(g).tags, m.tags, 'l\'étiquette reste sur la mission');
 });
@@ -11127,14 +11129,14 @@ t('une carte à itinéraire ne répète pas sa planète en pastille', () => {
 t('une carte sans itinéraire garde sa pastille de planète', () => {
   const g = app(s => { relie(s); s.syncAt = SOIR; s.timers = []; s.planets.forEach(p => { p.lf = { 11101: { lvl: 24, state: 'ok' } }; }); }, SOIR, null, true);
   const m = g.dailyMissions().find(x => x.id === 'lfb');
-  assert.ok(m && m.tags.length && !/class="route"/.test(m.whatHtml || ''), 'préalable : une carte étiquetée sans itinéraire');
+  assert.ok(m && m.tags.length && !m.vol, 'préalable : une carte étiquetée sans itinéraire');
   g.REFRESH.today();
   /* ENH-325 (revue des cartes, accord de Wilfried du 2026-12-02) : sous la
      ligne de sa planète, la carte ne la renomme pas ; elle garde sa pastille
      quand aucune ligne ne la nomme. */
   const h = g.html().tdNow, carte = carteDe(h, g.missionKey(m)) || '';
   const sous = g.S.planets[m.p] && h.lastIndexOf('data-fold="maintenant:' + g.S.planets[m.p].id + '"', h.indexOf(carte)) >= 0;
-  assert.ok(sous || /<div class="c-faits">.*Planète mère/.test(carte), 'la ligne ou la pastille dit de quelle planète il s\'agit : ' + carte.slice(0, 300));
+  assert.ok(sous || /<div class="c-sous">.*Planète mère/.test(carte), 'la ligne ou la pastille dit de quelle planète il s\'agit : ' + carte.slice(0, 300));
 });
 
 t("l'état est lu avant le premier dessin, depuis le stockage du poste", () => {
@@ -12016,7 +12018,7 @@ t('rééquilibrer : carte en Stationner depuis la planète la plus excédentaire
   assert.equal(vers.mission, 4);
   assert.equal(g.S.planets[vers.p].id, 'pout', 'depuis Poutinia, la plus excédentaire');
   assert.ok(/Stationner/.test(vers.how[0]) && /restent sur la planète cible/.test(vers.how[0]));
-  assert.ok(/^Rééquilibrer · Stationner<div class="route">/.test(vers.whatHtml), 'l\'itinéraire des cartes de flotte (ENH-83) : ' + vers.whatHtml);
+  assert.equal(vers.geste, 'Rééquilibrer'); assert.ok(vers.vol.dur > 0 && vers.vol.end > MIDI, 'son vol et son arrivée');
   assert.ok(g.dailyMissions().some(m => m.id === vers.id), 'la carte sort dans les missions du jour');
 });
 

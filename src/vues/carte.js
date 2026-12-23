@@ -11,7 +11,7 @@
    - le reste se lit derrière le ⓘ.
    L'élément qui porte la carte (son `<li>`, son lien vers le jeu) reste à
    l'appelant : chaque liste garde ses attributs et ses écoutes. */
-import { fmt } from '../core/format.js';
+import { fmt, fmtLigne, fmtPlancher } from '../core/format.js';
 
 /* Un seul vocabulaire de niveau dans tout le panneau : celui des règles du
    moteur. « Urgent » ici et « Critique » là se liraient comme deux échelles. */
@@ -50,6 +50,44 @@ export function gabCarte(o){
     + (o.faits ? `<div class="c-faits">${o.faits}</div>` : '')
     + (o.remedes || []).join('')
     + (o.wb || '');
+}
+/* ENH-705 : la carte d'À faire sur deux lignes (maquette choisie par
+   Wilfried, 2026-12-23) : le geste, puis pour quoi et quand. Tout le reste se
+   lit derrière le ⓘ, en colonnes titrées plutôt qu'en phrases. */
+const RES_CARTE = [['c-m', 'métal'], ['c-c', 'cristal'], ['c-d', 'deut']];
+/**
+ * Des ressources arrondies et à leur couleur, le montant exact au survol :
+ * « 6,3 M métal · 1,8 M cristal ». La page du jeu, elle, reçoit l'exact.
+ * @param {number[]} c métal, cristal, deutérium
+ * @returns {string} HTML, vide sans ressource
+ */
+export function gabMontants(c){
+  return RES_CARTE.map(([k, nom], j) => c && c[j] > 0 ? `<span class="${k}" title="${fmtLigne(c[j])}">${fmtPlancher(c[j])} ${nom}</span>` : '').filter(Boolean).join(' · ');
+}
+/** La majuscule d'une phrase, même quand elle commence par une balise. */
+export function gabMajus(html){ return String(html).replace(/^((?:<[^>]*>|\s)*)(\p{Ll})/u, (_, t, l) => t + l.toUpperCase()); }
+/**
+ * Une carte à faire en deux lignes.
+ * @param {{sev?:string, titre:string, ligne?:string[], wi?:string, wb?:string, boutons?:string, remedes?:string[]}} o
+ *   HTML déjà échappé ; `ligne` : les morceaux de la seconde ligne, vides omis
+ */
+export function gabDuo(o){
+  /* Le mot du niveau ne se garde que pour ce qui presse : « Conseil » sur
+     chaque carte ne triait rien. */
+  const niv = o.sev === 'bad' || o.sev === 'warn' ? gabNiveau(o.sev) : '';
+  const ligne = gabMajus((o.ligne || []).filter(Boolean).join(' · '));
+  return `<div class="c-duo"><div class="c-corps"><div class="c-titre">${gabMajus(o.titre)}</div>`
+    + (niv || ligne || o.wi ? `<div class="c-sous">${niv}${ligne}${o.wi ? '\u00a0' + o.wi : ''}</div>` : '')
+    + `</div>${o.boutons ? `<span class="c-bt">${o.boutons}</span>` : ''}</div>`
+    + (o.remedes || []).join('') + (o.wb || '');
+}
+/**
+ * Le détail d'une carte, en colonnes titrées.
+ * @param {Array<[string, string]>} cols titre et valeur, HTML déjà échappé ; une valeur vide se tait
+ */
+export function gabColonnes(cols){
+  const c = (cols || []).filter(x => x && x[1]);
+  return c.length ? `<dl class="c-cols">${c.map(([t, v]) => `<div><dt>${t}</dt><dd>${gabMajus(v)}</dd></div>`).join('')}</dl>` : '';
 }
 /**
  * Une ligne de remède du gabarit B : à plat sous le constat, jamais une carte
