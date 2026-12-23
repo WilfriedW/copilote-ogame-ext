@@ -12111,6 +12111,8 @@ require('./abri-marque-nuit.test')({ t, assert, app, SOIR, REVEIL });
 require('./nuit-lune.test')({ t, assert, app, SOIR, REVEIL });
 require('./page-lue.test')({ t, assert, lu });
 require('./plan-replie.test')({ t, ta, assert, loadApp, fixtureState, SOIR, lu, runPage, chargeWorker });
+require('./file-raccourcie.test')({ ta, assert, chargeWorker });
+require('./carte-repliee.test')({ t, assert });
 require('./emplacements-pleins.test')({ t, assert, loadApp, fixtureState, fcEmpire, MIDI, SOIR, lu, REGLES_REEQ_JOUR });
 require('./emplacements-lance-apres.test')({ t, assert, loadApp, fixtureState, MIDI });
 require('./reequilibre-soir.test')({ t, assert, fcEmpire, MIDI });

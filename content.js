@@ -447,6 +447,9 @@
 
     return {
       at: Date.now(),
+      /* L'âge de la page : un onglet resté ouvert ne doit pas rendre à une file
+         la fin qu'un objet a avancée depuis. */
+      ouverte: Math.round(performance.timeOrigin) || undefined,
       component,
       meta: {
         uni: meta('universe-name'),
