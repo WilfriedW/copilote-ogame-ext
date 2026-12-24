@@ -55,7 +55,7 @@ import {
   astroForExpo, expoWanted, expoDuree, expoScore, expoCible
 } from '../flotte/expeditions.js';
 import { shipStats, flight, shipList, shipCourt, mouvements, fleetSlots, parseC, flotteAuSol } from '../flotte/vaisseaux.js';
-import { lfCandidates, lfSuspendu, lfCost, lfCaseQuiMonte, lfPousseePop } from '../formes-de-vie/formes-de-vie.js';
+import { lfCandidates, lfSuspendu, lfCost, lfCaseQuiMonte, lfPousseePop, lfTropLent } from '../formes-de-vie/formes-de-vie.js';
 import { timerLabel } from '../minuteurs/minuteurs.js';
 import { poseHeure, isNight } from './nuit.js';
 import { prios, priosLf, prioOf, prioDevant, prioOrdonne, FOCUS, FOCUS_FLOTTE } from './priorites.js';
@@ -2686,12 +2686,17 @@ function* etapesJournee(o = {}){
       // bâtiments : elles tournent en parallèle, mais puisent au même stock.
       // Passées avant, elles servent les premières et ignorent ce qu'un
       // bâtiment épargne ; passées après, elles s'effacent devant lui.
-      const lfPass = devant=>{
+      /* ENH-718 : le retour de la meilleure mine, à qui se mesure un bâtiment
+         de forme de vie qui voudrait passer devant elle. */
+      const retourMine = p => Math.min(Infinity, ...rankUpgrades(p).filter(u=>['metal','crystal','deut'].includes(u.key)).map(u=>u.payback));
+      const lfPass = (devant, seules)=>{
+        const lentes = new Set();
         /* ponytail: le coût en énergie d'une case non encore construite n'est pas
            lu sur la page du jeu ; on se contente du bilan actuel. À remplacer par
            la consommation lue dans l'infobulle quand le lecteur la relèvera. */
-        if(lfMode()==='off') return;
+        if(lfMode()==='off') return lentes;
         for(const p of P) for(const q of ['lfbuilding','lfresearch']){
+          if(seules && !(q==='lfbuilding' && seules.has(p.id))) continue;
           if(p.lfq[q]>Tm) continue;
           /* FDV_DATA_MISSING : une planète sans race ne reçoit rien, une case
              sans nom ni niveau lisible non plus — pas de conseil à l'aveugle. */
@@ -2716,6 +2721,11 @@ function* etapesJournee(o = {}){
           const prLf = production(p), plein = [0,1,2].find(j => [prLf.m,prLf.c,prLf.d][j] > 0 && p.st[j] >= prLf.cap[j]*.98);
           const ch = plein == null ? liste[0]
             : (liste.filter(c => c.cost[plein] > 0 && can(p, c.cost, null)).sort((a,b)=>b.cost[plein]-a.cost[plein])[0] || liste[0]);
+          /* ENH-718 : « avant les bâtiments » ne vaut pas pour un niveau qui se
+             rembourse bien plus lentement que la mine d'à côté : il repasse
+             après elle. Une priorité, la population et un stock plein ne se
+             jugent pas au rendement. */
+          if(devant && q==='lfbuilding' && plein==null && !ch.voulue && !lfPousseePop(p, q, ch.id) && Number.isFinite(ch.retour) && lfTropLent(ch, retourMine(p))){ lentes.add(p.id); continue; }
           // softRes ne retient que les chantiers de moins de trois heures : c'est
           // le bon arbitrage pour la flotte, qui part et revient. Pour les
           // formes de vie, « après les bâtiments » doit valoir aussi pour une
@@ -2740,11 +2750,12 @@ function* etapesJournee(o = {}){
             soft.push({p, cost:ch.cost, eta});
           }
         }
+        return lentes;
       };
       /* Une case de forme de vie consomme de l'énergie comme une mine. Tant que
          la planète est en négatif, la passer devant revient à payer un bâtiment
          dont la production est déjà bridée : la centrale d'abord. */
-      if(lfMode()==='first') lfPass(true);
+      const lfLentes = lfMode()==='first' ? lfPass(true) : null;
       for(const p of P){
         if(p.bq>Tm) continue;
         const gPrio = goals.find(g=>g.p===p && g.key.startsWith('prio:'));
@@ -2784,6 +2795,7 @@ function* etapesJournee(o = {}){
         }
       }
       if(lfMode()==='after') lfPass(false);
+      else if(lfLentes && lfLentes.size) lfPass(false, lfLentes);
       // Chaque planète qui a un chantier peut construire : le hub pour la soute
       // de l'empire, une colonie pour ses propres transporteurs.
       /* Les planètes au palier dont le chantier reste libre : le surplus de

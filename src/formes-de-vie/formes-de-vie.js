@@ -243,6 +243,90 @@ const lfUtile = id => Array.isArray(REGLES.lfUtiles) && REGLES.lfUtiles.map(Numb
    comparaison deux à deux, pour que le tri reste un ordre. */
 const lfTranche = (c, min) => { const r = +REGLES.lfCoutProche > 1 ? +REGLES.lfCoutProche : 1.25, v = mse(...c.cost);
   return v > 0 && min > 0 ? Math.floor(Math.log(v / min) / Math.log(r) + 1e-9) : 0; };
+/* ENH-718 : la production des mines de la planète, sans les bonus. C'est la
+   base des bâtiments de forme de vie : sur les relevés de Wilfried, Fusion
+   magmatique 12 rend 24 % de la ligne « Mine de métal », pas du total. */
+const MINES_LIGNES = [/^mine de m[ée]tal/i, /^mine de cristal/i, /^synth[ée]tiseur de deut/i];
+function lfBaseMines(p){
+  const r = prodOf(p);
+  if(!r || !Array.isArray(r.rows) || !(Date.now() - r.at < LF_READ_TTL)) return null;
+  const v = MINES_LIGNES.map((re, j) => { const l = r.rows.find(x => x && re.test(String(x.label || ''))); return l && Array.isArray(l.v) ? +l.v[j] : NaN; });
+  return v.every(Number.isFinite) ? v : null;
+}
+/**
+ * En combien d'heures le prochain niveau d'un bâtiment de forme de vie se
+ * rembourse, même unité que `payback` de `rankUpgrades`. L'énergie et la
+ * population ne sont pas comptées : le jeu ne les publie pas case par case.
+ * @param {object} p planète
+ * @param {number} id la case
+ * @param {number[]} cost prix du niveau
+ * @returns {number|null} null quand le rendement ou la production manque
+ */
+export function lfRetour(p, id, cost){
+  const t = (REGLES.lfRendement || {}).parNiveau, taux = t && aSoi(t, String(id)) ? t[String(id)] : null;
+  const base = Array.isArray(taux) ? lfBaseMines(p) : null;
+  if(!base) return null;
+  const gain = mse(...base.map((b, j) => b * (+taux[j] || 0) / 100));
+  return gain > 0 ? mse(...cost) / gain : null;
+}
+/* Ce que la planète doit encore monter pour ouvrir `id`, prérequis des
+   prérequis compris : {case: niveau}. `vus` arrête une table qui tournerait
+   en rond. */
+function lfManquants(p, id, out = {}, vus = new Set()){
+  const t = REGLES.lfPrerequis;
+  if(vus.has(+id) || !t || !aSoi(t, String(id)) || !Array.isArray(t[String(id)])) return out;
+  vus.add(+id);
+  for(const [q, n] of t[String(id)]){
+    if(lfNiv(p, q) >= n) continue;
+    out[q] = Math.max(out[q] || 0, n);
+    lfManquants(p, q, out, vus);
+  }
+  return out;
+}
+/**
+ * ENH-718 : les cases de production que la planète n'a pas encore ouvertes, et
+ * ce qui les ouvre. Leurs premiers niveaux sont les moins chers de tous, et
+ * rien ne disait au joueur quel bâtiment les débloquait.
+ * @param {object} p planète
+ * @returns {{id:number, manque:object, retour:number}[]} `retour` en heures,
+ *   prérequis compris ; Infinity quand un prix de la chaîne manque
+ */
+function lfVerrouillees(p){
+  const rg = REGLES.lfRendement || {}, nb = +rg.niveauxComptes >= 1 ? Math.floor(+rg.niveauxComptes) : 1;
+  return Object.keys(rg.parNiveau || {}).filter(id => ((p.lf || {})[id] || {}).state === 'locked').flatMap(id => {
+    const manque = lfManquants(p, id), qs = Object.keys(manque);
+    if(!qs.length) return [];
+    const prix = [];
+    for(const q of qs) for(let n = lfNiv(p, q) + 1; n <= manque[q]; n++) prix.push(lfCost(p.lf[q], n));
+    /* Les premiers niveaux dont le prix est connu, au moins le premier. */
+    const niveaux = [], n0 = lfNiv(p, id);
+    for(let n = n0 + 1; n <= n0 + nb; n++){ const c = lfCost(p.lf[id], n); if(!c) break; niveaux.push(c); }
+    const somme = prix.concat(niveaux).reduce((a, c) => c ? a.map((x, j) => x + c.cost[j]) : a, [0, 0, 0]);
+    const h = niveaux.length && prix.every(Boolean) ? lfRetour(p, id, somme) : null;
+    return [{id:+id, manque, retour: h === null ? Infinity : h / niveaux.length}];
+  });
+}
+/**
+ * Ce bâtiment rembourse-t-il trop lentement pour passer devant les mines ?
+ * « À fond » donne aux formes de vie une avance (`margeMines`), pas un
+ * chèque en blanc : Fusion à haute énergie 11 mettait 333 jours à se
+ * rembourser, la mine de métal de la même planète 38.
+ * @param {object} c candidat de `lfCandidates`
+ * @param {number} mine retour en heures de la meilleure mine de la planète
+ */
+export function lfTropLent(c, mine){
+  const m = +(REGLES.lfRendement || {}).margeMines;
+  return Number.isFinite(c.retour) && mine > 0 && mine < Infinity && c.retour > mine * (m > 0 ? m : 1);
+}
+/* À l'heure près sur trois cents jours, le chiffre se croirait exact. */
+const lfRetourTexte = h => h >= 48 ? `${Math.round(h / 24)} jours` : dur(h * 3600);
+/* Pourquoi monter une case qui ne produit rien : ce qu'elle ouvre. */
+function lfOuvreTexte(p, c){
+  const o = c.ouvre, taux = REGLES.lfRendement.parNiveau[o.id];
+  const res = LF_RES_NOM.filter((_, j) => +taux[j] > 0).join(' et de ');
+  return `Ouvre ${lfNom(p, o.id)}, qui augmente la production de ${res} sur cette planète. Il faut ${Object.entries(o.manque).map(([q, n]) => `${lfNom(p, q)} ${n}`).join(', ')}.`
+    + (Number.isFinite(o.retour) ? ` Retour : ${lfRetourTexte(o.retour)}, prérequis compris, énergie non comptée.` : '');
+}
 /**
  * Cases de forme de vie proposables sur une planète : celles qui augmentent une
  * production d'abord, la moins chère ensuite.
@@ -273,7 +357,17 @@ export function lfCandidates(p, queue){
      égal. ENH-143 : à prix proche, la case productive la moins montée
      d'abord : ses niveaux coûtent moins, et le bonus s'additionne pareil. */
   const minProd = Math.min(...chiffrees.filter(c => c.eff !== null).map(c => mse(...c.cost)));
-  const out = chiffrees.sort((a,b)=>(a.eff===null)-(b.eff===null) || (a.eff!==null && b.eff!==null ? lfTranche(a, minProd)-lfTranche(b, minProd) || a.next-b.next : 0)
+  if(queue === 'lfbuilding') for(const c of chiffrees) if(c.eff !== null) c.retour = lfRetour(p, c.id, c.cost);
+  if(queue === 'lfbuilding') for(const o of lfVerrouillees(p)) for(const c of chiffrees){
+    if(!o.manque[c.id] || (c.ouvre && c.ouvre.retour <= o.retour)) continue;
+    c.ouvre = o;
+    if(c.eff === null || !(c.retour <= o.retour)) c.retour = o.retour;
+  }
+  const utileIci = c => c.eff !== null || !!c.ouvre;
+  /* Tous les retours connus, ou l'ancien classement : comparer des jours à un
+     prix rangerait au hasard celles qu'on ne sait pas calculer. */
+  const prods = chiffrees.filter(utileIci), parRetour = prods.length > 0 && prods.every(c => c.ouvre || Number.isFinite(c.retour));
+  const out = chiffrees.sort((a,b)=>utileIci(b)-utileIci(a) || (parRetour && utileIci(a) && a.retour !== b.retour ? a.retour-b.retour : 0) || (a.eff!==null && b.eff!==null ? lfTranche(a, minProd)-lfTranche(b, minProd) || a.next-b.next : 0)
     || mse(...a.cost)-mse(...b.cost) || (a.src==='lu' ? 0 : 1)-(b.src==='lu' ? 0 : 1))
   /* ENH-143 : ne monter que ce qui sert. Une case au plafond ne rapporte plus
      rien, et une case sans effet de production ne passe que si une règle la
@@ -281,14 +375,14 @@ export function lfCandidates(p, queue){
      la dit utile, ou si le joueur l'a mise en priorité. Avant, le prix seul
      choisissait entre elles : des Ambassadeurs au niveau 9, un Secteur
      résidentiel sans rien à débloquer. */
-    .filter(c => voulues.has(c.id) || (!(lfPlafond(p, c.id) || {}).atteint && (c.eff !== null || pousses.has(c.id) || lfUtile(c.id))));
+    .filter(c => voulues.has(c.id) || (!(lfPlafond(p, c.id) || {}).atteint && (utileIci(c) || pousses.has(c.id) || lfUtile(c.id))));
   /* Ne comptent comme « pas encore chiffrées » que celles qu'il faut ouvrir :
      une case chiffrée que le plan écarte n'attend rien du joueur. */
   const n = out.length, u = libres.filter(([,v]) => lfAOuvrirCase(v)).length;
   const reste = (u ? ` ${u} case${u>1?'s':''} pas encore chiffrée${u>1?'s':''}, non comparée${u>1?'s':''} : ouvre-${u>1?'les':'la'} dans le jeu.` : '');
   const moinsChere = `La moins chère des ${n} case${n>1?'s':''} chiffrée${n>1?'s':''} de cette file.`;
-  const liste = out.map(c => Object.assign(c, {why: (c.eff === null ? moinsChere
-    : `Augmente la production de ${LF_RES_NOM[c.eff]} ${lfPortee(c.id)} : elle passe devant les cases qui ne produisent rien.`) + reste}));
+  const liste = out.map(c => Object.assign(c, {why: (c.ouvre && c.retour === c.ouvre.retour ? lfOuvreTexte(p, c) : c.eff === null ? moinsChere
+    : `Augmente la production de ${LF_RES_NOM[c.eff]} ${lfPortee(c.id)} : elle passe devant les cases qui ne produisent rien.${Number.isFinite(c.retour) ? ` Retour : ${lfRetourTexte(c.retour)}, énergie non comptée.` : ''}`) + reste}));
   /* La case que le joueur a choisie prend la tête, mais seulement si elle est
      déjà dans la liste : sans prix lu ni durée, ou verrouillée, elle n'est pas
      candidate, priorité ou non. Ce que « en tête » coûte : l'appelant ne lit
@@ -316,6 +410,7 @@ export function lfCandidates(p, queue){
   const voulue = priosLf().find(x => x.pid === p.id && liste.some(c => c.id === x.k));
   if(!voulue) return liste;
   const tete = liste.find(c => c.id === voulue.k);
+  tete.voulue = true;
   const fait = tete.eff === null ? '' : ` Elle augmente la production de ${LF_RES_NOM[tete.eff]} ${lfPortee(tete.id)}.`;
   tete.why = 'Tu l\'as mise en priorité.' + fait + reste;
   return [tete].concat(liste.filter(c => c !== tete));
