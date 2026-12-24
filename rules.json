@@ -39,6 +39,14 @@
     "parNiveau": {"11106": [1.5, 0, 0], "11108": [0, 1.5, 1], "12106": [2, 0, 0], "12109": [0, 2, 0], "12110": [0, 0, 2], "13110": [0, 0, 2]},
     "niveauxComptes": 5
   },
+  "lfRecherchesN2": {
+    "aide": "ENH-720 : le bâtiment qui fait passer la population au niveau 2 ouvre les emplacements de recherche 7 à 12. batiments : la case de chaque race. partParNiveau : % de la population converti par niveau. seuils : population de niveau 2 exigée par emplacement. heuresProd : prix maximal de toute la montée, en heures de production de la planète.",
+    "source": "Page Recherche de formes de vie du jeu (s284-fr, 2026-12-24) pour les emplacements 8 à 12 et relevés de Wilfried pour la part ; l'emplacement 7 (1,2 M) n'est qu'encadré par ses planètes, entre 0,7 et 1,3 M.",
+    "batiments": {"humans": 11104, "rocktal": 12104, "mechas": 13104, "kaelesh": 14104},
+    "partParNiveau": 1,
+    "seuils": {"7": 1200000, "8": 3000000, "9": 5000000, "10": 7000000, "11": 9000000, "12": 11000000},
+    "heuresProd": 24
+  },
   "lfPrerequis": {
     "11103": [[11101, 21], [11102, 22]], "11104": [[11101, 41]], "11106": [[11103, 5]], "11108": [[11104, 1]],
     "12103": [[12101, 21], [12102, 22]], "12104": [[12101, 41]], "12106": [[12103, 5]], "12108": [[12104, 1]], "12109": [[12108, 1]], "12110": [[12108, 2]],

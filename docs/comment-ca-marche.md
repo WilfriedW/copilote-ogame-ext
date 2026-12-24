@@ -415,6 +415,14 @@ dépasse pas `margeMines` fois celui de la meilleure mine de la planète.
 Roctas, le Centre technologique runique 5 ouvre la Fusion magmatique. Le retour
 affiché compte alors les prérequis et les premiers niveaux du bâtiment ouvert.
 
+**La population de niveau 2 ouvre les recherches 7 à 12** (ENH-720). Chaque
+niveau de l'Académie des sciences, de la Forge runique, du Réseau
+d'actualisation ou de la Maison du savoir convertit 1 % de la population. Le
+plan vise le niveau qui atteint le seuil du prochain emplacement fermé
+(`lfRecherchesN2`) et met ce bâtiment en tête, si toute la montée coûte moins de
+`heuresProd` heures de production de la planète. La population de niveau 3
+n'est pas visée : le jeu la garde fermée tant que le niveau 2 n'est pas complet.
+
 **Une case peut avoir un plafond** (`lfPlafonds`) : au-delà, elle n'a plus
 d'effet. Les Ambassadeurs intergalactiques (11201) sont plafonnés au niveau 1
 pour tout le compte, d'après la FAQ des formes de vie. Une case au plafond
