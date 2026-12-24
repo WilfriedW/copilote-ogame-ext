@@ -551,3 +551,21 @@ function orionMinutes(t) {
   const n = u => +((new RegExp('(\\d+)\\s*' + u, 'i').exec(String(t || '')) || [])[1] || 0);
   return n('j') * 1440 + n('h') * 60 + n('m') || null;
 }
+
+/**
+ * ISS-716 : l'heure d'un compte de vaisseaux lu dans une page. Le relevé
+ * repart dès que la page bouge, un vol qui se pose compris ; daté de sa
+ * relecture, le compte d'une page restée ouverte passait pour frais et
+ * effaçait la flotte qui venait de rentrer. Il vaut donc de l'heure où la page
+ * a été chargée, ou de l'instant où il y a changé sans rechargement (une vente
+ * au Ferrailleur, une fenêtre ouverte après coup).
+ * @param {{sol:string, at:number}|null} avant ce que rendait la lecture précédente de cette page
+ * @param {string} sol le compte lu, en texte
+ * @param {number|undefined} ouverte heure de chargement de la page (ms)
+ * @param {number} now ms
+ * @returns {{sol:string, at:number}}
+ */
+function ogDateSol(avant, sol, ouverte, now) {
+  if (!avant) return { sol, at: Math.min(ouverte || now, now) };
+  return avant.sol === sol ? avant : { sol, at: now };
+}

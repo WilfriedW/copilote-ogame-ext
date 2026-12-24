@@ -5,7 +5,7 @@
   "expeditions": {"poidsSoute": 3, "voisinMax": 5, "eclaireursVises": 1, "pleinesSansBaisse": 0.2, "souteMax": 40000000},
   "flotte": {"lanceEcartMin": 30},
   "transporteurs": {"aide": "ISS-695 : « Transporteurs à demeure » ne sort que si la soute de l'empire, expéditions exclues, porte moins de heuresProd heures de sa production ; lotMax vaisseaux au plus par carte.", "heuresProd": 6, "lotMax": 10},
-  "pageLue": {"aide": "ENH-644 : une page Flotte lue depuis moins de fraicheMin minutes, sans vol posé ni vaisseau sorti du chantier depuis, fait foi : une carte qui demande plus de vaisseaux est recomposée (petits et grands transporteurs se remplacent) ou attend. Le journal des écarts garde ecartsMax lignes.", "fraicheMin": 15, "ecartsMax": 100},
+  "pageLue": {"aide": "ENH-644 : une page Flotte lue depuis moins de fraicheMin minutes, sans vol posé ni vaisseau sorti du chantier depuis, fait foi : une carte qui demande plus de vaisseaux est recomposée (petits et grands transporteurs se remplacent) ou attend. Le journal des écarts garde ecartsMax lignes ; une expédition préparée depuis moins de expoAttenteMin minutes y explique une baisse (ISS-716).", "fraicheMin": 15, "ecartsMax": 100, "expoAttenteMin": 120},
   "modeMineur": {"jours": 2, "exposParJour": 3, "tauxFerrailleur": 0.35, "margeEclaireurs": 1, "ferrailleMin": 500000},
   "satellites": {"margeEnergie": 0.05, "gainMinH": 2, "soirH": 3},
   "goulot": {"heuresMin": 6},

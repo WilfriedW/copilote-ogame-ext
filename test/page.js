@@ -654,7 +654,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   }
 
   /** Ce que la page a envoyé au service : les instantanés, dans l'ordre. */
-  const envois = [];
+  const envois = [], battements = [];
   /* Les écoutes posées sur le document, par type : le script en pose une sur
      les clics, et une sur l'arrivée d'un script plus neuf. */
   const ecoutes = {};
@@ -727,7 +727,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     MutationObserver: class { constructor(cb) { secousse = cb; } observe() {} },
     Event: class { constructor(type, o) { this.type = type; this.bubbles = !!(o && o.bubbles); } },
     setTimeout: fn => { fn(); return 0; },
-    setInterval: () => 0,
+    setInterval: fn => { battements.push(fn); return 0; },
     // le jeu peint ses entrées payantes en jaune ; ici rien n'est peint
     getComputedStyle: () => ({ color: '' }),
     URLSearchParams: global.URLSearchParams,
@@ -868,6 +868,8 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     read,
     /** Les instantanés envoyés par la page. */
     envois: () => envois,
+    /** La page bouge, puis le battement passe (ISS-716) ; `avant` change la page d'abord. */
+    battement: avant => { if (avant) avant(tuiles); secousse && secousse(); battements.forEach(fn => fn()); },
     /** La liste des planètes du jeu telle que la page l'a laissée (ENH-353) : l'ordre posé et le carré. */
     planetesJeu: () => tuilesPlanetes.map(sp => {
       const c = sp.nom.children.find(x => x.className.split(' ').includes('cp-carre'));

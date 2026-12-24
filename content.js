@@ -137,6 +137,8 @@
     return null;
   }
 
+  /* ISS-716 : le dernier compte de vaisseaux lu ici, et depuis quand il vaut. */
+  let solLu = null;
   function snapshot() {
     const planetId = meta('planet-id');
     if (!planetId) return null;
@@ -445,11 +447,17 @@
       unique.push({ end: m.arrival, techId: null, type: 'fleet', label: 'Retour ' + (m.mission === 15 ? "d'expédition" : (OG_MISSIONS[m.mission] ? '(' + OG_MISSIONS[m.mission] + ')' : 'de flotte')), mission: m.mission, planetId: null });
     }
 
+    const now = Date.now(), ouverte = Math.round(performance.timeOrigin) || undefined;
+    /* La page Empire porte ses vaisseaux dans un script qui ne change jamais :
+       son compte vaut du chargement, comme celui d'une page Flotte. */
+    solLu = ogDateSol(solLu, JSON.stringify([ships, flotteVide]), ouverte, now);
+
     return {
-      at: Date.now(),
+      at: now,
+      solAt: solLu.at,
       /* L'âge de la page : un onglet resté ouvert ne doit pas rendre à une file
          la fin qu'un objet a avancée depuis. */
-      ouverte: Math.round(performance.timeOrigin) || undefined,
+      ouverte,
       component,
       meta: {
         uni: meta('universe-name'),
