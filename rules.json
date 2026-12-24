@@ -47,10 +47,16 @@
     "seuils": {"7": 1200000, "8": 3000000, "9": 5000000, "10": 7000000, "11": 9000000, "12": 11000000},
     "heuresProd": 24
   },
+  "lfEnergie": {
+    "aide": "ENH-722 : ce que chaque niveau donne en énergie. bonus : % de ce que produisent centrales et satellites. economie : % de ce que consomment les mines. conso et croissance : la case consomme niveau × conso × croissance^niveau. niveauxComptes : pour ouvrir une case verrouillée, le prix des prérequis se répartit sur ses premiers niveaux, au plus ce nombre, là où l'énergie revient le moins cher. Une case n'est proposée que si l'énergie manque et y coûte moins cher qu'à la centrale solaire.",
+    "source": "Infos tech du jeu (s284-fr, 2026-12-24), recoupées avec les lignes de production d'Echo (Chambre 3 : 855) et d'Alba (Transformateur 3 : 347).",
+    "niveauxComptes": 5,
+    "batiments": {"12107": {"bonus": 1.5, "economie": 0.5}, "13107": {"bonus": 1, "conso": 40, "croissance": 1.05}}
+  },
   "lfPrerequis": {
     "11103": [[11101, 21], [11102, 22]], "11104": [[11101, 41]], "11106": [[11103, 5]], "11108": [[11104, 1]],
-    "12103": [[12101, 21], [12102, 22]], "12104": [[12101, 41]], "12106": [[12103, 5]], "12108": [[12104, 1]], "12109": [[12108, 1]], "12110": [[12108, 2]],
-    "13104": [[13101, 41]], "13108": [[13104, 1]], "13110": [[13108, 2]]
+    "12103": [[12101, 21], [12102, 22]], "12104": [[12101, 41]], "12106": [[12103, 5]], "12107": [[12106, 3]], "12108": [[12104, 1]], "12109": [[12108, 1]], "12110": [[12108, 2]],
+    "13103": [[13101, 17], [13102, 20]], "13104": [[13101, 41]], "13106": [[13103, 5]], "13107": [[13106, 3]], "13108": [[13104, 1]], "13110": [[13108, 2]]
   },
   "lfCasesParReleve": 3,
   "lfChoixTechno": {

@@ -423,6 +423,14 @@ plan vise le niveau qui atteint le seuil du prochain emplacement fermé
 `heuresProd` heures de production de la planète. La population de niveau 3
 n'est pas visée : le jeu la garde fermée tant que le niveau 2 n'est pas complet.
 
+**L'énergie se cherche aussi du côté des formes de vie** (ENH-722). Quand une
+planète manque d'énergie, ou que sa meilleure mine attend une centrale, le plan
+compare le prochain niveau de la Chambre de disruption (Roctas) ou du
+Transformateur hyperpuissant (Mécas) à la centrale solaire, au prix de chaque
+point d'énergie (`lfEnergie`). Le moins cher se propose, ou ce qui l'ouvre s'il
+est verrouillé. Les satellites ne sont pas comparés : ils coûtent moins, mais
+se détruisent. Un seul niveau par planète avant de relire l'énergie.
+
 **Une case peut avoir un plafond** (`lfPlafonds`) : au-delà, elle n'a plus
 d'effet. Les Ambassadeurs intergalactiques (11201) sont plafonnés au niveau 1
 pour tout le compte, d'après la FAQ des formes de vie. Une case au plafond

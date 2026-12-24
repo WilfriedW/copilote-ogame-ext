@@ -15,14 +15,15 @@
    chargement. */
 import { LF_RACES, LIFEFORMS, speciesOfPlanet, lfNomConnu, lfIds, lfNom, raceDe } from './cases.js';
 import { S } from '../core/etat.js';
-import { satEnergy, POS } from '../core/formules.js';
+import { satEnergy, POS, B, levelCost } from '../core/formules.js';
 import { fmt } from '../core/format.js';
 import { dur } from '../core/temps.js';
 import { fileDe, enCours } from '../economie/chantiers.js';
-import { LF_READ_TTL, prodOf, production, mse } from '../economie/production.js';
+import { LF_READ_TTL, prodOf, production, planeteDurable, mse } from '../economie/production.js';
 import { parseC } from '../flotte/vaisseaux.js';
 import { goUrl } from '../jeu/liens.js';
 import { priosLf, prioPalier } from '../plan/priorites.js';
+import { rankUpgrades } from '../plan/vocations.js';
 import { FOCUS_VAISSEAU } from '../economie/centre.js';
 import { REGLES_PAR_ID, EVAL, regle, regleActive, regleTexte } from '../regles/moteur.js';
 import { REGLES, aSoi } from '../regles/fichier.js';
@@ -349,6 +350,59 @@ export function lfVersN2(p){
   }
   return {id, niveau, rang, seuil};
 }
+/* Les lignes que le jeu affiche avant tout bonus : la part d'une case de forme
+   de vie se compte sur elles. */
+const ENERGIE_LIGNES = /^(centrale [ée]lectrique|satellite solaire)/i;
+/**
+ * ENH-722 (demande de Wilfried) : la case de forme de vie qui donne de
+ * l'énergie, quand la planète en manque ou que sa meilleure mine attend une
+ * centrale, et qu'elle la donne moins cher que la centrale solaire.
+ * Verrouillée, c'est ce qui l'ouvre qui se propose, prérequis compris dans le
+ * prix comme pour les cases de production.
+ * @param {object} p planète
+ * @returns {{id:number, manque:object|null, gain:number, fois:number}|null}
+ *   `manque` : {case: niveau} à monter d'abord ; `gain` en énergie sur les
+ *   niveaux comptés ; `fois` moins cher que la centrale solaire
+ */
+export function lfPourEnergie(p){
+  const rg = REGLES.lfEnergie || {}, t = rg.batiments || {}, lf = p.lf || {};
+  const id = Object.keys(t).find(x => lf[x]);
+  /* Un niveau déjà lancé par le plan : l'énergie relevée ne le compte pas
+     encore, en proposer un second se ferait sur un manque peut-être comblé. */
+  if(!id || lf[id].state === 'pop' || (p.lfMonte || {})[id]) return null;
+  const manque = lf[id].state === 'locked' ? lfManquants(p, id) : null;
+  if(manque && !Object.keys(manque).length) return null;
+  const rel = prodOf(p);
+  if(!rel || !Array.isArray(rel.rows) || !(Date.now() - rel.at < LF_READ_TTL)) return null;
+  const x = t[id], n = lfNiv(p, id), prix = [], nb = manque && +rg.niveauxComptes >= 1 ? Math.floor(+rg.niveauxComptes) : 1;
+  for(const [q, a] of Object.entries(manque || {})) for(let k = lfNiv(p, q) + 1; k <= a; k++) prix.push(lfCost(lf[q], k));
+  if(!prix.every(Boolean)) return null;
+  const base = rel.rows.filter(l => l && ENERGIE_LIGNES.test(String(l.label || '')) && Array.isArray(l.v)).reduce((s, l) => s + (+l.v[3] || 0), 0);
+  const q = planeteDurable(p), pr = production(q);
+  const conso = k => k * (+x.conso || 0) * Math.pow(+x.croissance || 1, k);
+  const solaire = ((p.b || {}).solar || 0) + 1, gainSol = production(q, {solar:solaire}).eProd - pr.eProd;
+  const parSolaire = mse(...levelCost(B.solar, solaire)) / gainSol;
+  let total = prix.reduce((s, c) => s + mse(...c.cost), 0), gain = 0, fois = 0;
+  for(let k = 1; k <= nb; k++){
+    const c = lfCost(lf[id], n + k); if(!c) break;
+    total += mse(...c.cost);
+    const g = Math.floor(k * (base * (+x.bonus || 0) + pr.eCons * (+x.economie || 0)) / 100 - (conso(n + k) - conso(n)));
+    if(g > 0 && parSolaire * g / total > fois){ gain = g; fois = parSolaire * g / total; }
+  }
+  if(!(fois > 1)) return null;
+  /* Une planète déjà en manque se voit ici aussi : aucune mine n'y monte sans
+     centrale. */
+  const mine = rankUpgrades(p).filter(u => ['metal', 'crystal', 'deut'].includes(u.key)).sort((a, b) => a.payback - b.payback)[0];
+  if(!mine || !(mine.extraSolar > 0)) return null;
+  return {id:+id, manque, gain, fois};
+}
+/* Pourquoi cette case : l'énergie qu'elle donne, ou qu'elle ouvre. */
+function lfEnergieTexte(p, o){
+  const cher = `${o.fois >= 2 ? Math.floor(o.fois) + ' fois' : 'un peu'} moins cher qu'avec la centrale solaire`;
+  return o.manque
+    ? `Ouvre ${lfNom(p, o.id)}, qui donne l'énergie dont cette planète a besoin, ${cher}, prérequis compris. Il faut ${Object.entries(o.manque).map(([q, n]) => `${lfNom(p, q)} ${n}`).join(', ')}.`
+    : `Donne environ ${fmt(o.gain)} d'énergie, dont cette planète a besoin, ${cher}.`;
+}
 /* À l'heure près sur trois cents jours, le chiffre se croirait exact. */
 const lfRetourTexte = h => h >= 48 ? `${Math.round(h / 24)} jours` : dur(h * 3600);
 /* Pourquoi monter une case qui ne produit rien : ce qu'elle ouvre. */
@@ -396,11 +450,17 @@ export function lfCandidates(p, queue){
   }
   const n2 = queue === 'lfbuilding' ? lfVersN2(p) : null;
   const versN2 = c => !!n2 && c.id === n2.id;
-  const utileIci = c => c.eff !== null || !!c.ouvre || versN2(c);
+  const energie = queue === 'lfbuilding' ? lfPourEnergie(p) : null;
+  const pourEnergie = c => !!energie && (energie.manque ? !!energie.manque[c.id] : c.id === energie.id);
+  const utileIci = c => c.eff !== null || !!c.ouvre || versN2(c) || pourEnergie(c);
+  /* L'énergie d'abord quand un seul niveau la donne : sans elle les mines
+     tournent au ralenti. S'il faut encore l'ouvrir, la recherche passe devant,
+     elle coûte bien moins. */
+  const rangTete = c => pourEnergie(c) && !energie.manque ? 0 : versN2(c) ? 1 : pourEnergie(c) ? 2 : 3;
   /* Tous les retours connus, ou l'ancien classement : comparer des jours à un
      prix rangerait au hasard celles qu'on ne sait pas calculer. */
-  const prods = chiffrees.filter(utileIci), parRetour = prods.length > 0 && prods.every(c => c.ouvre || versN2(c) || Number.isFinite(c.retour));
-  const out = chiffrees.sort((a,b)=>versN2(b)-versN2(a) || utileIci(b)-utileIci(a) || (parRetour && utileIci(a) && a.retour !== b.retour ? a.retour-b.retour : 0) || (a.eff!==null && b.eff!==null ? lfTranche(a, minProd)-lfTranche(b, minProd) || a.next-b.next : 0)
+  const prods = chiffrees.filter(utileIci), parRetour = prods.length > 0 && prods.every(c => c.ouvre || versN2(c) || pourEnergie(c) || Number.isFinite(c.retour));
+  const out = chiffrees.sort((a,b)=>rangTete(a)-rangTete(b) || utileIci(b)-utileIci(a) || (parRetour && utileIci(a) && a.retour !== b.retour ? a.retour-b.retour : 0) || (a.eff!==null && b.eff!==null ? lfTranche(a, minProd)-lfTranche(b, minProd) || a.next-b.next : 0)
     || mse(...a.cost)-mse(...b.cost) || (a.src==='lu' ? 0 : 1)-(b.src==='lu' ? 0 : 1))
   /* ENH-143 : ne monter que ce qui sert. Une case au plafond ne rapporte plus
      rien, et une case sans effet de production ne passe que si une règle la
@@ -414,7 +474,8 @@ export function lfCandidates(p, queue){
   const n = out.length, u = libres.filter(([,v]) => lfAOuvrirCase(v)).length;
   const reste = (u ? ` ${u} case${u>1?'s':''} pas encore chiffrée${u>1?'s':''}, non comparée${u>1?'s':''} : ouvre-${u>1?'les':'la'} dans le jeu.` : '');
   const moinsChere = `La moins chère des ${n} case${n>1?'s':''} chiffrée${n>1?'s':''} de cette file.`;
-  const liste = out.map(c => Object.assign(c, versN2(c) ? {n2:true} : {}, {why: (versN2(c) ? `Ouvre l'emplacement de recherche ${n2.rang} : il demande ${fmt(n2.seuil)} habitants de niveau 2, atteints au niveau ${n2.niveau}.`
+  const liste = out.map(c => Object.assign(c, versN2(c) ? {n2:true} : {}, {why: (pourEnergie(c) ? lfEnergieTexte(p, energie)
+    : versN2(c) ? `Ouvre l'emplacement de recherche ${n2.rang} : il demande ${fmt(n2.seuil)} habitants de niveau 2, atteints au niveau ${n2.niveau}.`
     : c.ouvre && c.retour === c.ouvre.retour ? lfOuvreTexte(p, c) : c.eff === null ? moinsChere
     : `Augmente la production de ${LF_RES_NOM[c.eff]} ${lfPortee(c.id)} : elle passe devant les cases qui ne produisent rien.${Number.isFinite(c.retour) ? ` Retour : ${lfRetourTexte(c.retour)}, énergie non comptée.` : ''}`) + reste}));
   /* La case que le joueur a choisie prend la tête, mais seulement si elle est
