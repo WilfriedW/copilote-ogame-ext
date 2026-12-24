@@ -19,7 +19,7 @@ import { satEnergy, POS } from '../core/formules.js';
 import { fmt } from '../core/format.js';
 import { dur } from '../core/temps.js';
 import { fileDe, enCours } from '../economie/chantiers.js';
-import { LF_READ_TTL, prodOf, mse } from '../economie/production.js';
+import { LF_READ_TTL, prodOf, production, mse } from '../economie/production.js';
 import { parseC } from '../flotte/vaisseaux.js';
 import { goUrl } from '../jeu/liens.js';
 import { priosLf, prioPalier } from '../plan/priorites.js';
@@ -316,7 +316,38 @@ function lfVerrouillees(p){
  */
 export function lfTropLent(c, mine){
   const m = +(REGLES.lfRendement || {}).margeMines;
-  return Number.isFinite(c.retour) && mine > 0 && mine < Infinity && c.retour > mine * (m > 0 ? m : 1);
+  return !c.n2 && Number.isFinite(c.retour) && mine > 0 && mine < Infinity && c.retour > mine * (m > 0 ? m : 1);
+}
+/**
+ * ENH-720 (demande de Wilfried) : le niveau du bâtiment de conversion qui ouvre
+ * le prochain emplacement de recherche. Une recherche de forme de vie vaut
+ * pour toutes les planètes, et rien ne menait à celles de niveau 2.
+ * @param {object} p planète
+ * @returns {{id:number, niveau:number, rang:number, seuil:number}|null} null
+ *   sans relevé de population, sans emplacement à ouvrir ou au-delà du prix
+ */
+export function lfVersN2(p){
+  const rg = REGLES.lfRecherchesN2 || {}, race = raceDe(p).race, id = race && aSoi(rg.batiments || {}, race) ? +rg.batiments[race] : 0;
+  const v = (p.lf || {})[id], pop = p.vie && p.vie.pop, part = +rg.partParNiveau / 100;
+  if(!v || !(pop > 0) || !(part > 0)) return null;
+  const n = lfNiv(p, id), ouverts = new Set(lfIds(p).filter(x => lfQueue(x) === 'lfresearch').map(x => x % 100));
+  /* La part atteinte au niveau actuel, et non `vie.n2` : pendant la journée
+     simulée le bâtiment monte, le relevé de population non. */
+  const suivant = Object.entries(rg.seuils || {}).map(([r, x]) => [+r, +x]).sort((a, b) => a[0] - b[0])
+    .find(([r, x]) => !ouverts.has(r) && pop * n * part < x);
+  if(!suivant) return null;
+  const [rang, seuil] = suivant, niveau = Math.ceil(seuil / (pop * part) - 1e-9);
+  let prix = 0;
+  const pr = production(p), max = mse(pr.m, pr.c, pr.d) * (+rg.heuresProd || 0);
+  for(let k = n + 1; k <= niveau; k++){
+    const c = lfCost(v, k);
+    /* Un niveau pas encore vu ne se chiffre pas : le premier suffit à avancer,
+       les autres se liront en montant. */
+    if(!c) break;
+    prix += mse(...c.cost);
+    if(prix > max) return null;
+  }
+  return {id, niveau, rang, seuil};
 }
 /* À l'heure près sur trois cents jours, le chiffre se croirait exact. */
 const lfRetourTexte = h => h >= 48 ? `${Math.round(h / 24)} jours` : dur(h * 3600);
@@ -363,11 +394,13 @@ export function lfCandidates(p, queue){
     c.ouvre = o;
     if(c.eff === null || !(c.retour <= o.retour)) c.retour = o.retour;
   }
-  const utileIci = c => c.eff !== null || !!c.ouvre;
+  const n2 = queue === 'lfbuilding' ? lfVersN2(p) : null;
+  const versN2 = c => !!n2 && c.id === n2.id;
+  const utileIci = c => c.eff !== null || !!c.ouvre || versN2(c);
   /* Tous les retours connus, ou l'ancien classement : comparer des jours à un
      prix rangerait au hasard celles qu'on ne sait pas calculer. */
-  const prods = chiffrees.filter(utileIci), parRetour = prods.length > 0 && prods.every(c => c.ouvre || Number.isFinite(c.retour));
-  const out = chiffrees.sort((a,b)=>utileIci(b)-utileIci(a) || (parRetour && utileIci(a) && a.retour !== b.retour ? a.retour-b.retour : 0) || (a.eff!==null && b.eff!==null ? lfTranche(a, minProd)-lfTranche(b, minProd) || a.next-b.next : 0)
+  const prods = chiffrees.filter(utileIci), parRetour = prods.length > 0 && prods.every(c => c.ouvre || versN2(c) || Number.isFinite(c.retour));
+  const out = chiffrees.sort((a,b)=>versN2(b)-versN2(a) || utileIci(b)-utileIci(a) || (parRetour && utileIci(a) && a.retour !== b.retour ? a.retour-b.retour : 0) || (a.eff!==null && b.eff!==null ? lfTranche(a, minProd)-lfTranche(b, minProd) || a.next-b.next : 0)
     || mse(...a.cost)-mse(...b.cost) || (a.src==='lu' ? 0 : 1)-(b.src==='lu' ? 0 : 1))
   /* ENH-143 : ne monter que ce qui sert. Une case au plafond ne rapporte plus
      rien, et une case sans effet de production ne passe que si une règle la
@@ -381,7 +414,8 @@ export function lfCandidates(p, queue){
   const n = out.length, u = libres.filter(([,v]) => lfAOuvrirCase(v)).length;
   const reste = (u ? ` ${u} case${u>1?'s':''} pas encore chiffrée${u>1?'s':''}, non comparée${u>1?'s':''} : ouvre-${u>1?'les':'la'} dans le jeu.` : '');
   const moinsChere = `La moins chère des ${n} case${n>1?'s':''} chiffrée${n>1?'s':''} de cette file.`;
-  const liste = out.map(c => Object.assign(c, {why: (c.ouvre && c.retour === c.ouvre.retour ? lfOuvreTexte(p, c) : c.eff === null ? moinsChere
+  const liste = out.map(c => Object.assign(c, versN2(c) ? {n2:true} : {}, {why: (versN2(c) ? `Ouvre l'emplacement de recherche ${n2.rang} : il demande ${fmt(n2.seuil)} habitants de niveau 2, atteints au niveau ${n2.niveau}.`
+    : c.ouvre && c.retour === c.ouvre.retour ? lfOuvreTexte(p, c) : c.eff === null ? moinsChere
     : `Augmente la production de ${LF_RES_NOM[c.eff]} ${lfPortee(c.id)} : elle passe devant les cases qui ne produisent rien.${Number.isFinite(c.retour) ? ` Retour : ${lfRetourTexte(c.retour)}, énergie non comptée.` : ''}`) + reste}));
   /* La case que le joueur a choisie prend la tête, mais seulement si elle est
      déjà dans la liste : sans prix lu ni durée, ou verrouillée, elle n'est pas
