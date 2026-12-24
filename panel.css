@@ -812,6 +812,14 @@ summary.plsum>.pl-sous>b{display:block;color:var(--fg);font-weight:600}
 summary.plsum>.pl-sous>span{display:block}
 summary.plsum>.pl-sous>span::first-letter{text-transform:uppercase}
 details[open]>summary.plsum>.pl-sous{display:none}
+/* ENH-713 : le « + » d'une planète est un vrai élément, car lui seul déplie
+   quand la ligne ouvre l'action. Ses marges négatives élargissent la zone à
+   viser sans agrandir la ligne. */
+details.pl-onglet>summary:has(>.pl-plus)::after{content:none}
+.pl-plus{flex:0 0 auto;margin:calc(-1*var(--sp-2)) calc(-1*var(--sp-3)) calc(-1*var(--sp-2)) calc(-1*var(--sp-2));padding:var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-2);font:500 var(--fs-lg)/1 var(--f-mono);color:var(--muted)}
+.pl-plus::before{content:"+"}
+details[open]>summary>.pl-plus::before{content:"–"}
+.pl-plus:hover{color:var(--accent)}
 .plan-pl+.card,.plan-empire{margin-top:var(--sp-3)}
 .plan-soir{display:flex;flex-wrap:wrap;justify-content:flex-start;text-align:left;align-items:center;gap:var(--sp-1) var(--sp-2);border-color:var(--warn)}
 .plan-soir>.btn{margin-left:auto}
