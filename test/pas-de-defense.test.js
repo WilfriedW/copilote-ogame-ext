@@ -7,7 +7,7 @@ module.exports = ({ t, assert, app, relie, SOIR }) => {
      rien d'autre ne dépense le métal ; le plan y propose des packs. */
   function decor(mod) {
     const g = app(s => {
-      relie(s); s.colo.built = true;
+      relie(s); s.colo.built = true; s.colo.kit = 'none'; // ENH-724 : sans kit, la colonisation ne puise pas dans le métal au plafond
       Object.assign(s.tech, { laser: 6, energy: 6, ion: 4, shielding: 6, weapons: 3, plasma: 7 });
       const p = s.planets[0];
       p.b.shipyard = 8;

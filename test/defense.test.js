@@ -207,7 +207,8 @@ module.exports = ({ t, assert, app, relie, lu, SOIR }) => {
   /** La mère au palier, son stock posé en fraction du hangar : [métal, cristal, deut]. */
   function auPalier(frac, mod) {
     const g = app(s => {
-      relie(s); s.colo.built = true; toutDebloque(s);
+      relie(s); s.colo.built = true; s.colo.kit = 'none'; // ENH-724 : sans kit, la colonisation ne puise pas dans le métal au plafond
+      toutDebloque(s);
       const p = s.planets[0];
       p.defs = Object.assign({}, AU_PALIER); p.def = Object.values(AU_PALIER).reduce((a, n) => a + n, 0);
       p.ships = { lc: 50, sc: 20, pr: 10 };

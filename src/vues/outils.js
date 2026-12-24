@@ -299,7 +299,7 @@ colony(){
       <div id="coEval"></div>
       <ol class="note etapes">
         <li>Choisis la forme de vie de la colonie : <b>${esc(LIFEFORMS[lfPourPos((parseC(c.target || coloTarget())||[])[2]||0)].n)}</b> — ${esc(lfRaisonPos((parseC(c.target || coloTarget())||[])[2]||0))}.</li>
-        <li>Envoie les transporteurs du kit en mission <b>Transporter</b>, une fois la colonie créée.</li>
+        <li>Le kit parti avec le vaisseau est déjà sur place. S'il en manque, livre le reste en mission <b>Transporter</b>.</li>
         <li>Ordre de construction : solaire, puis métal et cristal en alternance, deutérium ensuite, robots 2 dès que possible.</li>
         <li>L'extension ajoute la colonie toute seule dès que tu la visites dans le jeu.</li>
       </ol>
@@ -438,24 +438,22 @@ colony(){
     <td class="n">${fmt(r.v)}</td><td class="n">${fmt(r.d)}</td>
     <td>${r.ok ? `<button class="btn sm ${r.pos===tgtPos?'primary':''}" data-copos="${r.pos}">${r.pos===tgtPos?'Choisie':'Choisir'}</button>` : `<span class="note">Astro ${r.P.astro}</span>`}</td></tr>`).join('');
 
-  const L1 = F.leg1, L2 = F.leg2;
+  const L1 = F.leg1;
   document.getElementById('coFleet').innerHTML = `
     <div class="res">
       ${gauge('m','m','Métal du kit',fmt(F.kitCost[0]))}${gauge('c','c','Cristal du kit',fmt(F.kitCost[1]))}${gauge('d','d','Deut. du kit',fmt(F.kitCost[2]),`+ ${fmt(F.fuel)} de carburant`)}
-      ${gauge('e','e','Arrivée du kit', L1 ? dur(L1.secs + (L2?L2.secs:0)) : '–', 'après le départ')}
+      ${gauge('e','e','Arrivée du kit', L1 ? dur(L1.secs) : '–', 'après le départ')}
     </div>
     ${(()=>{ const cp = colonyPayback(); return cp ? `<p class="note">Délai de retour simulé : <b>${dur(cp.hours*3600)}</b>. ${fmt(cp.upfront)} éq. de mise, ${dur(cp.ramp*3600)} pour que ses mines montent toutes seules jusqu'à ${fmt(cp.rate)} éq./h, puis ce temps-là pour rendre la mise. La montée s'arrête quand plus aucun niveau ne s'amortit en moins de ${dur(COLO_HORIZON_H*3600)}.</p>` : ''; })()}
     <ul class="list">
-      <li><div><div><b>1. Vaisseau de colonisation</b> vers ${esc(F.target)}, mission Coloniser</div>
-        <div class="row gap-2"><span class="note">Charge :</span>${costHtml(F.colLoad)}<span class="note mono">vol ${L1?dur(L1.secs):'–'} · ${L1?fmt(L1.fuel):'–'} deut</span></div></div></li>
-      ${F.n ? `<li><div><div><b>2. ${F.n} ${F.n>1?F.tr.n.toLowerCase().replace('transporteur','transporteurs'):F.tr.n.toLowerCase()}</b>, mission Transporter, dès que la colonie existe</div>
-        <div class="row gap-2"><span class="note">Charge :</span>${costHtml(F.rest)}<span class="note mono">vol ${L2?dur(L2.secs):'–'} · ${L2?fmt(L2.fuel*2):'–'} deut aller-retour</span></div></div></li>`
-        : `<li><div class="note">Tout le kit tient dans le vaisseau de colonisation (soute ${fmt(F.col.cargoEff)}).</div></li>`}
+      <li><div><div><b>Vaisseau de colonisation${F.n ? ` et ${shipList({[S.colo.tr]:F.n})}` : ''}</b> vers ${esc(F.target)}, un seul envoi en mission Coloniser</div>
+        <div class="row gap-2"><span class="note">Charge :</span>${costHtml(F.kitCost)}<span class="note mono">vol ${L1?dur(L1.secs):'–'} · ${fmt(F.fuel)} deut</span></div></div></li>
+      ${F.n ? '' : `<li><div class="note">Tout le kit tient dans le vaisseau de colonisation (soute ${fmt(F.col.cargoEff)}).</div></li>`}
     </ul>
     <p class="note">Le kit ${esc(F.kit.n.toLowerCase())} couvre ${Object.entries(F.kit.lv).map(([k,l])=>`${B_SHORT[k]} ${l}`).join(', ') || 'aucun bâtiment'}.${
       F.kit.ordre ? ` Ordre conseillé à l'arrivée : ${F.kit.ordre.map(g=>g.filter(k=>k in F.kit.lv).map(k=>`${B_SHORT[k]} ${F.kit.lv[k]}`).join(', ')).filter(Boolean).join(', puis ')}.` : ''}${
       F.kit.exclus.map(x=>` ${B_SHORT[x.k]} ${x.L} exclues : ${esc(x.nom)} ${x.lvl} requis.`).join('')}${
-      F.grands && F.grands < F.n ? ` ${F.grands} grands transporteurs au lieu de ${F.n} petits feraient le même trajet.` : ''} Carburant estimé. ${infoBulle('Les transporteurs partent après l\'arrivée du vaisseau : on ne peut pas transporter vers une position encore vide.', 'Pourquoi après')}</p>`;
+      F.grands && F.grands < F.n ? ` ${F.grands} grands transporteurs au lieu de ${F.n} petits feraient le même trajet.` : ''} Carburant estimé. ${infoBulle('La soute de toute la flotte se dépose sur la nouvelle colonie, et les transporteurs rentrent à vide. Si tu abandonnes la planète parce qu\'elle est trop petite, rapatrie d\'abord le kit.', 'Ce que devient le kit')}</p>`;
 
   const fpos = +S.colo.fpos || (parseC(coloTarget())||[])[2], v = coloVerdict(+S.colo.fields, fpos);
   document.getElementById('coEval').innerHTML = v ? `<ul class="advice"><li><span class="pill ${v.sev}">${v.t}</span><span class="what">Position ${fpos}</span><span class="why">${esc(v.why)}</span></li></ul>` : '';

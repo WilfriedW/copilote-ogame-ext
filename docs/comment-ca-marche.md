@@ -989,8 +989,8 @@ Allure seulement : ni le panneau ni les calculs ne changent.
 | Objectif | `colo.objective` | Équilibré · Métal · Deutérium · Grande planète | **Équilibré** | Pondère production / nombre de cases dans le classement des positions |
 | Cases bonus de l'univers | `colo.bonus` | entier ≥ 0 | **0** | Cases offertes par l'univers, ajoutées à l'estimation |
 | Destination | `colo.target` | coordonnées | *(proposée)* | Cible du vol. Se remplit aussi d'un clic depuis Outils › Cibles |
-| Kit de démarrage | `colo.kit` | Aucun · Léger · Standard · Rapide · Avancé | **Standard** | Niveaux visés sur la colonie, donc ressources à emporter. Standard = mine métal 8, cristal 6, deut 4, solaire 8, robots 2 |
-| Transporteurs | `colo.tr` | Petits / Grands | **Petits** | Type utilisé pour chiffrer le kit |
+| Kit de démarrage | `colo.kit` | Aucun · Léger · Standard · Rapide · Avancé | **Standard** | Niveaux visés sur la colonie, donc ressources à emporter. Standard = mine métal 8, cristal 6, deut 4, solaire 8, robots 10, nanites 1 |
+| Transporteurs | `colo.tr` | Petits / Grands | **Petits** | Type qui part d'abord avec le vaisseau, dans le même vol (mission Coloniser) ; l'autre complète s'il en manque à quai |
 | Cases de la nouvelle planète | `colo.fields` | entier ≥ 1 | *(vide)* | À relever après l'arrivée, pour savoir si la colonie vaut d'être gardée |
 | Position | `colo.fpos` | 1–15 | *(déduite)* | Idem, pour la température et les bonus |
 

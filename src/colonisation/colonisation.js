@@ -3,7 +3,7 @@
    vaisseau lui-même, `COL_SHIP_COST`, est dans src/flotte/coques.js), le nombre de planètes permis (`maxPlanets`), d'où
    partir et où aller (`coloFrom`, `coloSystem`, `rankPositions`,
    `bestPosition`, `coloTarget`), la flotte qu'il faut (`coloFleet`,
-   `colShipAt`, `colSentNow`, `colBuilt`), ce que la colonie rapporte et en
+   `coloEnvoi`, `colShipAt`, `colSentNow`, `colBuilt`), ce que la colonie rapporte et en
    combien de temps (`colonyPayback`, `coloPaybackTxt`, `COLO_HORIZON_H`), et
    le verdict sur une position (`coloVerdict`), et les positions libres que
    l'API publique propose (`colonyCandidates`).
@@ -91,28 +91,79 @@ export function kitChoisi(){
   }
   return Object.assign({}, kit, {lv, exclus});
 }
-/** Starter kit cost and the fleet that delivers it. */
+/* ENH-724 : le vaisseau de colonisation et les transporteurs du kit volent
+   ensemble. En mission Coloniser, le jeu dépose la soute de toute la flotte sur
+   la nouvelle planète et renvoie les transporteurs à vide : un second vol
+   n'apportait que du retard et un emplacement de flotte de plus. */
+/**
+ * Le vaisseau de colonisation et de quoi lever `charge` avec lui. Le plein
+ * prend sa place en soute, et chaque transporteur ajouté l'alourdit : on
+ * recompte jusqu'à ce que tout tienne, ou qu'il n'y ait plus rien à ajouter.
+ * @param {string} de coordonnées de départ
+ * @param {string} vers coordonnées visées
+ * @param {number} charge unités à emporter
+ * @param {object} dispo transporteurs qu'on peut prendre, par clé ; le type
+ *   choisi dans Outils › Colonie part d'abord, l'autre complète
+ * @returns {{ships:object, vol:object|null, soute:number}} `soute` : place utile, plein déduit
+ */
+function flotteColo(de, vers, charge, dispo){
+  const ordre = S.colo.tr === 'lc' ? ['lc', 'sc'] : ['sc', 'lc'], ships = {col:1};
+  for(;;){
+    const vol = flight(de, vers, ships, 100), fuel = vol ? vol.fuel : 0;
+    const place = Object.entries(ships).reduce((a, [k, n]) => a + n*shipStats(k).cargoEff, 0) - fuel;
+    let manque = charge - place, ajout = false;
+    for(const k of ordre){
+      const n = Math.min((dispo[k] || 0) - (ships[k] || 0), Math.ceil(manque/shipStats(k).cargoEff));
+      if(!(n > 0)) continue;
+      ships[k] = (ships[k] || 0) + n; manque -= n*shipStats(k).cargoEff; ajout = true;
+    }
+    if(!ajout) return {ships, vol, soute:Math.max(0, place)};
+  }
+}
+/** Le prix d'un kit, ressource par ressource. */
+function prixKit(kit){
+  return Object.entries(kit.lv).reduce((t, [k, L]) => { const c = rangeCost(B[k], 0, L); return t.map((x, j) => x + c[j]); }, [0,0,0]);
+}
+/** Le prix du kit et la flotte qui l'apporte avec le vaisseau, sans regarder ce qui est à quai. */
 export function coloFleet(){
-  const dp = coloFrom(), kit = kitChoisi(), target = coloTarget();
-  const kitCost = [0,0,0];
-  for(const [k,L] of Object.entries(kit.lv)){ const c = rangeCost(B[k], 0, L); kitCost[0]+=c[0]; kitCost[1]+=c[1]; kitCost[2]+=c[2]; }
+  const dp = coloFrom(), kit = kitChoisi(), target = coloTarget(), kitCost = prixKit(kit);
   const col = shipStats('col'), tr = shipStats(S.colo.tr);
   const total = kitCost[0]+kitCost[1]+kitCost[2];
-  const inCol = Math.min(total, col.cargoEff);
-  const f = total ? inCol/total : 0;
-  const colLoad = kitCost.map(x=>Math.floor(x*f));
-  const rest = kitCost.map((x,i)=>x-colLoad[i]);
-  const restSum = rest[0]+rest[1]+rest[2];
-  const n = restSum>0 ? Math.ceil(restSum/tr.cargoEff) : 0;
+  const {ships, vol:leg1} = flotteColo(dp.coords, target, total, {[S.colo.tr]:Infinity});
+  const n = ships[S.colo.tr] || 0, fuel = leg1 ? leg1.fuel : 0;
+  // Ce que le vaisseau lève lui-même, une fois le plein de la flotte logé.
+  const f = total ? Math.min(total, Math.max(0, col.cargoEff - fuel))/total : 0;
+  const rest = kitCost.map(x=>x - Math.floor(x*f));
   // Avec des petits, combien de grands feraient le même trajet.
-  const grands = S.colo.tr==='sc' && n ? Math.ceil(restSum/shipStats('lc').cargoEff) : 0;
-  const leg1 = flight(dp.coords, target, {col:1}, 100);
-  const leg2 = n ? flight(dp.coords, target, {[S.colo.tr]:n}, 100) : null;
-  const fuel = (leg1 ? leg1.fuel : 0) + (leg2 ? leg2.fuel*2 : 0);
+  const grands = S.colo.tr==='sc' && n ? flotteColo(dp.coords, target, total, {lc:Infinity}).ships.lc || 0 : 0;
   const ship = colBuilt() ? [0,0,0] : COL_SHIP_COST;
   const need = [ship[0]+kitCost[0], ship[1]+kitCost[1], ship[2]+kitCost[2]+fuel];
   const shipTime = colBuilt() ? 0 : (COL_SHIP_COST[0]+COL_SHIP_COST[1]) / (2500*(1+dp.b.shipyard)*Math.pow(2,dp.b.nanite)*ecoSpeed()) * 3600;
-  return {dp, kit, kitCost, colLoad, rest, n, grands, tr, col, leg1, leg2, fuel, need, shipTime, target, wait:waitFor(dp, need)};
+  return {dp, kit, kitCost, rest, n, grands, tr, col, ships, leg1, fuel, need, shipTime, target, wait:waitFor(dp, need)};
+}
+/**
+ * L'envoi que la planète de départ peut vraiment faire. Le kit ne part que si
+ * le stock le paie en entier avec le plein : en charger un bout viderait une
+ * planète pauvre de ce que ses chantiers attendent. Une soute trop courte,
+ * elle, n'arrête rien : la flotte emporte ce qu'elle lève.
+ * @param {string} de coordonnées de départ
+ * @param {string} vers coordonnées visées
+ * @param {object} sol vaisseaux à quai, par clé
+ * @param {number[]} st stock sur place [m, c, d]
+ * @returns {{ships:object, res:number[], manque:number[], reste:number[], fuel:number, secs:number}}
+ *   `manque` : ce que le stock n'a pas ; `reste` : ce qui reste à livrer ;
+ *   `secs` : durée de l'aller
+ */
+export function coloEnvoi(de, vers, sol, st){
+  const kit = prixKit(kitChoisi()), somme = r => r[0]+r[1]+r[2];
+  let {ships, vol, soute} = flotteColo(de, vers, somme(kit), sol);
+  // Le plein d'abord : chargé avec le kit, ce deutérium manquerait au départ.
+  const manque = kit.map((x, j) => x > 0 ? Math.max(0, Math.ceil(x + (j === 2 && vol ? vol.fuel : 0) - (st[j] || 0))) : 0);
+  let res = kit;
+  if(manque.some(x => x > 0)){ ({ships, vol, soute} = flotteColo(de, vers, 0, {})); res = [0,0,0]; }
+  // Chaque ressource à la même part : un kit sans cristal ne bâtit rien.
+  else if(somme(kit) > soute) res = kit.map(x => Math.floor(x*soute/somme(kit)));
+  return {ships, res, manque, reste:kit.map((x, j) => x - res[j]), fuel:vol ? vol.fuel : 0, secs:vol ? vol.secs : 0};
 }
 /** Verdict on a freshly colonized planet's size. */
 /* Tant qu'on ignore le vaisseau, le trajet et les semaines de mines qu'il faut
