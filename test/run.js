@@ -11850,6 +11850,7 @@ t('une planète de plus possible : constat, et en économie pure il dit pourquoi
 
 require('./formes-de-vie.test')({ t, assert, app, appRegles, lu, SOIR, prioLabo, prio2, CASE_OK, vieSur, premierLf, avant143 });
 require('./formes-de-vie-utiles.test')({ t, assert, app, appRegles, SOIR });
+require('./fdv-retour.test')({ t, assert, app, appRegles, SOIR });
 require('./energie-lue.test')({ t, assert, app, SOIR });
 require('./energie-terraformeur.test')({ t, assert, app });
 require('./derniere-case.test')({ t, assert, app, SOIR });

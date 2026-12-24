@@ -32,6 +32,14 @@
   "lfPlafonds": {"11201": {"niveau": 1, "portee": "compte", "source": "https://forum.origin.ogame.gameforge.com/forum/thread/153-lifeforms-faq/"}},
   "lfUtiles": [],
   "lfCoutProche": 1.25,
+  "lfRendement": {
+    "aide": "ENH-718 : ce que chaque niveau d'un bâtiment de forme de vie ajoute, en % de la production de la mine [métal, cristal, deutérium] de sa planète. Sert au temps de retour. Une case absente garde le classement au prix. niveauxComptes : pour ouvrir une case verrouillée, le prix des prérequis se répartit sur ce nombre de premiers niveaux. lfPrerequis : {case: [[case exigée, niveau], ...]}, relevé dans l'arbre technologique du jeu.",
+    "source": "Lignes de production de Wilfried (2026-12-22) pour les Roctas et les Humains ; tableau de joueurs pour les Mécas : https://docs.google.com/spreadsheets/d/1gcjSlTvzqsVx639ujJk0yo4q_wrYa86XuVq9M6ufY2M/edit",
+    "margeMines": 2,
+    "parNiveau": {"11106": [1.5, 0, 0], "11108": [0, 1.5, 1], "12106": [2, 0, 0], "12109": [0, 2, 0], "12110": [0, 0, 2], "13110": [0, 0, 2]},
+    "niveauxComptes": 5
+  },
+  "lfPrerequis": {},
   "lfCasesParReleve": 3,
   "lfChoixTechno": {
     "aide": "Fenêtre du jeu qui fait choisir la technologie d'un emplacement contre des artéfacts : l'effet décrit par le jeu est rangé dans une catégorie du profil (premier motif qui correspond, dans l'ordre). Note = poids du profil × 10 + force + bonus de classe ; la race de la planète ne départage que deux notes égales.",
