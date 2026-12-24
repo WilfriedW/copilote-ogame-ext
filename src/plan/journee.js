@@ -39,7 +39,7 @@ import {
   HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, enCoursPour, convoiSeuils, secoursEnergieMax,
   regle, NIVEAUX, gardeSourceReglages, uneCibleReglages, epargneHorizonH, lotDefenseHeures, previsionnelReglages, ordreChantiers, CAT_FAMILLE, siloReglages, transporteursReglages
 } from '../regles/moteur.js';
-import { KITS, colShipAt, colSentNow, colBuilt, maxPlanets, coloTarget, coloFleet } from '../colonisation/colonisation.js';
+import { KITS, colShipAt, colSentNow, colBuilt, maxPlanets, coloTarget, coloEnvoi } from '../colonisation/colonisation.js';
 import { COL_SHIP_COST, SHIP_COST, shipReqOk, shipTime } from '../flotte/coques.js';
 import { S, sample } from '../core/etat.js';
 import { fmt, num, planetRef, majus } from '../core/format.js';
@@ -1438,7 +1438,7 @@ function* etapesJournee(o = {}){
   /* ENH-589 : « Une cible à la fois », coupée par défaut. `o.uneCible` la
      force pour la comparaison d'ordres, qui simule l'option sans l'allumer. */
   const focus = o.uneCible != null ? !!o.uneCible : !!S.day.uneCible, focusSources = uneCibleReglages().sources;
-  const target = coloTarget(), colFlight = (coloFleet().leg1||{}).secs || 0;
+  const target = coloTarget();
   /* ISS-144 : l'écart d'énergie lu dans le jeu (`eAdj`, la consommation des
      formes de vie entre autres) voyage avec la copie. Sans lui, la journée
      simulée recalculait un bilan positif sur une planète que le jeu montre en
@@ -2091,7 +2091,21 @@ function* etapesJournee(o = {}){
           waits.push({q:'Chantier spatial', what:'Vaisseau de colonisation', eta:wait(dep,c), cost:c, held:!!held, heldBy:held, miss:missOf(dep,c), kind:'ship', p:dep.i});
         }
       }
-      if(wantColony && sim.colShip && sim.colReady<=Tm && !refused(cardKey('fleet', (real.planets[dep.i]||{}).id, target))){ sim.colSent=true; acts.push({q:'Flotte · '+planetRef(dep), what:`Envoyer le vaisseau de colonisation vers ${target}`, why:`Kit ${KITS[S.colo.kit]?KITS[S.colo.kit].n.toLowerCase():''} : détail dans Outils › Colonie`, dur:colFlight, end:Tm+colFlight*1000, kind:'fleet', p:dep.i, dest:target, mission:7, ships:{col:1}}); }
+      if(wantColony && sim.colShip && sim.colReady<=Tm && !refused(cardKey('fleet', (real.planets[dep.i]||{}).id, target))){
+        sim.colSent = true;
+        const v = coloEnvoi(dep.coords, target, dep.ships || {}, dep.st), kitNom = KITS[S.colo.kit] ? KITS[S.colo.kit].n.toLowerCase() : '';
+        const {col, ...tr} = v.ships, avec = Object.keys(tr).length > 0, charge = v.res.some(x=>x>0);
+        const noms = r => r.map((x,j)=>x>0 ? `${fmt(x)} ${['métal','cristal','deutérium'][j]}` : '').filter(Boolean).join(', ');
+        const kitTxt = v.manque.some(x=>x>0) ? `Le kit ${kitNom} n'est pas chargé : il manque ${noms(v.manque)} en stock. Attends de les avoir pour tout envoyer en un vol, ou livre le kit ensuite en Transporter.`
+          : v.reste.some(x=>x>0) ? `Le kit ${kitNom} part en partie, faute de transporteurs à quai : il restera ${noms(v.reste)} à livrer ensuite en Transporter.`
+          : charge ? `Le kit ${kitNom} part dans le même vol : il se dépose sur la colonie${avec ? ' et les transporteurs rentrent à vide' : ''}.`
+          : 'Sans kit de démarrage.';
+        // Ce qui part ne sert plus à une autre carte de la journée.
+        pay(dep, [v.res[0], v.res[1], Math.min(Math.max(0, dep.st[2]), v.res[2] + v.fuel)]);
+        for(const [k,n] of Object.entries(v.ships)) dep.ships[k] = Math.max(0, (dep.ships[k]||0) - n);
+        if(avec) sim.ev.push({at:Tm+2*v.secs*1000, fn:()=>{ for(const [k,n] of Object.entries(tr)) dep.ships[k] = (dep.ships[k]||0) + n; }});
+        acts.push({q:'Flotte · '+planetRef(dep), what:`Envoyer le vaisseau de colonisation${avec ? ` et ${shipList(tr)}` : ''} vers ${target}`, why:`${kitTxt} Détail dans Outils › Colonie.`, dur:v.secs, end:Tm+v.secs*1000, kind:'fleet', p:dep.i, dest:target, mission:7, ships:v.ships, ...(charge ? {res:v.res} : {})});
+      }
       const hubP = P[centreIndex()] || P[Math.min(hubIndex(), P.length-1)];
       /* Ce qu'il manque à chaque planète pour son prochain chantier, relevé une
          fois avant le premier envoi : c'est ce manque qui fait d'elle une

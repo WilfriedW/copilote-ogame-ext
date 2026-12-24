@@ -117,7 +117,7 @@ export function actHtml(a, withBtn, opt = {}){
      ou le niveau visé que la page sait poser ou entourer. */
   const note = goNote(a);
   return `<li data-ck="${esc(ck)}"${gabNiv(sev)}${goAttr(commandeUrl(a))}${envoiAttr(a)}${note ? ` title="${esc(note)}"` : ''}>`
-    + gabDuo({sev, titre:esc(a.titre || a.what), ligne:[opt.sousPlanete ? '' : rubrique(a.q), gabMontants(a.cost), a.end ? `fin ${formatTime(a.end)}` : ''],
+    + gabDuo({sev, titre:esc(a.titre || a.what), ligne:[opt.sousPlanete ? '' : rubrique(a.q), gabMontants(a.cost || (a.kind === 'fleet' && a.res)), a.end ? `fin ${formatTime(a.end)}` : ''],
       wi, wb, boutons:boutonsAct(a, withBtn)}) + `</li>`;
 }
 /**

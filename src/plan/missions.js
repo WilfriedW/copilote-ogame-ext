@@ -274,10 +274,10 @@ export function dailyMissions(plan){
   const now = Date.now(), out = [], h = new Date(now).getHours();
   const target = coloTarget(), lfCible = c => LIFEFORMS[lfPourPos((parseC(c)||[])[2]||0)].n;
   const colMove = (S.moves||[]).find(m=>m.mission===7 && !m.ret && m.arrival*1000>now);
-  if(colMove) out.push({id:'colo-fly', info:true, q:'Colonie', every:24, sev:'info', what:`Colonisation en route vers ${colMove.dest||coloTarget()}`, why:`Arrivée vers ${formatTime(colMove.arrival*1000)}. Prépare le kit et la forme de vie ${lfCible(colMove.dest||target)}.`, how:['Garde des transporteurs libres pour le kit.', 'À l\'arrivée, relève le nombre de cases et saisis-le dans Outils › Colonie.']});
+  if(colMove) out.push({id:'colo-fly', info:true, q:'Colonie', every:24, sev:'info', what:`Colonisation en route vers ${colMove.dest||coloTarget()}`, why:`Arrivée vers ${formatTime(colMove.arrival*1000)}. Prépare la forme de vie ${lfCible(colMove.dest||target)}.`, how:['Le kit chargé dans ce vol se dépose à l\'arrivée, et les transporteurs rentrent à vide. S\'il n\'est pas parti, garde des transporteurs libres pour le livrer.', 'À l\'arrivée, relève le nombre de cases et saisis-le dans Outils › Colonie.']});
   if(!colMove && S.colo.sentAt && now - S.colo.sentAt < 12*3600e3 && !S.colo.fields){
     out.push({id:'colo-eval', q:'Colonie', every:24, sev:'warn', what:'Évaluer ta nouvelle colonie', why:'Dès son arrivée, vérifie sa taille avant d\'y construire quoi que ce soit.',
-      how:['Vue d\'ensemble de la colonie : relève le nombre de cases.', 'Outils › Colonie › Après l\'arrivée : saisis-le pour savoir si tu la gardes.', `Choisis la forme de vie ${lfCible(target)} — ${lfRaisonPos((parseC(target)||[])[2]||0)}. Puis envoie les transporteurs du kit (mission Transporter).`]});
+      how:['Vue d\'ensemble de la colonie : relève le nombre de cases.', 'Outils › Colonie › Après l\'arrivée : saisis-le pour savoir si tu la gardes. Si tu l\'abandonnes, rapatrie d\'abord le kit : il serait perdu avec elle.', `Choisis la forme de vie ${lfCible(target)} — ${lfRaisonPos((parseC(target)||[])[2]||0)}. Si le kit n'est pas parti avec le vaisseau, envoie-le (mission Transporter).`]});
   }
   const fs = fleetSlots();
   if(fs && fs[0]>=fs[1]) out.push({id:'fleetslots', info:true, q:'Flotte', every:3, sev:'warn', what:`Emplacements de flotte pleins (${fs[0]}/${fs[1]})`, why:'Chaque mission en vol (découvertes comprises) prend un emplacement. Aucune expédition possible avant un retour.', how:['Attends le premier retour (Mouvements de flotte).', 'Garde 1 emplacement libre pour les expéditions : envoie un peu moins de découvertes à la fois.', `Technologie Ordinateur ${S.tech.computer+1} ajoute un emplacement.`]});
@@ -582,6 +582,11 @@ export function dailyMissions(plan){
     for(const [k, n] of Object.entries(m.ships)) o[k] = (o[k] || 0) + n;
     promis.set(p.id, o);
   };
+  /* ENH-724 : la colonisation de l'heure emporte les transporteurs du kit. */
+  for(const a of (((plan && plan.sessions) || [])[0] || {}).acts || []){
+    const p = a.kind === 'fleet' && a.mission === 7 && S.planets[a.p];
+    if(p) promis.set(p.id, Object.assign({}, a.ships));
+  }
   reeq.forEach(promet);
   /* Les planètes qu'une carte sert ce soir : les autres textes n'y renvoient que si elle existe. */
   const ramenees = new Set(reeqVers);
