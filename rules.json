@@ -33,13 +33,17 @@
   "lfUtiles": [],
   "lfCoutProche": 1.25,
   "lfRendement": {
-    "aide": "ENH-718 : ce que chaque niveau d'un bâtiment de forme de vie ajoute, en % de la production de la mine [métal, cristal, deutérium] de sa planète. Sert au temps de retour. Une case absente garde le classement au prix. niveauxComptes : pour ouvrir une case verrouillée, le prix des prérequis se répartit sur ce nombre de premiers niveaux. lfPrerequis : {case: [[case exigée, niveau], ...]}, relevé dans l'arbre technologique du jeu.",
-    "source": "Lignes de production de Wilfried (2026-12-22) pour les Roctas et les Humains ; tableau de joueurs pour les Mécas : https://docs.google.com/spreadsheets/d/1gcjSlTvzqsVx639ujJk0yo4q_wrYa86XuVq9M6ufY2M/edit",
-    "margeMines": 2,
+    "aide": "ENH-718 : ce que chaque niveau d'un bâtiment de forme de vie ajoute, en % de la production de la mine [métal, cristal, deutérium] de sa planète. Sert au temps de retour. margeMines : « À fond », une case passe devant les mines tant que son retour ne dépasse pas margeMines fois celui de la meilleure mine de la planète. Une case absente garde le classement au prix. niveauxComptes : pour ouvrir une case verrouillée, le prix des prérequis se répartit sur ce nombre de premiers niveaux. lfPrerequis : {case: [[case exigée, niveau], ...]}, relevé dans l'arbre technologique du jeu.",
+    "source": "Arbre technologique du jeu (s284-fr, lu le 2026-12-24) pour les prérequis, Fusion magmatique et les Mécas ; lignes de production de Wilfried (2026-12-22) pour les autres Roctas et les Humains.",
+    "margeMines": 3,
     "parNiveau": {"11106": [1.5, 0, 0], "11108": [0, 1.5, 1], "12106": [2, 0, 0], "12109": [0, 2, 0], "12110": [0, 0, 2], "13110": [0, 0, 2]},
     "niveauxComptes": 5
   },
-  "lfPrerequis": {},
+  "lfPrerequis": {
+    "11103": [[11101, 21], [11102, 22]], "11104": [[11101, 41]], "11106": [[11103, 5]], "11108": [[11104, 1]],
+    "12103": [[12101, 21], [12102, 22]], "12104": [[12101, 41]], "12106": [[12103, 5]], "12108": [[12104, 1]], "12109": [[12108, 1]], "12110": [[12108, 2]],
+    "13104": [[13101, 41]], "13108": [[13104, 1]], "13110": [[13108, 2]]
+  },
   "lfCasesParReleve": 3,
   "lfChoixTechno": {
     "aide": "Fenêtre du jeu qui fait choisir la technologie d'un emplacement contre des artéfacts : l'effet décrit par le jeu est rangé dans une catégorie du profil (premier motif qui correspond, dans l'ordre). Note = poids du profil × 10 + force + bonus de classe ; la race de la planète ne départage que deux notes égales.",

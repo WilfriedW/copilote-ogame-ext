@@ -318,12 +318,14 @@ export function lfTropLent(c, mine){
   const m = +(REGLES.lfRendement || {}).margeMines;
   return Number.isFinite(c.retour) && mine > 0 && mine < Infinity && c.retour > mine * (m > 0 ? m : 1);
 }
+/* À l'heure près sur trois cents jours, le chiffre se croirait exact. */
+const lfRetourTexte = h => h >= 48 ? `${Math.round(h / 24)} jours` : dur(h * 3600);
 /* Pourquoi monter une case qui ne produit rien : ce qu'elle ouvre. */
 function lfOuvreTexte(p, c){
   const o = c.ouvre, taux = REGLES.lfRendement.parNiveau[o.id];
   const res = LF_RES_NOM.filter((_, j) => +taux[j] > 0).join(' et de ');
   return `Ouvre ${lfNom(p, o.id)}, qui augmente la production de ${res} sur cette planète. Il faut ${Object.entries(o.manque).map(([q, n]) => `${lfNom(p, q)} ${n}`).join(', ')}.`
-    + (Number.isFinite(o.retour) ? ` Prérequis compris, remboursée en ${dur(o.retour * 3600)}, énergie non comptée.` : '');
+    + (Number.isFinite(o.retour) ? ` Retour : ${lfRetourTexte(o.retour)}, prérequis compris, énergie non comptée.` : '');
 }
 /**
  * Cases de forme de vie proposables sur une planète : celles qui augmentent une
@@ -380,7 +382,7 @@ export function lfCandidates(p, queue){
   const reste = (u ? ` ${u} case${u>1?'s':''} pas encore chiffrée${u>1?'s':''}, non comparée${u>1?'s':''} : ouvre-${u>1?'les':'la'} dans le jeu.` : '');
   const moinsChere = `La moins chère des ${n} case${n>1?'s':''} chiffrée${n>1?'s':''} de cette file.`;
   const liste = out.map(c => Object.assign(c, {why: (c.ouvre && c.retour === c.ouvre.retour ? lfOuvreTexte(p, c) : c.eff === null ? moinsChere
-    : `Augmente la production de ${LF_RES_NOM[c.eff]} ${lfPortee(c.id)} : elle passe devant les cases qui ne produisent rien.${Number.isFinite(c.retour) ? ` Remboursée en ${dur(c.retour * 3600)}, énergie non comptée.` : ''}`) + reste}));
+    : `Augmente la production de ${LF_RES_NOM[c.eff]} ${lfPortee(c.id)} : elle passe devant les cases qui ne produisent rien.${Number.isFinite(c.retour) ? ` Retour : ${lfRetourTexte(c.retour)}, énergie non comptée.` : ''}`) + reste}));
   /* La case que le joueur a choisie prend la tête, mais seulement si elle est
      déjà dans la liste : sans prix lu ni durée, ou verrouillée, elle n'est pas
      candidate, priorité ou non. Ce que « en tête » coûte : l'appelant ne lit

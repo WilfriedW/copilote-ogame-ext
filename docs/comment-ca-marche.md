@@ -403,6 +403,18 @@ résidentiel ou les Ambassadeurs intergalactiques sans rien rapporter. Entre
 deux cases productives dont les prix sont proches (moins de 25 % d'écart,
 `lfCoutProche`), la moins montée passe devant.
 
+**Les bâtiments qui produisent se classent par temps de retour** (ENH-718) :
+prix du niveau, divisé par ce qu'il ajoute à la production de la mine de sa
+planète (`lfRendement` de `rules.json`). L'énergie et la population ne sont pas
+comptées. Sans tableau de production récent, le classement au prix reprend.
+« À fond » ne fait passer un bâtiment devant les mines que si son retour ne
+dépasse pas `margeMines` fois celui de la meilleure mine de la planète.
+
+**Un bâtiment de production verrouillé fait proposer ce qui l'ouvre**, d'après
+`lfPrerequis` (relevé dans l'arbre technologique du jeu) : sur une planète
+Roctas, le Centre technologique runique 5 ouvre la Fusion magmatique. Le retour
+affiché compte alors les prérequis et les premiers niveaux du bâtiment ouvert.
+
 **Une case peut avoir un plafond** (`lfPlafonds`) : au-delà, elle n'a plus
 d'effet. Les Ambassadeurs intergalactiques (11201) sont plafonnés au niveau 1
 pour tout le compte, d'après la FAQ des formes de vie. Une case au plafond

@@ -22,13 +22,13 @@ module.exports = ({ t, assert, app, appRegles, SOIR }) => {
     const g = app(roctas([100000, 0, 0], [300000, 0, 0])), l = liste(g);
     assert.deepEqual(l.map(c => c.id), [12106, 12109]);
     assert.equal(l[0].retour, 150, '300 000 pour 2 % de 100 000 par heure');
-    assert.match(l[0].why, /Remboursée en/);
+    assert.match(l[0].why, /Retour : 6 jours/);
   });
 
   t('ENH-718 : sans tableau de production, l\'ancien classement au prix', () => {
     const l = liste(app(roctas([100000, 0, 0], [300000, 0, 0], s => { s.prod = {}; })));
     assert.deepEqual(l.map(c => c.id), [12109, 12106]);
-    assert.ok(!/Remboursée/.test(l[0].why), l[0].why);
+    assert.ok(!/Retour :/.test(l[0].why), l[0].why);
   });
 
   /* « À fond » : les cases avant les bâtiments, un stock qui paie l'un ou l'autre. */
@@ -75,6 +75,18 @@ module.exports = ({ t, assert, app, appRegles, SOIR }) => {
     assert.match(l[0].why, /^Ouvre Fusion magmatique, qui augmente la production de métal sur cette planète\. Il faut Centre technologique runique 3\./);
   });
 
+  t('ENH-718 : la table livrée, Lyra des Roctas : le Centre technologique 5 ouvre la Fusion magmatique', () => {
+    const l = liste(appRegles(fichier(), verrou()));
+    assert.match(l.find(c => c.id === 12103).why, /Il faut Centre technologique runique 5\./);
+  });
+
+  t('ENH-718 : chaque case à rendement a ses prérequis, de la même race', () => {
+    const f = fichier();
+    for (const id of Object.keys(f.lfRendement.parNiveau)) assert.ok(f.lfPrerequis[id], id);
+    for (const [id, l] of Object.entries(f.lfPrerequis)) for (const [q, n] of l)
+      assert.ok(Math.floor(q / 100) === Math.floor(id / 100) && n >= 1, id + ' demande ' + q);
+  });
+
   t('ENH-718 : les prérequis des prérequis comptent, une table en rond ne bloque pas', () => {
     const l = liste(avecTable({ 12106: [[12103, 3]], 12103: [[12102, 26], [12106, 1]] }, verrou()));
     assert.ok(l.slice(0, 2).some(c => c.id === 12102), 'la Culture du cristal 26 ouvre la suite');
@@ -88,7 +100,7 @@ module.exports = ({ t, assert, app, appRegles, SOIR }) => {
   t('ENH-718 : un prix inconnu dans la chaîne n\'invente pas de retour', () => {
     const l = liste(avecTable({ 12106: [[12103, 3]] }, verrou(lf => { lf[12103].seen = { 2: [4000, 0, 0] }; })));
     const c = l.find(x => x.id === 12103);
-    assert.ok(c && c.retour === Infinity && !/remboursée/.test(c.why), JSON.stringify(c));
+    assert.ok(c && c.retour === Infinity && !/Retour :/.test(c.why), JSON.stringify(c));
     assert.equal(l[0].id, 12109, 'derrière ce qu\'on sait calculer');
   });
 };
