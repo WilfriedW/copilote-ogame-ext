@@ -41,7 +41,7 @@ import { aSoi } from '../regles/fichier.js';
 import { secu, fsRappelVu, armeRappel } from '../securite/securite.js';
 import { save } from '../synchro/synchro.js';
 import { defPersoLive } from './defense.js';
-import { boutonDeCarte } from './carte.js';
+import { boutonDeCarte, carteUnique } from './carte.js';
 import { noDecouvertesSain } from '../plan/missions.js';
 import {
   RELEVE_NUIT, poseScanEcran, faitLeReleve, boutonMaj, header, setTimeMode,
@@ -518,6 +518,10 @@ export function brancheEcoutes(){
        note le choix comme un clic sur son titre. */
     const pt = e.target.closest('[data-plier]');
     if(pt){ plierLesLignes(view, pt.dataset.plier, pt.dataset.sens === 'open'); return; }
+    /* ENH-713 : une seule action sur la planète, sa ligne repliée la joue. Le
+       clic passe par la carte : ses effets (envoi retenu) restent à un seul endroit. */
+    const seule = carteUnique(e.target, e.detail === 0);
+    if(seule){ e.preventDefault(); seule.click(); return; }
     const sm = e.target.closest('summary[data-fold]');
     /* En onglets, la carte affichée reste dépliée : son titre ne la replie pas. */
     if(sm){ const w = sm.parentElement.closest('.en-onglets > .carte'); if(w && carteDetails(w) === sm.parentElement){ e.preventDefault(); return; } }

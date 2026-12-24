@@ -131,5 +131,26 @@ export function boutonDeCarte(cible){
   if(cible.closest('[data-go]')) return null;
   const li = cible.closest('li[data-niv], .acts > li, .advice > li');
   if(!li) return null;
-  return [...li.querySelectorAll('[data-prep]')].find(b => !b.closest('.why')) || null;
+  return boutonsDe(li)[0] || null;
+}
+/** Les boutons d'action d'une carte ; ceux rangés derrière le ⓘ se lisent, ils ne comptent pas. */
+function boutonsDe(li){ return [...li.querySelectorAll('[data-prep]')].filter(b => !b.closest('.why')); }
+/**
+ * La carte à jouer quand le joueur clique la ligne repliée d'une planète
+ * (ENH-713) : déplier pour cliquer ensuite la seule carte dessous coûtait deux
+ * clics par geste. Dès qu'il y a un choix à faire (plusieurs cartes, ou une
+ * carte à plusieurs remèdes), la ligne se déplie : on ne choisit pas pour lui.
+ * @param {Element} cible l'élément cliqué
+ * @param {boolean} [clavier] clic venu d'Entrée ou d'Espace : le « + » ne
+ *   s'atteint pas au clavier, la touche doit donc garder le dépli
+ * @returns {Element|null} null : la ligne se déplie ou se replie comme d'habitude
+ */
+export function carteUnique(cible, clavier){
+  const sm = !clavier && cible && cible.closest && cible.closest('summary');
+  if(!sm || cible.closest('.pl-plus')) return null;
+  const ligne = sm.closest('.pl-onglet');
+  if(!ligne || ligne.open) return null;
+  const sec = ligne.querySelector('[data-sec="afaire"]'), cartes = sec ? sec.querySelectorAll('.advice > li') : [];
+  if(cartes.length !== 1) return null;
+  return cartes[0].closest('[data-go]') || boutonsDe(cartes[0]).length === 1 ? cartes[0] : null;
 }

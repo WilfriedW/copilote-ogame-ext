@@ -369,7 +369,8 @@ export function plierLesLignes(racine, cle, ouvert){
  *   la ligne reste fermée quoi qu'en dise l'état retenu ; `tete` : la ligne
  *   qui s'ouvre à l'arrivée (voir `teteDe`), la planète du jeu par défaut ;
  *   `sous` : le résumé en HTML qui se lit sous le nom tant que la ligne est
- *   fermée ; `sobre` : ni son contenu ni un critique ne l'ouvrent, seulement
+ *   fermée, avec un vrai « + » : un clic ailleurs peut ouvrir la seule action
+ *   (carteUnique) ; `sobre` : ni son contenu ni un critique ne l'ouvrent, seulement
  *   l'arrivée ou un clic
  */
 /**
@@ -401,7 +402,7 @@ export function lignePlanete(o){
      dès qu'elle a quelque chose à montrer, si elle est en tête. */
   remiseALArrivee(k, o.tete != null ? !!o.tete : p === planeteDuJeu());
   return `<details class="card ligne pl-onglet${o.classe ? ' ' + o.classe : ''}"${hue == null ? '' : ` style="--pc:var(--p${hue})"`}${o.ferme ? '' : fold(k, !o.sobre && o.n > 0, !o.sobre && !!o.crit)}>
-      <summary data-fold="${esc(k)}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords || '')}</span>${pleinResume(p)}<span class="mono">${esc(o.resume)}</span>${cpt}${o.sous ? `<div class="pl-sous">${o.sous}</div>` : ''}</summary>
+      <summary data-fold="${esc(k)}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords || '')}</span>${pleinResume(p)}<span class="mono">${esc(o.resume)}</span>${cpt}${o.sous ? `<span class="pl-plus" title="Voir le détail"></span><div class="pl-sous">${o.sous}</div>` : ''}</summary>
       ${o.corps || ''}
     </details>`;
 }
