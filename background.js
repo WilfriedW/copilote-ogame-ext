@@ -183,6 +183,25 @@ function fusionneMouvements(game, s, now) {
 }
 
 /**
+ * ISS-716 : range un compte de vaisseaux, sauf quand une page chargée plus
+ * tard en a déjà donné un : l'onglet le plus ancien republie, il ne sait rien
+ * de ce qui est parti ou rentré depuis.
+ * @param {object} cible la planète ou la lune gardée, modifiée sur place
+ * @param {object} ships vaisseaux par clé
+ * @param {object} s l'instantané de content.js
+ * @param {string} page la page lue
+ * @returns {boolean} faux si la lecture est périmée
+ */
+function fondSol(cible, ships, s, page) {
+  const at = s.solAt || s.at;
+  if (at < (cible.shipsAt || 0)) return false;
+  cible.ships = ships;
+  cible.shipsAt = at;
+  cible.shipsPage = page;
+  return true;
+}
+
+/**
  * La lune dans le relevé (ENH-184), sans rien attendre : le lien de lune de
  * chaque tuile de la liste, et ce qu'une page de lune affiche.
  * @param {object} game l'état gardé, modifié sur place
@@ -210,10 +229,10 @@ function fondLune(game, s) {
   if (vus) lu.bAt = s.at;
   if (s.stock.m != null) lu.stock = { ...s.stock, at: s.at };
   if (s.ships && Object.keys(s.ships).length) {
-    lu.ships = {};
-    for (const [id, n] of Object.entries(s.ships)) if (OG_SHIPS[id]) lu.ships[OG_SHIPS[id]] = n;
-    lu.shipsAt = s.at; lu.shipsPage = s.page || '';
-  } else if (s.flotteVide) { lu.ships = {}; lu.shipsAt = s.at; lu.shipsPage = s.page || ''; }
+    const ships = {};
+    for (const [id, n] of Object.entries(s.ships)) if (OG_SHIPS[id]) ships[OG_SHIPS[id]] = n;
+    fondSol(lu, ships, s, s.page || '');
+  } else if (s.flotteVide) fondSol(lu, {}, s, s.page || '');
   if (s.defs) lu.defs = s.defs;
 }
 
@@ -223,9 +242,10 @@ function fondLune(game, s) {
  * qu'elle répète se lisent sur la vue des planètes.
  * @param {object} game l'état gardé, modifié sur place
  * @param {object} p entrée de type 3 lue par ogEmpire
- * @param {number} at heure du chargement de la page
+ * @param {number} at heure de la lecture
+ * @param {number} [solAt] heure dont datent ses vaisseaux (ISS-716)
  */
-function fondLuneEmpire(game, p, at) {
+function fondLuneEmpire(game, p, at, solAt) {
   game.moons = game.moons || {};
   const lu = game.moons[p.id] = game.moons[p.id] || { b: {} };
   lu.b = lu.b || {};
@@ -237,7 +257,7 @@ function fondLuneEmpire(game, p, at) {
   if (st.m != null && st.c != null && st.d != null) lu.stock = { m: st.m, c: st.c, d: st.d, at };
   const ships = {};
   for (const [id, n] of Object.entries(lv)) if (OG_SHIPS[id]) ships[OG_SHIPS[id]] = n;
-  if (Object.keys(ships).length) { lu.ships = ships; lu.shipsAt = at; lu.shipsPage = 'empire'; }
+  if (Object.keys(ships).length) fondSol(lu, ships, { at, solAt }, 'empire');
 }
 
 /**
@@ -270,7 +290,7 @@ function fondEmpire(game, s) {
   if (!e || !Array.isArray(e.planets)) return;
   let tech = null;
   for (const p of e.planets) {
-    if (p.type === 3 && /^\d+$/.test(p.id)) { fondLuneEmpire(game, p, s.at); continue; }
+    if (p.type === 3 && /^\d+$/.test(p.id)) { fondLuneEmpire(game, p, s.at, s.solAt); continue; }
     if (p.type !== 1 || !/^\d+$/.test(p.id)) continue;
     const cur = game.planets[p.id] = game.planets[p.id] || { b: {} };
     cur.b = cur.b || {};
@@ -281,7 +301,7 @@ function fondEmpire(game, s) {
     if (lv[217] != null) cur.crawlers = lv[217];
     const ships = {};
     for (const [id, n] of Object.entries(lv)) if (OG_SHIPS[id]) ships[OG_SHIPS[id]] = n;
-    if (Object.keys(ships).length) { cur.ships = ships; cur.shipsAt = s.at; cur.shipsPage = 'empire'; }
+    if (Object.keys(ships).length) fondSol(cur, ships, s, 'empire');
     const defs = {};
     let def = 0, vu = false;
     for (const [id, n] of Object.entries(lv)) if (OG_DEF[id]) { defs[OG_DEF[id]] = n; def += n; vu = true; }
@@ -463,16 +483,16 @@ async function merge(s) {
     fondBoosteur(cur, s.boostE, s.at);
     if (s.energy != null) { cur.energy = s.energy; cur.energyLevels = JSON.stringify(cur.b); cur.energyAt = s.at || Date.now(); }
     if (s.ships && Object.keys(s.ships).length) {
-      cur.ships = {};
-      for (const [id, n] of Object.entries(s.ships)) { if (OG_SHIPS[id]) cur.ships[OG_SHIPS[id]] = n; if (id === '212') cur.sats = n; if (id === '217') cur.crawlers = n; }
-      cur.shipsAt = s.at;
-      cur.shipsPage = s.page || '';
+      const ships = {};
+      for (const [id, n] of Object.entries(s.ships)) if (OG_SHIPS[id]) ships[OG_SHIPS[id]] = n;
+      if (fondSol(cur, ships, s, s.page || '')) {
+        if (s.ships[212] != null) cur.sats = s.ships[212];
+        if (s.ships[217] != null) cur.crawlers = s.ships[217];
+      }
     } else if (s.flotteVide) {
       /* ISS-581 : la page Flotte dit « aucun vaisseau » ; c'est la lecture la
          plus fraîche, elle remplace le compte d'avant. */
-      cur.ships = {};
-      cur.shipsAt = s.at;
-      cur.shipsPage = s.page || '';
+      fondSol(cur, {}, s, s.page || '');
     }
     // L'heure de lecture, pas seulement le compte : après un lot sorti du
     // chantier, c'est elle qui dit si la défense affichée est encore la vraie.

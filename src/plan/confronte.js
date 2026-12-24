@@ -18,7 +18,7 @@ import { SHIPS, SHIP_PLURAL, shipStats, flotteAuSol, flotteLune, mouvements } fr
 export function pageLueReglages(){
   const r = REGLES.pageLue && typeof REGLES.pageLue === 'object' ? REGLES.pageLue : {};
   const n = (v, d) => Number.isFinite(+v) && +v > 0 ? +v : d;
-  return {fraicheMin: n(r.fraicheMin, 15), ecartsMax: Math.round(n(r.ecartsMax, 100))};
+  return {fraicheMin: n(r.fraicheMin, 15), ecartsMax: Math.round(n(r.ecartsMax, 100)), expoAttenteMin: n(r.expoAttenteMin, 120)};
 }
 
 /* Le nom de la page qui a donné le sol, tel que le joueur la connaît. */
@@ -132,6 +132,21 @@ export function trieAuSol(missions, acts, now){
   return {missions: missions.map(passe).filter(Boolean), acts: acts.map(passe).filter(Boolean), refusees};
 }
 
+/* ISS-716 : une expédition préparée depuis une carte, puis envoyée, vide le
+   quai de ses vaisseaux. Elle n'explique la baisse que tout entière (une
+   flotte retouchée dans le jeu reste un écart à lire) et une seule fois : deux
+   départs jumeaux demandent deux cartes ouvertes. */
+function expoPartie(p, est, lu, at){
+  const ttl = pageLueReglages().expoAttenteMin * 60e3;
+  for(const x of Array.isArray(S.expoPrep) ? S.expoPrep : []){
+    if(!x || x.partie || x.de !== p.coords || !(+x.at < at) || at - x.at > ttl) continue;
+    const vx = Object.entries(x.ships || {}).filter(([, n]) => +n > 0);
+    if(!vx.length || !vx.every(([k, n]) => (+est[k] || 0) - (+lu[k] || 0) >= +n)) continue;
+    for(const [k, n] of vx) est[k] -= +n;
+    x.partie = at;
+  }
+}
+
 /**
  * Note l'écart entre le sol estimé d'une planète et celui qu'une page vient
  * de lire. Appelé par le relevé avant qu'il n'écrase l'ancien compte.
@@ -149,6 +164,7 @@ export function noteEcartFlotte(p, lu, at, page){
     if(!x || x.parti || x.de !== p.coords || !(+x.at < +at)) continue;
     for(const [k, n] of Object.entries(x.ships || {})) est[k] = (+est[k] || 0) - Math.min(+n || 0, Math.max(0, (+est[k] || 0) - (+(lu || {})[k] || 0)));
   }
+  expoPartie(p, est, lu || {}, +at);
   /* Sur la page Ferrailleur, une baisse est la vente que le joueur vient de
      faire : seule une hausse y dit que l'estimation se trompait. */
   const vente = page === 'trader';
