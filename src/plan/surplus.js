@@ -10,7 +10,7 @@
    dans src/economie/debordements.js. */
 import { S } from '../core/etat.js';
 import { fmt, fmtK, majus } from '../core/format.js';
-import { B, T, levelCost } from '../core/formules.js';
+import { B, T, levelCost, CRAWLER_COST } from '../core/formules.js';
 import { planetById } from '../core/planetes.js';
 import { buildTime } from '../core/serveur.js';
 import { dur, formatTime } from '../core/temps.js';
@@ -27,6 +27,7 @@ import {
   caseDeVieMonteLu, nanitesMontentLu, rechercheDeVieTourneLu
 } from './journee.js';
 import { flotteLibre, soutePour, surplusMin, convoiVaut } from './palier.js';
+import { rankUpgrades } from './vocations.js';
 import { EVAL, regleActive, regleParam, HANGARS, constatsVus } from '../regles/moteur.js';
 /* ---------- les règles du moteur : stockage ---------- */
 /* Au plafond, la production s'arrête. Ce qui la relance, dans l'ordre :
@@ -146,9 +147,20 @@ function utilesSurPlace(p, plan, dispo, k){
   const ici = lab && lab.id === p.id, ailleurs = !ici && regleActive('RECH_FUND_ELSEWHERE');
   const rechOk = t => !rech && T[t] && (ici || (ailleurs && labOkPour(t, p)));
   if(plan){
+    /* ISS-712 : des foreuses que le plan lance plus tard dans la journée (une
+       centrale passée avant, une mine finie) consomment l'énergie de ce
+       moment-là, pas celle d'aujourd'hui. Elles ne se proposent ici que si
+       l'énergie de maintenant les paie, au nombre qu'elle paie, avec la garde
+       que la page du jeu relit (ISS-650). */
+    let cwIci;
+    const foreusesIci = () => cwIci !== undefined ? cwIci : (cwIci = rankUpgrades(p).find(u => u.key === 'crawl') || null);
     for(const x of plan.sessions || []) for(const a of (x.acts || []).concat(x.waits || [])){
       if(!a || !Array.isArray(a.cost)) continue;
       if(a.kind === 't'){ if(rechOk(a.k)) out.push({kind:'t', k:a.k, what:a.what, cost:a.cost, depuis:!ici}); }
+      else if(a.p === pi && a.kind === 'shipbuild' && a.ships && a.ships.crawl){
+        const cw = libre(a.kind) ? foreusesIci() : null, n = cw ? Math.min(a.ships.crawl, cw.n) : 0;
+        if(n >= 1) out.push({kind:'shipbuild', ships:{crawl:n}, what:`Construire ${shipList({crawl:n})}`, cost:CRAWLER_COST.map(c => c * n), garde:cw.garde, parE:cw.parE});
+      }
       else if(a.p === pi && ['b', 'lf', 'def', 'shipbuild'].includes(a.kind) && libre(a.kind, a.k, a.id)) out.push({kind:a.kind, k:a.k, id:a.id, lvl:a.lvl, ships:a.ships, what:a.what, cost:a.cost});
     }
     /* Les sessions suivantes du plan montent la même case d'un niveau de
@@ -232,7 +244,7 @@ function depenseSurPlace(p, k, plan){
      `ships` dit combien en construire : la page ouvre la case et pose ce
      nombre dans le champ du jeu (ENH-228) ; `lvl`, le niveau visé d'un
      bâtiment, que la page entoure (ENH-236). */
-  return {type:'depense', kind:c.kind, k:c.k, id:c.id, lvl:c.lvl, ships:c.ships, p:S.planets.indexOf(p), what:quoi, cost:c.cost};
+  return {type:'depense', kind:c.kind, k:c.k, id:c.id, lvl:c.lvl, ships:c.ships, garde:c.garde, parE:c.parE, p:S.planets.indexOf(p), what:quoi, cost:c.cost};
 }
 
 /**

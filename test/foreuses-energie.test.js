@@ -5,7 +5,7 @@ const { loadApp, fixtureState } = require('./harness');
 
 module.exports = ({ t, assert }) => {
   const SOIR = new Date(2026, 10, 8, 22, 30, 0).getTime();
-  const WANT = ['S', 'rankUpgrades', 'production', 'foreusesReglages', 'simulateDay', 'crawlerMax', 'commandeUrl', 'foreusesEnergieLueMaxH'];
+  const WANT = ['S', 'rankUpgrades', 'production', 'foreusesReglages', 'simulateDay', 'crawlerMax', 'commandeUrl', 'foreusesEnergieLueMaxH', 'utilesSurPlace'];
   const MINES = ['metal', 'crystal', 'deut'];
   /* Poutinia Prime de l'issue : 130 satellites autorisés, et environ +1 120
      d'énergie sans eux (`net` règle cette marge). */
@@ -102,5 +102,32 @@ module.exports = ({ t, assert }) => {
     assert.ok(c, 'une carte de foreuses');
     const url = g.commandeUrl(c) || '';
     assert.match(url, /openTech=217&cpnombre=\d+&cpgarde=\d+&cpe=50/, url);
+  });
+
+  /* ISS-712 : Iris (1:90:13) à −255 d'énergie, carte « Construire 33
+     foreuses · Dépenser · deutérium ». Le deutérium au plafond reprenait des
+     foreuses qu'une session plus tardive du plan lançait, sur l'énergie de
+     ce moment-là. */
+  const planFuturesForeuses = n => ({ sessions: [{ acts: [], waits: [] },
+    { acts: [{ kind: 'shipbuild', ships: { crawl: n }, p: 1, what: `Construire ${n} foreuses`, cost: [2000 * n, 2000 * n, 1000 * n] }], waits: [] }] });
+  const foreusesDepense = (g, n) => g.utilesSurPlace(g.S.planets[1], planFuturesForeuses(n), [9e9, 9e9, 9e9], 2)
+    .filter(c => c.ships && c.ships.crawl);
+
+  t('ISS-712 : énergie négative maintenant, les foreuses d\'une session plus tardive ne se proposent pas pour vider le deutérium', () => {
+    const g = charge(-255);
+    assert.ok(!foreuse(g), 'préalable : aucune foreuse sur l\'énergie de maintenant');
+    assert.deepEqual(foreusesDepense(g, 33), []);
+  });
+
+  t('ISS-712 : avec de l\'énergie maintenant, au plus ce qu\'elle paie, garde comprise', () => {
+    const res = reserve(charge(1120), 2);
+    const g = charge(res + 1100), f = foreuse(g);
+    assert.equal(f.n, 22, 'préalable : 22 foreuses sur l\'énergie de maintenant');
+    const d = foreusesDepense(g, 33);
+    assert.equal(d.length, 1);
+    assert.equal(d[0].ships.crawl, 22, '22, pas les 33 du plan');
+    assert.deepEqual(d[0].cost, [44000, 44000, 22000]);
+    assert.equal(d[0].garde, f.garde);
+    assert.equal(d[0].parE, 50);
   });
 };
