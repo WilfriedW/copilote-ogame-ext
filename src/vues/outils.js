@@ -14,6 +14,7 @@ import {
   rankPositions, coloTarget, coloFleet, COLO_HORIZON_H, colonyPayback,
   coloVerdict, colonyCandidates
 } from '../colonisation/colonisation.js';
+import { nomsProposes } from '../colonisation/noms.js';
 import { S } from '../core/etat.js';
 import { dailyMissions, missionPage } from '../plan/missions.js';
 import { fmt, esc, num, costHtml, planetRef } from '../core/format.js';
@@ -301,6 +302,7 @@ colony(){
         <li>Choisis la forme de vie de la colonie : <b>${esc(LIFEFORMS[lfPourPos((parseC(c.target || coloTarget())||[])[2]||0)].n)}</b> — ${esc(lfRaisonPos((parseC(c.target || coloTarget())||[])[2]||0))}.</li>
         <li>Le kit parti avec le vaisseau est déjà sur place. S'il en manque, livre le reste en mission <b>Transporter</b>.</li>
         <li>Ordre de construction : solaire, puis métal et cristal en alternance, deutérium ensuite, robots 2 dès que possible.</li>
+        ${(l => l.length ? `<li>Nomme-la : <b>${esc(l[0])}</b>${l.length > 1 ? `, ou ${l.slice(1).map(esc).join(', ')}` : ''}. Ces noms suivent ceux de tes autres planètes.</li>` : '')(nomsProposes(c.target || coloTarget()))}
         <li>L'extension ajoute la colonie toute seule dès que tu la visites dans le jeu.</li>
       </ol>
     </details>

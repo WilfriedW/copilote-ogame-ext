@@ -188,6 +188,12 @@ function vocCalcule(){
   }
   return out;
 }
+/** La ressource d'une position, planète ou destination encore vide. */
+export function groupeDePosition(pos){
+  const finC = Math.max(...Object.keys(POS_BONUS_C).map(Number));
+  const finM = Math.max(...Object.keys(POS_BONUS_M).map(Number));
+  return pos <= finC ? 'crystal' : pos > finM ? 'deut' : 'metal';
+}
 /**
  * La spécialité de chaque planète (ENH-353), par sa position (ENH-436) :
  * les positions à bonus de cristal (POS_BONUS_C) sont « à cristal », celles
@@ -200,13 +206,11 @@ function vocCalcule(){
  *   'deut' ; une planète sans coordonnées lisibles n'en reçoit pas.
  */
 export function specialites(){
-  const finC = Math.max(...Object.keys(POS_BONUS_C).map(Number));
-  const finM = Math.max(...Object.keys(POS_BONUS_M).map(Number));
   const out = {};
   for(const p of S.planets){
     const pos = (parseC(p.coords) || [])[2];
     if(!pos) continue;
-    out[p.id] = pos <= finC ? 'crystal' : pos > finM ? 'deut' : 'metal';
+    out[p.id] = groupeDePosition(pos);
   }
   return out;
 }
