@@ -8,6 +8,7 @@
    emprunte encore à app.js ce qu'il affiche et lit : ce cycle-là est toléré
    tant qu'app.js existe, et rien n'y est lu au chargement. */
 import { colSentNow, maxPlanets, coloTarget, coloPaybackTxt, colonyCandidates } from '../colonisation/colonisation.js';
+import { nomsProposes, planeteSansNom } from '../colonisation/noms.js';
 import { S } from '../core/etat.js';
 import { coutTexte, fmt, esc, planetRef } from '../core/format.js';
 import { B, T, levelCost, rangeCost, SAT_COST } from '../core/formules.js';
@@ -274,11 +275,23 @@ export function dailyMissions(plan){
   const now = Date.now(), out = [], h = new Date(now).getHours();
   const target = coloTarget(), lfCible = c => LIFEFORMS[lfPourPos((parseC(c)||[])[2]||0)].n;
   const colMove = (S.moves||[]).find(m=>m.mission===7 && !m.ret && m.arrival*1000>now);
-  if(colMove) out.push({id:'colo-fly', info:true, q:'Colonie', every:24, sev:'info', what:`Colonisation en route vers ${colMove.dest||coloTarget()}`, why:`Arrivée vers ${formatTime(colMove.arrival*1000)}. Prépare la forme de vie ${lfCible(colMove.dest||target)}.`, how:['Le kit chargé dans ce vol se dépose à l\'arrivée, et les transporteurs rentrent à vide. S\'il n\'est pas parti, garde des transporteurs libres pour le livrer.', 'À l\'arrivée, relève le nombre de cases et saisis-le dans Outils › Colonie.']});
+  const nomVol = colMove ? nomsProposes(colMove.dest||target, 1)[0] : '';
+  if(colMove) out.push({id:'colo-fly', info:true, q:'Colonie', every:24, sev:'info', what:`Colonisation en route vers ${colMove.dest||coloTarget()}`, why:`Arrivée vers ${formatTime(colMove.arrival*1000)}. Prépare la forme de vie ${lfCible(colMove.dest||target)}.${nomVol ? ` Nom proposé : ${nomVol}.` : ''}`, how:['Le kit chargé dans ce vol se dépose à l\'arrivée, et les transporteurs rentrent à vide. S\'il n\'est pas parti, garde des transporteurs libres pour le livrer.', 'À l\'arrivée, relève le nombre de cases et saisis-le dans Outils › Colonie.']});
   if(!colMove && S.colo.sentAt && now - S.colo.sentAt < 12*3600e3 && !S.colo.fields){
     out.push({id:'colo-eval', q:'Colonie', every:24, sev:'warn', what:'Évaluer ta nouvelle colonie', why:'Dès son arrivée, vérifie sa taille avant d\'y construire quoi que ce soit.',
       how:['Vue d\'ensemble de la colonie : relève le nombre de cases.', 'Outils › Colonie › Après l\'arrivée : saisis-le pour savoir si tu la gardes. Si tu l\'abandonnes, rapatrie d\'abord le kit : il serait perdu avec elle.', `Choisis la forme de vie ${lfCible(target)} — ${lfRaisonPos((parseC(target)||[])[2]||0)}. Si le kit n'est pas parti avec le vaisseau, envoie-le (mission Transporter).`]});
   }
+  /* ENH-726 : une planète que le jeu a nommée attend le nom du joueur. Elle est
+     lue dans le jeu (`gid`), sinon il n'y a rien à renommer. */
+  S.planets.forEach((p, i) => {
+    if(p.gid == null || !planeteSansNom(p)) return;
+    const [nom, ...autres] = nomsProposes(p.coords);
+    if(!nom) return;
+    out.push({id:'colo-nom:'+p.id, q:'Colonie', every:24, sev:'info', p:i, url:goUrl('overview', i), copie:[nom, ...autres],
+      what:`Nommer ta colonie [${p.coords}] : ${nom}`, bref:autres.length ? `Ou ${autres.join(', ')}` : '',
+      why:'Nom choisi pour suivre ceux de tes autres planètes.',
+      how:['Copie le nom, puis renomme la planète depuis sa Vue d\'ensemble.']});
+  });
   const fs = fleetSlots();
   if(fs && fs[0]>=fs[1]) out.push({id:'fleetslots', info:true, q:'Flotte', every:3, sev:'warn', what:`Emplacements de flotte pleins (${fs[0]}/${fs[1]})`, why:'Chaque mission en vol (découvertes comprises) prend un emplacement. Aucune expédition possible avant un retour.', how:['Attends le premier retour (Mouvements de flotte).', 'Garde 1 emplacement libre pour les expéditions : envoie un peu moins de découvertes à la fois.', `Technologie Ordinateur ${S.tech.computer+1} ajoute un emplacement.`]});
   const nExp = expoCap(), veut = expoWanted();
@@ -904,7 +917,7 @@ const MISSION_NOM = {night:'Mettre à l\'abri', reequilibre:'Rééquilibrer',
   raid:'Espionner des inactifs', inactive:'Repérer des inactifs à piller', 'raid-go':'Pillage prêt',
   'boosteur-fin':'Fin du boosteur d\'énergie', 'sats-ferraille':'Satellites en trop', 'sats-marge':'Satellites', 'cargo-split':'Soute à répartir',
   'expo-trouves':'Vaisseaux trouvés en expédition', 'colo-fly':'Colonisation en route',
-  'colo-eval':'Évaluer ta nouvelle colonie', 'colo-taken':'Cible de colonisation occupée',
+  'colo-eval':'Évaluer ta nouvelle colonie', 'colo-taken':'Cible de colonisation occupée', 'colo-nom':'Nommer ta colonie',
   fleetslots:'Emplacements de flotte pleins', discovery:'Missions de découverte',
   'orion-gain':'Récompense Orion', 'orion-envoi':'Flotte vers une mission Orion', 'orion-mission':'Mission Orion', 'orion-scan':'Scan Orion',
   artefacts:'Artefacts', merchant:'Marchand', 'chantier-lune':'Chantier de lune'};

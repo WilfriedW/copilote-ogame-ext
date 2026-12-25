@@ -501,6 +501,7 @@ traduite en gid, oubliée) et `src/core/serveur.js` (faits publiés par l'API, v
 des systèmes, des positions occupées et des joueurs),
 `src/colonisation/colonisation.js` (vaisseau et kits, planètes permises,
 départ et position visée, flotte, retour sur mise, positions libres),
+`src/colonisation/noms.js` (le nom proposé à une nouvelle colonie),
 `src/pillage/pillage.js` (cibles, systèmes à explorer, rapport d'espionnage
 et flotte du pillage),
 `src/jeu/liens.js` (les liens vers les pages du jeu et les indices que la
@@ -993,6 +994,14 @@ Allure seulement : ni le panneau ni les calculs ne changent.
 | Transporteurs | `colo.tr` | Petits / Grands | **Petits** | Type qui part d'abord avec le vaisseau, dans le même vol (mission Coloniser) ; l'autre complète s'il en manque à quai |
 | Cases de la nouvelle planète | `colo.fields` | entier ≥ 1 | *(vide)* | À relever après l'arrivée, pour savoir si la colonie vaut d'être gardée |
 | Position | `colo.fpos` | 1–15 | *(déduite)* | Idem, pour la température et les bonus |
+
+**Le nom de la colonie** (ENH-726) se propose sans réglage, à partir des noms de
+tes autres planètes. Un thème reconnu passe d'abord : la moitié des noms au
+moins, deux au minimum. Sinon la dernière lettre suit la ressource (Indigo et
+Echo pour le métal, Lyra et Nova pour le cristal, Atlas et Iris pour le
+deutérium). Sans modèle, un nom du ciel est proposé. Tant que la planète
+s'appelle encore « Colonie », une carte d'Aujourd'hui le rappelle ; c'est toi
+qui copies le nom et renommes la planète.
 
 ### 6.10 Outils › Lune
 

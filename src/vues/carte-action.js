@@ -33,6 +33,8 @@ export function copyChips(a){
   const RES = ['métal','cristal','deutérium'];
   // ENH-339 : chaque ressource à sa couleur, ici aussi.
   ((a && a.res) || []).forEach((x,j)=>{ if(x>0) out.push([RES[j], String(Math.floor(x)), ' c-' + 'mcd'[j]]); });
+  // Un nom de colonie se colle dans le jeu : rien ne le remplit à sa place.
+  ((a && a.copie) || []).forEach(x=>out.push(['Nom', x]));
   if(!out.length) return '';
   return `<div class="cp"><span class="cpl">À recopier</span>` + out.map(([l,v,c])=>`<button class="chip${c || ''}" data-copy="${esc(v)}" aria-label="Copier ${esc(v)}" title="Copier ${esc(v)}">${esc(l)} <b>${esc(v)}</b><span class="ci" aria-hidden="true">⧉</span></button>`).join('') + `</div>`;
 }
