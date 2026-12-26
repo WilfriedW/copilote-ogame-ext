@@ -37,21 +37,23 @@ import { priosSansCentre, priosLf } from './priorites.js';
 import { commandeUrl, goUrl } from '../jeu/liens.js';
 import { REGLES } from '../regles/fichier.js';
 import { debordeTexte, horizonPlein } from '../economie/debordements.js';
-import { constatsDe, regleParam } from '../regles/moteur.js';
+import { constatsDe, regleParam, convoiSeuils } from '../regles/moteur.js';
 import { raidPlan } from '../pillage/pillage.js';
-import { astroForPlanet, nextResearch, satsOk, cardKey, simulateDay, fileBatimentsTourne, refused } from './journee.js';
+import { astroForPlanet, nextResearch, satsOk, cardKey, simulateDay, fileBatimentsTourne, refused, chantierBloqueLu } from './journee.js';
 import { remplacementSats, satsReglages, satsTiennent } from './satellites.js';
 import { echangeMarchand, echangePourCible, marchandReglages } from './goulot.js';
 import { mineurReglages } from '../flotte/surplus.js';
+import { SHIP_COST, shipReqOk, shipTime } from '../flotte/coques.js';
+import { calendrier } from '../flotte/file-chantier.js';
 import { moonDf } from '../flotte/lune.js';
 import { quaiAGarer, retourVu, stockARapatrier } from '../lunes/quai.js';
 import { luneAbrite, luneAVider } from '../lunes/vider.js';
 import { luneNomDe } from '../lunes/lunes.js';
 import { poseHeure, heureTxt, isNight, nightLen, absenceJour, wakeTime, nuitCoupee, nuitCle } from './nuit.js';
-import { poidsCat, catMission } from './profil.js';
+import { poidsCat, catMission, catActe } from './profil.js';
 import {
   pickCargo, FS_MISSION, FS_MISSION_N, partAbri, fleetsavePlan,
-  cargoGaps, secu, prochaineHeure, seuilAbri, ralentisseursManquants
+  cargoGaps, secu, prochaineHeure, seuilAbri, ralentisseursManquants, attaquesEntrantes
 } from '../securite/securite.js';
 import { save } from '../synchro/synchro.js';
 import { occupied } from '../univers/univers.js';
@@ -244,6 +246,45 @@ export function satsRemplaceCartes(now){
       how:[`${nom} ${rs.lvl}${rs.n > 1 ? `, puis jusqu'au niveau ${rs.vise}` : ''}.`,
         'Le plan ne la pose pas tant que ton énergie tient avec les satellites : rien ne presse.']});
   });
+  return out;
+}
+
+/**
+ * ISS-728 : la soute de tout l'empire ne suffit pas au stock du soir. Aucun
+ * déplacement ne le règle, et le tableau le chiffrait sans que rien ne le
+ * propose. Le vaisseau se construit là où il manque : il n'a pas à voler.
+ * Même fenêtre que Rééquilibrer : en journée, le stock se dépense encore et le
+ * manque fond. Le lot sort du chantier avant la mise à l'abri, et se paie sans
+ * toucher au stock gardé pour une cible.
+ * @param {number} now
+ * @param {object} r la flotte cible du moment (flotteCible)
+ * @param {object} [plan] le plan du jour : ce qu'il lance déjà ne se double pas
+ */
+export function creeSouteCartes(now, r, plan){
+  const u = shipStats('lc').cargoEff, min = convoiSeuils().min;
+  if(r.fen.dedans || avantFenetreReeq(now, r) || nuitCoupee(now) || attaquesEntrantes(now).length) return [];
+  if(!(u > 0) || r.manqueGT * u < min || poidsCat(catActe({kind:'shipbuild', ships:{lc:1}})) === 0) return [];
+  const out = [], lance = (((plan && plan.sessions) || [])[0] || {}).acts || [];
+  let reste = r.manqueGT;
+  const trou = p => { const s = r.par[p.id].soute; return s.besoin - s.actuelle; };
+  for(const p of S.planets.filter(p => trou(p) > 0).sort((a, b) => trou(b) - trou(a))){
+    const i = S.planets.indexOf(p);
+    if(!shipReqOk('lc', p) || chantierBloqueLu(p, now) || calendrier(p, p.fileChantier).lots.some(l => l.fin > now)) continue;
+    if(lance.some(a => a.p === i && ['shipbuild', 'def', 'sats'].includes(a.kind))) continue;
+    const st = stockNow(p), garde = gardePourCibles(p);
+    const n = Math.floor(Math.min(reste, Math.ceil(trou(p) / u), (r.fen.rappel - now) / 1000 / shipTime('lc', 1, p),
+      ...SHIP_COST.lc.map((x, j) => x > 0 ? (st[j] - garde[j]) / x : Infinity)));
+    if(!(n * u >= min)) continue;
+    reste -= n;
+    const ships = {lc:n}, cout = SHIP_COST.lc.map(x => x * n);
+    out.push({id:'creer-gt:' + p.id, q:'Flotte · ' + planetRef(p), every:12, sev:'info', p:i,
+      url:commandeUrl({kind:'shipbuild', ships, p:i}),
+      what:`Construire ${shipList(ships)}`,
+      why:`Ce soir, il manque ${fmt(r.manqueGT)} grands transporteurs à l'empire pour emporter tout le stock : en déplacer ne suffit pas. Coût : ${coutTexte(cout)}.`,
+      how:[`Chantier spatial de ${esc(p.name)} : ${dur(shipTime('lc', n, p))} de construction, fini avant ${formatTime(r.fen.rappel)}.`,
+        'Dépenser le stock avant la nuit marche aussi : ce qui est dépensé n\'est plus à emporter.']});
+    if(reste <= 0) break;
+  }
   return out;
 }
 
@@ -556,6 +597,7 @@ export function dailyMissions(plan){
      la carte « Ramène » disait pour la même planète : on n'en garde qu'une. */
   const fcR = flotteCible(now), reeq = reequilibreCartes(now, fcR);
   out.push(...reeq);
+  out.push(...creeSouteCartes(now, fcR, plan));
   // ENH-239 : en mode mineur, une expédition qui ramène des vaisseaux dit où ils vont.
   /* ENH-598 : la vente du surplus, planète par planète. La carte de retour
      d'une expédition reste à part : elle dit ce que ce retour a rapporté. */
@@ -913,7 +955,7 @@ const NO_NOM = {b:'Bâtiment', t:'Recherche', lf:'Forme de vie', sats:'Satellite
   expo:'Expédition', m:'À faire'};
 /* Le nom d'une mission absente du jour, d'après son identifiant : sans lui la
    liste affichait `night:02vp65s` ou `reequilibre:3i6muor>vevch8w`. */
-const MISSION_NOM = {night:'Mettre à l\'abri', reequilibre:'Rééquilibrer',
+const MISSION_NOM = {'creer-gt':'Construire des transporteurs', night:'Mettre à l\'abri', reequilibre:'Rééquilibrer',
   raid:'Espionner des inactifs', inactive:'Repérer des inactifs à piller', 'raid-go':'Pillage prêt',
   'boosteur-fin':'Fin du boosteur d\'énergie', 'sats-ferraille':'Satellites en trop', 'sats-marge':'Satellites', 'cargo-split':'Soute à répartir',
   'expo-trouves':'Vaisseaux trouvés en expédition', 'colo-fly':'Colonisation en route',

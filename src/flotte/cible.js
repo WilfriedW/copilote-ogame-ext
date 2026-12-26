@@ -9,7 +9,8 @@
       les plus productives servies d'abord ;
    2. autant de kits complets que d'emplacements d'expédition, composés par
       `expoFleet` — jamais par une copie de ses règles ;
-   3. la soute du soir, au prorata des besoins quand elle manque ;
+   3. la soute du soir, avec tous les transporteurs posés à cette heure-là,
+      ceux des kits compris ; au prorata des besoins quand elle manque ;
    4. le combat restant, à parts égales ; en mode mineur (ENH-239), il reste
       où il est et devient du surplus, partagé entre le remplissage des
       prochaines expéditions et le ferrailleur.
@@ -76,6 +77,34 @@ function fcNet(o){ return Object.fromEntries(Object.entries(o || {}).filter(([, 
 /** La soute d'une flotte, transporteurs seulement, à leur capacité réelle. */
 function fcSouteDe(ships){ return FC_SOUTE.reduce((a, k) => a + ((ships || {})[k] || 0) * shipStats(k).cargoEff, 0); }
 
+/** Seulement les types nommés. */
+function fcSeuls(o, types){ return fcNet(Object.fromEntries(types.map(k => [k, (o || {})[k] || 0]))); }
+/** Sans les types nommés. */
+function fcSans(o, types){ return fcNet(Object.fromEntries(Object.entries(o || {}).filter(([k]) => !types.includes(k)))); }
+/**
+ * De quoi lever `montant` avec ces transporteurs, dans cet ordre de types.
+ * @param {number} [max] la soute à ne pas dépasser : ce que le donneur peut céder
+ */
+function fcCharge(ships, montant, ordre, max = Infinity){
+  const o = {};
+  for(const k of ordre){
+    const c = shipStats(k).cargoEff; if(!(c > 0) || !(montant > 0)) continue;
+    const n = Math.min((ships || {})[k] || 0, Math.ceil(montant / c), Math.floor(max / c + 1e-9));
+    if(n > 0){ o[k] = n; montant -= n * c; max -= n * c; }
+  }
+  return o;
+}
+/**
+ * Le donneur d'une planète : la plus grosse soute en trop. Elle suffit souvent
+ * seule, et chaque donneur de plus est un vol de plus à lancer le soir.
+ * @returns {number} son rang dans `libres`, -1 si personne n'a rien
+ */
+function fcDonneur(libres, sauf){
+  let best = -1;
+  libres.forEach((x, j) => { if(j !== sauf && x >= 1 && (best < 0 || x > libres[best])) best = j; });
+  return best;
+}
+
 /**
  * Répartit `n` unités selon des poids, à l'unité près (plus forts restes).
  * À reste égal, l'ordre de `rang` passe devant : la planète la plus productive.
@@ -107,6 +136,8 @@ function fcRepartit(n, poids, rang){
  *   `sol` (facultatif) la part au sol de `ships` : seul le surplus posé se partage.
  *   `expos` (facultatif) ses expéditions en vol, `exposVues` celles qui viennent
  *   de rentrer : les kits vont d'abord là d'où le joueur lance.
+ *   `absents` (facultatif) la part de `ships` encore en l'air à l'heure de la
+ *   mise à l'abri : elle ne lèvera rien ce soir.
  * @param {number} empire.nKits emplacements d'expédition
  * @param {string} [empire.cls] la classe du joueur
  * @param {{nExpos:number, margeEclaireurs:number}} [empire.mineur] le mode
@@ -171,32 +202,50 @@ function fleetTarget(empire){
   for(const p of P){
     const t = par[p.id];
     /* En mode mineur, un kit part sans remplissage : il n'est pas « plein ». */
-    t.kitComplet = t.kits.length > 0 && t.kits.every(k => k && (k.plein || M) && k.cargo >= k.fret);
+    /* ISS-728 : jugé au fret visé, un kit ne pouvait jamais être complet : il
+       est borné par le plafond de points, et le fret visé le dépasse. Il l'est
+       quand il porte autant que le meilleur kit que l'empire sait composer. */
+    t.kitComplet = t.kits.length > 0 && t.kits.every(k => k && k.cargo >= Math.min(k.fret, type ? type.cargo : 0));
     t.kitShips = t.kits.reduce((a, k) => k ? fcPlus(a, k.ships) : a, {});
+    /* Ses transporteurs se comptent avec la soute : ce sont les mêmes le soir. */
+    t.kitEscorte = fcSans(t.kitShips, FC_SOUTE);
     t.noyauHorsKit = t.kits.length ? {} : t.noyau.ships;
   }
 
-  /* 3. Soutes : ce qui reste de transporteurs. Le besoin de chaque planète est
-     son stock du soir, et au moins sa réserve de grands transporteurs. */
+  /* 3. Soutes. ISS-728 : les kits gardaient leurs transporteurs de côté, même
+     posés à l'heure de la mise à l'abri, alors qu'elle fait décoller toute la
+     flotte. Les planètes d'expédition passaient pour vides et vidaient leurs
+     voisines. Seul ce qui sera encore en l'air ce soir-là ne lève rien. */
   const lcC = shipStats('lc').cargoEff, scC = shipStats('sc').cargoEff;
-  const besoin = P.map(p => Math.max(p.besoin || 0, (p.reserve || 0) * lcC));
-  const sB = besoin.reduce((a, x) => a + x, 0);
-  const C = (pool.lc || 0) * lcC + (pool.sc || 0) * scC;
-  const sProd = P.reduce((a, p) => a + Math.max(0, p.prod || 0), 0);
-  const capT = P.map((p, i) => sB > 0 ? besoin[i] * Math.min(1, C / sB) : 0)
-    .map((x, i) => x + (C > sB ? (C - sB) * (sProd > 0 ? Math.max(0, P[i].prod || 0) / sProd : 1 / P.length) : 0));
-  const manqueGT = sB > C && lcC > 0 ? Math.ceil((sB - C) / lcC) : 0;
-  /* Les grands d'abord, au prorata de la cible ; les petits comblent ce qui
-     reste à chacun. Un petit transporteur vaut sa soute, pas celle d'un grand. */
-  const nLc = fcRepartit(pool.lc || 0, capT, rang);
-  const resteSoute = capT.map((x, i) => Math.max(0, x - nLc[i] * lcC));
-  const nSc = fcRepartit(pool.sc || 0, resteSoute.some(x => x > 0) ? resteSoute : capT, rang);
+  const la = P.map(p => fcSeuls(fcMoins(p.ships, p.absents), FC_SOUTE));
+  const stock = P.map(p => Math.max(0, p.besoin || 0)), besoin = P.map((p, i) => Math.max(stock[i], (p.reserve || 0) * lcC));
+  const somme = l => l.reduce((a, x) => a + x, 0), sB = somme(besoin), sS = somme(stock), C = somme(la.map(fcSouteDe));
+  /* Le stock de chacune d'abord, la réserve de grands transporteurs ensuite :
+     une réserve ne doit pas laisser au sol ce qu'une voisine a à lever. */
+  const part = besoin.map((b, i) => C >= sB ? b : C >= sS ? stock[i] + (b - stock[i]) * (C - sS) / (sB - sS) : stock[i] * C / sS);
+  /* Ce que la flotte a de plus revient aux planètes selon leur production : une
+     marge pour ce qui rentre dans la soirée. Elle ne vaut jamais un vol seule. */
+  const sProd = somme(P.map(p => Math.max(0, p.prod || 0)));
+  const marge = part.map((x, i) => x + Math.max(0, C - sB) * (sProd > 0 ? Math.max(0, P[i].prod || 0) / sProd : 1 / P.length));
+  const manqueGT = sS > C && lcC > 0 ? Math.ceil((sS - C) / lcC) : 0;
+  /* Chacune garde d'abord les siens, les petits avant les grands : ce qui part
+     ailleurs tient alors en moins de vaisseaux. Le surplus reste où il est. */
+  const garde = la.map((a, i) => fcCharge(a, part[i], ['sc', 'lc'])), trop = la.map((a, i) => fcMoins(a, garde[i]));
+  const vide = P.map((p, i) => i).sort((a, b) => fcSouteDe(la[a]) / (part[a] || 1) - fcSouteDe(la[b]) / (part[b] || 1) || rang[a] - rang[b]);
+  for(const i of vide){
+    for(let reste = part[i] - fcSouteDe(garde[i]); reste >= 1;){
+      const j = fcDonneur(trop.map(fcSouteDe), i); if(j < 0) break;
+      const don = fcCharge(trop[j], reste, ['lc', 'sc']);
+      trop[j] = fcMoins(trop[j], don); garde[i] = fcPlus(garde[i], don); reste -= fcSouteDe(don);
+    }
+  }
   P.forEach((p, i) => {
-    const t = par[p.id];
-    t.soute = {ships: fcNet({lc: nLc[i], sc: nSc[i]}), cible: Math.round(besoin[i]), besoin: Math.round(p.besoin || 0),
-      couverte: Math.round(Math.min(besoin[i], nLc[i] * lcC + nSc[i] * scC))};
+    const t = par[p.id], ships = fcPlus(garde[i], trop[i]);
+    t.absents = fcNet(p.absents || {});
+    t.soute = {ships, cible: Math.round(besoin[i]), besoin: Math.round(stock[i]), part: part[i], marge: marge[i],
+      couverte: Math.round(Math.min(besoin[i], fcSouteDe(ships)))};
   });
-  pool = fcMoins(pool, {lc: pool.lc || 0, sc: pool.sc || 0});
+  pool = fcSans(pool, FC_SOUTE);
 
   let surplus = null;
   if(M){ surplus = fcMineur(P, par, pool, rang, M); pool = {}; }
@@ -215,15 +264,16 @@ function fleetTarget(empire){
     const t = par[p.id];
     /* Le surplus reste dans la cible : il ne doit pas partir d'une planète
        vers une autre, et il se met à l'abri le soir comme le reste. */
-    t.cible = [t.noyauHorsKit, t.kitShips, t.soute.ships, t.combat, t.autres, t.surplus].reduce(fcPlus, {});
-    /* Ce qui part le soir : tout sauf le kit d'expédition, qui est en l'air. */
-    t.soir = [t.noyauHorsKit, t.soute.ships, t.combat, t.autres, t.surplus].reduce(fcPlus, {});
+    t.soir = [t.noyauHorsKit, t.kitEscorte, t.soute.ships, t.combat, t.autres, t.surplus].reduce(fcPlus, {});
+    t.cible = fcPlus(t.soir, fcSeuls(t.absents, FC_SOUTE));
+    /* Ce qui part le soir : tout, sauf ce qui vole encore. */
+    t.soir = fcMoins(t.soir, fcSans(t.absents, FC_SOUTE));
   }
   return {par, manqueGT, gros, nKits, surplus};
 }
 
 /** Ce qu'une planète vise déjà, étapes 1 à 3 et ce qui lui est laissé depuis. */
-function fcDeja(t){ return [t.noyauHorsKit, t.kitShips, t.soute.ships || {}, t.combat, t.autres, t.surplus].reduce(fcPlus, {}); }
+function fcDeja(t){ return [t.noyauHorsKit, t.kitEscorte, t.soute.ships || {}, t.combat, t.autres, t.surplus].reduce(fcPlus, {}); }
 
 /**
  * Laisse `n` vaisseaux de type `k` aux planètes qui en ont plus que ce
@@ -383,9 +433,11 @@ function fcFenetre(now){
 export function flotteCible(now){
   now = now || Date.now();
   const actuels = fcActuels(now), fen = fcFenetre(now), expos = fcExpos(now);
+  /* La nuit commencée, ce qui vole est à l'abri : ce n'est plus un manque. */
+  const poses = fen.dedans ? actuels : fcActuels(now, fen.rappel);
   const planets = S.planets.map(p => {
     const pr = production(p), st = projectResources(p, fen.heure);
-    return {id: p.id, ships: actuels.get(p.id) || {}, sol: aQuai(p, now), prod: mse(Math.max(0, pr.m), Math.max(0, pr.c), Math.max(0, pr.d)),
+    return {id: p.id, ships: actuels.get(p.id) || {}, sol: aQuai(p, now), absents: fcMoins(actuels.get(p.id), poses.get(p.id)), prod: mse(Math.max(0, pr.m), Math.max(0, pr.c), Math.max(0, pr.d)),
       besoin: st[0] + st[1] + st[2], reserve: expoRes(p),
       expos: expos.vol.get(p.id) || 0, exposVues: expos.vues.get(p.id) || 0};
   });
@@ -397,7 +449,10 @@ export function flotteCible(now){
   const coffres = new Set(secu().vaults);
   for(const p of S.planets){
     const t = r.par[p.id], dispo = Math.floor(projectResources(p, fen.heure)[2]);
-    if(coffres.has(p.id) || !Object.keys(t.soir).length){ t.carburant = {ok: true, fuel: 0, dispo, coffre: coffres.has(p.id)}; continue; }
+    /* Une planète sans un vaisseau, et trop peu garnie pour qu'on lui en envoie,
+       n'a rien à faire décoller : la soute qu'elle vise n'est qu'un repère. */
+    const deserte = !Object.keys(poses.get(p.id) || {}).length && t.soute.part < convoiSeuils().min;
+    if(coffres.has(p.id) || deserte || !Object.keys(t.soir).length){ t.carburant = {ok: true, fuel: 0, dispo, coffre: coffres.has(p.id)}; continue; }
     const vol = transportSuggere(Object.assign({}, p, {ships: t.soir}), {mode: 'routine', now: fen.heure, wake: fen.wake, visees: new Set()});
     t.carburant = vol ? {ok: dispo >= vol.fuel, fuel: vol.fuel, dispo, vers: vol.dest, pct: vol.pct} : {ok: true, fuel: 0, dispo, sansDest: true};
   }
@@ -405,8 +460,8 @@ export function flotteCible(now){
     const t = r.par[p.id], a = actuels.get(p.id) || {};
     t.actuel = a;
     t.gap = fleetGap(t.cible, a);
-    /* La soute actuelle : les transporteurs de la planète, moins ceux que son kit emportera. */
-    t.soute.actuelle = fcSouteDe(fcMoins(a, t.kitShips));
+    /* La soute actuelle : les transporteurs qui seront posés à la mise à l'abri. */
+    t.soute.actuelle = fcSouteDe(poses.get(p.id));
   }
   return Object.assign(r, {actuels, fen});
 }
@@ -424,16 +479,30 @@ function fcDetail(cible, actuel, types){
 export function flotteCibleHtml(now){
   if(!S.planets.length) return '';
   const r = flotteCible(now);
+  const recu = new Map(mouvementsDuSoir(now || Date.now(), r).map(m => [m.de + '>' + m.vers, m.ships]));
   // dans l'ordre d'affichage choisi (ENH-353), comme les autres listes
   const lignes = planetesEnOrdre().map(p => {
     const t = r.par[p.id], a = t.actuel;
-    const noyau = t.noyau.manque.length ? `<span class="pill warn">kit incomplet : il manque ${esc(t.noyau.manque.join(', '))}</span>` : '<span class="pill good">ok</span>';
+    const envois = [...recu.entries()].filter(([cle]) => cle.endsWith('>' + p.id)), prete = [...recu.entries()].filter(([cle]) => cle.startsWith(p.id + '>'));
+    const total = l => l.reduce((o, [, s]) => fcPlus(o, s), {}), nom = id => (S.planets.find(q => q.id === id) || {}).name || '';
+    const manque = t.soute.besoin - t.soute.actuelle, sBas = t.soute.actuelle < t.soute.besoin * fcSeuil() / 100;
+    const seule = sBas && !r.fen.dedans && manque >= convoiSeuils().min;
+    /* ISS-728 : le tableau montrait des écarts sans dire quoi en faire. */
+    const faire = envois.length ? `<span class="pill warn">Reçoit ${esc(shipCourt(total(envois)))}</span>`
+      : prete.length ? `<span class="pill">Envoie ${esc(shipCourt(total(prete)))}</span>`
+      : seule ? `<span class="pill bad">Manque ${fmtLigne(Math.ceil(manque / shipStats('lc').cargoEff))} GT</span>`
+      : '<span class="pill good">Rien</span>';
+    const faireTitre = envois.map(([cle, s]) => `${shipCourt(s)} depuis ${nom(cle.split('>')[0])}`)
+      .concat(prete.map(([cle, s]) => `${shipCourt(s)} vers ${nom(cle.split('>')[1])}`)).join('\n') || (seule ? 'Aucune planète n\'a assez de transporteurs à prêter' : 'Rien à déplacer');
     const nk = t.kits.length;
-    const kit = !nk ? 'non' : t.kitComplet ? `<span class="pill good">oui${nk > 1 ? ` ×${nk}` : ''}</span>` : `<span class="pill warn">incomplet</span>`;
-    const kitTitre = t.kits.map((k, i) => k ? `Kit ${i + 1} : ${shipCourt(k.ships)} · ${fmtLigne(k.pts)}/${fmtLigne(k.ptsCap)} points · fret ${fmtLigne(k.cargo)}/${fmtLigne(k.fret)}` : `Kit ${i + 1} : aucun transporteur pour le composer`).join('\n') || 'Pas d\'emplacement d\'expédition pour cette planète';
-    const sBas = t.soute.actuelle < t.soute.cible * fcSeuil() / 100;
+    /* Le kit noyau ne sert qu'à lancer une expédition : ailleurs, il n'est pas dû. */
+    const absent = ['pf', r.gros].filter(k => k && nk && t.noyau.ships[k] && !(a[k] > 0));
+    const noyau = !nk ? '—' : t.noyau.manque.length ? `<span class="pill warn">Il manque ${esc(t.noyau.manque.join(', '))}</span>`
+      : absent.length ? `<span class="pill warn">Absent : ${esc(absent.map(k => SHIPS[k].n).join(', '))}</span>` : '<span class="pill good">Sur place</span>';
+    const kit = !nk ? 'Aucune' : `<span class="pill ${t.kitComplet ? 'good' : 'warn'}">${nk} départ${nk > 1 ? 's' : ''}${t.kitComplet ? '' : ', soute réduite'}</span>`;
+    const kitTitre = t.kits.map((k, i) => k ? `Expédition ${i + 1} : ${shipCourt(k.ships)} · ${fmtLigne(k.pts)}/${fmtLigne(k.ptsCap)} points · soute ${fmtLigne(k.cargo)}` : `Expédition ${i + 1} : aucun transporteur pour la composer`).join('\n') || 'Aucune expédition prévue depuis cette planète : c\'est normal';
     const soute = `<span class="${sBas ? 'c-bad' : ''}">${fmtCourt(t.soute.cible)} / ${fmtCourt(t.soute.actuelle)}</span>`;
-    const souteTitre = `Stock prévu à ${formatTime(r.fen.heure)} : ${fmtLigne(t.soute.besoin)}${t.soute.cible > t.soute.besoin ? `\nRéserve de ${expoRes(p)} GT : ${fmtLigne(t.soute.cible)}` : ''}\n` + fcDetail(t.soute.ships, fcMoins(a, t.kitShips), FC_SOUTE);
+    const souteTitre = `Stock prévu à ${formatTime(r.fen.heure)} : ${fmtLigne(t.soute.besoin)}${t.soute.cible > t.soute.besoin ? `\nRéserve de ${expoRes(p)} GT : ${fmtLigne(t.soute.cible)}` : ''}\n` + fcDetail(t.soute.ships, fcMoins(a, t.absents), FC_SOUTE);
     const combatTypes = Object.keys(SHIPS).filter(k => !FC_SOUTE.includes(k) && !FC_GARDE.includes(k));
     const ecart = combatTypes.map(k => [k, ((t.cible[k] || 0) - (a[k] || 0))]).filter(([, d]) => d)
       .map(([k, d]) => `${d > 0 ? '+' : ''}${fmtLigne(d)} ${SHIP_COURT[k] || k}`).join(', ') || '—';
@@ -446,20 +515,21 @@ export function flotteCibleHtml(now){
     const carbTitre = c.coffre ? 'Coffre-fort : la flotte y reste.' : c.sansDest ? 'Aucune destination : il faut une autre planète.'
       : !c.vers ? 'Rien à mettre à l\'abri ce soir.'
       : `Vers ${c.vers.name} à ${c.pct} % : ${fmtLigne(c.fuel)} deutérium, ${fmtLigne(c.dispo)} prévus à ${formatTime(r.fen.heure)}`;
-    return `<tr><td>${esc(p.name)}</td><td title="${esc(fcDetail(t.cible, a, ['pf', r.gros].filter(Boolean)))}">${noyau}</td><td title="${esc(kitTitre)}">${kit}</td><td class="n" title="${esc(souteTitre)}">${soute}</td><td title="${esc(fcDetail(t.cible, a, combatTypes))}">${esc(ecart)}</td><td title="${esc(carbTitre)}">${carb}</td></tr>`;
+    return `<tr><td>${esc(p.name)}</td><td title="${esc(faireTitre)}">${faire}</td><td class="n" title="${esc(souteTitre)}">${soute}</td><td title="${esc(kitTitre)}">${kit}</td><td title="${esc(fcDetail(t.cible, a, ['pf', r.gros].filter(Boolean)))}">${noyau}</td><td title="${esc(fcDetail(t.cible, a, combatTypes))}">${esc(ecart)}</td><td title="${esc(carbTitre)}">${carb}</td></tr>`;
   }).join('');
   const notes = [];
-  if(r.manqueGT) notes.push(`<p class="note"><span class="pill bad">Soute</span> Il manque <b>${fmtLigne(r.manqueGT)} GT</b> pour couvrir le stock du soir : les transporteurs sont répartis au prorata des besoins.</p>`);
+  if(r.manqueGT) notes.push(`<p class="note"><span class="pill bad">Soute</span> Il manque <b>${fmtLigne(r.manqueGT)} GT</b> pour couvrir le stock du soir, une fois comptées les flottes rentrées à ${formatTime(r.fen.heure)}. Les transporteurs sont répartis au prorata des besoins.</p>`);
   if(S.planets.some(p => r.par[p.id].noyau.pfImpossible)) notes.push('<p class="note">Ta classe ne construit pas d\'Éclaireur (réservé à l\'Explorateur) : les planètes sans Éclaireur ont un kit avec le gros vaisseau seul.</p>');
   if(!r.gros) notes.push('<p class="note">Aucun gros vaisseau dans l\'empire : les kits partent sans Faucheur, Destructeur, Traqueur ni Vaisseau de bataille.</p>');
   const carbBas = S.planets.filter(p => !r.par[p.id].carburant.ok);
   if(carbBas.length) notes.push(`<p class="note"><span class="pill bad">Carburant</span> ${carbBas.map(p => esc(p.name)).join(', ')} : pas assez de deutérium pour envoyer la flotte cible au coffre-fort ce soir.</p>`);
   return `<details class="card"${fold('fl:cible', true)}><summary data-fold="fl:cible">Flotte cible</summary>
-    <p class="note">Ce que chaque planète devrait avoir pour lancer une expédition et lever son stock seule le soir. ${infoBulle(`${r.nKits} kit${r.nKits > 1 ? 's' : ''} complet${r.nKits > 1 ? 's' : ''} (un par emplacement d'expédition), soute calée sur le stock prévu à ${formatTime(r.fen.heure)}, ${r.surplus ? 'le reste en surplus (mode mineur)' : 'combat restant à parts égales'}. Survole une case pour le détail.`, 'Comment la flotte cible se calcule')}</p>
-    <div class="tbl-wrap"><table class="fc-tab"><thead><tr><th>Planète</th><th>Kit noyau</th><th>Kit complet</th><th class="n">Soute (cible / actuelle)</th><th>Combat (écart)</th><th>Carburant</th></tr></thead><tbody>${lignes}</tbody></table></div>
+    <p class="note">Ce que chaque planète devrait avoir pour lancer une expédition et lever son stock seule le soir. ${infoBulle(`${r.nKits} expédition${r.nKits > 1 ? 's' : ''} (une par emplacement), soute calée sur le stock prévu à ${formatTime(r.fen.heure)} avec toutes les flottes posées à cette heure-là, ${r.surplus ? 'le reste en surplus (mode mineur)' : 'combat restant à parts égales'}. Survole une case pour le détail.`, 'Comment la flotte cible se calcule')}</p>
+    <p class="note">Suis la colonne <b>À faire</b>. Les cartes correspondantes sortent dans Aujourd'hui dès ${formatTime(r.fen.rappel - reeqAvantAbriH() * 3600e3)}.</p>
+    <div class="tbl-wrap"><table class="fc-tab"><thead><tr><th>Planète</th><th>À faire</th><th class="n">Soute (cible / actuelle)</th><th>Expéditions</th><th>Kit noyau</th><th>Combat (écart)</th><th>Carburant</th></tr></thead><tbody>${lignes}</tbody></table></div>
     ${notes.join('')}
     <div class="grid"><label class="f">Seuil de rééquilibrage (%)<input type="number" min="1" max="100" data-set="reeqSeuil" value="${fcSeuil()}"></label></div>
-    <p class="note">Dans les ${fmtLigne(reeqAvantAbriH())} h qui précèdent la mise à l'abri, une carte Rééquilibrer sort quand la soute d'une planète tombe sous ce pourcentage de sa cible, ou qu'il lui manque son kit noyau. En journée, les convois déplacent déjà les transporteurs. Le plancher de soute de chaque planète est la <b>Réserve de grands transporteurs</b>, dans Plan › Expéditions › Taille d'expédition.</p>
+    <p class="note">Dans les ${fmtLigne(reeqAvantAbriH())} h qui précèdent la mise à l'abri, une carte Rééquilibrer sort quand la soute d'une planète tombe sous ce pourcentage de son stock du soir, ou qu'il manque son kit noyau à une planète d'où partent tes expéditions. En journée, les convois déplacent déjà les transporteurs. Le plancher de soute de chaque planète est la <b>Réserve de grands transporteurs</b>, dans Plan › Expéditions › Taille d'expédition.</p>
   </details>${surplusFlotteHtml(r)}`;
 }
 
@@ -579,25 +649,15 @@ export function ferrailleCartes(now, r){
 
 /* ---------- faire tendre vers la cible ---------- */
 
-/* Une source ne cède que la soute qu'elle a au-delà de la sienne : compté
-   type par type, l'écart lui faisait céder ses PT quand sa cible les
-   remplaçait par des GT qu'elle n'a pas, et la vidait (ISS-182). Les grands
-   d'abord : à soute égale, moins de vaisseaux à déplacer. */
-function souteCedable(t, moins){
-  let libre = Math.max(0, t.soute.actuelle - fcSouteDe(t.soute.ships));
-  const o = Object.assign({}, moins);
-  for(const k of FC_SOUTE){
-    if(!o[k]) continue;
-    const c = shipStats(k).cargoEff;
-    o[k] = c > 0 ? Math.min(o[k], Math.floor(libre / c)) : 0;
-    libre -= o[k] * c;
-  }
-  return fcNet(o);
-}
-/** Ce qu'une planète a au-delà de sa cible, et à quai : un départ ne prend que ce qui est posé. */
-function moinsAQuai(p, t, now){
-  const aq = aQuai(p, now);
-  return fcNet(Object.fromEntries(Object.entries(t.gap.moins).map(([k, n]) => [k, Math.min(n, aq[k] || 0)])));
+/** Les transporteurs posés sur une planète : un départ ne prend que ce qui est à quai (ISS-148). */
+function fcQuai(p, now){ return fcSeuls(aQuai(p, now), FC_SOUTE); }
+/**
+ * La soute qu'une planète peut céder au-delà de ce qu'elle garde (ISS-182).
+ * Ce qui dort sur sa lune ne lève pas le stock de la planète : prêter tout
+ * le sol en comptant dessus la laisserait sans rien ce soir.
+ */
+function souteEnTrop(p, r, now, garde = r.par[p.id].soute.part){
+  return Math.max(0, r.par[p.id].soute.actuelle - fcSouteDe(flotteLune(p, now)) - garde);
 }
 
 /**
@@ -614,71 +674,100 @@ function moinsAQuai(p, t, now){
 export function soutesDuSoir(now, r, reeq){
   const la = fcActuels(now, r.fen.rappel), attendue = new Map(), cedable = new Map();
   for(const p of S.planets){
-    const t = r.par[p.id], promis = (reeq || []).filter(m => S.planets[m.p] === p).reduce((a, m) => a + fcSouteDe(m.ships), 0);
+    const promis = (reeq || []).filter(m => S.planets[m.p] === p).reduce((a, m) => a + fcSouteDe(m.ships), 0);
     attendue.set(p.id, Math.max(0, fcSouteDe(la.get(p.id)) - fcSouteDe(fcPlus(aQuai(p, now), fcNet(flotteLune(p, now))))));
-    cedable.set(p.id, Math.max(0, fcSouteDe(souteCedable(t, moinsAQuai(p, t, now))) - promis));
+    cedable.set(p.id, Math.max(0, Math.min(souteEnTrop(p, r, now, r.par[p.id].soute.marge), fcSouteDe(fcQuai(p, now))) - promis));
   }
   return {attendue, cedable};
 }
 
 /**
+ * Ce qui doit bouger pour que chaque planète lève son stock ce soir : la soute
+ * qui manque, et le kit noyau d'une planète d'expédition. Un seul calcul pour
+ * les cartes et pour le tableau, qui se contredisaient sinon.
+ * @returns {Array<{de:string, vers:string, ships:object, enVol:object}>} un vol
+ *   par paire ; `enVol` ce que la source y ajoutera à son prochain retour
+ */
+function mouvementsDuSoir(now, r){
+  if(r.fen.dedans || attaquesEntrantes(now).length) return [];
+  const seuil = fcSeuil() / 100, NOYAU = ['pf', r.gros].filter(Boolean), plancher = convoiSeuils().min;
+  /* ISS-728 : le seuil se juge au stock à lever, pas à la réserve de grands
+     transporteurs. Une colonie presque vide n'a rien à mettre à l'abri. */
+  const bas = p => { const s = r.par[p.id].soute; return s.besoin > 0 && s.actuelle < s.besoin * seuil; };
+  /* ISS-688 : la plus démunie d'abord, sinon la dernière de la liste n'a rien. */
+  const remplie = p => { const s = r.par[p.id].soute; return s.cible > 0 ? s.actuelle / s.cible : 1; };
+  const servies = S.planets.slice().sort((a, b) => remplie(a) - remplie(b));
+  const soutes = quai => {
+    const sol = S.planets.map(p => quai ? fcQuai(p, now) : fcSeuls(actuelsSoir(r, p), FC_SOUTE));
+    const trop = S.planets.map(p => souteEnTrop(p, r, now)), out = [];
+    const prend = (j, montant, max) => {
+      const ships = fcCharge(sol[j], montant, ['lc', 'sc'], max), c = fcSouteDe(ships);
+      sol[j] = fcMoins(sol[j], ships); trop[j] -= c;
+      return {ships, c};
+    };
+    for(const p of servies.filter(bas)){
+      const t = r.par[p.id];
+      for(let reste = t.soute.part - t.soute.actuelle; reste >= 1;){
+        const j = fcDonneur(trop.map((x, n) => Math.min(x, fcSouteDe(sol[n]))), S.planets.indexOf(p)); if(j < 0) break;
+        const {ships, c} = prend(j, reste, trop[j]);
+        if(!(c > 0)) break;
+        out.push({j, p, ships}); reste -= c;
+      }
+    }
+    /* La marge ensuite, quand chacune a son dû : elle voyage avec un vol déjà
+       décidé, et le donneur garde la sienne. */
+    const servie = new Map();
+    for(const v of out){
+      const t = r.par[v.p.id], td = r.par[S.planets[v.j].id];
+      const reste = t.soute.marge - t.soute.part - (servie.get(v.p) || 0);
+      // à un vaisseau près : les deux marges ne tombent jamais juste
+      const libre = Math.min(trop[v.j], Math.max(0, trop[v.j] - (td.soute.marge - td.soute.part)) + shipStats('lc').cargoEff);
+      const {ships, c} = prend(v.j, reste, libre);
+      v.ships = fcPlus(v.ships, ships); servie.set(v.p, (servie.get(v.p) || 0) + c);
+    }
+    /* ISS-441 : une soute sous le minimum de convoi ne vaut ni le clic ni
+       l'emplacement. */
+    return out.filter(v => fcSouteDe(v.ships) >= plancher).map(v => ({de: S.planets[v.j].id, vers: v.p.id, ships: v.ships}));
+  };
+  /* Le combat de la cible ne vaut pas un vol (ISS-169), et le kit noyau ne sert
+     qu'à lancer une expédition : une planète qui n'en lance pas s'en passe. */
+  const noyaux = suggestMoves(servies.map(p => {
+    const t = r.par[p.id], a = t.actuel || {}, aq = aQuai(p, now), plus = {}, moins = {};
+    for(const k of NOYAU){
+      if(t.kits.length && t.noyau.ships[k]) plus[k] = Math.min(t.gap.plus[k] || 0, Math.max(0, t.noyau.ships[k] - (a[k] || 0)));
+      moins[k] = Math.min(t.gap.moins[k] || 0, aq[k] || 0);
+    }
+    return {id: p.id, plus: fcNet(plus), moins: fcNet(moins)};
+  }));
+  const plusTard = new Map(soutes(false).map(m => [m.de + '>' + m.vers, m.ships])), paires = new Map();
+  for(const m of soutes(true).concat(noyaux)){
+    const cle = m.de + '>' + m.vers, e = paires.get(cle);
+    if(e) e.ships = fcPlus(e.ships, m.ships); else paires.set(cle, Object.assign({}, m));
+  }
+  return [...paires.entries()].map(([cle, m]) => Object.assign(m, {enVol: fcSeuls(fcMoins(plusTard.get(cle), m.ships), FC_SOUTE)}));
+}
+
+/** Ce qu'une planète aura de posé à la mise à l'abri. */
+function actuelsSoir(r, p){ const t = r.par[p.id]; return fcMoins(t.actuel, t.absents); }
+
+/**
  * Les cartes « Rééquilibrer » : une par planète loin de sa cible — kit noyau
- * manquant, ou soute sous le seuil — avec les vaisseaux à y faire stationner.
- * Jamais pendant la fenêtre de mise à l'abri ni sous une attaque : ce ne sont
- * pas des moments pour déplacer la flotte.
+ * manquant là d'où partent les expéditions, ou soute sous le seuil — avec les
+ * vaisseaux à y faire stationner. Jamais pendant la fenêtre de mise à l'abri
+ * ni sous une attaque : ce ne sont pas des moments pour déplacer la flotte.
  * @returns {Array<object>} des missions du jour, au format de dailyMissions
  */
 export function reequilibreCartes(now, r){
   now = now || Date.now();
   r = r || flotteCible(now);
-  if(r.fen.dedans || attaquesEntrantes(now).length) return [];
   /* Wilfried, 2026-12-11 : en journée, les convois vers les cibles déplacent
      déjà les transporteurs d'une planète à l'autre ; une soute « basse » à
      midi ne dit rien du soir. Le rééquilibrage ne sert qu'à partir à l'abri
      avec la bonne soute : il ne sort que dans les heures qui précèdent. */
   if(avantFenetreReeq(now, r)) return [];
-  const seuil = fcSeuil() / 100, parId = id => S.planets.find(p => p.id === id), NOYAU = ['pf', r.gros].filter(Boolean);
-  const loin = S.planets.filter(p => {
-    const t = r.par[p.id];
-    const noyauManque = NOYAU.some(k => (t.cible[k] || 0) > ((t.actuel || {})[k] || 0) && (t.noyau.ships[k] || 0) > 0);
-    return noyauManque || (t.soute.cible > 0 && t.soute.actuelle < t.soute.cible * seuil);
-  });
-  if(!loin.length) return [];
-  /* La cible compte la flotte en vol là où elle se posera ; un départ, lui,
-     ne peut prendre que ce qui est à quai (ISS-148). Le reste partira au
-     retour : on le compte pour le dire sur la carte. */
-  /* Une carte ne porte que ce qui règle son déclencheur (ISS-169) : le kit de
-     base qui manque, les transporteurs d'une soute trop faible. Le combat de la
-     cible ne vaut pas un vol : il reste un repère dans Outils › Flotte. */
-  const utile = p => {
-    const t = r.par[p.id], a = t.actuel || {}, o = {};
-    if(!loin.includes(p)) return o;
-    for(const k of NOYAU) if(t.noyau.ships[k]) o[k] = Math.min(t.gap.plus[k] || 0, Math.max(0, t.noyau.ships[k] - (a[k] || 0)));
-    if(t.soute.cible > 0 && t.soute.actuelle < t.soute.cible * seuil) for(const k of FC_SOUTE) o[k] = t.gap.plus[k] || 0;
-    return fcNet(o);
-  };
-  /* ISS-688 : la plus démunie d'abord. Servies dans l'ordre de la liste, les
-     premières prenaient tout ce qui était à quai, et la dernière, à un
-     cinquième de sa cible, n'avait aucune carte. */
-  const remplie = p => { const s = r.par[p.id].soute; return s.cible > 0 ? s.actuelle / s.cible : 1; };
-  const servies = S.planets.slice().sort((a, b) => remplie(a) - remplie(b));
-  const gaps = quai => servies.map(p => {
-    const t = r.par[p.id];
-    return {id: p.id, plus: utile(p), moins: souteCedable(t, quai ? moinsAQuai(p, t, now) : t.gap.moins)};
-  });
-  /* ISS-441 : des transporteurs ne volent que pour une soute qui vaut un
-     convoi ; le petit reste d'un rééquilibrage prenait un emplacement et un
-     clic pour une poignée de vaisseaux. Le kit noyau, lui, vole seul. */
-  const plancher = convoiSeuils().min;
-  const vautLeVol = ships => {
-    if(fcSouteDe(ships) >= plancher) return ships;
-    return fcNet(Object.fromEntries(Object.entries(ships).filter(([k]) => !FC_SOUTE.includes(k))));
-  };
-  const moves = suggestMoves(gaps(true)).map(mv => Object.assign(mv, {ships: vautLeVol(mv.ships)})).filter(mv => Object.keys(mv.ships).length);
-  const sansQuai = new Map(suggestMoves(gaps(false)).map(mv => [mv.de + '>' + mv.vers, vautLeVol(mv.ships)]));
-  const out = [];
-  for(const mv of moves){
-    const enVol = fcMoins(sansQuai.get(mv.de + '>' + mv.vers) || {}, mv.ships);
+  const parId = id => S.planets.find(p => p.id === id), NOYAU = ['pf', r.gros].filter(Boolean), out = [];
+  for(const mv of mouvementsDuSoir(now, r)){
+    const enVol = mv.enVol;
     const src = parId(mv.de), dst = parId(mv.vers); if(!src || !dst) continue;
     const fl = flight(src.coords, dst.coords, mv.ships, 100); if(!fl) continue;
     /* Les ressources utiles à l'arrivée : le deutérium qui manquerait à la
@@ -690,8 +779,8 @@ export function reequilibreCartes(now, r){
     const charge = [0, 0, Math.min(manqueD, libreD, souteUtile(fcSouteDe(mv.ships), 0))];
     const t = r.par[dst.id];
     const raison = [];
-    if(t.soute.actuelle < t.soute.cible * seuil) raison.push(`soute ${fmtCourt(t.soute.actuelle)} pour ${fmtCourt(t.soute.cible)} visés`);
-    if(t.noyau.ships && NOYAU.some(k => t.noyau.ships[k] && !(t.actuel[k] > 0))) raison.push('kit noyau incomplet');
+    if(FC_SOUTE.some(k => mv.ships[k])) raison.push(`soute ${fmtCourt(t.soute.actuelle)} pour ${fmtCourt(t.soute.cible)} visés`);
+    if(NOYAU.some(k => mv.ships[k])) raison.push('kit noyau incomplet');
     /* Un kit noyau à compléter n'a pas d'heure : seule une soute qui manque
        pour ce soir est Important (ISS-441). */
     const pourSoute = FC_SOUTE.some(k => mv.ships[k]);

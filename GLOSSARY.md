@@ -126,7 +126,8 @@ _Éviter_ : piétaille, remplissage.
 
 **flotte cible** :
 Ce que chaque planète devrait avoir au sol pour lancer une expédition et
-lever son stock seule le soir : kit noyau, kit complet ou non, soute, combat.
+lever son stock seule le soir : expéditions, kit noyau, soute, combat. La soute
+compte tout ce qui est posé à l'heure de la mise à l'abri.
 Le copilote la calcule ; le joueur ne la pose pas.
 _Éviter_ : objectif (c'est l'épargne du plan), priorité (ce que le joueur pose).
 
