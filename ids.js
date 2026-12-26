@@ -569,3 +569,21 @@ function ogDateSol(avant, sol, ouverte, now) {
   if (!avant) return { sol, at: Math.min(ouverte || now, now) };
   return avant.sol === sol ? avant : { sol, at: now };
 }
+
+/**
+ * ISS-730 : l'heure dont date la liste des vols d'une page. Une page restée
+ * ouverte republie sa liste chaque fois qu'un de ses vols se pose ; prise pour
+ * neuve, elle effaçait les flottes parties depuis. La liste vaut donc du
+ * chargement, ou de l'instant où une rangée nouvelle y est apparue sans
+ * rechargement (un envoi, un rappel). Une rangée qui s'en va ne la rajeunit
+ * pas : c'est ce que fait une vieille page en vieillissant.
+ * @param {{rangs:string[], at:number}|null} avant ce que rendait la lecture précédente de cette page
+ * @param {string[]} rangs une clé par rangée, arrivée ou non
+ * @param {number|undefined} ouverte heure de chargement de la page (ms)
+ * @param {number} now ms
+ * @returns {{rangs:string[], at:number}}
+ */
+function ogDateVols(avant, rangs, ouverte, now) {
+  if (!avant) return { rangs, at: Math.min(ouverte || now, now) };
+  return { rangs, at: rangs.some(r => !avant.rangs.includes(r)) ? now : avant.at };
+}

@@ -139,6 +139,10 @@
 
   /* ISS-716 : le dernier compte de vaisseaux lu ici, et depuis quand il vaut. */
   let solLu = null;
+  /* ISS-730 : la liste des vols lue ici, et depuis quand elle vaut. */
+  let volsLus = null;
+  /* Le compteur « Expéditions 2/5 » de la page Flotte vieillit de même. */
+  let slotsLus = null;
   function snapshot() {
     const planetId = meta('planet-id');
     if (!planetId) return null;
@@ -312,10 +316,11 @@
        `friendly`, `neutral` ; la page Mouvements ne montre que les miens. Une
        rangée `partnerInfo` détaille un participant d'une attaque groupée déjà
        comptée par sa rangée de tête : la compter aussi doublerait l'attaque. */
-    const moves = [], seen = new Set();
+    const moves = [], seen = new Set(), rangs = [];
     document.querySelectorAll('[data-mission-type][data-arrival-time]').forEach(el => {
       if (el.classList && el.classList.contains('partnerInfo')) return;
       const arrival = +el.dataset.arrivalTime;
+      rangs.push([el.id || el.dataset.fleetId || '', arrival, el.dataset.returnFlight || ''].join('|'));
       if (!arrival || arrival * 1000 < Date.now()) return;
       const ret = /^(true|1)$/i.test(el.dataset.returnFlight || '');
       const q = sel => { try { return el.querySelector(sel); } catch (e) { return null; } };
@@ -349,7 +354,10 @@
        ne montre plus est arrivé ou rappelé. Le témoin d'attaque du jeu se lit
        sur toutes les pages : `noAttack` veut dire qu'aucune flotte hostile ne
        vole vers moi, même encart fermé. */
-    const eventList = !!document.querySelector('#eventContent');
+    /* ISS-730 : un encart sans aucune rangée sous un bandeau qui annonce des
+       missions n'est pas chargé : le croire viderait la liste des vols. */
+    const annonce = +(/(\d+)\s*Missions?\s*:/i.exec(clean(document.querySelector('#eventboxFilled')?.textContent)) || [])[1] || 0;
+    const eventList = !!document.querySelector('#eventContent') && !(annonce && !rangs.length);
     const aa = document.querySelector('#attack_alert');
     const alerteJeu = aa ? !/\bnoAttack\b/.test(aa.className || '') : null;
 
@@ -451,10 +459,14 @@
     /* La page Empire porte ses vaisseaux dans un script qui ne change jamais :
        son compte vaut du chargement, comme celui d'une page Flotte. */
     solLu = ogDateSol(solLu, JSON.stringify([ships, flotteVide]), ouverte, now);
+    volsLus = ogDateVols(volsLus, rangs, ouverte, now);
+    slotsLus = ogDateSol(slotsLus, JSON.stringify(slots), ouverte, now);
 
     return {
       at: now,
       solAt: solLu.at,
+      volsAt: volsLus.at,
+      slotsAt: slotsLus.at,
       /* L'âge de la page : un onglet resté ouvert ne doit pas rendre à une file
          la fin qu'un objet a avancée depuis. */
       ouverte,

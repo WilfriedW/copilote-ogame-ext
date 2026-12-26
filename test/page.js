@@ -105,6 +105,7 @@ function el(tag, attrs = {}) {
  * @param {object} opts.joueur le joueur connecté, tel que le disent les balises du jeu : `{ id, nom }`
  * @param {object} opts.galaxie la Galaxie affichée (ENH-394) : `{ g, s, pos: { 1: 'libre', 5: '17h 37m 43s' } }`,
  *   une position absente n'a ni lien ni icône
+ * @param {string} opts.encart texte du bandeau des missions ; pose aussi l'encart Événements (ISS-730),
  * @param {object[]} opts.evenements lignes de l'encart Événements (ENH-400) : `{ id, mission, arrival, camp, origin, dest, destType, originType }`,
  *   `destType`/`originType` la classe de l'icône du jeu (`planet`, `moon`)
  * @param {object[]} choixTechno la fenêtre de choix d'une technologie de forme de vie : `{ id, titre, texte, bouton }`,
@@ -124,7 +125,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   casesIntruses = false, planetList = true, menuMuet = false, champsFlotte = false,
   enChantier = null, heures = null, niveaux = {}, noms = {}, stockageCasse = null, getDiffere = false, askAvant,
   prodHref = null, menuLf = false, heuresMode, msgsJeu = [], chargeFlotte = null, dureeExpo = null, champNombre = null, planetes = [], briefing = null, fileChantier = null,
-  ferrailleur = null, combats = [], joueur = null, infobulles = {}, barreVie = null, galaxie = null, evenements = [], scripts = [], avertissementFlotte = false, statutFlotte = null, solFlotte = false,
+  ferrailleur = null, combats = [], joueur = null, infobulles = {}, barreVie = null, galaxie = null, evenements = [], encart = null, scripts = [], avertissementFlotte = false, statutFlotte = null, solFlotte = false,
   choixTechno = null, bonusFdv = null, espionnages = [], energie = null, buffBar = null, comptes = [], orion = null }) {
   const html = el('html');
   const head = el('head');
@@ -554,7 +555,8 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     '.OGameClock': () => horloge,
     '[data-arrival-time]': () => arrivees.map(c => c.parent),
     '#slots, .fleetStatus': () => (statutFlotte != null ? el('div', { id: 'slots', textContent: statutFlotte }) : null),
-    '#eventContent': () => null,
+    '#eventContent': () => (encart ? el('table', { id: 'eventContent' }) : null),
+    '#eventboxFilled': () => (encart ? el('div', { id: 'eventboxFilled', textContent: encart }) : null),
     '#attack_alert': () => null,
     '#planetList .smallplanet': () => tuilesPlanetes,
     // l'encadré du chantier spatial : son contenu se lit comme du texte
@@ -581,7 +583,7 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
   /* Une ligne de l'encart Événements, relevée sur la vraie page (s284-fr,
      2026-11-30) : le compte à rebours porte le camp, chaque bout son nom
      précédé d'une icône `figure.planetIcon planet|moon`. */
-  const lignesEvenements = evenements.map(e => {
+  const lignesEvenements = [], poseVols = vols => lignesEvenements.splice(0, Infinity, ...vols.map(e => {
     const ligne = el('tr', { id: e.id, className: 'eventFleet',
       dataset: { missionType: String(e.mission), arrivalTime: String(e.arrival), returnFlight: e.ret ? 'true' : 'false' } });
     const cd = el('span', { className: (e.camp || 'friendly') + ' textBeefy', textContent: '1h' });
@@ -597,7 +599,8 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     };
     ligne.querySelector = sel => (sel in cases ? cases[sel] : null);
     return ligne;
-  });
+  }));
+  poseVols(evenements);
   /* La fenêtre de choix d'une technologie de forme de vie : une case par
      technologie, son titre « Race : Nom », sa description, son bouton. */
   const casesTechno = (choixTechno || []).map(o => {
@@ -868,6 +871,8 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     read,
     /** Les instantanés envoyés par la page. */
     envois: () => envois,
+    /** L'encart Événements change sans rechargement (ISS-730). */
+    poseVols,
     /** La page bouge, puis le battement passe (ISS-716) ; `avant` change la page d'abord. */
     battement: avant => { if (avant) avant(tuiles); secousse && secousse(); battements.forEach(fn => fn()); },
     /** La liste des planètes du jeu telle que la page l'a laissée (ENH-353) : l'ordre posé et le carré. */
