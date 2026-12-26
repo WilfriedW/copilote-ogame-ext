@@ -506,11 +506,19 @@ async function merge(s) {
   for (const [id, lvl] of Object.entries(s.levels)) if (OG_TECH[id]) game.tech[OG_TECH[id]] = lvl;
 
   const now = Date.now();
+  /* ISS-730 : une page plus ancienne que celle dont vient la liste des vols
+     n'en sait plus rien, pas même qu'aucune attaque n'arrive. Elle vidait la
+     liste à chaque retour, et le panneau proposait des expéditions quand le
+     jeu était plein. */
+  const listeLue = s.eventList || s.movePage, volsAt = s.volsAt || s.at || now;
+  if (listeLue && volsAt < (game.volsAt || 0)) s = { ...s, moves: [], eventList: false, movePage: false, alerteJeu: null };
+  else if (listeLue) game.volsAt = volsAt;
   game.moves = fusionneMouvements(game, s, now);
   /* L'heure de la dernière lecture de TOUS les vols : un retour d'expédition
      qu'elle ne montre plus ne reviendra pas. */
   if (s.eventList || s.movePage) game.listeVue = s.at || now;
-  if (s.slots) game.slots = { ...s.slots, at: s.at };
+  const slotsAt = s.slotsAt || s.at;
+  if (s.slots && !(slotsAt < ((game.slots && game.slots.at) || 0))) game.slots = { ...s.slots, at: slotsAt };
   if (s.artefacts != null) game.artefacts = s.artefacts;
   fondDecouverte(game, s.decouverte, s.at || now);
   fondEspions(game, s.espions);
