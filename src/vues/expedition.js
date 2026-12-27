@@ -5,7 +5,7 @@
 import { EXPO_FRET, S } from '../core/etat.js';
 import { fmt, fmtLigne, esc, num, planetRef, planetTag } from '../core/format.js';
 import { dur, formatTime } from '../core/temps.js';
-import { EXPO_LABELS, top1Tier, expoPts, expoRes, expoPropose, expoEtat, expoVitesses } from '../flotte/expeditions.js';
+import { EXPO_LABELS, top1Tier, expoPts, expoRes, expoPropose, expoEtat, expoSlotsBoost, expoVitesses } from '../flotte/expeditions.js';
 import { SHIPS, SHIP_COURT, shipList } from '../flotte/vaisseaux.js';
 import { coordLink, fleetUrl, goAttr, missionGo } from '../jeu/liens.js';
 import { luneNomDe } from '../lunes/lunes.js';
@@ -52,7 +52,9 @@ export function expoHtml(){
   /* Wilfried (2026-12-02) : le compte des emplacements se lit dans l'en-tête
      de la carte, en couleur ; le redire en tête du corps, et « Rien à lancer »
      sous lui, doublait l'en-tête. Le détail reste derrière le ⓘ. */
+  const boost = expoSlotsBoost(now), finBoost = boost ? Math.min(...S.slotsBoost.liste.filter(x => +x.fin > now).map(x => +x.fin)) : 0;
   const aide = [`Emplacements : ${e.pris} utilisé${e.pris>1?'s':''} / ${e.max} disponible${e.max>1?'s':''} · ${etat}${bon && quand ? ` · ${quand}` : ''}.`,
+    boost ? `Dont ${boost} par un objet de la boutique, pour encore ${dur((finBoost-now)/1000)}.` : '',
     e.flotteBloquee ? `Chaque mission en vol, découvertes comprises, prend un emplacement de flotte : le jeu refuse le départ tant qu'aucune ne rentre. Technologie Ordinateur ${S.tech.computer+1} en ajoute un.`
       : !e.libres ? 'Le jeu refuse une expédition de plus tant qu\'un emplacement ne se libère pas.' : ''];
   const parts = [];

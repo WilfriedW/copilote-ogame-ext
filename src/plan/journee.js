@@ -1735,7 +1735,7 @@ function* etapesJournee(o = {}){
       const kits = new Map();
       {
         const reste = new Map(P.map(p=>[p, Object.assign({}, p.ships)])), deja = Object.assign({}, expoDeja);
-        const n = Math.max(0, expoCap(sim.tech.astro) - expoBusy.filter(e=>e>Tm).length);
+        const n = Math.max(0, expoCap(sim.tech.astro, Tm) - expoBusy.filter(e=>e>Tm).length);
         for(let k=0; k<n; k++){
           const x = P.map(p=>{ const f = expoFleet(reste.get(p), p), c = f ? expoCible(p, Tm, deja, f.ships) : null; return {p, f, cible:c}; })
             .filter(x=>x.f && x.cible && x.cible.tgt)
@@ -2173,7 +2173,7 @@ function* etapesJournee(o = {}){
          venu ; emplacements inconnus, on en suppose assez, comme avant. */
       const fsl = fleetSlots();
       let libres = fsl ? Math.max(0, fsl[1]-fsl[0]) + fleetReturns.filter(e=>e<=Tm).length : 3;
-      const maxExpo = expoCap(sim.tech.astro);
+      const maxExpo = expoCap(sim.tech.astro, Tm);
       /* Une expédition rapporte plus qu'un rapatriement, qui ne fait que
          déplacer ce qu'on a déjà : tant qu'une expédition est possible, le
          dernier emplacement lui revient. */

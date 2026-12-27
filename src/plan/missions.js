@@ -374,7 +374,7 @@ export function dailyMissions(plan){
   }
   if(veut > nExp) out.push({id:'expomax', info:true, q:'Exploration', every:12, sev:'warn',
     what:`Plafond atteint : ${nExp} expédition${nExp>1?'s':''} à la fois`,
-    why:`Ta flotte au sol en remplirait au moins ${veut}. Le nombre d'expéditions simultanées ne dépend que d'Astrophysique : ${nExp+1} à partir du niveau ${astroForExpo()}.${source}`,
+    why:`Ta flotte au sol en remplirait au moins ${veut}. Hors objet de la boutique, le nombre d'expéditions simultanées ne dépend que d'Astrophysique : ${nExp+1} à partir du niveau ${astroForExpo()}.${source}`,
     how:[`Recherche : Astrophysique ${S.tech.astro+1}${astroForExpo()>S.tech.astro+1 ? ` (le palier utile est ${astroForExpo()})` : ''}.`,
       `Astrophysique ${astroForPlanet()} ajouterait aussi un emplacement de colonie.`,
       'En attendant, les transporteurs en trop servent au rapatriement ou à la mise à l'+"'"+'abri du soir.']});
