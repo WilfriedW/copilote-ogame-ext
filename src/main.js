@@ -2,7 +2,7 @@
 
    boot.js l'ajoute en `<script type="module">` une fois le stockage lu, à la
    place de l'ancien app.js classique. Il n'importe pour l'instant que app.js,
-   qui tire lui-même src/meteo.js et src/flotte/cible.js ; chaque domaine
+   qui tire lui-même src/flotte/cible.js ; chaque domaine
    sorti d'app.js viendra s'importer ici ou depuis le module qui s'en sert.
 
    ids.js et profils.js restent des scripts classiques, chargés avant par

@@ -11,7 +11,6 @@ import { planeteVue } from '../securite/phalanges.js';
 import { API } from '../core/serveur.js';
 import { coordLink } from '../jeu/liens.js';
 import { S } from '../core/etat.js';
-import { meteoVoit, meteoFiltre } from '../meteo.js';
 import { fold, carteHtml, lignePlanete, plierTout, planeteDuJeu, poseChoixPlanete, choixPlaneteBrut } from './navigation.js';
 import { infoBulle } from './commun.js';
 import { fmtLigne, fmt, esc, costHtml, nf, nf1, fmtCourt, num, planetRef, planetHue } from '../core/format.js';
@@ -143,7 +142,7 @@ defense(){
 `, {pliable:true, note:` <span class="note">${esc(DEF_MODELES[s.defModele].n)} · ${s.defPalier === 'fill' ? 'compléter l\'existant' : `${s.defPalier} ${esc(DEF[anc].p)}`}</span>`})}
     ${secuCard()}
     ${phalangesHtml()}
-    ${meteoFiltre() ? planetesEnOrdre().filter(p=>meteoVoit(p.id)).map(p=>defCarte(p)).join('') : defPlanetes()}
+    ${defPlanetes()}
   </section>`;
 },
 };
@@ -171,7 +170,7 @@ export function secuCard(){
   const c = secu(), J = ['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'];
   return carteHtml('def:abri', `Sécurité et mise à l'abri ${infoBulle('Les jours cochés, à l\'allumage du mode nuit, l\'icône du Copilote affiche « FS » jusqu\'à ce que tu cliques Vu sur « Ce soir », dans Plan. Jusqu\'au réveil, seule une attaque ou une version instable passe devant. Aucune notification. Le réveil est la fin de ta nuit (Réglages › Ma journée).')}`, `
     <p class="note">Coffres-forts : les planètes où mettre ta flotte à l'abri. Le plan choisit le plus proche, même galaxie d'abord, jamais un coffre-fort attaqué.</p>
-    <div class="chips">${planetesEnOrdre().filter(p=>meteoVoit(p.id)).map(p=>`<label class="chip"><input type="checkbox" data-secu-vault="${esc(p.id)}" ${c.vaults.includes(p.id)?'checked':''}> ${esc(p.name)} <span class="note">${esc(p.coords||'')}</span></label>`).join('')}</div>
+    <div class="chips">${planetesEnOrdre().map(p=>`<label class="chip"><input type="checkbox" data-secu-vault="${esc(p.id)}" ${c.vaults.includes(p.id)?'checked':''}> ${esc(p.name)} <span class="note">${esc(p.coords||'')}</span></label>`).join('')}</div>
     <div class="chips mt-2">${[1,2,3,4,5,6,0].map(j=>`<label class="chip"><input type="checkbox" data-secu-jour="${j}" ${c.jours.includes(j)?'checked':''}> ${J[j]}</label>`).join('')}</div>
     <label class="note row gap-1 mt-2">Le soir, une planète ne se met à l'abri que si sa soute emporte au moins <input type="number" step="1" min="0" max="168" data-abri-heures value="${esc(abriReglages().heures)}" class="court"> h de sa production${infoBulle(`<p class="note">En dessous, le vol immobilise la flotte et brûle du deutérium pour presque rien. Jamais moins de ${esc(fmt(abriReglages().minimum))} ressources. Face à une attaque, tout compte : pas de minimum. Vide : la valeur du fichier des règles.</p>`)}</label>`, {pliable:true});
 }

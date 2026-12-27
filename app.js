@@ -1,7 +1,7 @@
 /* Module ES, chargé par src/main.js (issue #49). Il se vide domaine par
    domaine : il importe ce que les modules sortis de lui fournissent, et
-   n'exporte que ce que la météo et la flotte cible lui empruntent (liste en
-   fin de fichier). */
+   n'exporte que ce que ces modules lui empruntent (liste en fin de
+   fichier). */
 import { colorie } from './src/vues/couleurs.js';
 import {
   tagTimes, releveLu, header, enScan, setTimeMode, finDeNuit, VIEWS_RELEVE,
@@ -19,7 +19,6 @@ import {
   DEF_MODELES, DEF_RATIO, DEF_PALIERS, defModele, DEF_DUREES, DEF_PLANCHERS
 } from './src/defense/defense.js';
 import { profilSain } from './src/plan/profil.js';
-import { renderMeteo, meteoBind } from './src/meteo.js';
 import {
   unlockAudio, stopFlash, mirrorAlerts
 } from './src/minuteurs/minuteurs.js';
@@ -38,7 +37,7 @@ import { VIEWS_EXPEDITION, REFRESH_EXPEDITION } from './src/vues/expedition.js';
 import { whyParts, majRebours } from './src/vues/carte-action.js';
 import { VIEWS_DEFENSE } from './src/vues/defense.js';
 import { VIEWS_EMPIRE, REFRESH_EMPIRE } from './src/vues/empire.js';
-import { bind, brancheEcoutes, allerVers } from './src/vues/evenements.js';
+import { bind, brancheEcoutes } from './src/vues/evenements.js';
 import { view, tab, UI, uiPurge, uiEcrit, cartesSync, lierRenvois, garderVue, barreHtml } from './src/vues/navigation.js';
 import { VIEWS_OUTILS, REFRESH_OUTILS } from './src/vues/outils.js';
 import { pushLook } from './src/vues/page-du-jeu.js';
@@ -49,7 +48,7 @@ import { litVersions } from './src/vues/version.js';
 import './src/plan/constats.js';
 import { fondReleve } from './src/jeu/releve.js';
 
-const APP_VERSION = '2.216.1';
+const APP_VERSION = '2.218.0';
 
 
 
@@ -106,7 +105,7 @@ function render(){ prioClean(); ignClean(); sousDessin(()=>garderVue(()=>{
 function renderReleve(){ dessinDeReleve = true; try{ render(); } finally { dessinDeReleve = false; } }
 /* Pendant le relevé, les REFRESH écriraient dans des éléments que l'écran du
    relevé n'a pas : ils ne rafraîchissent que ce qui est à l'écran. */
-function refresh(){ sousDessin(()=>garderVue(()=>{ if(!enScan()){ (REFRESH[tab]||(()=>{}))(); cartesSync(); lierRenvois(view); colorie(view); } header(); renderMeteo(); })); }
+function refresh(){ sousDessin(()=>garderVue(()=>{ if(!enScan()){ (REFRESH[tab]||(()=>{}))(); cartesSync(); lierRenvois(view); colorie(view); } header(); })); }
 
 /* ---------- les alertes d'une planète ---------- */
 
@@ -296,7 +295,6 @@ function publieLePlan(){
 
 
 
-meteoBind();
 render();
 /* Et à l'ouverture du panneau : le réglage peut avoir été posé avant que la
    page sache l'écouter, auquel cas aucun changement de sélecteur ne viendra
@@ -390,13 +388,11 @@ setInterval(majRebours, 1000);
 /* Les deux lectures de version se font une fois, à l'ouverture du panneau. */
 litVersions();
 
-/* allerVers passe par ici pour la météo (ISS-132) : l'importer des vues ferait
-   un cycle défense → météo → événements → défense. */
 /* Ce que les modules sortis d'app.js lui empruntent encore. Rien de plus :
    un nom ajouté ici sans module qui l'importe est un oubli. */
 export {
   sainEtat, on,
   render, 
   planetAlerts, VIEWS, REFRESH, toast, refresh, msg, appliqueSauvegarde,
-  publieLePlan, APP_VERSION, allerVers
+  publieLePlan, APP_VERSION
 };

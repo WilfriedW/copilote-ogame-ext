@@ -1,10 +1,9 @@
 /* ENH-77 : un en-tête qui ne garde que le quotidien — Actualiser quand le plan
-   en souffre, le mode nuit qui s'allume seul, la météo en icône.
+   en souffre, le mode nuit qui s'allume seul.
    Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
-  const W = ['S', 'header', 'render', 'VIEWS', 'simulateDay', 'releveARelire', 'FRAIS_MS', 'carteSur', 'arriveesInconnues', 'RELEVE_PLAFONDS', 'stockNow', 'cargaisonsPosees',
-    'nuitAuto', 'nuitAutoCle', 'modeNuit', 'finDeNuit', 'renderMeteo', 'meteoHtml', 'meteoElements', 'meteoOuvre', 'meteoFerme',
-    'meteoDehors', 'meteoTouche', 'meteoFiltre', 'REGLES_ERR', 'APP_VERSION', 'dailyMissions', 'boutonMaj'];
+  const W = ['S', 'header', 'render', 'VIEWS', 'REFRESH', 'simulateDay', 'releveARelire', 'FRAIS_MS', 'arriveesInconnues', 'RELEVE_PLAFONDS', 'stockNow', 'cargaisonsPosees',
+    'nuitAuto', 'nuitAutoCle', 'modeNuit', 'finDeNuit', 'REGLES_ERR', 'APP_VERSION', 'dailyMissions', 'boutonMaj'];
   const MIN = 60e3;
   /** Deux planètes que le jeu nomme, relevées à SOIR. */
   const charge = (mod, now, rules) => {
@@ -25,9 +24,28 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   t('ENH-77 : l\'en-tête ne porte plus ni version, ni classe, ni synchro, ni interrupteur d\'heure', () => {
     const h = html(), top = h.slice(h.indexOf('<header'), h.indexOf('</header>'));
     for (const id of ['appVer', 'uniBadge', 'tzBtn', 'tzLbl']) assert.ok(!top.includes(`id="${id}"`), id);
-    for (const id of ['majBtn', 'meteo', 'nightBtn', 'gearBtn']) assert.ok(top.includes(`id="${id}"`), id + ' reste');
-    assert.ok(top.indexOf('id="majBtn"') < top.indexOf('id="meteo"') && top.indexOf('id="meteo"') < top.indexOf('id="nightBtn"')
-      && top.indexOf('id="nightBtn"') < top.indexOf('id="gearBtn"'), 'Actualiser · Météo · Nuit · Réglages');
+    for (const id of ['majBtn', 'nightBtn', 'gearBtn']) assert.ok(top.includes(`id="${id}"`), id + ' reste');
+    assert.ok(top.indexOf('id="majBtn"') < top.indexOf('id="nightBtn"')
+      && top.indexOf('id="nightBtn"') < top.indexOf('id="gearBtn"'), 'Actualiser · Nuit · Réglages');
+  });
+
+  t('ENH-741 : plus de météo, ni dans l\'en-tête, ni en puce, ni dans les styles', () => {
+    const lit = f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8');
+    assert.ok(!/meteo|météo/i.test(html()), 'ni icône ni puce');
+    assert.ok(!/météo|\.mt-(?:band|pop|grid|dot|puce)/i.test(lit('panel.css')), 'ni styles orphelins');
+    assert.ok(!('meteo' in JSON.parse(lit('rules.json'))), 'ni réglage orphelin');
+  });
+
+  t('ENH-741 : dessiner Plan ne réordonne pas les attentes du plan partagé', () => {
+    /* Le filtre de la météo copiait la liste avant de la trier ; le plan est
+       gardé et relu par les autres pages, l'écrire les ferait diverger. */
+    const g = charge(s => { s.timers = []; s.planets.forEach(p => { p.stock = { m: 100, c: 100, d: 0, at: SOIR }; }); }), w = g.simulateDay().sessions[0].waits;
+    assert.ok(w.length > 1, 'préalable : plusieurs attentes');
+    w.reverse();
+    const avant = w.map(x => x.what);
+    g.REFRESH.today();
+    assert.equal(g.simulateDay().sessions[0].waits, w, 'préalable : le même plan');
+    assert.deepEqual(w.map(x => x.what), avant);
   });
 
   t('ENH-77 : la version et la synchro se lisent dans Réglages › Données', () => {
@@ -210,15 +228,6 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.equal(lue.releveARelire().sort, false, 'toutes lues, stock frais : rien à relire');
   });
 
-  t('ENH-77 : une carte se reconnaît à sa planète, quelle que soit sa façon de la dire', () => {
-    const g = charge();
-    const [mere, colo] = g.S.planets;
-    assert.ok(g.carteSur({ pid: 'mere' }, mere) && !g.carteSur({ pid: 'mere' }, colo));
-    assert.ok(g.carteSur({ p: 1 }, colo));
-    assert.ok(g.carteSur({ tags: ['Colonie'] }, colo));
-    assert.ok(!g.carteSur({}, mere), 'une carte d\'empire n\'a pas de planète');
-  });
-
   /* ---------- le mode nuit automatique ---------- */
   const AVANT = new Date(2026, 10, 8, 22, 5).getTime();   // nuit à 23:00, une heure d'avance
   const TOT = new Date(2026, 10, 8, 21, 50).getTime();
@@ -310,61 +319,5 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     const h = lu(charge().VIEWS.settings());
     assert.match(h, /data-day="nuitAuto"[^>]*checked/);
     assert.match(h, /data-day="nuitAvance"/);
-  });
-
-  /* ---------- la météo en icône ---------- */
-  t('ENH-77 : la météo est une icône fermée, colorée par la pire planète', () => {
-    const g = charge();
-    g.renderMeteo();
-    const h = g.el('meteo').innerHTML;
-    assert.match(h, /data-meteo-tog="1"[^>]*aria-expanded="false"/);
-    assert.match(h, /class="mt-grid mt-pop" hidden/);
-    assert.match(h, /class="mt-band"[^>]*>\s*<span class="mt-(good|warn|bad)">/);
-  });
-
-  t('ENH-77 : un clic ouvre le panneau, un second le ferme, rien ne s\'écrit', () => {
-    const g = charge();
-    g.renderMeteo();
-    const tog = { closest: sel => sel === '[data-meteo-tog]' ? {} : null };
-    g.click('meteo', tog);
-    assert.ok(!/mt-pop" hidden/.test(g.el('meteo').innerHTML), 'ouvert');
-    assert.match(g.el('meteo').innerHTML, /aria-expanded="true"/);
-    g.click('meteo', tog);
-    assert.ok(/mt-pop" hidden/.test(g.el('meteo').innerHTML), 'refermé');
-    assert.ok(!/meteo/.test(JSON.stringify(g.saved().ui || {})), 'un panneau volant ne se retient pas');
-  });
-
-  t('ENH-77 : Échap et un clic en dehors le ferment', () => {
-    const g = charge();
-    g.meteoOuvre();
-    g.meteoTouche({ key: 'Escape' });
-    assert.ok(/mt-pop" hidden/.test(g.el('meteo').innerHTML), 'Échap');
-    g.meteoOuvre();
-    g.meteoDehors({ closest: () => null });
-    assert.ok(/mt-pop" hidden/.test(g.el('meteo').innerHTML), 'clic en dehors');
-    g.meteoOuvre();
-    g.meteoDehors({ closest: sel => sel === '#meteo' ? {} : null });
-    assert.ok(!/mt-pop" hidden/.test(g.el('meteo').innerHTML), 'un clic dedans le laisse ouvert');
-  });
-
-  t('ISS-124 : le clic qui ouvre la météo ne la referme pas en remontant au document', () => {
-    const g = charge();
-    /* Le bouton cliqué, tel que le voit l'écoute de document : renderMeteo l'a
-       déjà remplacé, il n'est plus dans la page et n'a plus d'ancêtre #meteo. */
-    const tog = { isConnected: false, closest: sel => sel === '[data-meteo-tog]' ? {} : null };
-    g.click('meteo', tog);
-    g.meteoDehors(tog);
-    assert.ok(!/mt-pop" hidden/.test(g.el('meteo').innerHTML), 'toujours ouvert après la remontée du clic');
-    g.meteoDehors({ isConnected: true, closest: () => null });
-    assert.ok(/mt-pop" hidden/.test(g.el('meteo').innerHTML), 'un vrai clic en dehors le ferme encore');
-  });
-
-  t('ENH-77 : choisir une planète dans le panneau filtre et le referme', () => {
-    const g = charge();
-    g.meteoOuvre();
-    g.click('meteo', { closest: sel => sel === '[data-meteo-p]' ? { dataset: { meteoP: 'colo' } } : null });
-    assert.equal(g.meteoFiltre().id, 'colo');
-    assert.equal(g.el('meteoFiltre').hidden, false, 'la puce');
-    assert.ok(/mt-pop" hidden/.test(g.el('meteo').innerHTML), 'refermé sur les cartes filtrées');
   });
 };

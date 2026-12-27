@@ -15,7 +15,7 @@
       où il est et devient du surplus, partagé entre le remplissage des
       prochaines expéditions et le ferrailleur.
 
-   Module ES, comme src/meteo.js : il importe d'app.js (S, expoFleet,
+   Module ES : il importe d'app.js (S, expoFleet,
    shipStats, mouvements…), qui l'importe en retour, et n'y touche qu'à l'appel.
    Lecture seule : rien ici n'envoie ni ne clique. Les cartes passent par les
    liens « Préparer » du panneau, et l'envoi reste le clic du joueur. */

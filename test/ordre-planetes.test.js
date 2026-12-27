@@ -18,7 +18,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, runPage, SOIR }) => {
     s.planets = PL.map(([id, name, coords, tmax, gid]) => Object.assign(JSON.parse(JSON.stringify(modele)),
       { id, name, coords, tmax, gid, stock: { m: 0, c: 0, d: 0, at: SOIR } }));
     if (mod) mod(s);
-    return loadApp(s, SOIR, ['S', 'specialites', 'planetesEnOrdre', 'ordreListeJeu', 'VIEWS', 'flotteCibleHtml', 'meteoHtml', 'gameSkin']);
+    return loadApp(s, SOIR, ['S', 'specialites', 'planetesEnOrdre', 'ordreListeJeu', 'VIEWS', 'flotteCibleHtml', 'gameSkin']);
   };
   const ids = l => l.map(p => p.id);
 
@@ -76,14 +76,13 @@ module.exports = ({ t, assert, loadApp, fixtureState, runPage, SOIR }) => {
   /* Demande de Wilfried (2026-12-03) : « dans la partie Flotte la liste
      n'est pas ordonnée alors qu'ailleurs oui ». Les tableaux par planète
      suivent l'ordre choisi comme les listes repliables. */
-  t('ENH-353 : Outils › Flotte cible et la météo suivent l\'ordre choisi', () => {
+  t('ENH-353 : Outils › Flotte cible suit l\'ordre choisi', () => {
     // le texte du premier tableau seulement : une note ou une infobulle peut nommer une planète avant sa ligne
     const corps = h => (String(h).match(/<tbody>([\s\S]*?)<\/tbody>/) || ['', ''])[1].replace(/<[^>]+>/g, ' ');
     const ordre = h => PL.map(([, nom]) => [nom, corps(h).indexOf(nom)]).filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1]).map(x => x[0]);
     const voulu = ['HQ 88 4', 'C 90 1', 'D 90 13', 'C 85 3', 'M 79 8'];
     const g = charge(s => { s.settings.ordrePl = 'eloignement'; });
     assert.deepEqual(ordre(g.flotteCibleHtml(SOIR)), voulu, 'Flotte cible');
-    assert.deepEqual(ordre(g.meteoHtml([])), voulu, 'météo');
     assert.deepEqual(ordre(charge().flotteCibleHtml(SOIR)), PL.map(x => x[1]), 'option coupée : ordre du jeu');
   });
 

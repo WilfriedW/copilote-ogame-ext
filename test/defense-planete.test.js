@@ -59,9 +59,4 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
     assert.match(css, /\.defnav\{display:grid;grid-template-columns:auto minmax\(0,1fr\) auto/, 'le milieu prend la place qui reste, pas plus');
     assert.match(css, /\.defnav \.nm\{[^}]*text-overflow:ellipsis/);
   });
-
-  t('ENH-475 : sous le filtre de la météo, ni ligne de choix ni points', () => {
-    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'vues', 'defense.js'), 'utf8');
-    assert.match(src, /meteoFiltre\(\) \? planetesEnOrdre\(\)\.filter\(p=>meteoVoit\(p\.id\)\)/);
-  });
 };

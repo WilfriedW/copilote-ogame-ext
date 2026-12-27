@@ -88,7 +88,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
     const ls = [ligne('surplus:' + mere.id), ligne('surplus:' + colo.id), ligne('surplus'), ligne('pl:' + mere.id), ligne('surplus:' + mere.id, true)];
     const n = g.plierLesLignes({ querySelectorAll: () => ls }, 'surplus', false);
     assert.equal(n, 2);
-    assert.deepEqual(ls.map(x => x.parentElement.open), [false, false, true, true, true], 'la carte, les autres listes et une ligne masquée par la météo ne bougent pas');
+    assert.deepEqual(ls.map(x => x.parentElement.open), [false, false, true, true, true], 'la carte, les autres listes et une ligne masquée ne bougent pas');
     assert.equal(g.UI.etats['surplus:' + mere.id], 'closed');
     assert.equal(g.UI.etats['surplus:' + colo.id], 'closed');
     assert.ok(!ouverte(g, colo), 'la planète du jeu reste fermée au dessin suivant');

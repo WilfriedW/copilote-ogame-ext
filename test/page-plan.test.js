@@ -41,7 +41,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.equal(g.conseilUtile(L({ regle: 'RES_MINE_BALANCE', cost: [1, 0, 0] })), false, 'dansPlan: false de rules.json');
   });
 
-  t('ENH-678 : les règles tues par `dansPlan` gardent leur place dans la météo', () => {
+  t('ENH-678 : les règles tues par `dansPlan` ne sont jamais critiques', () => {
     const r = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'rules.json'), 'utf8')).regles;
     const tues = r.filter(x => x.dansPlan === false);
     assert.ok(tues.length > 0, 'préalable');

@@ -3442,7 +3442,7 @@ t('pack.sh emporte tout ce que Chrome charge', () => {
   });
 
   t('modules : pas de dépendance circulaire, hors app.js en cours de découpage', () => {
-    /* app.js importe la météo et la flotte cible, qui lui empruntent en
+    /* app.js importe la flotte cible, qui lui emprunte en
        retour : ce cycle-là est toléré tant qu'app.js existe. Entre deux
        modules sortis de lui, aucun. */
     const graphe = Object.fromEntries(mods.map(f => [f, M.imports(f).map(i => i.de).filter(d => d !== 'app.js')]));
@@ -11113,7 +11113,7 @@ t('le ⓘ ouvert le reste quand ses propres montants changent', () => {
 
 /* La pastille de planète sous un itinéraire redisait un des deux bouts du vol
    (« M 79 8 » sous « HQ 88 4 → M 79 8 »). Les étiquettes restent sur la
-   mission : la météo, la page du jeu et le lien de la carte s'en servent. */
+   mission : la page du jeu et le lien de la carte s'en servent. */
 t('une carte à itinéraire ne répète pas sa planète en pastille', () => {
   const g = app();
   g.REFRESH.today();
@@ -11251,14 +11251,12 @@ const fs = require('fs'), path = require('path');
 
 require('./securite.test')({ t, ta, assert, lu, loadApp, fixtureState, mission, SOIR, chargeWorker });
 require('./notifications.test')({ t, ta, assert, app, JOUR });
-require('./meteo-navigation.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 
-/* ---------- la météo de l'empire ---------- */
+/* ---------- les cartes de conseil ---------- */
 
-const METEO_WANT = ['S', 'conseilHtml', 'conseilLignes', 'simulateDay', 'domainColor', 'planetWeather', 'empireWeather', 'meteoElements', 'meteoCauses', 'meteoHtml',
-  'renderMeteo', 'meteoVoit', 'REFRESH', 'VIEWS', 'render', 'constats', 'ignore', 'ignKey', 'planetById', 'esc', 'UI', 'uiEcrit'];
+const CONSEIL_WANT = ['S', 'conseilHtml', 'conseilLignes', 'simulateDay', 'REFRESH', 'constats', 'ignore', 'chantierConseille'];
 /** Un empire où tout tourne : deux files occupées, une recherche en cours,
-    des stocks bas, assez d'énergie. Rien ne doit y dégrader la météo. */
+    des stocks bas, assez d'énergie. Aucun constat ne doit y sortir. */
 const CALME = s => {
   const fin = SOIR + 3 * 3600e3;
   s.timers = [
@@ -11270,86 +11268,25 @@ const CALME = s => {
   // deux planètes pour deux places : aucune colonie à proposer (RECH_ASTRO_COLONY)
   s.tech.astro = 1;
 };
-/* ISS-219 : une file vide que rien de payable ne remplit est baissée à
-   l'orange (ISS-166), et la météo le suit désormais. Les vérifications du
-   rouge se font donc sur une colonie qui peut payer son chantier ; une
-   recherche, elle, se paie avec le reste de l'empire. */
-const PAYABLE = (s, ps = [s.planets[1]]) => ps.forEach(p => { p.stock = { m: STOCK_PAYABLE, c: STOCK_PAYABLE, d: STOCK_PAYABLE, at: SOIR }; });
-const STOCK_PAYABLE = 5000;
-function meteo(modifier, ext) {
+function calme(modifier) {
   const s = fixtureState();
   s.planets.forEach(p => { p.stock.at = SOIR; });
   CALME(s);
   if (modifier) modifier(s);
-  return loadApp(s, SOIR, METEO_WANT, null, ext);
+  return loadApp(s, SOIR, CONSEIL_WANT);
 }
-const rangDe = (g, pid) => g.planetWeather(g.meteoElements(), pid);
-const empireDe = g => g.empireWeather(g.meteoElements(), g.S.planets.map(p => p.id));
 
-t('météo : les fonctions de calcul suivent le tableau des couleurs', () => {
-  const g = meteo();
-  const el = [{ pid: 'a', dom: 'eco', niveau: 'conseil', txt: 'x' }];
-  assert.equal(g.domainColor(el, 'a', 'eco'), 'good', 'un simple Conseil ne dégrade pas');
-  el.push({ pid: 'a', dom: 'eco', niveau: 'important', txt: 'y' });
-  assert.equal(g.domainColor(el, 'a', 'eco'), 'warn');
-  assert.equal(g.planetWeather(el, 'a'), 1, 'une orange : Nuageux');
-  el.push({ pid: 'a', dom: 'eco', niveau: 'critique', txt: 'z' });
-  assert.equal(g.domainColor(el, 'a', 'eco'), 'bad');
-  assert.equal(g.planetWeather(el, 'a'), 2, 'une rouge : Orage');
-  assert.equal(g.domainColor(el, 'b', 'eco'), 'good', 'une autre planète n\'en hérite pas');
-  assert.equal(g.domainColor(el, 'a', 'act'), 'good', 'ni un autre domaine');
-  el.push({ pid: 'b', dom: 'sec', niveau: 'critique', tempete: true, txt: 'attaque' });
-  assert.equal(g.planetWeather(el, 'b'), 3, 'une attaque : Tempête');
-  assert.equal(g.empireWeather(el, ['a', 'b']), 3, 'l\'empire prend la pire');
-  assert.equal(g.empireWeather([], ['a', 'b']), 0);
-});
-
-t('météo : un empire sans alerte est au soleil, quatre pastilles vertes', () => {
-  const g = meteo();
-  assert.deepEqual(g.meteoElements().filter(e => e.niveau !== 'conseil'), [], 'rien ne colore');
-  assert.equal(empireDe(g), 0);
-  const h = g.meteoHtml(g.meteoElements());
-  assert.ok(/aria-label="Météo de l&#39;empire : Soleil"/.test(h), "l'icône dit Soleil");
-  assert.equal((h.match(/mt-dot mt-good/g) || []).length, 8, 'deux planètes, quatre pastilles vertes chacune');
-  assert.ok(/title="Tout va bien"/.test(h), 'le survol dit « Tout va bien »');
-});
-
-t('météo : une file vide met Activité au rouge, la planète et l\'empire en Orage', () => {
-  const g = meteo(s => { s.timers = s.timers.filter(t => t.id !== 'b2'); PAYABLE(s); });
-  const el = g.meteoElements();
-  assert.equal(g.domainColor(el, 'colo', 'act'), 'bad');
-  assert.equal(g.planetWeather(el, 'colo'), 2);
-  assert.equal(g.planetWeather(el, 'mere'), 0, 'la voisine reste au soleil');
-  assert.equal(empireDe(g), 2);
-  assert.ok(/Activité : file de construction vide/.test(g.meteoCauses(el, 'colo')), g.meteoCauses(el, 'colo'));
-});
-
-/* Remplace ENH-279 (choix de Wilfried, 2026-12-02) : un hangar bientôt plein
-   reste un hangar bientôt plein, qu'une solution existe ou non. La carte, elle,
-   reste « Pour info » dans Ressources en trop. */
-t('météo : un hangar bientôt plein sans solution met Économie à l\'orange', () => {
-  const g = meteo(s => { s.planets[0].b.metal = 20; s.planets[0].stock = { m: 66000, c: 0, d: 0, at: SOIR }; });
-  const el = g.meteoElements();
-  assert.ok(el.some(e => e.pid === 'mere' && e.regle === 'RES_STORAGE_SOON' && e.niveau === 'important'), JSON.stringify(el));
-  assert.equal(g.domainColor(el, 'mere', 'eco'), 'warn', JSON.stringify(el));
-  assert.equal(g.planetWeather(el, 'mere'), 1);
-});
-
-/* Choix de Wilfried (2026-12-02) : ignorer une carte la masque, et ne guérit
-   pas la planète. Avant, ignorer toutes les cartes mettait l'empire au soleil. */
-t('météo : une alerte ignorée quitte la carte, pas la météo', () => {
-  const g = meteo(s => { s.timers = s.timers.filter(t => t.id !== 'b2'); PAYABLE(s); });
-  assert.equal(rangDe(g, 'colo'), 2);
+t('conseils : une alerte ignorée quitte la page', () => {
+  const g = calme(s => { s.timers = s.timers.filter(t => t.id !== 'b2'); s.planets[1].stock = { m: 5000, c: 5000, d: 5000, at: SOIR }; });
   const c = g.constats().find(x => x.regle === 'INST_QUEUE_EMPTY' && x.pid === 'colo');
   g.ignore(c);
-  assert.equal(rangDe(g, 'colo'), 2, 'la planète reste en Orage');
   g.REFRESH.today();
   const html = lu(g.el('tdNow').innerHTML);
-  assert.ok(!/File de construction vide/.test(html), 'et l\'alerte quitte la carte');
+  assert.ok(!/File de construction vide/.test(html), 'l\'alerte quitte la page');
 });
 
-t('météo : une carte de constat porte de quoi l\'écarter', () => {
-  const g = meteo(s => { s.timers = s.timers.filter(t => t.id !== 'b2'); });
+t('conseils : une carte de constat porte de quoi l\'écarter', () => {
+  const g = calme(s => { s.timers = s.timers.filter(t => t.id !== 'b2'); });
   const l = g.conseilLignes(g.simulateDay()).find(x => x.regle === 'INST_QUEUE_EMPTY' && x.pid === 'colo');
   assert.ok(l, 'préalable');
   assert.ok(/data-ign="INST_QUEUE_EMPTY\|colo\|/.test(lu(g.conseilHtml(l, false))), 'Non porte la clé du constat');
@@ -11364,7 +11301,7 @@ const conseilColo = () => {
   s.timers = s.timers.filter(t => t.id !== 'b2');
   s.host = 's1.ogame.gameforge.com';
   s.planets.forEach((p, i) => { p.gid = 33650000 + i; });
-  return loadApp(s, SOIR, METEO_WANT.concat(['chantierConseille', 'simulateDay', 'REGLES', 'meteoDestination']));
+  return loadApp(s, SOIR, CONSEIL_WANT);
 };
 const ligneDe = (html, re) => (lu(html).match(/<li[^>]*>(?:(?!<\/li>)[\s\S])*<\/li>/g) || []).find(l => re.test(l)) || '';
 
@@ -11401,50 +11338,6 @@ t('ISS-166 : la file vide sans solution nomme le chantier attendu et ouvre la pl
   assert.ok(l.includes(`component=supplies&cp=${gid}&openTech=2&cpvise=4"`), l);
 });
 
-/* ISS-219 : le plan baisse d'un cran la file vide qu'aucun chantier payable ne
-   remplit (ISS-166). La météo lisait le constat brut et restait au rouge sur
-   toutes les planètes, quoi que le joueur fasse : elle doit dire ce que les
-   cartes disent. */
-t('ISS-219 : la météo suit le niveau que le plan a baissé', () => {
-  const g = conseilColo();
-  const c = g.simulateDay().constats.find(x => x.regle === 'INST_QUEUE_EMPTY' && x.pid === 'colo');
-  assert.ok(c && c.abaisse && c.niveau === 'important', 'le plan a baissé la file vide');
-  const el = g.meteoElements().filter(e => e.pid === 'colo' && e.dom === 'act' && e.regle === 'INST_QUEUE_EMPTY');
-  assert.equal(el.length, 1, 'la file vide reste dans la météo');
-  /* Choix de Wilfried (2026-12-02), remplace ENH-279 : sans geste possible,
-     la planète ne travaille pas pour autant. Orange, au niveau baissé. */
-  assert.equal(el[0].niveau, 'important');
-  assert.equal(g.domainColor(g.meteoElements(), 'colo', 'act'), 'warn', 'Activité orange : la file est vide');
-});
-
-/* Météo état réel (2026-12-02) : Économie dit ce qui manque au chantier que
-   le plan attend en réponse, orange s'il se paie avant `meteo.manqueRougeH`
-   heures, rouge au-delà. */
-t('météo : Économie nomme la ressource qui manque au chantier attendu', () => {
-  const g = conseilColo();
-  const plan = g.simulateDay();
-  const c = plan.constats.find(x => x.regle === 'INST_QUEUE_EMPTY' && x.pid === 'colo');
-  const w = g.chantierConseille(c, plan.sessions[0].waits, 1);
-  assert.ok(w && w.miss.some(x => x > 0), 'préalable : le chantier attend des ressources');
-  const m = g.meteoElements(plan).filter(e => e.pid === 'colo' && e.manque);
-  assert.equal(m.length, 1, JSON.stringify(m));
-  assert.equal(m[0].dom, 'eco');
-  assert.ok(m[0].txt.includes('Mine de cristal 4') && /^manque (Métal|Cristal|Deutérium) /.test(m[0].txt), m[0].txt);
-  const h = w.eta / 3600;
-  assert.ok(h > 0 && isFinite(h), 'préalable : une attente datée ' + w.eta);
-  g.REGLES.meteo = { manqueRougeH: h * 2 };
-  assert.equal(g.meteoElements(plan).find(e => e.pid === 'colo' && e.manque).niveau, 'important', 'avant le seuil : orange');
-  g.REGLES.meteo = { manqueRougeH: h / 2 };
-  assert.equal(g.meteoElements(plan).find(e => e.pid === 'colo' && e.manque).niveau, 'critique', 'au-delà : rouge');
-  assert.equal(g.meteoDestination(g.meteoElements(plan).filter(e => e.manque), 'colo', 'eco').vue, 'today',
-    'la pastille mène à l\'attente, dans Plan');
-});
-
-t('météo : un constat servi par une carte ne dit rien de ce qui manque', () => {
-  const g = meteo(s => { s.timers = s.timers.filter(t => t.id !== 'b2'); PAYABLE(s); });
-  assert.deepEqual(g.meteoElements().filter(e => e.manque), [], 'la carte de Maintenant lance le chantier');
-});
-
 t('ENH-126 : sans chantier, la carte ouvre la planète ; plus aucun lien source', () => {
   const g = conseilColo();
   const plan = g.simulateDay();
@@ -11454,114 +11347,6 @@ t('ENH-126 : sans chantier, la carte ouvre la planète ; plus aucun lien source'
   // 2026-12-01, demande de Wilfried : la page de son domaine, plus la Vue d'ensemble
   assert.ok(l.includes(`component=facilities&cp=${gid}"`), l);
   assert.ok(!/>source</.test(html) && !/fandom/.test(html), 'le lien source a disparu');
-});
-
-t('météo : une attaque entrante fait Tempête sur la planète et sur l\'empire', () => {
-  const g = meteo(s => { s.moves = [{ mission: 1, ret: false, arrival: SOIR / 1000 + 3600, origin: '2:10:5', dest: '1:142:6' }]; });
-  const el = g.meteoElements();
-  assert.equal(g.domainColor(el, 'colo', 'sec'), 'bad');
-  assert.equal(g.planetWeather(el, 'colo'), 3);
-  assert.equal(empireDe(g), 3);
-  assert.ok(/aria-label="Météo de l&#39;empire : Tempête"/.test(g.meteoHtml(el)));
-  assert.ok(/Sécurité : attaque entrant/.test(g.meteoCauses(el, 'colo')));
-});
-
-t('météo : un espionnage entrant met Sécurité à l\'orange, sans tempête', () => {
-  const g = meteo(s => { s.moves = [{ mission: 6, ret: false, arrival: SOIR / 1000 + 600, origin: '2:10:5', dest: '1:142:8' }]; });
-  const el = g.meteoElements();
-  assert.equal(g.domainColor(el, 'mere', 'sec'), 'warn');
-  assert.equal(g.planetWeather(el, 'mere'), 1);
-});
-
-t('météo : ses propres flottes, un retour ou une arrivée passée ne sont pas une menace', () => {
-  const g = meteo(s => { s.moves = [
-    { mission: 1, ret: false, arrival: SOIR / 1000 + 600, origin: '1:142:8', dest: '1:142:6' },
-    { mission: 1, ret: true, arrival: SOIR / 1000 + 600, origin: '2:10:5', dest: '1:142:6' },
-    { mission: 1, ret: false, arrival: SOIR / 1000 - 600, origin: '2:10:5', dest: '1:142:6' },
-    { mission: 3, ret: false, arrival: SOIR / 1000 + 600, origin: '2:10:5', dest: '1:142:6' }]; });
-  assert.equal(empireDe(g), 0);
-});
-
-t('météo : la défense suit le palier du modèle choisi', () => {
-  const tenu = meteo(s => { s.planets[0].b.shipyard = 8; Object.assign(s.tech, {laser: 12, ion: 5, energy: 8, plasma: 7, weapons: 3, shielding: 6});
-    s.planets[0].defs = {rl: 800, ll: 500, hl: 200, ic: 0, gc: 80, pt: 20, sd: 1, ld: 1}; });
-  assert.equal(tenu.domainColor(tenu.meteoElements(), 'mere', 'def'), 'good', 'palier atteint : vert');
-  const court = meteo(s => { s.planets[0].b.shipyard = 8; Object.assign(s.tech, {laser: 12, ion: 5, energy: 8, plasma: 7, weapons: 3, shielding: 6});
-    s.planets[0].defs = {rl: 700, ll: 450, hl: 180, ic: 0, gc: 70, pt: 18, sd: 1, ld: 1}; });
-  assert.equal(court.domainColor(court.meteoElements(), 'mere', 'def'), 'warn', 'incomplet : orange');
-  const vide = meteo(s => { s.planets[0].b.shipyard = 8; Object.assign(s.tech, {laser: 12, ion: 5, energy: 8, plasma: 7, weapons: 3, shielding: 6});
-    s.planets[0].defs = {rl: 100, ll: 450, hl: 180, ic: 0, gc: 70, pt: 18, sd: 1, ld: 1}; });
-  assert.equal(vide.domainColor(vide.meteoElements(), 'mere', 'def'), 'bad', 'une pièce sous 50 % : rouge');
-  assert.equal(vide.domainColor(vide.meteoElements(), 'colo', 'def'), 'good', 'une défense jamais relevée ne dit rien');
-});
-
-t('météo : un style qui met la défense à 0 ne la compte pas', () => {
-  const g = meteo(s => { s.profil = {style: 'raideur', activite: 'souvent', focus: []};
-    s.planets[0].defs = {rl: 0, ll: 0, hl: 0, ic: 0, gc: 0, pt: 0, sd: 0, ld: 0}; });
-  assert.equal(g.domainColor(g.meteoElements(), 'mere', 'def'), 'good');
-});
-
-t('météo : la recherche à l\'arrêt va sur la planète d\'où la dernière est partie', () => {
-  const g = meteo(s => { s.timers = s.timers.filter(t => t.kind !== 't'); s.rechPid = 'colo'; s.planets[1].b.lab = 1; PAYABLE(s, s.planets); });
-  const el = g.meteoElements();
-  // RECH_LAB_IDLE est critique depuis les règles du moteur (vague 1)
-  assert.equal(g.domainColor(el, 'colo', 'act'), 'bad', JSON.stringify(el));
-  assert.equal(g.domainColor(el, 'mere', 'act'), 'good');
-});
-
-/* ENH-77 : le bandeau dépliable est devenu une icône et un panneau volant,
-   qui ne se retient pas d'une session à l'autre (test/en-tete.test.js). */
-t('météo : un clic sur l\'icône ouvre ou ferme la grille', () => {
-  const g = meteo();
-  g.renderMeteo();
-  assert.ok(/class="mt-grid mt-pop" hidden/.test(g.el('meteo').innerHTML), 'fermée par défaut');
-  const tog = { closest: sel => sel === '[data-meteo-tog]' ? {} : null };
-  g.click('meteo', tog);
-  assert.ok(!/class="mt-grid mt-pop" hidden/.test(g.el('meteo').innerHTML), 'ouverte');
-  g.click('meteo', tog);
-  assert.ok(/class="mt-grid mt-pop" hidden/.test(g.el('meteo').innerHTML), 'refermée');
-});
-
-t('météo : une ancienne grille dépliée ne rouvre pas le panneau', () => {
-  const g = meteo(s => { s.ui.fold = { meteo: true }; });
-  g.renderMeteo();
-  assert.ok(/aria-expanded="false"/.test(g.el('meteo').innerHTML));
-});
-
-t('météo : une ligne par planète, dans l\'ordre du jeu, en-têtes abrégés', () => {
-  const g = meteo();
-  const h = g.meteoHtml(g.meteoElements());
-  assert.ok(h.indexOf('data-meteo-p="mere"') < h.indexOf('data-meteo-p="colo"'));
-  for (const [c, n] of [['Séc', 'Sécurité'], ['Act', 'Activité'], ['Éco', 'Économie'], ['Déf', 'Défense']])
-    assert.ok(h.includes(`<abbr title="${n}">${c}</abbr>`), c);
-  assert.ok(/Soleil.*Nuageux.*Orage.*Tempête/s.test(h.slice(h.indexOf('mt-leg'))), 'la légende porte les quatre');
-  assert.ok(!/#[0-9a-f]{3,6}\b/i.test(h), 'aucune couleur en dur');
-  assert.ok(!/data-launch|data-go|href=/.test(h), 'lecture seule : rien ne mène au jeu');
-});
-
-t('météo : un clic sur une planète filtre les cartes, la croix retire le filtre', () => {
-  const g = meteo(s => { s.timers = []; });
-  g.REFRESH.today();
-  assert.ok(/Planète mère/.test(lu(g.el('tdNow').innerHTML)) && /Colonie/.test(lu(g.el('tdNow').innerHTML)), 'sans filtre, les deux');
-  g.click('meteo', { closest: sel => sel === '[data-meteo-p]' ? { dataset: { meteoP: 'colo' } } : null });
-  assert.ok(/Filtré : Colonie/.test(lu(g.el('meteoFiltre').innerHTML)), 'la puce apparaît');
-  assert.equal(g.el('meteoFiltre').hidden, false);
-  g.REFRESH.today();
-  const al = lu(g.el('tdNow').innerHTML);
-  assert.ok(/Colonie/.test(al) && !/Planète mère/.test(al), 'seules ses cartes : ' + al.slice(0, 300));
-  assert.ok(g.meteoVoit({ p: 1 }) && !g.meteoVoit({ p: 0 }));
-  assert.ok(!/filterPlanet|meteoP/.test(JSON.stringify(g.saved())), 'le filtre ne s\'écrit nulle part');
-  g.click('meteoFiltre', { closest: sel => sel === '[data-meteo-off]' ? {} : null });
-  assert.equal(g.el('meteoFiltre').hidden, true, 'la puce s\'en va');
-  assert.ok(g.meteoVoit({ p: 0 }), 'toutes les cartes reviennent');
-});
-
-t('météo : l\'Empire n\'affiche que la planète filtrée', () => {
-  const g = meteo();
-  g.click('meteo', { closest: sel => sel === '[data-meteo-p]' ? { dataset: { meteoP: 'colo' } } : null });
-  const h = g.VIEWS.planets();
-  assert.ok(/data-pi="0"[^>]* hidden/.test(h), 'la planète mère se cache');
-  assert.ok(!/data-pi="1"[^>]* hidden/.test(h), 'la colonie reste');
 });
 
 /* ---------- les cartes d'une page ---------- */
@@ -12906,7 +12691,7 @@ t('ENH-54 : un oui/non est un interrupteur ; une case reste pour choisir dans un
      et la forme de vie lue sur les planètes, affichée cochée et grisée. */
   const LISTES = ['data-lf=', 'data-pfocus=', 'data-secu-vault=', 'data-secu-jour=', 'data-posep=', 'checked disabled', 'id="${id}" ${attr}'];
   const fs = require('fs'), path = require('path');
-  const src = ['app.js', 'src/flotte/cible.js', 'src/meteo.js', 'profils.js', ...fs.readdirSync(path.join(__dirname, '..', 'src', 'vues')).map(f => 'src/vues/' + f)].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
+  const src = ['app.js', 'src/flotte/cible.js', 'profils.js', ...fs.readdirSync(path.join(__dirname, '..', 'src', 'vues')).map(f => 'src/vues/' + f)].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
   const cases = [...src.matchAll(/<input[^>]*type="checkbox"[^>]*>/g)].map(m => m[0]);
   const fautes = cases.filter(c => !/class="[^"]*\binterrupteur\b/.test(c) && !LISTES.some(x => c.includes(x)));
   assert.deepEqual(fautes, []);
