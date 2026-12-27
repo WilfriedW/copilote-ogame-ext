@@ -294,7 +294,7 @@ export function expoFleet(avail, p){
 }
 /* How long a reading of the in-flight expedition count stays trustworthy.
    The cap is never expired by expoCap(), because it only moves with
-   Astrophysics; the number in flight does move on its own, so it needs its
+   Astrophysics and shop items, whose end it knows; the number in flight does move on its own, so it needs its
    own guard. Never expiring it would silence the panel for the rest of the
    day after a single "2/2", which costs as much trust as the lie it fixes. */
 export const EXPO_READ_TTL = 3*3600e3;
@@ -338,15 +338,27 @@ export function expoInFlight(){
    formule ne sert plus qu'à prévoir ce qu'un niveau d'Astrophysique y
    ajouterait. La prendre au maximum des deux faisait proposer une expédition
    que le jeu refusait. */
-export function expoCap(astro){
+export function expoCap(astro, quand){
+  const now = quand || Date.now();
   const f = a => Math.floor(Math.sqrt(Math.max(0, a))) + (S.settings.cls==='explorer' ? 2 : 0);
-  /* Pas de péremption sur ce chiffre : le nombre d'expéditions simultanées ne
-     bouge qu'avec Astrophysique. Seul le nombre d'expéditions en cours se périme,
+  /* Pas de péremption sur ce chiffre : hors objet de la boutique, il ne bouge
+     qu'avec Astrophysique. Seul le nombre d'expéditions en cours se périme,
      et il ne sert pas ici. Le jeter au bout de trois heures ramenait le plan à
      la formule dès que le joueur n'avait pas rouvert la page Flotte. */
-  const lu = S.slots && S.slots.expo && S.slots.expo[1] > 0;
-  const base = lu ? S.slots.expo[1] : f(S.tech.astro);
-  return Math.max(0, base + f(astro == null ? S.tech.astro : astro) - f(S.tech.astro));
+  const lu = S.slots && S.slots.expo && S.slots.expo[1] > 0 ? +S.slots.expo[1] : 0;
+  /* ENH-734 : un objet de la boutique ajoute des emplacements pour quelques
+     jours. Le chiffre lu les contient s'ils couraient déjà à sa lecture : on
+     les en retire à leur fin, on y ajoute ceux activés depuis. Ce que le
+     chiffre lu porte au-delà d'Astrophysique tranche quand l'heure
+     d'activation est douteuse (objet prolongé) : jamais compté deux fois. */
+  const actif = expoSlotsBoost(now);
+  const base = lu ? lu - Math.max(expoSlotsBoost(S.slots.at || 0), Math.min(actif, Math.max(0, lu - f(S.tech.astro)))) : f(S.tech.astro);
+  return Math.max(0, base + actif + f(astro == null ? S.tech.astro : astro) - f(S.tech.astro));
+}
+/** ENH-734 : les emplacements d'expédition que des objets de la boutique donnent à cette heure. */
+export function expoSlotsBoost(quand){
+  const l = S.slotsBoost && Array.isArray(S.slotsBoost.liste) ? S.slotsBoost.liste : [];
+  return l.reduce((a, x) => a + (x && +x.n > 0 && quand < +x.fin && quand >= (+x.debut || 0) ? Math.min(+x.n, EXPO_MAX_READ) : 0), 0);
 }
 /** Niveau d'Astrophysique qui donnera une expédition simultanée de plus. */
 export function astroForExpo(){ return Math.pow(Math.floor(Math.sqrt(Math.max(0, S.tech.astro)))+1, 2); }
@@ -845,12 +857,10 @@ function expoVols(now){
   /* Un « Lancé » cliqué après une liste qui montrait déjà sa flotte compte
      par le retour listé, pas une seconde fois par son minuteur. */
   const nonLus = new Set(minuteursNonLus(vue, now, ['expo']));
-  for(const t of S.timers||[]) if(!t.done && t.kind==='x' && t.k==='expo' && t.end>now && !(t.manual && t.at && (t.at < vue || !nonLus.has(t)))) fins.push(t.end);
-  for(const m of S.moves||[]){
-    if(m.mission !== 15 || !m.ret) continue;
-    const fin = m.arrival*1000;
-    if(fin > now && !fins.includes(fin)) fins.push(fin);
-  }
+  /* Deux expéditions peuvent rentrer à la même seconde : chaque retour listé
+     compte, seul un minuteur qui le redit s'efface. */
+  for(const m of S.moves||[]) if(m.mission === 15 && m.ret && m.arrival*1000 > now) fins.push(m.arrival*1000);
+  for(const t of S.timers||[]) if(!t.done && t.kind==='x' && t.k==='expo' && t.end>now && !(t.manual && t.at && (t.at < vue || !nonLus.has(t))) && !fins.includes(t.end)) fins.push(t.end);
   return fins.sort((a,b)=>a-b);
 }
 /**

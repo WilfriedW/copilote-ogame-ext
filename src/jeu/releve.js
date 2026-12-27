@@ -196,6 +196,7 @@ export function fondReleve(g){
   } catch(e){ console.error('Copilote : journal des expéditions', e); }
   if(g.artefacts != null) S.artefacts = g.artefacts;
   if(g.slots) S.slots = g.slots;
+  if(g.slotsBoost && Array.isArray(g.slotsBoost.liste)) S.slotsBoost = g.slotsBoost;
   /* L'heure de la dernière liste complète des vols : elle dit quand `moves` peut
      servir à corriger un compteur d'emplacements plus ancien. */
   if(g.listeVue) S.listeVue = +g.listeVue;

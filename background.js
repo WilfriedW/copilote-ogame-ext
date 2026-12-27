@@ -521,6 +521,8 @@ async function merge(s) {
   if (s.eventList || s.movePage) game.listeVue = s.at || now;
   const slotsAt = s.slotsAt || s.at;
   if (s.slots && !(slotsAt < ((game.slots && game.slots.at) || 0))) game.slots = { ...s.slots, at: slotsAt };
+  /* ENH-734 : la barre d'objets la plus récente fait foi, vide comprise. */
+  if (s.slotsBoost && !(s.slotsBoost.at < ((game.slotsBoost && game.slotsBoost.at) || 0))) game.slotsBoost = s.slotsBoost;
   if (s.artefacts != null) game.artefacts = s.artefacts;
   fondDecouverte(game, s.decouverte, s.at || now);
   fondEspions(game, s.espions);
