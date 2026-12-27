@@ -8,7 +8,7 @@
    les vues. */
 import { newPlanet, S } from '../core/etat.js';
 import { parseProdPanel, production, calePlanete, boostPct, noteForeusesAvant } from '../economie/production.js';
-import { expoJournal, expoMessages } from '../flotte/expeditions.js';
+import { expoJournal, expoMessages, expoLivraisons } from '../flotte/expeditions.js';
 import { envoisSuivis } from '../flotte/envois.js';
 import { suisLaFile } from '../flotte/file-chantier.js';
 import { lfMetEnCommun, lfMerge, lfNomsRetiens } from '../formes-de-vie/formes-de-vie.js';
@@ -192,6 +192,7 @@ export function fondReleve(g){
   try {
     expoJournal(S.moves, Date.now(), +g.listeVue || 0);
     expoMessages(g.expoMsgs);
+    expoLivraisons(g.expoRetours);
   } catch(e){ console.error('Copilote : journal des expéditions', e); }
   if(g.artefacts != null) S.artefacts = g.artefacts;
   if(g.slots) S.slots = g.slots;

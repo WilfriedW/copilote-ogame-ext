@@ -571,6 +571,26 @@ function ogDateSol(avant, sol, ouverte, now) {
 }
 
 /**
+ * ISS-732 : ce que livre un retour d'expédition, lu dans le message « Retour
+ * d'une flotte ». Un montant abrégé (« 17,9 M ») n'est pas cru : le journal
+ * garde des montants exacts.
+ * @param {string} texte le corps du message
+ * @returns {{de:string, dest:string, cargo:number[]}|null} null si le message
+ *   ne parle pas d'une expédition (position 16) ou ne se lit pas
+ */
+function ogRetourExpo(texte) {
+  const c = /\[(\d+:\d+:\d+)\].*?\[(\d+:\d+:16)\]/.exec(texte);
+  if (!c) return null;
+  const de = c[1], dest = c[2];
+  if (/ne livre (?:pas|aucune)/i.test(texte)) return { de, dest, cargo: [0, 0, 0] };
+  const livre = (/\blivre\s*:(.*)/i.exec(texte) || [])[1];
+  if (!livre || /\d,\d/.test(livre)) return null;
+  const cargo = [/m[ée]tal\D{0,20}(\d[\d.]*)/i, /cristal\D{0,20}(\d[\d.]*)/i, /deut[ée]rium\D{0,20}(\d[\d.]*)/i]
+    .map(re => +((re.exec(livre) || [])[1] || '0').replace(/\./g, ''));
+  return cargo.some(x => x > 0) ? { de, dest, cargo } : null;
+}
+
+/**
  * ISS-730 : l'heure dont date la liste des vols d'une page. Une page restée
  * ouverte republie sa liste chaque fois qu'un de ses vols se pose ; prise pour
  * neuve, elle effaçait les flottes parties depuis. La liste vaut donc du

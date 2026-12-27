@@ -59,7 +59,7 @@ function expoStatsHtml(){
   const so = Object.entries(st.parSollicitation).sort((a,b)=>a[0]-b[0]).map(([k,a]) => ligne(+k >= 3 ? '3 ou plus' : +k === 0 ? 'aucune' : `${k}`, a)).join('');
   const tete = `<thead><tr><th></th><th class="n">Exp.</th><th class="n">M / C / D moyens</th><th class="n">Vaisseaux</th><th class="n">Rendement</th></tr></thead>`;
   const nomDe = c => { const p = planeteEn(c); return p ? esc(planetRef(p)) : `<span class="mono">${esc(c||'?')}</span>`; };
-  const det = st.liste.map(e => `<tr><td class="mono">${formatTime(e.at)}</td><td>${nomDe(e.de)}</td><td>${esc(EXPO_EVTS[e.evenement]||e.evenement)}</td><td class="n">${fmt(e.cargaison[0])} / ${fmt(e.cargaison[1])} / ${fmt(e.cargaison[2])}</td><td class="n">${e.navires ? fmt(e.navires) : '0'}</td><td class="n">${fmt(e.gain)}</td></tr>`).join('');
+  const det = st.liste.map(e => `<tr><td class="mono">${formatTime(e.at)}</td><td>${nomDe(e.de)}</td><td>${e.evenement ? esc(EXPO_EVTS[e.evenement]||e.evenement) : '–'}</td><td class="n">${e.cargaison ? `${fmt(e.cargaison[0])} / ${fmt(e.cargaison[1])} / ${fmt(e.cargaison[2])}` : 'non lu'}</td><td class="n">${e.navires == null ? 'non lu' : e.navires ? fmt(e.navires) : '0'}</td><td class="n">${e.gain == null ? '–' : fmt(e.gain)}</td></tr>`).join('');
   return `<details class="card"${foldVolet('fl:stats')}><summary data-fold="fl:stats">Expéditions : résultats</summary>
     <p class="note">Sur <b>${st.n} expédition${st.n>1?'s':''}</b> au résultat connu (les ${EXPO_STATS_N} dernières au plus).</p>
     <div class="res">
@@ -72,6 +72,7 @@ function expoStatsHtml(){
     <h3>Par planète de départ</h3><div class="tbl-wrap"><table>${tete}<tbody>${pl}</tbody></table></div>
     <h3>Selon les expéditions vers le même système dans les 24 h précédentes</h3><div class="tbl-wrap"><table>${tete}<tbody>${so}</tbody></table></div>
     <h3>Chaque expédition</h3><div class="tbl-wrap"><table><thead><tr><th>Retour</th><th>Départ</th><th>Événement</th><th class="n">M / C / D</th><th class="n">Vaisseaux</th><th class="n">Gain</th></tr></thead><tbody>${det}</tbody></table></div>
+    ${st.liste.some(e => !e.cargaison) ? `<p class="note">« non lu » : aucune page du jeu n'a montré la soute après l'événement. Ouvre les messages « Retour d'une flotte » de ta messagerie, le montant s'inscrit ici.</p>` : ''}
     <p class="note"><b>Estimation.</b> Carburant et durée supposent un vol à 100 % de vitesse. Sans aller vu ni composition préparée, les vaisseaux trouvés et perdus restent inconnus. Le type d'événement vient du rapport quand tu l'as ouvert, sinon des mouvements. « Vaisseaux » : trouvés moins perdus, en équivalent métal ; « Gain » ajoute les ressources et retire le carburant.</p>
   </details>`;
 }

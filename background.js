@@ -175,8 +175,10 @@ function fusionneMouvements(game, s, now) {
   // la lecture neuve l'emporte : elle peut porter le détail que l'ancienne n'avait pas
   /* L'heure de lecture voyage avec le vol : une expédition ne se juge que sur
      un retour lu APRÈS son événement, et un vol gardé d'une lecture plus
-     ancienne ne doit pas passer pour neuf. */
-  for (const m of lus) par.set(cleMouvement(m), { ...m, lu: s.at || now });
+     ancienne ne doit pas passer pour neuf. `volsAt` dit de quand date la
+     page : un onglet ouvert avant l'événement montre encore la soute vide
+     quand il republie sa liste après (ISS-732). */
+  for (const m of lus) par.set(cleMouvement(m), { ...m, lu: s.at || now, volsAt: s.volsAt || s.at || now });
   let out = [...par.values()];
   if (s.alerteJeu === false) out = out.filter(m => !m.hostile);
   return out.slice(0, 300);
@@ -527,6 +529,7 @@ async function merge(s) {
   if (s.bonusFdv && s.bonusFdv.vx) game.bonusFdv = { vx: s.bonusFdv.vx, expo: +s.bonusFdv.expo || 0, at: s.at || now };
   // Les rapports d'expédition lus dans la messagerie : la dernière page ouverte suffit, le panneau les garde.
   if (Array.isArray(s.expoMsgs)) game.expoMsgs = s.expoMsgs.slice(0, 50);
+  if (Array.isArray(s.expoRetours)) game.expoRetours = s.expoRetours.slice(0, 50);
   prodLu(game, s);
   // L'adresse du paramétrage de la production, telle que le jeu l'écrit : le relevé la réutilise.
   if (s.prodUrl) game.prodUrl = s.prodUrl;
