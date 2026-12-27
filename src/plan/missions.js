@@ -17,7 +17,7 @@ import { IS_EXT, API } from '../core/serveur.js';
 import { dur, formatTime } from '../core/temps.js';
 import { DEF, defMixList } from '../defense/defense.js';
 import { MISSILES } from '../defense/missiles.js';
-import { production, mse, stockNow, combustionFusion, boostPct, foreusesFin } from '../economie/production.js';
+import { production, mse, stockNow, waitFor, combustionFusion, boostPct, foreusesFin } from '../economie/production.js';
 import { labPlanet, reqOk } from '../economie/centre.js';
 import { flotteCible, reequilibreCartes, soutesDuSoir, flotteAjout, retourTrouvesCartes, ferrailleCartes, avantFenetreReeq, reeqAvantAbriH } from '../flotte/cible.js';
 import { expoFleet, expoCap, astroForExpo, expoWanted, expoInFlight } from '../flotte/expeditions.js';
@@ -26,7 +26,7 @@ import {
   flotteEnVol, flotteAuSol
 } from '../flotte/vaisseaux.js';
 import { lfNom, LIFEFORMS, speciesOfPlanet } from '../formes-de-vie/cases.js';
-import { decouverteSystemes, decouverteReglages } from '../formes-de-vie/decouverte.js';
+import { decouverteSystemes, decouverteReglages, decouvertePayeur } from '../formes-de-vie/decouverte.js';
 import { orionCartes, orionRefusSain } from '../flotte/orion.js';
 import { lfMode } from './place-formes-de-vie.js';
 import {
@@ -489,7 +489,27 @@ export function dailyMissions(plan){
     /* « Non » vaut aussi pour un système, et pour un temps : posé sur l'id nu,
        il coupait toutes les découvertes pour toujours, et le joueur croyait
        la carte cassée. Le système suivant prend la place. */
-    const cible = decouverteSystemes(now).find(x => !missionDone({id:'discovery', fait:fait(x), every:24}) && !decouverteRefusee(x.sys, now));
+    const ouverts = decouverteSystemes(now).filter(x => !missionDone({id:'discovery', fait:fait(x), every:24}) && !decouverteRefusee(x.sys, now));
+    /* ISS-744 : la planète la plus proche du système est souvent la colonie
+       toute neuve, sans de quoi payer : la carte menait à un bouton gris. Le
+       départ se fait d'une voisine qui paie ; l'ordre des systèmes, lui, ne
+       bouge pas, sauf quand personne ne peut payer le premier en entier. */
+    let cible = null, paie = null;
+    for(const x of ouverts){
+      const q = decouvertePayeur(x.sys, x.left);
+      if(q && (!paie || q.n >= x.left)){ cible = x; paie = q; }
+      if(q && q.n >= x.left) break;
+    }
+    const {cout} = decouverteReglages(), prix = n => coutTexte(cout.map(x => x * n));
+    if(!cible && ouverts.length){
+      /* Rien à cliquer, mais se taire ferait croire qu'il n'y a plus rien à
+         explorer par là : la ligne dit ce qui manque, et quand ce sera bon. */
+      const x = ouverts[0], st = stockNow(x.de), w = waitFor(x.de, cout).sec;
+      out.push({id:'discovery-attente', info:true, no:`${NON_DECOUVERTE}${x.sys}`, q:'Exploration', every:24, sev:'info', tags:[planetRef(x.de)],
+        what:`Découverte du système ${x.sys} : pas encore payable`,
+        why:`Il manque ${coutTexte(cout.map((c, i) => Math.max(0, Math.ceil(c - st[i]))))} à ${planetRef(x.de)}, et aucune planète proche ne peut payer. Une exploration coûte ${prix(1)}.${isFinite(w) ? ` La production de ${planetRef(x.de)} y suffit dans ${dur(w)}.` : ''}`,
+        how:['La carte à lancer revient seule dès qu\'une planète proche peut payer.']});
+    }
     if(cible){
       const libres = fs ? fs[1]-fs[0] : null, enVol = expoInFlight();
       /* Les expéditions rapportent plus : le bouton Découverte prend autant
@@ -497,13 +517,13 @@ export function dailyMissions(plan){
       const garde = enVol && libres != null ? Math.min(libres, Math.max(0, expoCap() - enVol.n)) : 0;
       const ou = cible.dist === 0 ? `le système de ${planetRef(cible.de)}` : `à ${cible.dist} système${cible.dist>1?'s':''} de ${planetRef(cible.de)}`;
       const pos = `${cible.left} position${cible.left>1?'s':''}`;
-      /* La découverte part de la planète ouverte dans le jeu : le lien ouvre
-         donc la Galaxie depuis la planète la plus proche du système (vol plus
-         court, emplacement rendu plus vite), et non depuis la planète mère. */
-      out.push({id:'discovery', fait:fait(cible), no:`${NON_DECOUVERTE}${cible.sys}`, q:'Exploration', every:24, sev:'info', coords:`${cible.sys}:1`, tags:[planetRef(cible.de)],
+      /* La découverte part de la planète ouverte dans le jeu, qui la paie : le
+         lien ouvre donc la Galaxie depuis la planète la plus proche qui le peut
+         (vol plus court, emplacement rendu plus vite), et non depuis la mère. */
+      out.push({id:'discovery', fait:fait(cible), no:`${NON_DECOUVERTE}${cible.sys}`, q:'Exploration', every:24, sev:'info', coords:`${cible.sys}:1`, tags:[planetRef(paie.de)],
         what:`Découverte : système ${cible.sys}`,
-        why:`${cible.lu ? `${pos} à explorer, lue${cible.left>1?'s':''} dans la Galaxie` : `${cible.muet ? 'Galaxie relue sans ses cases de découverte' : 'Jamais ouvert dans la Galaxie'} : jusqu'à ${pos} à explorer`}, ${ou}. ${toutes ? 'Tu as les quatre races : les découvertes rapportent des artefacts et l\'expérience qui monte le niveau de tes races (+1 % aux recherches de forme de vie tous les 10 niveaux).' : 'Les découvertes rapportent des artefacts et de nouvelles races.'} Chacune occupe un emplacement de flotte jusqu'à son retour.${fs?` Il t'en reste ${libres} sur ${fs[1]}.`:''}${toutes?'':` Trouvées : ${trouvees.map(k=>LIFEFORMS[k].n).join(', ')}.`}${S.artefacts!=null?` Artefacts : ${fmt(S.artefacts)}.`:''}`,
-        how:[`Ouvrir mène la Galaxie sur ${cible.sys}, depuis ${planetRef(cible.de)} : clique sur <b>Découverte</b> en haut, il envoie une exploration sur chaque position libre, payée par cette planète.`,
+        why:`${cible.lu ? `${pos} à explorer, lue${cible.left>1?'s':''} dans la Galaxie` : `${cible.muet ? 'Galaxie relue sans ses cases de découverte' : 'Jamais ouvert dans la Galaxie'} : jusqu'à ${pos} à explorer`}, ${ou}. ${paie.n < cible.left ? `${planetRef(paie.de)} peut en payer ${paie.n}, pour ${prix(paie.n)}` : `Coût : ${prix(cible.left)}, payé par ${planetRef(paie.de)}`}${paie.de !== cible.de ? `, car ${planetRef(cible.de)} n'a pas de quoi${paie.n < cible.left ? ' en payer autant' : ' tout payer'}` : ''}. ${toutes ? 'Tu as les quatre races : les découvertes rapportent des artefacts et l\'expérience qui monte le niveau de tes races (+1 % aux recherches de forme de vie tous les 10 niveaux).' : 'Les découvertes rapportent des artefacts et de nouvelles races.'} Chacune occupe un emplacement de flotte jusqu'à son retour.${fs?` Il t'en reste ${libres} sur ${fs[1]}.`:''}${toutes?'':` Trouvées : ${trouvees.map(k=>LIFEFORMS[k].n).join(', ')}.`}${S.artefacts!=null?` Artefacts : ${fmt(S.artefacts)}.`:''}`,
+        how:[`Ouvrir mène la Galaxie sur ${cible.sys}, depuis ${planetRef(paie.de)} : clique sur <b>Découverte</b> en haut, il envoie une exploration sur chaque position libre, payée par cette planète.${paie.n < cible.left ? ` S'il est gris faute de ressources, lance-les une par une : l'icône d'exploration de chaque position, ${paie.n} au plus.` : ''}`,
           'Galaxie relue, la carte passe au système suivant.']
           .concat(garde ? [`Garde ${garde} emplacement${garde>1?'s':''} pour tes expéditions : elles rapportent plus.`] : [])
           .concat(toutes ? [] : ['Une race trouvée qui n\'est pas encore lue sur tes planètes ? Coche-la dans Réglages › Formes de vie pour que Copilote en tienne compte.'])
@@ -960,7 +980,7 @@ const MISSION_NOM = {'creer-gt':'Construire des transporteurs', night:'Mettre à
   'boosteur-fin':'Fin du boosteur d\'énergie', 'sats-ferraille':'Satellites en trop', 'sats-marge':'Satellites', 'cargo-split':'Soute à répartir',
   'expo-trouves':'Vaisseaux trouvés en expédition', 'colo-fly':'Colonisation en route',
   'colo-eval':'Évaluer ta nouvelle colonie', 'colo-taken':'Cible de colonisation occupée', 'colo-nom':'Nommer ta colonie',
-  fleetslots:'Emplacements de flotte pleins', discovery:'Missions de découverte',
+  fleetslots:'Emplacements de flotte pleins', discovery:'Missions de découverte', 'discovery-attente':'Découverte à payer',
   'orion-gain':'Récompense Orion', 'orion-envoi':'Flotte vers une mission Orion', 'orion-mission':'Mission Orion', 'orion-scan':'Scan Orion',
   artefacts:'Artefacts', merchant:'Marchand', 'chantier-lune':'Chantier de lune'};
 /** « Rééquilibrer · M 79 8 → C 90 3 » : le genre d'une mission et ses
