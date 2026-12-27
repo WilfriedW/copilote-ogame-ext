@@ -169,7 +169,7 @@ function phalangesHtml(){
 /** Onglet Défense › Sécurité et mise à l'abri : coffres-forts, jours du rappel, seuil du soir (ENH-462). */
 export function secuCard(){
   const c = secu(), J = ['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'];
-  return carteHtml('def:abri', `Sécurité et mise à l'abri ${infoBulle('Les jours cochés, à l\'allumage du mode nuit, l\'icône du Copilote affiche « FS » jusqu\'à ce que tu cliques Vu sur « Ce soir », dans Plan. Aucune notification. Le réveil est la fin de ta nuit (Réglages › Ma journée).')}`, `
+  return carteHtml('def:abri', `Sécurité et mise à l'abri ${infoBulle('Les jours cochés, à l\'allumage du mode nuit, l\'icône du Copilote affiche « FS » jusqu\'à ce que tu cliques Vu sur « Ce soir », dans Plan. Jusqu\'au réveil, seule une attaque ou une version instable passe devant. Aucune notification. Le réveil est la fin de ta nuit (Réglages › Ma journée).')}`, `
     <p class="note">Coffres-forts : les planètes où mettre ta flotte à l'abri. Le plan choisit le plus proche, même galaxie d'abord, jamais un coffre-fort attaqué.</p>
     <div class="chips">${planetesEnOrdre().filter(p=>meteoVoit(p.id)).map(p=>`<label class="chip"><input type="checkbox" data-secu-vault="${esc(p.id)}" ${c.vaults.includes(p.id)?'checked':''}> ${esc(p.name)} <span class="note">${esc(p.coords||'')}</span></label>`).join('')}</div>
     <div class="chips mt-2">${[1,2,3,4,5,6,0].map(j=>`<label class="chip"><input type="checkbox" data-secu-jour="${j}" ${c.jours.includes(j)?'checked':''}> ${J[j]}</label>`).join('')}</div>

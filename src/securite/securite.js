@@ -598,12 +598,15 @@ export function fsRappelVu(){
 /**
  * Pose l'alarme du rappel, à l'heure choisie, chaque jour. Le service worker la
  * fait sonner panneau fermé et ne retient que les jours actifs, qu'on lui
- * recopie : il ne lit pas les réglages du panneau. Aucun jour actif : pas d'alarme.
+ * recopie avec la durée de la nuit (`nuitMs`, du rappel au réveil) : il ne lit
+ * pas les réglages du panneau. Aucun jour actif : pas d'alarme.
  */
 export function armeRappel(){
   if(!IS_EXT || typeof chrome === 'undefined' || !chrome.alarms) return;
   const c = secu();
-  try{ chrome.storage.local.set({fsRappelCfg: {jours: c.jours, rappel: c.rappel}}); }catch(e){}
+  const min = t => { const [h, m] = t.split(':').map(Number); return h*60 + m; };
+  const nuitMs = (min(c.reveil) - min(c.rappel) + 1440) % 1440 * 60e3;
+  try{ chrome.storage.local.set({fsRappelCfg: {jours: c.jours, rappel: c.rappel, nuitMs}}); }catch(e){}
   if(!c.jours.length){ chrome.alarms.clear('fsRappel'); return; }
   chrome.alarms.create('fsRappel', {when: prochaineHeure(c.rappel, Date.now()), periodInMinutes: 1440});
 }

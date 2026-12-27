@@ -3,7 +3,7 @@
    plan de sécurité, rappel de mise à l'abri). Lancé par test/run.js. */
 const fs = require('fs'), path = require('path');
 
-module.exports = ({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeWorker }) => {
+module.exports = ({ t, ta, assert, lu, loadApp, fixtureState, mission, SOIR, chargeWorker }) => {
   const pagePlan = require('./page-lue');
   /* ---------- flottes en mouvement et plan de sécurité ---------- */
   const SECU = ['S', 'fleetsavePlan', 'ogFleetDetail', 'mouvements', 'livraisons', 'projectResources', 'whenAffordable', 'statutFinancement',
@@ -309,6 +309,53 @@ module.exports = ({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeW
     const bg = fs.readFileSync(path.join(__dirname, '..', 'background.js'), 'utf8');
     assert.ok(/chrome\.alarms\.clear\('nuit'\)/.test(bg), 'le worker efface l’alarme laissée par une version d’avant');
     assert.ok(!/notifications\.create\('nuit'/.test(bg));
+  });
+
+  t('ENH-736 : la nuit, le rappel passe devant les critiques et les files finies', () => {
+    const w = chargeWorker(), now = SOIR, b = (d, a) => w.badgeEtat(d, a || now, '2.9.0').quoi;
+    const soir = { versionInstable: false, critiques: { n: 3 }, pendingAlerts: ['a'], fsRappelOn: { at: now, jusqua: now + 9 * H }, majVer: '9.0.0' };
+    assert.equal(b(soir), 'rappel');
+    assert.equal(b({ ...soir, critiques: { n: 0 } }), 'rappel');
+    assert.equal(b({ ...soir, versionInstable: true }), 'instable');
+    assert.equal(b({ ...soir, game: { moves: [{ hostile: true, mission: 1, ret: false, arrival: now / 1000 + 600 }] } }), 'attaque', 'une attaque reste devant');
+    assert.equal(b(soir, now + 9 * H), 'critiques', 'au réveil, les alertes du jour reprennent la place');
+    assert.equal(b({ fsRappelOn: soir.fsRappelOn }, now + 9 * H), 'rappel', 'sans rien d’autre, il tient jusqu’au clic');
+  });
+
+  ta('ENH-736 : l’alarme retient la fin de la nuit, même sonnée en retard', async () => {
+    const ecoutes = [], pose = {};
+    let cfg = { jours: [0, 1, 2, 3, 4, 5, 6], nuitMs: 9 * H };
+    chargeWorker({ get: async () => ({ fsRappelCfg: cfg }), set: async o => { Object.assign(pose, o); } }, { onAlarm: { addListener: f => ecoutes.push(f) } });
+    const sonne = a => Promise.all(ecoutes.map(f => f(a)));
+    // Chrome fermé à 21 h, rouvert au matin : l'alarme sonne tout de suite, pour l'heure d'hier
+    const prevue = Date.now() - 11 * H;
+    await sonne({ name: 'fsRappel', scheduledTime: prevue });
+    assert.equal(pose.fsRappelOn.jusqua, prevue + 9 * H);
+    cfg = { jours: cfg.jours };
+    await sonne({ name: 'fsRappel', scheduledTime: prevue });
+    assert.ok(!pose.fsRappelOn.jusqua, 'durée inconnue : l’ancien rang');
+  });
+
+  t('ENH-736 : le panneau confie au worker la durée de la nuit, recalée avec le réveil', () => {
+    const s = fixtureState(); s.planets.forEach(p => { p.stock.at = SOIR; }); empireSecu(s);
+    s.day.nightStart = 22; s.day.nuitAvance = 1; s.day.nightEnd = 6.5;
+    const g = loadApp(s, SOIR, SECU, null, true);
+    assert.equal(g.stored().fsRappelCfg.nuitMs, 9.5 * H);
+    const src = fs.readFileSync(path.join(__dirname, '..', 'src/vues/evenements.js'), 'utf8');
+    assert.match(src, /k === 'nightEnd'[^\n]*armeRappel\(\)/);
+  });
+
+  t('ENH-736 : couper le mode nuit le soir éteint le rappel, le réveil le laisse', () => {
+    const coupe = heure => {
+      const s = fixtureState(); s.planets.forEach(p => { p.stock.at = heure; }); empireSecu(s);
+      s.day.nightStart = 22; s.day.nuitAvance = 1; s.day.nightEnd = 6; s.day.night = true; s.day.until = heure + 20 * H;
+      const g = loadApp(s, heure, SECU.concat(['modeNuit', 'poseRappel', 'fsRappelActif']), null, true);
+      g.poseRappel({ at: Date.now() });
+      g.modeNuit(false);
+      return g.fsRappelActif();
+    };
+    assert.equal(coupe(new Date(2026, 10, 8, 21, 30).getTime()), false);
+    assert.equal(coupe(new Date(2026, 10, 8, 12, 0).getTime()), true);
   });
 
   t('badge : attaque > instable > critiques > rappel > mise à jour', () => {

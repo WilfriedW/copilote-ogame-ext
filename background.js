@@ -826,8 +826,9 @@ async function showAlertWindow(text) {
 /* ---------- le badge de l'icône ---------- */
 /* Un seul badge pour tout ce qui veut l'icône, et un seul endroit qui le
    compose : chaque source qui l'écrivait elle-même effaçait celle d'à côté.
-   Priorité : attaque entrante > version instable > alertes critiques > files
-   terminées > rappel de mise à l'abri > mise à jour disponible. */
+   Priorité : attaque entrante > version instable > rappel de mise à l'abri de
+   la nuit en cours > alertes critiques > files terminées > rappel d'une nuit
+   passée > mise à jour disponible. */
 const BADGE_CLES = ['game', 'pendingAlerts', 'fileAt', 'critiques', 'versionInstable', 'fsRappelOn', 'majVer'];
 /** Une flotte hostile qui vient frapper l'une de mes planètes, et pas encore arrivée. */
 const estAttaque = (m, now) => m && m.hostile && !m.ret && [1, 2, 9].includes(+m.mission) && m.arrival * 1000 > now;
@@ -846,6 +847,11 @@ function badgeEtat(d, now, version) {
   const game = d.game || {};
   if ((game.moves || []).some(m => estAttaque(m, now))) return { text: '!', color: '#e0102b', quoi: 'attaque' };
   if (d.versionInstable) return { text: 'v!', color: '#ff8c1a', quoi: 'instable' };
+  const fs = { text: 'FS', color: '#3d7eff', quoi: 'rappel' };
+  /* ENH-736 : une file finie attend, une flotte restée à quai la nuit se fait
+     détruire. Au réveil le danger est passé : les alertes du jour reprennent
+     la place, même si « Vu » n'a pas été cliqué. */
+  if (d.fsRappelOn && now < (+d.fsRappelOn.jusqua || 0)) return fs;
   /* Les critiques viennent du panneau, qui les compte à chaque rendu ; les
      files finies viennent des alarmes, qui sonnent panneau fermé. Un compte de
      critiques plus vieux que la dernière fin de file ne la cache donc pas : il
@@ -855,7 +861,7 @@ function badgeEtat(d, now, version) {
   const crit = c && !(vieux && fin) ? +c.n : 0;
   if (crit > 0) return { text: String(Math.min(crit, 99)), color: '#ff4d6d', quoi: 'critiques' };
   if (fin > 0) return { text: String(Math.min(fin, 99)), color: '#ff4d6d', quoi: 'terminé' };
-  if (d.fsRappelOn && now - (+d.fsRappelOn.at || 0) < 24 * 3600e3) return { text: 'FS', color: '#3d7eff', quoi: 'rappel' };
+  if (d.fsRappelOn && now - (+d.fsRappelOn.at || 0) < 24 * 3600e3) return fs;
   if (d.majVer && versionPlusRecente(version, d.majVer)) return { text: '↑', color: '#2e9e5b', quoi: 'maj' };
   return { text: '', color: '#ff4d6d', quoi: '' };
 }
@@ -868,7 +874,7 @@ async function badge() {
 
 /* ---------- le rappel de mise à l'abri ---------- */
 /* Le panneau pose l'alarme et recopie ici ce dont elle a besoin
-   (`fsRappelCfg` : les jours actifs) : le service worker ne lit pas les
+   (`fsRappelCfg` : les jours actifs, la durée de la nuit) : le service worker ne lit pas les
    réglages du panneau. Pas de notification système : un badge, qui reste
    jusqu'à ce que le joueur ouvre le plan — le panneau efface `fsRappelOn`. */
 chrome.alarms.create('badge', { periodInMinutes: 1 });
@@ -878,6 +884,9 @@ chrome.alarms.onAlarm.addListener(async alarm => {
   const { fsRappelCfg } = await chrome.storage.local.get('fsRappelCfg');
   const jours = fsRappelCfg && Array.isArray(fsRappelCfg.jours) ? fsRappelCfg.jours : [0, 1, 2, 3, 4, 5, 6];
   if (!jours.includes(new Date().getDay())) return;
-  await chrome.storage.local.set({ fsRappelOn: { at: Date.now() } });
+  /* Chrome rouvert au matin rattrape l'alarme de la veille : la fin de la nuit
+     se compte depuis l'heure prévue, pas depuis la sonnerie. */
+  const duree = +(fsRappelCfg && fsRappelCfg.nuitMs) || 0;
+  await chrome.storage.local.set({ fsRappelOn: { at: Date.now(), ...(duree && { jusqua: (alarm.scheduledTime || Date.now()) + duree }) } });
 });
 badge().catch(() => {});
