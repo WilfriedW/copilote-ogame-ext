@@ -332,7 +332,7 @@ function butinLu(m, vols){
   const at = +m.arrival * 1000;
   if(+m.mission === 15 && (S.expoLog || []).some(e => e && e.retour && e.retour.at === at && e.retour.final && e.retour.cargo)) return true;
   const aller = vols.find(x => x && !x.ret && +x.mission === +m.mission && x.origin === m.origin && x.dest === m.dest && +x.arrival < +m.arrival);
-  if(aller && +m.lu >= +aller.arrival * 1000) return true;
+  if(aller && (+m.volsAt || +m.lu) >= +aller.arrival * 1000) return true;
   return m.cargo.some(x => +x > 0);
 }
 /** Les vaisseaux à quai qui peuvent voler (satellites et foreuses restent au sol). */

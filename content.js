@@ -411,24 +411,33 @@
        le panneau — jamais réinjecté tel quel dans une page. La date se lit
        sur son écriture serveur, celle que `poseHeure` garde quand elle a déjà
        traduit l'heure. */
-    let expoMsgs = null;
+    let expoMsgs = null, expoRetours = null;
     if (component === 'messages') {
       const dec = decalageServeur();
-      expoMsgs = [];
+      expoMsgs = []; expoRetours = [];
+      const dateDe = el => {
+        for (const n of el.querySelectorAll('*')) {
+          if (n.children.length) continue;
+          const m = DATE_JEU.exec((n.dataset && n.dataset.cpSrv) || (n.textContent || '').trim());
+          if (m && dec != null) return epochDeDate(m, dec) * 1000;
+        }
+        return null;
+      };
       document.querySelectorAll('[data-msg-id]').forEach(el => {
-        if (expoMsgs.length >= 50) return;
+        if (expoMsgs.length + expoRetours.length >= 50) return;
         const id = String(el.getAttribute('data-msg-id') || '').replace(/\D/g, '').slice(0, 20);
         const titre = clean(el.querySelector('.msgTitle, .msg_title')?.textContent);
+        /* ISS-732 : « Retour d'une flotte » dit ce que la soute a livré, même
+           quand aucune page n'a été relue pendant le vol retour. */
+        if (id && /retour d.une flotte/i.test(titre)) {
+          const at = dateDe(el), r = ogRetourExpo(clean((el.querySelector('.msgContent, .msg_content') || el).textContent));
+          if (at && r) expoRetours.push({ id, at, ...r });
+          return;
+        }
         if (!id || !/exp[ée]dition/i.test(titre)) return;
         const coords = ((titre + ' ' + clean(el.textContent).slice(0, 300)).match(/\[(\d+:\d+:16)\]/) || [])[1];
         if (!coords) return;
-        let at = null;
-        for (const n of el.querySelectorAll('*')) {
-          if (n.children.length) continue;
-          const txt = (n.dataset && n.dataset.cpSrv) || (n.textContent || '').trim();
-          const m = DATE_JEU.exec(txt);
-          if (m && dec != null) { at = epochDeDate(m, dec) * 1000; break; }
-        }
+        const at = dateDe(el);
         const corps = el.querySelector('.msgContent, .msg_content');
         const texte = clean((corps || el).textContent).slice(0, 800);
         if (at && texte) expoMsgs.push({ id, at, coords, texte });
@@ -505,6 +514,7 @@
       artefacts,
       prodPanel,
       expoMsgs,
+      expoRetours,
       espions,
       /* Le lien que le jeu affiche vers « Paramétrage de la production ». Le
          relevé ne devine pas cette adresse — selon la version elle s'ouvre par

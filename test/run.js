@@ -12118,6 +12118,7 @@ require('./nuit-lune.test')({ t, assert, app, SOIR, REVEIL });
 require('./page-lue.test')({ t, assert, lu });
 require('./page-ouverte.test')({ t, ta, assert, runPage, chargeWorker });
 require('./vols-perimes.test')({ t, ta, assert, runPage, chargeWorker });
+require('./expeditions-non-lues.test')({ t, ta, assert, runPage, chargeWorker });
 require('./plan-replie.test')({ t, ta, assert, loadApp, fixtureState, SOIR, lu, runPage, chargeWorker });
 require('./file-raccourcie.test')({ ta, assert, chargeWorker });
 require('./carte-repliee.test')({ t, assert });
