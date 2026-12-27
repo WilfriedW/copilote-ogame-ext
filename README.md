@@ -120,27 +120,6 @@ par le copilote (rapatriement, mise à l'abri) qui ferait déborder sa cible le
 dit avant l'envoi et nomme une planète qui a la place. L'historique des
 débordements reste sur ce poste, sept jours glissants.
 
-## La météo
-
-Tout en haut du panneau, au-dessus des onglets, un bandeau dit l'état de
-l'empire d'un mot et d'une icône : **Soleil**, **Nuageux**, **Orage** ou
-**Tempête**. Un clic le déplie : une ligne par planète, son icône, et quatre
-pastilles — **Sécurité**, **Activité**, **Économie**, **Défense**. Le panneau
-se souvient s'il est replié ou déplié.
-
-- **Rouge** : au moins une alerte Critique dans ce domaine ; **orange** : au
-  moins une Importante ; **vert** : rien, ou de simples conseils.
-- Une planète prend la pire de ses pastilles ; une attaque qui arrive sur elle
-  la met en **Tempête**. L'empire prend la pire de ses planètes.
-- Survole une ligne : l'infobulle dit les causes par domaine, ou « Tout va
-  bien ». Clique-la : les cartes ne montrent plus que cette planète, jusqu'à ce
-  que tu retires la puce « Filtré » (ou que le panneau se recharge). Le jeu,
-  lui, ne change pas de page.
-
-La météo n'invente rien : elle relit les alertes du moteur, les flottes
-hostiles que montrent tes mouvements de flotte, et le palier de ton modèle de
-défense. Une alerte que tu **ignores** cesse de la noircir.
-
 ## La page Plan
 
 Tout ce qui te concerne maintenant tient sur une page, sans onglet. En haut,
@@ -158,7 +137,7 @@ cet ordre, une section vide ne s'affiche pas :
 - **Ce soir** : où la flotte ira se mettre à l'abri, et à quelle heure.
 - **Conseils** : seulement ceux qui se font, ou qui se préparent et comptent.
   Ce que le plan applique déjà seul ne s'y redit pas ; une règle se tait ainsi
-  avec `"dansPlan": false` dans `rules.json`, et reste comptée par la météo.
+  avec `"dansPlan": false` dans `rules.json`.
 
 Sous les planètes : tes lunes, ce qui vaut pour tout l'empire, tes priorités,
 les flottes en vol et les cartes mises de côté.

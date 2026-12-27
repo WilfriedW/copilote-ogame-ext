@@ -1,11 +1,10 @@
-/* ENH-279 : un chiffre d'onglet, une pastille de météo ou le chiffre d'une
+/* ENH-279 : un chiffre d'onglet ou le chiffre d'une
    planète dans Empire ne comptent que ce qui se fait maintenant. Ce qui n'a
    aucun geste possible reste affiché pour information. Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   const pagePlan = require('./page-lue');
   const W = ['conseilUtile', 'surplusUtile', 'S', 'simulateDay', 'aFaire', 'surplusListe', 'surplusCarte', 'niveauSurplus', 'surplusAFaire', 'conseilAFaire', 'conseilFaisable',
-    'conseilLignes', 'RESUMES', 'REFRESH', 'VIEWS', 'render', 'meteoElements',
-    'domainColor', 'sansAction', 'constats', 'ignKey', 'securiteHtml', 'poseRappel', 'lignePlanete', 'uiNote', 'renderReleve', 'UI'];
+    'conseilLignes', 'RESUMES', 'REFRESH', 'VIEWS', 'render', 'constats', 'ignKey', 'securiteHtml', 'poseRappel', 'lignePlanete', 'uiNote', 'renderReleve', 'UI'];
   const H = 3600e3;
   const charge = (modifier, now) => {
     const s = fixtureState(), at = now == null ? SOIR : now;
@@ -40,7 +39,6 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.equal(x.c.niveau, 'critique', 'le constat brut reste critique');
     assert.equal(g.niveauSurplus(x), 'conseil');
     assert.equal(x.aFaire, false);
-    assert.ok(g.sansAction(x.c), 'la météo le saura');
   });
 
   /* ENH-419 : la dépense de la colonie prend la file que le plan occupe déjà ;
@@ -111,23 +109,6 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
       if (n) assert.match(tete, new RegExp(`class="pl-afaire[^"]*"[^>]*>${n}</span>`), p.name);
       else assert.ok(!/pl-afaire/.test(tete), p.name + ' : rien à faire, pas de chiffre');
     });
-  });
-
-  /* Remplace ENH-279 (choix de Wilfried, 2026-12-02) : la météo dit l'état de
-     l'empire. Une file vide reste une file vide, même sans geste possible. */
-  t('Météo état réel : une file vide sans rien de payable met Activité à l\'orange', () => {
-    /* La colonie, file vide, ne peut rien payer ; personne ne peut la livrer. */
-    const g = charge(s => {
-      s.planets[1].stock = { m: 0, c: 0, d: 0, at: SOIR };
-      s.planets[0].stock = { m: 0, c: 0, d: 0, at: SOIR }; s.planets[0].ships = {};
-    });
-    const af = g.aFaire(g.simulateDay());
-    const l = af.alertes.find(x => x.regle === 'INST_QUEUE_EMPTY' && x.pid === 'colo');
-    assert.ok(l && !l.aFaire, 'préalable : rien à faire : ' + (l && l.why));
-    const el = g.meteoElements().filter(e => e.pid === 'colo' && e.regle === 'INST_QUEUE_EMPTY');
-    assert.equal(el.length, 1);
-    assert.equal(el[0].niveau, 'important', 'baissée d\'un cran (ISS-166), mais toujours là');
-    assert.equal(g.domainColor(g.meteoElements(), 'colo', 'act'), 'warn');
   });
 
   t('ENH-279 : le jour, rien à mettre à l\'abri, même rappel allumé', () => {

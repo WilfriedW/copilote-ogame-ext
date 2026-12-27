@@ -105,7 +105,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.equal(c.enCours.end, FIN);
     const l = g.conseilLignes(plan).find(x => x.regle === 'RES_ENERGY_NEGATIVE');
     assert.ok(l && !g.conseilAFaire(l), 'il ne compte plus');
-    assert.ok(!g.aFaire(plan).alertes.some(x => x.regle === 'RES_ENERGY_NEGATIVE' && x.aFaire), 'ni dans les onglets ni dans la météo');
+    assert.ok(!g.aFaire(plan).alertes.some(x => x.regle === 'RES_ENERGY_NEGATIVE' && x.aFaire), 'ni dans les onglets');
     assert.ok(!g.conseilUtile(l), 'ENH-678 : le conseil se tait');
     const li = lis(pagePlan(g).section(g.S.planets[0].name, 'encours')).find(y => /olaire/.test(y));
     assert.ok(li, 'le chantier se lit En cours');
