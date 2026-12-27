@@ -122,19 +122,93 @@ module.exports = ({ t, ta, assert, runPage, chargeWorker }) => {
     assert.ok(!de('x').perdue, 'et elle ne revient pas');
   });
 
-  t("ISS-732 : la messagerie publie les retours d'expédition, montants exacts", () => {
-    const HEURE = { epoch: 1794988642, horloge: '18.11.2026 08:57:22', arrivees: [] };
-    const m = (id, texte, titre) => ({ id, titre: titre || 'Retour d`une flotte', date: '18.11.2026 08:50:00', texte });
-    const trajet = 'Votre flotte revient sur la planète Iris [1:90:13] depuis la planète ';
-    const snap = runPage({ skin: null, search: '?page=ingame&component=messages', heures: HEURE, msgsJeu: [
-      m(1, trajet + '[1:88:16]. La flotte livre : Métal 17.961.650'),
-      m(2, trajet + '[1:88:16]. La flotte livre : Métal1.000Cristal2.000Deutérium30'),
-      m(3, trajet + '[1:88:16]. La flotte ne livre pas de ressources'),
-      m(4, trajet + '[1:88:4]. La flotte livre : Métal 5.000'),
-      m(5, trajet + '[1:88:16]. La flotte livre : Métal 17,9M')] }).envois().find(x => x.type === 'snapshot').data;
-    assert.deepEqual(JSON.parse(JSON.stringify(snap.expoRetours)).map(r => [r.id, r.de, r.dest, r.cargo]), [
-      ['1', DE, DEST, [17961650, 0, 0]], ['2', DE, DEST, [1000, 2000, 30]], ['3', DE, DEST, [0, 0, 0]]]);
-    assert.equal(snap.expoRetours[0].at, Date.UTC(2026, 10, 18, 7, 50, 0));
-    assert.equal(snap.expoMsgs.length, 0);
+  /* ---------- ISS-738 : les messages réels du 2026-12-27 ---------- */
+
+  const REELS = require('./rapports/expedition.json');
+  const lit = msgs => JSON.parse(JSON.stringify(runPage({ skin: null, search: '?page=ingame&component=messages',
+    heures: { epoch: 1798375693, horloge: '27.12.2026 13:48:13', arrivees: [] }, msgsJeu: msgs }).envois().find(x => x.type === 'snapshot').data));
+
+  t('ISS-738 : la messagerie publie la soute et la flotte de chaque retour', () => {
+    const r = lit(REELS).expoRetours, vide = r.find(x => x.id === '8028452'), iris = r.find(x => x.id === '8028263');
+    assert.equal(r.length, 2);
+    assert.deepEqual(iris, { id: '8028263', at: 1798332210e3, de: DE, dest: DEST, cargo: [17961650, 0, 0], ships: { sc: 1058, lc: 212, pr: 1, bc: 1, pf: 1 } });
+    assert.deepEqual([vide.de, vide.dest, vide.cargo], ['1:79:8', '1:79:16', [0, 0, 0]]);
+    const m = REELS.find(x => x.id === '8028263');
+    assert.equal(lit([{ ...m, bulle: m.bulle.replace('Traqueur', 'Vaisseau inconnu') }]).expoRetours[0].ships, null, 'une flotte lue à moitié passerait pour des pertes');
+    assert.equal(lit([{ ...m, texte: m.texte.replace('1:88:16', '1:88:4') }]).expoRetours.length, 0, 'un transport ordinaire ne compte pas');
+  });
+
+  t('ISS-738 : la messagerie publie le butin chiffré des rapports', () => {
+    const r = Object.fromEntries(lit(REELS).expoMsgs.map(x => [x.id, x.rapport]));
+    assert.deepEqual(r['8026974'], { res: 'ressources', cargo: [17961650, 0, 0], ships: {} });
+    assert.deepEqual(r['8027557'], { res: 'vaisseaux', cargo: [0, 0, 0], ships: { cr: 37, pr: 4737, pf: 47, hf: 19, bb: 4 } });
+    assert.equal(r['8028069'].res, 'pirates');
+    assert.equal(r['8027600'].res, 'rien');
+    const m = REELS.find(x => x.id === '8026974');
+    assert.equal(lit([{ ...m, brut: { ...m.brut, 'data-raw-expeditionresult': 'jamaisVu' } }]).expoMsgs[0].rapport, undefined, 'un résultat inconnu laisse parler le texte');
+  });
+
+  /* L'expédition d'Iris telle que le panneau l'avait gardée : rapport déjà
+     rangé, soute à zéro, retour à 14:43:30 (heure de Tahiti). */
+  const iris = plus => ligne(Object.assign({ aller: 1798330935e3 - 3600e3, at: 1798332210e3, msg: '8026974', envoi: { ships: { sc: 1058, lc: 212, pr: 1, bc: 1, pf: 1 }, at: 0, src: 'aller' },
+    retour: { at: 1798332210e3, ships: { sc: 1058, lc: 212, pr: 1, bc: 1, pf: 1 }, cargo: [0, 0, 0], lu: 0, final: true } }, plus));
+
+  t('ISS-738 : un seul des deux messages suffit à chiffrer l\'expédition d\'Iris', () => {
+    const lus = lit(REELS);
+    for (const jeu of [{ expoMsgs: lus.expoMsgs }, { expoRetours: lus.expoRetours }, { expoMsgs: lus.expoMsgs, expoRetours: lus.expoRetours }]) {
+      const g = app(s => { s.expoLog = [iris()]; });
+      assert.equal(g.expoStats(g.S.expoLog).liste[0].cargaison, null, 'préalable : non lu');
+      g.applyGame({ meta: {}, planets: {}, moves: [], ...jeu });
+      const l = g.expoStats(g.S.expoLog).liste[0];
+      assert.deepEqual(l.cargaison, [17961650, 0, 0], Object.keys(jeu).join());
+      assert.equal(l.evenement, 'ressources');
+      assert.equal(l.navires, 0);
+      assert.ok(l.gain > 17e6);
+    }
+  });
+
+  const rapport = (id, at, r) => ({ id, at, coords: DEST, texte: '', rapport: Object.assign({ res: 'ressources', cargo: [0, 0, 0], ships: {} }, r) });
+
+  t('ISS-738 : deux jumelles reçoivent chacune leur rapport, même mal rangé avant', () => {
+    const a = NOW - 140 * MIN, evt = a + 3600e3;
+    for (const biais of [-60e3, 0, 60e3]) {
+      const g = app(s => { s.expoLog = [ligne({ aller: a, msg: 'r2' }, biais), ligne({ aller: a + 7000, msg: 'r1', cle: 'b' }, biais + 7000)]; });
+      g.expoMessages([rapport('r1', evt, { cargo: [1, 0, 0] }), rapport('r2', evt + 7000, { cargo: [2, 0, 0] })]);
+      assert.deepEqual(g.S.expoLog.slice().sort((x, y) => x.aller - y.aller).map(e => [e.msg, e.cargaison[0]]), [['r1', 1], ['r2', 2]], 'biais ' + biais);
+      assert.equal(g.expoMessages([rapport('r1', evt, { cargo: [9, 0, 0] })]), 0, 'relu, il ne change rien');
+    }
+  });
+
+  t('ISS-738 : un rapport lu en vol dit le butin, et le retour se range dans la même ligne', () => {
+    const g = app(), RET = parti(g);
+    g.expoMessages([rapport('v', (ALLER + 3600) * 1000, { res: 'vaisseaux', ships: { cr: 37 } })]);
+    const e = g.S.expoLog[0];
+    assert.ok(g.expoConnue(e));
+    assert.deepEqual(e.trouves, { cr: 37 });
+    g.expoJournal([vol(true, RET + 900, { volsAt: NOW - 60 * MIN })], NOW, 0);
+    assert.equal(g.S.expoLog.length, 1, 'pas de seconde ligne pour le retour');
+    assert.equal(e.retour.at, (RET + 900) * 1000);
+    g.expoJournal([], (RET + 5 * 3600) * 1000, 0);
+    assert.ok(!e.perdue, 'une flotte qui a trouvé quelque chose n\'est pas perdue');
+  });
+
+  t('ISS-738 : une trouvaille au rapport sauve une flotte sans retour lu ; une jumelle rend le rapport qui n\'est pas le sien', () => {
+    const g = app(); parti(g);
+    g.expoMessages([rapport('q', (ALLER + 3600) * 1000, { cargo: [7, 0, 0] })]);
+    g.expoJournal([], NOW + 48 * 3600e3, 0);
+    assert.ok(!g.S.expoLog[0].perdue);
+    const a = NOW - 140 * MIN, h = app(s => { s.expoLog = [ligne({ aller: a, msg: 'r2' }), ligne({ aller: a + 7000, msg: 'x', cle: 'b' }, 7000)]; });
+    h.expoMessages([rapport('r2', a + 3600e3 + 7000, { cargo: [2, 0, 0] })]);
+    assert.deepEqual(h.S.expoLog.map(e => e.msg), [undefined, 'r2']);
+  });
+
+  t('ISS-738 : le retour montre aussi ce qu\'un combat a coûté', () => {
+    const g = app(s => { s.expoLog = [ligne({ evenement: 'pirates' })]; });
+    g.expoLivraisons([livre({ cargo: [0, 0, 0], ships: Object.assign({}, FLOTTE, { lc: 480 }) })]);
+    assert.deepEqual(g.S.expoLog[0].pertes, { lc: 5 });
+    const h = app(), RET = parti(h);
+    h.expoMessages([rapport('p', (ALLER + 3600) * 1000, { res: 'pirates' })]);
+    assert.equal(h.expoStats(h.S.expoLog).liste[0].navires, null, 'avant le retour, les pertes restent inconnues');
+    assert.ok(RET);
   });
 };

@@ -1,0 +1,97 @@
+[
+ {
+  "id": "8028069",
+  "titre": "Résultat de l`expédition [1:74:16]",
+  "date": "27.12.2026 01:41:46",
+  "texte": "Nous avons dû nous défendre contre des pirates, heureusement qu`ils n`étaient pas trop nombreux.Extrait du journal de bord d`un officier de communication : C`est un sentiment assez unique de se savoir le premier à explorer ce coin perdu de la galaxie.",
+  "brut": {
+   "data-raw-messagetype": "41",
+   "data-raw-timestamp": "1798332106",
+   "data-raw-date": "2026-12-27T00:41:46.000Z",
+   "data-raw-coords": "1:74:16",
+   "data-raw-depletion": "1",
+   "data-raw-size": "2",
+   "data-raw-expeditionresult": "combatPirates"
+  }
+ },
+ {
+  "id": "8027600",
+  "titre": "Résultat de l`expédition [1:84:16]",
+  "date": "27.12.2026 01:35:18",
+  "texte": "Votre expédition a fait de superbes images d`une supernova. Mis à part, aucune information vraiment passionnante, mais votre photographe a de bonnes chances de remporter le Prix Meilleur Image de l`univers de l`année.Extrait du journal de bord d`un officier de communication : C`est un sentiment assez unique de se savoir le premier à explorer ce coin perdu de la galaxie.",
+  "brut": {
+   "data-raw-messagetype": "41",
+   "data-raw-timestamp": "1798331718",
+   "data-raw-date": "2026-12-27T00:35:18.000Z",
+   "data-raw-coords": "1:84:16",
+   "data-raw-depletion": "1",
+   "data-raw-size": "0",
+   "data-raw-expeditionresult": "nothing"
+  }
+ },
+ {
+  "id": "8027557",
+  "titre": "Résultat de l`expédition [1:84:16]",
+  "date": "27.12.2026 01:34:30",
+  "texte": "Votre expédition a découvert une forteresse stellaire, qui doit être abandonnée depuis très longtemps. Les techniciens ont découvert quelques vaisseaux dans les hangars et essaient de les remettre en marche.Extrait du journal de bord d`un officier de communication : C`est un sentiment assez unique de se savoir le premier à explorer ce coin perdu de la galaxie.",
+  "brut": {
+   "data-raw-messagetype": "41",
+   "data-raw-timestamp": "1798331670",
+   "data-raw-date": "2026-12-27T00:34:30.000Z",
+   "data-raw-coords": "1:84:16",
+   "data-raw-depletion": "1",
+   "data-raw-size": "2",
+   "data-raw-expeditionresult": "shipwrecks",
+   "data-raw-technologiesgained": "{\"206\":{\"name\":\"Croiseur\",\"amount\":37},\"210\":{\"name\":\"Sonde d`espionnage\",\"amount\":4737},\"219\":{\"name\":\"\\u00c9claireur\",\"amount\":47},\"205\":{\"name\":\"Chasseur lourd\",\"amount\":19},\"211\":{\"name\":\"Bombardier\",\"amount\":4}}"
+  }
+ },
+ {
+  "id": "8026974",
+  "titre": "Résultat de l`expédition [1:88:16]",
+  "date": "27.12.2026 01:22:15",
+  "texte": "Sur cette planète complètement isolée, nos chercheurs ont découvert des champs de ressources facilement exploitables et ont pû collecter un nombre non négligeable de matières premières.Extrait du journal de bord d`un officier de communication : Cette partie de l`univers n`a apparemment encore jamais été explorée.",
+  "brut": {
+   "data-raw-messagetype": "41",
+   "data-raw-timestamp": "1798330935",
+   "data-raw-date": "2026-12-27T00:22:15.000Z",
+   "data-raw-coords": "1:88:16",
+   "data-raw-depletion": "1",
+   "data-raw-size": "2",
+   "data-raw-expeditionresult": "ressources",
+   "data-raw-resourcesgained": "{\"metal\":17961650}"
+  }
+ },
+ {
+  "id": "8028452",
+  "titre": "Retour d`une flotte",
+  "date": "27.12.2026 01:45:13",
+  "texte": "Votre flotte revient sur la planète Echo [1:79:8] depuis la planète [1:79:16]. La flotte ne livre pas de ressources",
+  "brut": {
+   "data-raw-messagetype": "34",
+   "data-raw-timestamp": "1798332313",
+   "data-raw-date": "2026-12-27T00:45:13.000Z",
+   "data-raw-sourceplanetname": "",
+   "data-raw-targetplanetcoordinates": "1:79:8",
+   "data-raw-targetplanettype": "1",
+   "data-raw-targetplanetname": "Echo"
+  },
+  "bulle": "<ul><li>Grand transporteur: 485</li><li>Sonde d&#96;espionnage: 1</li><li>Traqueur: 1</li><li>Éclaireur: 1</li></ul>"
+ },
+ {
+  "id": "8028263",
+  "titre": "Retour d`une flotte",
+  "date": "27.12.2026 01:43:30",
+  "texte": "Votre flotte revient sur la planète Iris [1:90:13] depuis la planète [1:88:16].",
+  "brut": {
+   "data-raw-messagetype": "34",
+   "data-raw-timestamp": "1798332210",
+   "data-raw-date": "2026-12-27T00:43:30.000Z",
+   "data-raw-sourceplanetname": "",
+   "data-raw-targetplanetcoordinates": "1:90:13",
+   "data-raw-targetplanettype": "1",
+   "data-raw-targetplanetname": "Iris",
+   "data-raw-cargo": "{\"metal\":17961650,\"crystal\":0,\"deuterium\":0,\"food\":0}"
+  },
+  "bulle": "<ul><li>Petit transporteur: 1058</li><li>Grand transporteur: 212</li><li>Sonde d&#96;espionnage: 1</li><li>Traqueur: 1</li><li>Éclaireur: 1</li></ul>"
+ }
+]

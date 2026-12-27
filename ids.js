@@ -606,24 +606,53 @@ function ogDateSol(avant, sol, ouverte, now) {
   return avant.sol === sol ? avant : { sol, at: now };
 }
 
+/** Des ressources écrites en JSON par le jeu (`{"metal":17961650}`) → [m, c, d], ou null si ça ne se lit pas. */
+function ogRessourcesJson(txt) {
+  let o = null; try { o = JSON.parse(txt || 'null'); } catch (e) { o = null; }
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+  const v = ['metal', 'crystal', 'deuterium'].map(k => +(o[k] || 0));
+  return v.every(x => Number.isFinite(x) && x >= 0) ? v : null;
+}
+
 /**
- * ISS-732 : ce que livre un retour d'expédition, lu dans le message « Retour
- * d'une flotte ». Un montant abrégé (« 17,9 M ») n'est pas cru : le journal
- * garde des montants exacts.
- * @param {string} texte le corps du message
- * @returns {{de:string, dest:string, cargo:number[]}|null} null si le message
- *   ne parle pas d'une expédition (position 16) ou ne se lit pas
+ * ISS-738 : un message « Retour d'une flotte » (type 34, relevé sur s284-fr le
+ * 2026-12-27). Le bloc caché porte la soute, l'infobulle du mot « flotte » la
+ * composition rentrée ; le butin affiché, lui, est hors du corps du message. Une soute vide
+ * n'a pas de bloc `cargo` : le corps le dit en toutes lettres.
+ * @param {{cargo:string, de:string, corps:string, flotte:string}} m la soute en
+ *   JSON, les coordonnées d'arrivée, le texte du corps, l'infobulle en HTML
+ * @returns {{de:string, dest:string, cargo:number[], ships:object|null}|null}
+ *   null si la flotte ne revient pas d'une expédition (position 16) ; `ships`
+ *   null dès qu'un vaisseau ne se reconnaît pas : une flotte lue à moitié
+ *   passerait pour des pertes
  */
-function ogRetourExpo(texte) {
-  const c = /\[(\d+:\d+:\d+)\].*?\[(\d+:\d+:16)\]/.exec(texte);
-  if (!c) return null;
-  const de = c[1], dest = c[2];
-  if (/ne livre (?:pas|aucune)/i.test(texte)) return { de, dest, cargo: [0, 0, 0] };
-  const livre = (/\blivre\s*:(.*)/i.exec(texte) || [])[1];
-  if (!livre || /\d,\d/.test(livre)) return null;
-  const cargo = [/m[ée]tal\D{0,20}(\d[\d.]*)/i, /cristal\D{0,20}(\d[\d.]*)/i, /deut[ée]rium\D{0,20}(\d[\d.]*)/i]
-    .map(re => +((re.exec(livre) || [])[1] || '0').replace(/\./g, ''));
-  return cargo.some(x => x > 0) ? { de, dest, cargo } : null;
+function ogRetourExpo(m) {
+  const dest = (/\[(\d+:\d+:16)\]/.exec(m.corps || '') || [])[1], cargo = ogRessourcesJson(m.cargo)
+    || (!m.cargo && /ne livre pas de ressources/i.test(m.corps || '') ? [0, 0, 0] : null);
+  if (!dest || !cargo || !/^\d+:\d+:\d+$/.test(m.de || '')) return null;
+  let ships = {};
+  for (const l of String(m.flotte || '').matchAll(/<li>([^<]*):\s*([\d.]+)\s*<\/li>/gi)) {
+    const k = OG_SHIP_NOMS[ogNorm(l[1].replace(/&#96;/g, '`'))];
+    if (!k || !Object.values(OG_SHIPS).includes(k)) { ships = null; break; }
+    ships[k] = (ships[k] || 0) + +l[2].replace(/\./g, '');
+  }
+  return { de: m.de, dest, cargo, ships: ships && Object.keys(ships).length ? ships : null };
+}
+
+/**
+ * ISS-738 : ce que dit le bloc caché d'un rapport d'expédition (type 41).
+ * @param {function(string):(string|null)} attr lit un attribut `data-raw-*`
+ * @returns {{res:string, cargo:number[]|null, ships:object}|null} null pour un
+ *   résultat jamais relevé : le texte du rapport décide alors, comme avant
+ */
+function ogRapportExpo(attr) {
+  const res = { ressources: 'ressources', shipwrecks: 'vaisseaux', combatPirates: 'pirates', nothing: 'rien' }[attr('expeditionresult')];
+  if (!res) return null;
+  const ships = {};
+  let o = null; try { o = JSON.parse(attr('technologiesgained') || 'null'); } catch (e) { o = null; }
+  for (const [id, x] of Object.entries(o && typeof o === 'object' ? o : {})) if (OG_SHIPS[id] && x && +x.amount > 0) ships[OG_SHIPS[id]] = Math.round(+x.amount);
+  const cargo = attr('resourcesgained') ? ogRessourcesJson(attr('resourcesgained')) : res === 'ressources' ? null : [0, 0, 0];
+  return { res, cargo, ships };
 }
 
 /**
