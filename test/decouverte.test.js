@@ -219,6 +219,7 @@ module.exports = ({ t, assert }) => {
     const h = voisines({ m: 50000, c: 10000, d: 5000 });
     assert.ok(/cp=102/.test(h.missionGo(carte(h))), 'juste de quoi : la plus proche garde la main');
     const u = voisines({ m: 5000, c: 1000, d: 500 });
+    assert.equal(carte(u).what, 'Découverte : système 1:142', 'le système ne change pas parce que sa colonie n\'en paie qu\'une');
     assert.ok(/cp=101/.test(u.missionGo(carte(u))), 'de quoi en payer une seule : la voisine, qui les paie toutes');
     const k = voisines({ m: 50000, c: 10000, d: 4999 });
     assert.ok(/cp=101/.test(k.missionGo(carte(k))), 'une seule ressource manque : la voisine');
