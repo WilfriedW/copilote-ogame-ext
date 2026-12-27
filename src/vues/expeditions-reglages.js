@@ -72,7 +72,7 @@ function expoStatsHtml(){
     <h3>Par planète de départ</h3><div class="tbl-wrap"><table>${tete}<tbody>${pl}</tbody></table></div>
     <h3>Selon les expéditions vers le même système dans les 24 h précédentes</h3><div class="tbl-wrap"><table>${tete}<tbody>${so}</tbody></table></div>
     <h3>Chaque expédition</h3><div class="tbl-wrap"><table><thead><tr><th>Retour</th><th>Départ</th><th>Événement</th><th class="n">M / C / D</th><th class="n">Vaisseaux</th><th class="n">Gain</th></tr></thead><tbody>${det}</tbody></table></div>
-    ${st.liste.some(e => !e.cargaison) ? `<p class="note">« non lu » : aucune page du jeu n'a montré la soute après l'événement. Ouvre les messages « Retour d'une flotte » de ta messagerie, le montant s'inscrit ici.</p>` : ''}
+    ${st.liste.some(e => !e.cargaison) ? `<p class="note">« non lu » : aucune page du jeu n'a montré la soute après l'événement. Ouvre dans ta messagerie l'onglet Expéditions, ou les messages « Retour d'une flotte » de l'onglet Divers : le résultat s'inscrit ici.</p>` : ''}
     <p class="note"><b>Estimation.</b> Carburant et durée supposent un vol à 100 % de vitesse. Sans aller vu ni composition préparée, les vaisseaux trouvés et perdus restent inconnus. Le type d'événement vient du rapport quand tu l'as ouvert, sinon des mouvements. « Vaisseaux » : trouvés moins perdus, en équivalent métal ; « Gain » ajoute les ressources et retire le carburant.</p>
   </details>`;
 }

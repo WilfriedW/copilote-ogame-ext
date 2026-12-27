@@ -155,8 +155,13 @@ function runPage({ skin, planetId = '33657643', planetType = null, costs = [], s
     const corps = el('span', { className: 'msgContent', textContent: m.texte });
     const b = el('div', { className: 'msg', textContent: [m.titre, m.date, m.texte].join(' ') });
     [titre, date, corps].forEach(c => b.appendChild(c));
+    // le bloc caché du message et l'infobulle du mot « flotte » (ISS-738)
+    const brut = m.brut ? el('div', { className: 'rawMessageData' }) : null, bulle = m.bulle ? el('span', {}) : null;
+    if (brut) brut.getAttribute = n => (n in m.brut ? m.brut[n] : null);
+    if (bulle) bulle.getAttribute = n => (n === 'data-tooltip-title' ? m.bulle : null);
+    corps.querySelector = sel => (sel === '[data-tooltip-title]' ? bulle : null);
     b.getAttribute = n => (n === 'data-msg-id' ? String(m.id) : null);
-    b.querySelector = sel => (sel === '.msgTitle, .msg_title' ? titre : sel === '.msgContent, .msg_content' ? corps : null);
+    b.querySelector = sel => (sel === '.msgTitle, .msg_title' ? titre : sel === '.msgContent, .msg_content' ? corps : sel === '.rawMessageData' ? brut : null);
     b.querySelectorAll = sel => (sel === '*' ? [titre, date, corps] : []);
     return b;
   });

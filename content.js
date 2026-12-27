@@ -417,7 +417,10 @@
     if (component === 'messages') {
       const dec = decalageServeur();
       expoMsgs = []; expoRetours = [];
+      const brut = el => { const r = el.querySelector('.rawMessageData'); return n => (r && r.getAttribute('data-raw-' + n)) || null; };
       const dateDe = el => {
+        const t = +brut(el)('timestamp');
+        if (t > 0) return t * 1000;
         for (const n of el.querySelectorAll('*')) {
           if (n.children.length) continue;
           const m = DATE_JEU.exec((n.dataset && n.dataset.cpSrv) || (n.textContent || '').trim());
@@ -432,7 +435,9 @@
         /* ISS-732 : « Retour d'une flotte » dit ce que la soute a livré, même
            quand aucune page n'a été relue pendant le vol retour. */
         if (id && /retour d.une flotte/i.test(titre)) {
-          const at = dateDe(el), r = ogRetourExpo(clean((el.querySelector('.msgContent, .msg_content') || el).textContent));
+          const corps = el.querySelector('.msgContent, .msg_content'), bulle = corps && corps.querySelector('[data-tooltip-title]');
+          const at = dateDe(el), r = ogRetourExpo({ cargo: brut(el)('cargo'), de: brut(el)('targetplanetcoordinates'),
+            corps: clean(corps && corps.textContent), flotte: bulle && bulle.getAttribute('data-tooltip-title') });
           if (at && r) expoRetours.push({ id, at, ...r });
           return;
         }
@@ -442,7 +447,8 @@
         const at = dateDe(el);
         const corps = el.querySelector('.msgContent, .msg_content');
         const texte = clean((corps || el).textContent).slice(0, 800);
-        if (at && texte) expoMsgs.push({ id, at, coords, texte });
+        const rapport = ogRapportExpo(brut(el));
+        if (at && texte) expoMsgs.push({ id, at, coords, texte, ...(rapport ? { rapport } : {}) });
       });
     }
 

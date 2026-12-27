@@ -511,7 +511,10 @@ function expoPrevu(e){
 }
 /** Une expédition dont le résultat est su : retour lu après l'événement,
     livraison lue dans la messagerie, ou flotte perdue. */
-const expoConnue = e => !!(e && (e.perdue || e.livre || (e.retour && e.retour.final && e.retour.ships)));
+const retourSu = e => !!(e && (e.perdue || e.livre || (e.retour && e.retour.final && e.retour.ships)));
+/* Le rapport suffit à dire le résultat, mais la flotte vole encore : son
+   retour reste à lire, et peut encore changer d'heure (ISS-738). */
+const expoConnue = e => retourSu(e) || !!(e && e.gagne);
 
 /** La composition que « Préparer » a proposée pour ce départ, faute d'aller vu. */
 function expoPrepPour(e, avant){
@@ -546,6 +549,12 @@ function expoFinalise(e){
       if(expoEchange(env, e.trouves, e.pertes)){ e.trouves = null; e.pertes = null; }
     }
   } else if(e.livre) e.cargaison = e.livre;
+  /* ISS-738 : le rapport chiffre ce que la soute n'a pas montré. Il nomme aussi
+     les vaisseaux trouvés, que l'écart entre deux flottes ne fait que déduire. */
+  if(e.gagne && !e.perdue){
+    if(e.gagne.cargo && !e.livre && !expoSomme(e.cargaison)) e.cargaison = e.gagne.cargo;
+    if(Object.keys(e.gagne.ships).length) e.trouves = Object.assign({}, e.gagne.ships);
+  }
   const ships = env || ret;
   const f = ships && flight(e.de, expoDest(e), ships, 100);
   e.carburant = f ? Math.round(f.fuel*(e.perdue ? 1 : 2)) : null;
@@ -618,7 +627,7 @@ export function expoJournal(moves, now, listeVue){
     if(!e){
       /* Un retard ou une avance déplace l'heure du retour : l'entrée en vol
          vers ce système, partie avant, est la même expédition. */
-      const enVol = log.filter(x => x.de === m.origin && expoDest(x) === m.dest && !x.perdue && !expoConnue(x)
+      const enVol = log.filter(x => x.de === m.origin && expoDest(x) === m.dest && !retourSu(x)
         && (x.aller || 0) < r && (!x.retour || Math.abs(x.retour.at - r) < 24*3600e3) && !encoreVu(x));
       /* Deux flottes jumelles vers le même système : la composition dit
          laquelle rentre, sinon l'heure. Prendre la dernière partie donnait à
@@ -655,7 +664,8 @@ export function expoJournal(moves, now, listeVue){
   }
   // Les flottes qui ne reviendront pas.
   for(const e of log){
-    if(!e.aller || e.perdue || expoConnue(e)) continue;
+    // une trouvaille au rapport prouve que la flotte a survécu
+    if(!e.aller || retourSu(e) || (e.gagne && (expoSomme(e.gagne.cargo) > 0 || Object.keys(e.gagne.ships).length))) continue;
     const prevu = expoPrevu(e);
     if(listeVue && listeVue > expoEvtAt(e) && listeVue < prevu && (e.retourVu || 0) < listeVue - 60e3) e.manque = listeVue;
     if(now > prevu + EXPO_PERDUE_MS && (!e.retour || e.manque)){ e.perdue = true; touche.add(e); }
@@ -678,21 +688,44 @@ function expoTaille(){
 export function expoMessages(msgs){
   if(!Array.isArray(msgs) || !Array.isArray(S.expoLog)) return 0;
   let n = 0;
+  /* L'événement tombe un nombre entier d'heures après l'arrivée : la seconde
+     exacte distingue deux flottes jumelles, l'heure estimée du retour non. */
+  const ecart = (e, at) => e.aller && expoFinDeTenue(e.aller, at) ? 0 : 1000 + Math.abs(expoEvtAt(e) - at);
   for(const m of msgs){
     if(!m || !m.id || !Number.isFinite(+m.at) || !parseC(m.coords)) continue;
-    if(S.expoLog.some(e => e.msg === String(m.id))) continue;
+    const id = String(m.id), tenant = S.expoLog.find(e => e.msg === id), r = rapportSain(m.rapport);
+    /* Un rapport déjà rangé n'est repris que pour son butin (ISS-738) : les
+       versions d'avant n'en gardaient que le type d'événement. */
+    if(tenant && (!r || tenant.gagne)) continue;
     const c = parseC(m.coords), sys = `${c[0]}:${c[1]}`;
-    const cands = S.expoLog.filter(e => e.sys === sys && !e.msg && Math.abs(expoEvtAt(e) - m.at) < 2*3600e3);
+    const cands = S.expoLog.filter(e => e.sys === sys && !e.gagne && (!e.msg || e === tenant || (r && ecart(e, m.at) === 0)) && Math.abs(expoEvtAt(e) - m.at) < 2*3600e3);
     if(!cands.length) continue;
-    const e = cands.sort((a,b)=>Math.abs(expoEvtAt(a)-m.at) - Math.abs(expoEvtAt(b)-m.at))[0];
-    e.msg = String(m.id);
+    const e = cands.sort((a,b)=>ecart(a, m.at) - ecart(b, m.at))[0];
+    if(tenant && tenant !== e){ delete tenant.msg; delete tenant.evSrc; expoFinalise(tenant); }
+    e.msg = id;
     /* Un rapport qu'on ne sait pas lire ne dit rien : il ne remplace pas ce
        que les mouvements ont montré (une soute pleine, des vaisseaux en plus). */
-    const ev = expoEvtDe(m.texte);
+    const ev = r ? r.res : expoEvtDe(m.texte);
     if(ev !== 'autre'){ e.evSrc = 'msg'; e.evenement = ev; }
+    if(r){
+      e.gagne = {cargo:r.cargo, ships:r.ships};
+      if(e.perdue && (expoSomme(r.cargo) > 0 || Object.keys(r.ships).length)) e.perdue = false;
+      expoFinalise(e);
+    }
     n++;
   }
   return n;
+}
+/** Le bloc chiffré d'un rapport, ou null s'il n'a pas la forme attendue. */
+function rapportSain(r){
+  if(!r || typeof r !== 'object' || !EXPO_EVTS[r.res]) return null;
+  const g = gagneSain(r);
+  return g && {res:r.res, cargo:g.cargo, ships:g.ships};
+}
+function gagneSain(g){
+  if(!g || typeof g !== 'object') return null;
+  const ships = Object.fromEntries(Object.entries(g.ships && typeof g.ships === 'object' ? g.ships : {}).filter(([k,n])=>SHIPS[k] && +n > 0).map(([k,n])=>[k, +n]));
+  return {cargo:Array.isArray(g.cargo) && g.cargo.length === 3 ? g.cargo.map(x => Math.max(0, +x || 0)) : null, ships};
 }
 
 /**
@@ -700,7 +733,7 @@ export function expoMessages(msgs){
  * Le message est daté du retour, à quelques secondes près ; c'est le jeu qui
  * parle, il l'emporte donc sur une soute lue en vol, et corrige aussi les
  * lignes enregistrées à zéro avant le correctif.
- * @param {{id:string, at:number, de:string, dest:string, cargo:number[]}[]} msgs
+ * @param {{id:string, at:number, de:string, dest:string, cargo:number[], ships:object|null}[]} msgs
  * @returns {number} les expéditions complétées
  */
 export function expoLivraisons(msgs){
@@ -718,7 +751,10 @@ export function expoLivraisons(msgs){
     if(!e) continue;
     e.livre = m.cargo.map(x => Math.max(0, +x || 0)); e.livreMsg = id;
     if(e.perdue) e.perdue = false;
-    if(!e.retour) e.retour = {at:+m.at, ships:null, cargo:null, lu:0, final:false};
+    const g = gagneSain(m);
+    // le message dit aussi ce qui est rentré : trouvailles et pertes s'en déduisent
+    if(Object.keys(g.ships).length) e.retour = {at:+m.at, ships:g.ships, cargo:g.cargo, lu:+m.at, final:true};
+    else if(!e.retour) e.retour = {at:+m.at, ships:null, cargo:null, lu:0, final:false};
     expoFinalise(e);
     n++;
   }
@@ -736,7 +772,9 @@ function expoPretes(log){
     return e;
   });
 }
-const expoSansNavires = e => e.evSrc === 'msg' && e.evenement === 'vaisseaux' && !Object.keys(e.trouves || {}).length;
+const expoSansNavires = e => e.evSrc === 'msg' && ((e.evenement === 'vaisseaux' && !Object.keys(e.trouves || {}).length)
+  // un combat au rapport ne dit pas ce qu'il a coûté : seul le retour le montre
+  || (e.evenement === 'pirates' && !retourSu(e)));
 /** Une expédition dont une part du gain n'a pas été lue. */
 const expoIncomplete = e => !Array.isArray(e.cargaison) || expoSansNavires(e);
 /** Ce que rapporte une expédition connue, en équivalent métal : ressources et
@@ -1129,7 +1167,7 @@ export function expoRepare(log){
     const tel = expoEcart(x.envoi.ships, x.retour.ships) + expoEcart(y.envoi.ships, y.retour.ships);
     const croise = expoEcart(x.envoi.ships, y.retour.ships) + expoEcart(y.envoi.ships, x.retour.ships);
     if(croise >= tel) continue;
-    for(const k of ['retour','retourVu','msg','evSrc','evenement','livre','livreMsg']){ const t = x[k]; x[k] = y[k]; y[k] = t; }
+    for(const k of ['retour','retourVu','msg','evSrc','evenement','livre','livreMsg','gagne']){ const t = x[k]; x[k] = y[k]; y[k] = t; }
     touche.add(x); touche.add(y);
   }
   // La rangée de fin d'exploration devenue une flotte perdue.
@@ -1170,6 +1208,7 @@ export function expoEntreeSaine(e){
   for(const k of ['trouves','pertes']) if(e[k] != null) e[k] = flotte(e[k]);
   if(e.cargaison != null) e.cargaison = res(e.cargaison);
   if(e.livre != null) e.livre = res(e.livre);
+  if(e.gagne != null) e.gagne = gagneSain(e.gagne);
   for(const k of ['carburant','duree','aller']) if(e[k] != null && !Number.isFinite(+e[k])) e[k] = null;
   if(e.evenement != null && !EXPO_EVTS[e.evenement]) e.evenement = 'autre';
   return e;

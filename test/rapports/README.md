@@ -19,12 +19,16 @@ rapport complet arrive, il remplace `complet.txt` et corrige la table d'un mot.
 
 ## Rapports d'expédition
 
-Aucun vrai rapport d'expédition n'a encore été relevé. Le vocabulaire de
-`EXPO_MOTS` (app.js) est **construit** : des mots-clés (pirates, trou noir,
-marchand, retard…) et non des phrases du jeu. La règle est la même que pour
-l'espionnage : un texte qui ne contient aucun mot connu donne « autre », jamais
-une supposition. Le jour où de vrais rapports arrivent, ils s'ajoutent ici et
-les tests les lisent.
+- **`expedition.json` — réel.** Quatre rapports (type 41) et deux retours de
+  flotte (type 34) de s284-fr, pages de la messagerie enregistrées par Wilfried
+  le 27 décembre 2026 (ISS-738) : attributs `data-raw-*` du bloc caché, texte du
+  corps, infobulle de la flotte. Il prouve quatre valeurs de
+  `data-raw-expeditionresult` : `ressources`, `shipwrecks`, `combatPirates`,
+  `nothing`. Les autres (aliens, retard, marchand, objet, trou noir) n'ont pas été
+  vues : leur type se lit toujours dans le texte.
+
+Le vocabulaire de `EXPO_MOTS` (src/flotte/expeditions.js) reste **construit** :
+un texte qui ne contient aucun mot connu donne « autre », jamais une supposition.
 
 # Encadré du chantier spatial
 
