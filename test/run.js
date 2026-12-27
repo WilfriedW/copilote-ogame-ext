@@ -6886,7 +6886,7 @@ require('./en-tete.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./navigation.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./maintenant-filtres.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./fins-de-file.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
-require('./menu-plus.test')({ t, assert, loadApp, fixtureState, SOIR });
+require('./barre.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./lunes.test')({ t, assert, loadApp, fixtureState, runPage, lu, SOIR });
 require('./lunes-maintenant.test')({ t, assert, loadApp, fixtureState, lu, SOIR });
 require('./lune-ordre.test')({ t, assert, loadApp, fixtureState, SOIR });
@@ -7130,7 +7130,7 @@ t('ISS-171 : les onglets passent à la ligne au lieu de se cacher à droite', ()
   const css = CSS();
   /* ENH-397 (accord de Wilfried) : la barre principale tient sur une ligne,
      ses boutons rétrécissent ensemble ; aucun ne sort du cadre. */
-  assert.match(css, /nav\.tabs>button,nav\.tabs>\.plus>summary\{flex:1 1 0;min-width:0/, 'les boutons de la barre principale rétrécissent');
+  assert.match(css, /nav\.tabs>button\{flex:1 1 auto;min-width:0/, 'les boutons de la barre principale rétrécissent');
   assert.match(css, /\.seg\{[^}]*flex-wrap:wrap/, 'les sous-onglets aussi');
   /* Une pilule à 999px sur deux lignes devient un ovale : la barre prend
      l'arrondi des cartes. */
@@ -8800,8 +8800,8 @@ const LUNE = s => {
   s.moonCalc = { pid: s.planets[0].id, ship: 'lf', n: 1000, bou: 0, viser: 12 };
 };
 
-/* ENH-397 (accord de Wilfried) : Lune s'ouvre depuis le menu « Plus »
-   (test/menu-plus.test.js) ; Outils montre alors la page Lune. */
+/* ENH-740 (demande de Wilfried) : Lune s'ouvre depuis Réglages › Données
+   (test/barre.test.js) ; Outils montre alors la page Lune. */
 t('Outils ouvert sur Lune montre la page Lune', () => {
   const g = app(LUNE);
   assert.equal(g.VIEWS.tools(), g.VIEWS.moon());
@@ -11594,7 +11594,7 @@ t('cartes : compteurs colorés, rien quand l\'onglet est vide', () => {
   assert.ok(/data-carte-tab="x" aria-selected="false">X<\/button>/.test(h));
 });
 /* ENH-397 (accord de Wilfried) : plus de sous-barre dans Outils, ses pages
-   s'ouvrent depuis la barre principale ou le menu « Plus ». */
+   s'ouvrent depuis la barre principale ou les Réglages (ENH-740). */
 t('cartes : Outils n\'a plus de sous-barre, Colonie par défaut', () => {
   const g = appCartes();
   const h = g.VIEWS.tools();
@@ -12768,7 +12768,7 @@ t('ENH-54 : chaque carte de Réglages est dans son groupe, aucune ne manque', ()
   assert.deepEqual(titresDuGroupe(h, 'jeu'), ['Profil', 'Ma journée', 'Formes de vie découvertes', 'Bonus', 'Énergie']);
   assert.deepEqual(titresDuGroupe(h, 'affichage'), ['Allure du panneau', 'Page du jeu']);
   assert.deepEqual(titresDuGroupe(h, 'moteur'), ['Règles du moteur']);
-  assert.deepEqual(titresDuGroupe(h, 'donnees'), ['Relevé du jeu', 'Sauvegarde', 'Version']);
+  assert.deepEqual(titresDuGroupe(h, 'donnees'), ['Relevé du jeu', 'Sauvegarde', 'Serveur', 'Pages peu utilisées', 'Version']);
   // Les champs lus par REFRESH.settings et bind() restent dans le DOM, masqués ou non.
   for (const id of ['aideJour', 'daySum', 'sSkin', 'ioSave', 'sRatio']) assert.ok(h.includes(`id="${id}"`), id);
 });

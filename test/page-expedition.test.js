@@ -42,7 +42,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, lu, JOUR, flotteDExpeditio
 
   t('ENH-676 : « Expédition » s\'écrit en entier dans la barre', () => {
     const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'panel.css'), 'utf8');
-    assert.match(css, /nav\.tabs>button,nav\.tabs>\.plus\{flex-basis:auto\}/, 'la largeur suit le mot');
+    assert.match(css, /nav\.tabs>button\{flex:1 1 auto;/, 'la largeur suit le mot');
     assert.match(charge().barreHtml(), /<span class="lib">Expédition<\/span>/);
   });
 };

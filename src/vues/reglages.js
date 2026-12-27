@@ -29,11 +29,11 @@ import { SEV_LABEL } from './carte.js';
 import { bascule, infoBulle } from './commun.js';
 import { defModeleCarte, defPicker } from './defense.js';
 import { MASQUE_CLES, masque, toutMasque, RELEVE_CONFIANCE } from './entete.js';
-import { fold, cardLayout, carteHtml, HABILLAGES, habillage } from './navigation.js';
+import { fold, cardLayout, carteHtml, PAGES_RANGEES, HABILLAGES, habillage } from './navigation.js';
 import { VERSIONS, MAJ, plusRecente } from './version.js';
 import { SONS } from '../minuteurs/sons.js';
 import { SHIP_COURT } from '../flotte/vaisseaux.js';
-import { APP_VERSION } from '../../app.js';
+import { APP_VERSION, VIEWS } from '../../app.js';
 import { ORDRES_PLANETES, ordrePlanetesChoisi, planetesEnOrdre } from './ordre-planetes.js';
 import { specialites, VOC_KEYS, VOC_NOM } from '../plan/vocations.js';
 /* ENH-462 : chaque carte des Réglages se plie comme le reste du panneau, et
@@ -226,6 +226,10 @@ settings(){
       <div class="row"><button class="btn" id="ioImport">Importer le texte collé</button></div>
       <h3 class="mt-2">Journal des écarts ${infoBulle('<p class="note">Chaque fois qu\'une page du jeu montre autre chose que ce que le copilote croyait (par exemple des vaisseaux au sol), une ligne s\'ajoute ici : la page, la planète, l\'estimé et le lu. Copie-le dans une issue pour corriger la cause. Il reste sur ce poste et part dans la sauvegarde.</p>')}</h3>
       ${ecartsHtml()}`)}
+    ${VIEWS.server()}
+    ${pli('pages', 'Pages peu utilisées', `
+      <p class="note">Sorties de la barre du haut, elles marchent comme avant.</p>
+      <div class="row">${PAGES_RANGEES.map(([k, i, l])=>`<button class="btn" type="button" data-goto="${esc(k)}"><span aria-hidden="true">${i}</span> ${esc(l)}</button>`).join('')}</div>`)}
     ${versionCard()}`,
   });
 },
