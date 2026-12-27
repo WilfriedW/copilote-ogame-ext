@@ -269,6 +269,8 @@ l'heure du rappel (22:00), les jours actifs, l'heure de réveil — la fin de
 nuit du plan du jour, un seul réglage pour les deux (7 h), à la minute près.
 À l'heure du rappel l'icône affiche « FS » — aucune
 notification — jusqu'à ce que tu cliques **Vu** sur « Ce soir », dans Plan.
+Jusqu'au réveil, il passe devant les files finies et les alertes critiques ;
+seules une attaque et une version instable restent devant.
 Une planète coffre-fort garde sa flotte ; les autres envoient la leur vers un
 coffre-fort ou une planète que rien n'attaque. Heures du rappel en heure locale du navigateur.
 

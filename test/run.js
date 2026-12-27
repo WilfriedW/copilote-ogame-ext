@@ -11249,7 +11249,7 @@ function chargeWorker(local, alarmes) {
 }
 const fs = require('fs'), path = require('path');
 
-require('./securite.test')({ t, assert, lu, loadApp, fixtureState, mission, SOIR, chargeWorker });
+require('./securite.test')({ t, ta, assert, lu, loadApp, fixtureState, mission, SOIR, chargeWorker });
 require('./notifications.test')({ t, ta, assert, app, JOUR });
 require('./meteo-navigation.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 

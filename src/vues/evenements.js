@@ -126,8 +126,8 @@ export function bind(){
        la valeur. */
     if(k === 'night') modeNuit(S.day.night);
     if(k === 'backHour' && S.day.night) modeNuit(true);
-    // L'heure du rappel suit le coucher et l'allumage : l'alarme se recale.
-    if(k === 'nightStart' || k === 'nuitAvance') armeRappel();
+    // Le rappel va de l'allumage au réveil : l'alarme et sa durée se recalent.
+    if(k === 'nightStart' || k === 'nuitAvance' || k === 'nightEnd') armeRappel();
     save();
     /* Le mode nuit filtre les cartes et change l'en-tête : il faut tout
        redessiner, pas seulement rafraîchir le volet. */

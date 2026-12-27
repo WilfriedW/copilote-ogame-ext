@@ -13,6 +13,7 @@ import {
   timeSeen, timeTitle, dur, timeMode, formatTime,
   poseModeHeure
 } from '../core/temps.js';
+import { fsRappelVu } from '../securite/securite.js';
 import { S } from '../core/etat.js';
 import { esc, planetRef, planetHue } from '../core/format.js';
 import { lfAOuvrirCase, lfCost } from '../formes-de-vie/formes-de-vie.js';
@@ -630,6 +631,8 @@ export function modeNuit(on){
      l'abri de cette nuit se tait jusqu'à ce qu'il le rallume (ISS-434). Le
      réveil qui l'éteint au matin tombe hors de la soirée et ne retient rien. */
   S.day.nuitCoupee = on ? null : (S.day.night && nuitCle(Date.now())) || null;
+  // « Ce soir » disparaît avec lui, et son bouton « Vu » : le rappel ne s'éteindrait plus (ENH-736)
+  if(S.day.nuitCoupee) fsRappelVu();
   S.day.night = !!on;
   if(!on) S.day.backHour = null;
   S.day.until = on ? (wakeTime(Date.now()) || 0) : 0;
