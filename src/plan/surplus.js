@@ -14,7 +14,7 @@ import { B, T, levelCost, CRAWLER_COST } from '../core/formules.js';
 import { planetById } from '../core/planetes.js';
 import { buildTime } from '../core/serveur.js';
 import { dur, formatTime } from '../core/temps.js';
-import { DEF, defsOf, defPropositions } from '../defense/defense.js';
+import { DEF, defsOf, defPropositions, lotDefMin } from '../defense/defense.js';
 import { labOkPour } from '../economie/chantiers.js';
 import { pertesParHeure, hangarSiJustifie, horizonPlein } from '../economie/debordements.js';
 import { production, mse, NOM_RES, stockNow } from '../economie/production.js';
@@ -28,7 +28,7 @@ import {
 } from './journee.js';
 import { flotteLibre, soutePour, surplusMin, convoiVaut } from './palier.js';
 import { rankUpgrades } from './vocations.js';
-import { EVAL, regleActive, regleParam, HANGARS, constatsVus } from '../regles/moteur.js';
+import { EVAL, regleActive, regleParam, HANGARS, constatsVus, lotDefensePart } from '../regles/moteur.js';
 /* ---------- les règles du moteur : stockage ---------- */
 /* Au plafond, la production s'arrête. Ce qui la relance, dans l'ordre :
    dépenser sur place ce que le plan juge déjà utile, sinon envoyer l'excédent
@@ -180,12 +180,20 @@ function utilesSurPlace(p, plan, dispo, k){
     if(!rech) for(const t of (nextResearch().list || []).slice(0, 3)) if(rechOk(t.k)) out.push({kind:'t', k:t.k, what:`${T[t.k].n} ${t.lvl}`, cost:levelCost(T[t.k], t.lvl), depuis:!ici});
   }
   /* Un lot de défense du modèle : autant de pièces que le stock libre en
-     paie, jamais plus que ce qui manque au palier. Page Défense jamais lue :
+     paie, jamais plus que ce qui manque au palier, jamais moins que le lot
+     minimum du plan (ISS-746). Page Défense jamais lue :
      rien, on doublerait ce qui existe. */
   const props = defsOf(p) && !chantier ? defPropositions(p) : null;
+  /* ISS-746 : le plan finit un palier par son dernier laser, plus tard dans la
+     journée. Proposé dès maintenant, quand il en manque encore cinquante, ce
+     reliquat redevenait un lot d'une pièce. */
+  for(let i = out.length - 1; i >= 0 && props; i--){
+    const c = out[i], ks = c.kind === 'def' && c.ships ? Object.keys(c.ships) : [], l = ks.length === 1 && props.ordre.find(x => x.k === ks[0]);
+    if(l && c.ships[l.k] < lotDefMin(DEF[l.k].c, l.manque, production(p).cap, lotDefensePart())) out.splice(i, 1);
+  }
   for(const l of (props && props.ordre) || []){
     const u = DEF[l.k].c, n = Math.min(l.manque, ...u.map((x, j) => x > 0 ? Math.floor(Math.max(0, dispo[j]) / x) : Infinity));
-    if(n < 1 || refused(cardKey('def', p.id, l.k))) continue;
+    if(n < 1 || n < lotDefMin(u, l.manque, production(p).cap, lotDefensePart()) || refused(cardKey('def', p.id, l.k))) continue;
     /* ENH-439 : le lot qui termine le palier prend avec lui les packs que
        l'excédent paie, comme dans le plan : seul, il proposait « 3 lasers
        lourds » à une planète qui perdait 166 k de métal à l'heure. */
