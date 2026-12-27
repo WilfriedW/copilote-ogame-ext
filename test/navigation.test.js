@@ -15,13 +15,13 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   const vue = g => lu(g.html().view || '');
 
   /* ---------- la barre ---------- */
-  /* ENH-397 (accord de Wilfried) : la barre montre ses vues et le menu
-     « Plus » ; ENH-676 y ajoute Expédition et renomme Aujourd'hui en Plan ; les autres restent celles d'ENH-75, Outils en dernier. */
-  t('ENH-75 : les vues principales, dans l\'ordre, Outils à la fin ; la barre en montre cinq et Plus', () => {
+  /* ENH-740 (demande de Wilfried) : plus de menu « Plus », Cibles et Colonie
+     sont dans la barre ; ENH-676 y ajoute Expédition et renomme Aujourd'hui en Plan ; les autres restent celles d'ENH-75, Outils en dernier. */
+  t('ENH-75 : les vues principales, dans l\'ordre, Outils à la fin ; la barre a les siennes', () => {
     const g = charge();
     assert.deepEqual(g.ongletsPrincipaux().map(([k]) => k), ['today', 'empire', 'niveaux', 'defense', 'expedition', 'tools']);
     assert.deepEqual(g.ongletsPrincipaux().map(([, l]) => l), ['Plan', 'Empire', 'Recherche / Cibles', 'Défense', 'Expédition', 'Outils']);
-    assert.match(g.barreHtml(), /^<button role="tab" data-tab="today">.*Plan.*data-tab="tools:fleet">.*Flotte.*data-tab="expedition">.*Expédition.*id="plusMenu"/);
+    assert.match(g.barreHtml(), /^<button role="tab" data-tab="today">.*Plan.*data-tab="tools:fleet">.*Flotte.*data-tab="expedition">.*Expédition.*data-tab="niveaux".*data-tab="tools:colony"/);
   });
 
   t('ENH-75 : un onglet ajouté, même écrit après Outils, se range à sa gauche', () => {
@@ -108,7 +108,7 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     const g = charge();
     assert.ok(!g.TOOLS.some(([k]) => k === 'defense'));
     assert.match(lu(g.VIEWS.defense()), /Modèle de défense/);
-    assert.deepEqual(g.TOOLS.map(([, l]) => l), ['Pillage', 'Colonie', 'Flotte', 'Lune', 'Minuteurs', 'Serveur']);
+    assert.deepEqual(g.TOOLS.map(([, l]) => l), ['Pillage', 'Colonie', 'Flotte', 'Lune', 'Minuteurs']); // ENH-740 : Serveur est une carte des Réglages
   });
 
   /* ---------- l'existant mémorisé ---------- */

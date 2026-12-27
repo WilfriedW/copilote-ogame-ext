@@ -20,32 +20,31 @@ import { on } from '../../app.js';
 
 /* ---------- views ---------- */
 export const view = document.getElementById('view');
-/* ---------- la barre principale (ENH-75, ENH-397) ----------
-   Les vues du panneau. La barre n'en montre que cinq, celles que le joueur
-   ouvre chaque jour ; les autres attendent dans le menu « Plus » (ENH-397) :
-   deux lignes de boutons, puis une seconde barre dans Outils, c'était trois
-   niveaux de menu avant la moindre carte. La barre est écrite d'ici, et nulle
-   part ailleurs : sidepanel.html et le code ne peuvent plus diverger. */
+/* ---------- la barre principale (ENH-75, ENH-397, ENH-740) ----------
+   Les vues du panneau, et celles que la barre montre : seulement ce que le
+   joueur ouvre. Le menu « Plus » d'ENH-397 est parti, il ne rangeait plus que
+   des pages jamais ouvertes ; elles s'ouvrent depuis Réglages › Données. La
+   barre est écrite d'ici, et nulle part ailleurs : sidepanel.html et le code
+   ne peuvent plus diverger. */
 export const ONGLETS = [['today','Plan'],['empire','Empire'],['niveaux','Recherche / Cibles'],['defense','Défense'],['expedition','Expédition'],['tools','Outils']];
-/* Une entrée : [cible de allerVers, icône, libellé]. Flotte est une page
-   d'Outils mise devant : c'est celle que Wilfried ouvre, pas les autres. */
-export const BARRE = [['today','☀️','Plan'],['empire','🪐','Empire'],['defense','🛡️','Défense'],['tools:fleet','🚀','Flotte'],['expedition','🛰️','Expédition']];
-/* Colonie en tête : elle sert dès qu'un emplacement de planète se libère, et
-   l'entrée le dit. Le trait sépare ce qui sert parfois de ce qui ne sert pas. */
-export const PLUS = [['tools:colony','🌱','Colonie'],['niveaux','🔬','Recherche / Cibles'],['tools:explore','🎯','Pillage'],['tools:moon','🌙','Lune'],['tools:timers','⏱️','Minuteurs'],['tools:server','🖥️','Serveur']];
-const PLUS_TRAIT = 2;
+/* Une entrée : [cible de allerVers, icône, libellé, nom entier s'il est coupé].
+   Flotte est une page d'Outils mise devant. Colonie ferme la barre : `header`
+   ne la montre que lorsqu'une place de planète est libre. */
+export const BARRE = [['today','☀️','Plan'],['empire','🪐','Empire'],['defense','🛡️','Défense'],['tools:fleet','🚀','Flotte'],['expedition','🛰️','Expédition'],['niveaux','🔬','Cibles','Recherche / Cibles'],['tools:colony','🌱','Colonie']];
+/* Les pages sorties de la barre (ENH-740). Rangées, pas supprimées : l'autre
+   joueur du projet peut s'en servir. */
+export const PAGES_RANGEES = [['tools:explore','🎯','Pillage'],['tools:moon','🌙','Lune'],['tools:timers','⏱️','Minuteurs']];
 /**
  * Les vues principales dans l'ordre : Outils toujours le dernier, quel que
  * soit l'ordre où la liste est écrite.
  * @param {Array<[string,string]>} [liste]
  */
 export function ongletsPrincipaux(liste = ONGLETS){ return [...liste.filter(([k])=>k!=='tools'), ...liste.filter(([k])=>k==='tools')]; }
-/** Le HTML de la barre principale : cinq vues et le menu « Plus ». */
+/* Le compteur d'un bouton : les expéditions qui peuvent partir, les places de planète libres. */
+const COMPTEURS = {'expedition':'expoN', 'tools:colony':'coloN'};
+/** Le HTML de la barre principale. */
 export function barreHtml(){
-  const bouton = ([k, i, l], role) => `<button role="${role}" data-tab="${esc(k)}"><span class="ico" aria-hidden="true">${i}</span><span class="lib">${esc(l)}</span>${k === 'expedition' ? '<span class="tab-n" id="expoN" hidden></span>' : ''}${role === 'menuitem' ? `<span class="note" data-plusnote="${esc(k)}"></span>` : ''}</button>`;
-  return BARRE.map(e => bouton(e, 'tab')).join('')
-    + `<details class="plus" id="plusMenu"><summary role="tab" id="plusBtn"><span class="ico" aria-hidden="true">⋯</span><span class="lib" id="plusNom">Plus</span><span class="plus-pt" id="plusPt" hidden></span></summary>`
-    + `<div class="plus-menu" role="menu">${PLUS.map((e, n) => (n === PLUS_TRAIT ? '<hr>' : '') + bouton(e, 'menuitem')).join('')}</div></details>`;
+  return BARRE.map(([k, i, l, entier]) => `<button role="tab" data-tab="${esc(k)}"${entier ? ` title="${esc(entier)}"` : ''}${k === 'tools:colony' ? ' id="coloTab" hidden' : ''}><span class="ico" aria-hidden="true">${i}</span><span class="lib">${esc(l)}</span>${COMPTEURS[k] ? `<span class="tab-n" id="${COMPTEURS[k]}" hidden></span>` : ''}</button>`).join('');
 }
 /** La page d'Outils ouverte : le choix retenu, ou Colonie. */
 export function outilOuvert(){ return TOOLS.some(([k])=>k===(S.ui||{}).tool) ? S.ui.tool : 'colony'; }
@@ -62,6 +61,9 @@ export function ongletValide(k){ return k === 'settings' || ongletsPrincipaux().
 export let tab = 'today';
 try{ tab = LS.getItem(KEY+'-tab') || 'today'; }catch(e){}
 tab = ongletValide(tab);
+/* Rouvert sur une page que la barre ne montre pas, le panneau n'aurait aucun
+   onglet allumé (ENH-740). `S.ui.tool` se lit brut : TOOLS n'existe pas encore. */
+if(tab === 'tools' && !BARRE.some(([k])=>k === 'tools:' + (S.ui||{}).tool)) tab = 'today';
 export function poseOnglet(v){ tab = v; }
 /* ---------- ce qui est ouvert, ce qui est fermé ----------
    Un panneau latéral est étroit : tout déplié, Aujourd'hui se lit en trois
@@ -524,12 +526,13 @@ const RENVOI_RE = /(Réglages|Outils) › (Plan du jour|Ma journée|Formes de vi
  */
 function renvoiCible(zone, nom){
   /* Les noms d'avant ENH-75 restent dans de vieux textes et de vieilles
-     habitudes : Défense est devenu un onglet, Cibles s'appelle Pillage. */
-  const ancien = {'Défense':'defense', 'Cibles':'tools:explore'};
+     habitudes : Défense est devenu un onglet, Cibles s'appelle Pillage, Serveur est une
+     carte des Réglages. */
+  const ancien = {'Défense':'defense', 'Cibles':'tools:explore', 'Serveur':'settings:donnees'};
   if(zone === 'Outils'){ const t = TOOLS.find(([, l])=>l === nom); return t ? 'tools:' + t[0] : ancien[nom] || null; }
   const g = {'Profil':'jeu', 'Plan du jour':'jeu', 'Formes de vie':'jeu', 'Bonus':'jeu', 'Énergie':'jeu',
     'Sécurité':'defense', 'Ma journée':'jeu', 'Défense':'defense', 'Affichage':'affichage', 'Page du jeu':'affichage',
-    'Règles':'moteur', 'Sauvegarde':'donnees', 'Version':'donnees'}[nom];
+    'Règles':'moteur', 'Données':'donnees', 'Serveur':'donnees', 'Sauvegarde':'donnees', 'Version':'donnees'}[nom];
   // ENH-462 : la défense se règle dans son onglet, plus dans les Réglages.
   if(zone === 'Réglages' && g === 'defense') return 'defense';
   return zone === 'Réglages' && g ? 'settings:' + g : null;
@@ -627,6 +630,6 @@ export const habillage = () => HABILLAGES[S.settings.skin] ? S.settings.skin : '
    les alertes de fin, elles, ne dépendent pas de l'onglet ouvert. */
 /* ENH-75 : la Défense est un onglet principal, et « Cibles » devient Pillage
    pour ne plus se confondre avec Recherche / Cibles. */
-export const TOOLS = [['explore','Pillage'],['colony','Colonie'],['fleet','Flotte'],['moon','Lune'],['timers','Minuteurs'],['server','Serveur']];
+export const TOOLS = [['explore','Pillage'],['colony','Colonie'],['fleet','Flotte'],['moon','Lune'],['timers','Minuteurs']];
 /* ENH-399 : plus de « En savoir plus » nulle part ; une explication longue
    vit derrière un ⓘ (`infoBulle`), comme dans les Réglages (ENH-298). */

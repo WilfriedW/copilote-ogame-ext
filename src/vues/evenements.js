@@ -562,12 +562,9 @@ export function brancheEcoutes(){
   /* L'âge du relevé vieillit tout seul : sans ce battement, le bouton n'apparaîtrait
      qu'au prochain clic du joueur — au moment où il se fie déjà au plan. */
   setInterval(header, 60000);
-  /* Une entrée de la barre ou du menu « Plus » est un renvoi comme un autre :
-     « tools:fleet » ouvre Outils sur Flotte. Le menu se referme au choix, et
-     à tout clic ailleurs. */
-  const plus = () => document.getElementById('plusMenu');
-  document.getElementById('tabs').addEventListener('click',e=>{ const b=e.target.closest('button[data-tab]'); if(!b) return; if(plus()) plus().open = false; allerVers(b.dataset.tab); });
-  document.addEventListener('click', e=>{ const m = plus(); if(m && m.open && !(e.target.closest && e.target.closest('#plusMenu'))) m.open = false; });
+  /* Une entrée de la barre est un renvoi comme un autre : « tools:fleet »
+     ouvre Outils sur Flotte. */
+  document.getElementById('tabs').addEventListener('click',e=>{ const b=e.target.closest('button[data-tab]'); if(b) allerVers(b.dataset.tab); });
   /* Les deux boutons de l'en-tête sont posés une fois pour toutes : ils ne sont
      pas refaits à chaque dessin, et `bind()` les doublerait. */
   document.getElementById('gearBtn').addEventListener('click',()=>allerOnglet('settings'));
