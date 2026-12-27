@@ -200,4 +200,48 @@ module.exports = ({ t, assert }) => {
     k.noDecouvertesSain(SOIR);
     assert.ok(c.no in k.S.daily.no, 'un refus du jour reste');
   });
+
+  /** La mère à 1:141, garnie ; la colonie à 1:142, avec `stock`. */
+  const voisines = (colo, mere = { m: 200000, c: 60000, d: 30000 }, mod) => charge(s => {
+    s.planets[0].gid = '101'; s.planets[1].gid = '102'; s.planets[0].coords = '1:141:8';
+    s.planets[0].stock = Object.assign({ at: SOIR }, mere); s.planets[1].stock = Object.assign({ at: SOIR }, colo);
+    s.decouvertes = { '1:141': plein(), '1:142': { at: SOIR - 60e3, libres: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], retours: {} } };
+    if (mod) mod(s);
+  });
+
+  t('ISS-744 : la colonie du système ne peut pas payer, la voisine envoie', () => {
+    /* Le cas de Wilfried (2026-12-27) : 1:80 proposé depuis Boreas, vide,
+       bouton gris « Ressources insuffisantes », alors qu'Echo est à côté. */
+    const g = voisines({ m: 3000, c: 1000, d: 0 }), c = carte(g);
+    assert.equal(c.what, 'Découverte : système 1:142', 'le système autour de la colonie reste le premier');
+    assert.ok(/cp=101/.test(g.missionGo(c)), 'depuis la voisine : ' + g.missionGo(c));
+    assert.ok(/50\s000 de métal, 10\s000 de cristal et 5\s000 de deutérium, payé par Planète mère, car Colonie/.test(c.why), c.why);
+    const h = voisines({ m: 50000, c: 10000, d: 5000 });
+    assert.ok(/cp=102/.test(h.missionGo(carte(h))), 'juste de quoi : la plus proche garde la main');
+    const u = voisines({ m: 5000, c: 1000, d: 500 });
+    assert.ok(/cp=101/.test(u.missionGo(carte(u))), 'de quoi en payer une seule : la voisine, qui les paie toutes');
+    const k = voisines({ m: 50000, c: 10000, d: 4999 });
+    assert.ok(/cp=101/.test(k.missionGo(carte(k))), 'une seule ressource manque : la voisine');
+  });
+
+  t('ISS-744 : un paiement partiel se dit, un système payable en entier passe devant', () => {
+    const vide = s => { for (let k = 135; k <= 148; k++) if (k !== 142) s.decouvertes['1:' + k] = plein(); };
+    const g = voisines({ m: 0, c: 0, d: 0 }, { m: 200000, c: 60000, d: 1600 }, vide), c = carte(g);
+    assert.ok(/Planète mère peut en payer 3, pour 15\s000/.test(c.why), c.why);
+    assert.ok(/une par une/.test(c.how[0]), c.how[0]);
+    const h = voisines({ m: 0, c: 0, d: 0 }, { m: 200000, c: 60000, d: 1600 }, s => { vide(s); s.decouvertes['1:140'] = { at: SOIR - 60e3, libres: [1, 2], retours: {} }; });
+    assert.equal(carte(h).what, 'Découverte : système 1:140');
+    assert.ok(!/une par une/.test(carte(h).how[0]), carte(h).how[0]);
+  });
+
+  t('ISS-744 : personne ne peut payer, rien à lancer mais le manque est dit', () => {
+    const g = voisines({ m: 3000, c: 1000, d: 0 }, { m: 200000, c: 60000, d: 499 });
+    assert.ok(!carte(g), 'pas de carte à lancer');
+    const i = g.dailyMissions().find(m => m.id === 'discovery-attente');
+    assert.ok(i && i.info, 'une information, pas une action');
+    assert.ok(/1:142/.test(i.what) && /Il manque 2\s000 de métal et 500 de deutérium à Colonie/.test(i.why), i.why);
+    const h = voisines({ m: 3000, c: 1000, d: 0 }, { m: 200000, c: 60000, d: 30000 }, s => { s.planets[0].coords = '1:149:8'; });
+    assert.ok(h.dailyMissions().some(m => m.id === 'discovery'), 'la mère explore chez elle');
+    assert.ok(!/1:142/.test(carte(h).what), 'mais ne paie pas au-delà du rayon');
+  });
 };

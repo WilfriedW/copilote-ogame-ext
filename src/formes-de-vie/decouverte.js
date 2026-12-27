@@ -10,9 +10,10 @@
    - les missions de découverte (mission 18) vues dans les mouvements de
      flotte (`S.explored`), faute de mieux pour un système jamais ouvert. */
 import { S } from '../core/etat.js';
+import { stockNow } from '../economie/production.js';
 import { parseC } from '../flotte/vaisseaux.js';
 import { REGLES } from '../regles/fichier.js';
-import { wrapSys } from '../univers/univers.js';
+import { sysDiff, wrapSys } from '../univers/univers.js';
 
 /** Ce que la planète avait au dernier relevé, toutes ressources confondues. */
 const stockTotal = p => { const st = (p && p.stock) || {}; return (+st.m || 0) + (+st.c || 0) + (+st.d || 0); };
@@ -22,15 +23,17 @@ const DECOUVERTES_MAX = 300;
 
 /**
  * Réglages des découvertes, lus dans rules.json (`decouverte`).
- * @returns {{rayon:number, joursSansLecture:number, heuresNon:number}} rayon :
+ * @returns {{rayon:number, joursSansLecture:number, heuresNon:number, cout:number[]}} rayon :
  *   systèmes de part et d'autre d'une planète ; joursSansLecture : attente
  *   supposée d'une position vue explorée dans les mouvements, quand la Galaxie
- *   n'a pas été relue ; heuresNon : durée d'un « Non » sur un système.
+ *   n'a pas été relue ; heuresNon : durée d'un « Non » sur un système ;
+ *   cout : métal, cristal, deutérium d'une seule position.
  */
 export function decouverteReglages(){
   const f = REGLES.decouverte && typeof REGLES.decouverte === 'object' ? REGLES.decouverte : {};
   const lit = (v, d, min, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= min && +v <= max ? +v : d;
-  return {rayon:Math.round(lit(f.rayon, 6, 0, 50)), joursSansLecture:lit(f.joursSansLecture, 7, 1, 30), heuresNon:lit(f.heuresNon, 24, 1, 24 * 30)};
+  return {rayon:Math.round(lit(f.rayon, 6, 0, 50)), joursSansLecture:lit(f.joursSansLecture, 7, 1, 30), heuresNon:lit(f.heuresNon, 24, 1, 24 * 30),
+    cout:[5000, 1000, 500].map((d, i) => lit((Array.isArray(f.cout) ? f.cout : [])[i], d, 0, 1e9))};
 }
 
 /**
@@ -107,4 +110,24 @@ export function decouverteSystemes(now = Date.now()){
   return [...vus.values()].map(x => { const l = positionsLibres(x.sys, now); return Object.assign(x, {left:l.n, lu:l.lu, muet:!!l.muet}); })
     .filter(x => x.left > 0)
     .sort((a, b) => a.dist - b.dist || b.left - a.left);
+}
+
+/**
+ * La planète d'où lancer les découvertes d'un système : le jeu les fait payer
+ * à la planète ouverte, et grise son bouton quand elle ne peut pas (ISS-744).
+ * La plus proche qui paie toutes les positions ; à défaut, celle qui en paie
+ * le plus ; à défaut, personne.
+ * @param {string} sys « g:s »
+ * @param {number} left positions libres du système
+ * @returns {{de:object, dist:number, n:number}|null} n : positions qu'elle paie
+ */
+export function decouvertePayeur(sys, left){
+  const {rayon, cout} = decouverteReglages(), [g, s] = String(sys).split(':').map(Number), l = [];
+  for(const p of S.planets || []){
+    const c = parseC(p && p.coords); if(!c || c[0] !== g) continue;
+    const dist = sysDiff(c[1], s); if(dist > rayon) continue;
+    const st = stockNow(p), n = Math.min(left, ...cout.map((x, i) => x > 0 ? Math.floor(Math.max(0, st[i]) / x) : left));
+    if(n > 0) l.push({de:p, dist, n});
+  }
+  return l.sort((a, b) => b.n - a.n || a.dist - b.dist || stockTotal(b.de) - stockTotal(a.de))[0] || null;
 }
