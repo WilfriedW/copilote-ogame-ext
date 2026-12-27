@@ -143,6 +143,8 @@
   let volsLus = null;
   /* Le compteur « Expéditions 2/5 » de la page Flotte vieillit de même. */
   let slotsLus = null;
+  /* ENH-734 : la barre d'objets lue ici, et depuis quand : le temps restant qu'elle écrit vaut de cette heure-là. */
+  let objetsLus = null;
   function snapshot() {
     const planetId = meta('planet-id');
     if (!planetId) return null;
@@ -470,6 +472,15 @@
     solLu = ogDateSol(solLu, JSON.stringify([ships, flotteVide]), ouverte, now);
     volsLus = ogDateVols(volsLus, rangs, ouverte, now);
     slotsLus = ogDateSol(slotsLus, JSON.stringify(slots), ouverte, now);
+    const barre = component === 'overview' ? document.getElementById('buffBar') : null, objets = barre ? slotsExpoBoost(barre.innerHTML) : null;
+    objetsLus = ogDateSol(objetsLus, JSON.stringify(objets), ouverte, now);
+    /* À la minute : le compte à rebours du jeu ferait bouger la fin d'une
+       seconde à chaque lecture, et le relevé repartirait pour rien. */
+    const minute = x => Math.round(x / 60e3) * 60e3;
+    const slotsBoost = objets && { at: objetsLus.at, liste: objets.map(o => {
+      const fin = minute(objetsLus.at + o.reste * 1000);
+      return { n: o.n, fin, debut: o.duree ? fin - o.duree * 1000 : 0 };
+    }) };
 
     return {
       at: now,
@@ -543,6 +554,7 @@
          connu et le dit. */
       srvOff: (() => { try { return decalageServeur(); } catch (e) { return null; } })(),
       slots,
+      slotsBoost,
       decouverte: component === 'galaxy' ? lireDecouverte() : null,
       /* ENH-611 : les bonus de forme de vie des vaisseaux et des expéditions,
          lus quand le joueur ouvre leur page récapitulative. */

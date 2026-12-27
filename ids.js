@@ -464,6 +464,42 @@ function boosteurEnergie(html) {
 }
 
 /**
+ * ENH-734 : les emplacements d'expédition que donnent des objets actifs de la
+ * boutique, lus dans la barre d'objets de la Vue d'ensemble (« +1 slots
+ * d`expédition supplémentaires », « Temps restant : 2j 5h 29m 48s »,
+ * « Durée : 3j », relevé sur s284-fr le 2026-12-27). Le compteur de la page
+ * Flotte les compte sans dire qu'ils s'éteignent.
+ * @param {string} html
+ * @returns {Array<{n:number, reste:number, duree:number}>|null} secondes ; null
+ *   quand un tel objet est là sans fin lisible : on ne conclut rien
+ */
+function slotsExpoBoost(html) {
+  const s = String(html || ''), out = [];
+  const clair = t => {
+    for (let i = 0; i < 3; i++) t = t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ')
+      .replace(/&eacute;/g, 'é').replace(/&#(\d{1,6});/g, (_, c) => String.fromCharCode(+c)).replace(/&amp;/g, '&');
+    return t.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  };
+  /* « s » vaut semaine en tête et seconde en queue. */
+  const duree = t => {
+    const parts = [...String(t || '').matchAll(/(\d+)\s*([a-z]+)/gi)], U = { s: 604800, j: 86400, h: 3600, m: 60 };
+    return parts.reduce((a, x, i) => { const u = x[2][0].toLowerCase(); return a + x[1] * (u === 's' && i === parts.length - 1 && parts.length > 1 ? 1 : U[u] || 0); }, 0);
+  };
+  const infobulles = [...s.matchAll(/title="([^"]*)"/g)];
+  for (const [i, m] of infobulles.entries()) {
+    const t = clair(m[1]), gain = /\+\s*(\d{1,2})\s*slots?\s+d.{0,2}exp[ée]dition/i.exec(t);
+    if (!gain || !(+gain[1] > 0)) continue;
+    const temps = lib => duree((new RegExp(lib + '\\s*:\\s*((?:\\d+\\s*[a-z]+\\s*)+)', 'i').exec(t) || [])[1]);
+    const suite = s.slice(m.index + m[0].length, infobulles[i + 1] ? infobulles[i + 1].index : undefined);
+    const sec = /data-total-duration="(\d{1,9})"[^>]*>\s*(\d{1,9})\s*</.exec(suite);
+    const reste = temps('Temps restant') || (sec ? +sec[2] : 0);
+    if (!reste) return null;
+    out.push({ n: +gain[1], reste, duree: (sec ? +sec[1] : 0) || temps('Dur[ée]e') });
+  }
+  return out;
+}
+
+/**
  * La page Empire du jeu (`component=empire`, ENH-412) : le jeu passe à
  * `createImperiumHtml` un objet qui décrit toutes les planètes d'un coup —
  * stock, niveaux, vaisseaux, défense, formes de vie, recherches. Une page
