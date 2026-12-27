@@ -59,7 +59,7 @@ function expoStatsHtml(){
   const so = Object.entries(st.parSollicitation).sort((a,b)=>a[0]-b[0]).map(([k,a]) => ligne(+k >= 3 ? '3 ou plus' : +k === 0 ? 'aucune' : `${k}`, a)).join('');
   const tete = `<thead><tr><th></th><th class="n">Exp.</th><th class="n">M / C / D moyens</th><th class="n">Vaisseaux</th><th class="n">Rendement</th></tr></thead>`;
   const nomDe = c => { const p = planeteEn(c); return p ? esc(planetRef(p)) : `<span class="mono">${esc(c||'?')}</span>`; };
-  const det = st.liste.map(e => `<tr><td class="mono">${formatTime(e.at)}</td><td>${nomDe(e.de)}</td><td>${e.evenement ? esc(EXPO_EVTS[e.evenement]||e.evenement) : '–'}</td><td class="n">${e.cargaison ? `${fmt(e.cargaison[0])} / ${fmt(e.cargaison[1])} / ${fmt(e.cargaison[2])}` : 'non lu'}</td><td class="n">${e.navires == null ? 'non lu' : e.navires ? fmt(e.navires) : '0'}</td><td class="n">${e.gain == null ? '–' : fmt(e.gain)}</td></tr>`).join('');
+  const det = st.liste.map(e => `<tr><td class="mono">${formatTime(e.at)}</td><td>${nomDe(e.de)}</td><td>${e.evenement ? esc(EXPO_EVTS[e.evenement]||e.evenement) : '–'}${e.antimatiere ? ` <b>${nf.format(e.antimatiere)}</b>` : ''}</td><td class="n">${e.cargaison ? `${fmt(e.cargaison[0])} / ${fmt(e.cargaison[1])} / ${fmt(e.cargaison[2])}` : 'non lu'}</td><td class="n">${e.navires == null ? 'non lu' : e.navires ? fmt(e.navires) : '0'}</td><td class="n">${e.gain == null ? '–' : fmt(e.gain)}</td></tr>`).join('');
   return `<details class="card"${foldVolet('fl:stats')}><summary data-fold="fl:stats">Expéditions : résultats</summary>
     <p class="note">Sur <b>${st.n} expédition${st.n>1?'s':''}</b> au résultat connu (les ${EXPO_STATS_N} dernières au plus).</p>
     <div class="res">
@@ -68,6 +68,7 @@ function expoStatsHtml(){
     </div>
     <p>Événements : ${evts}</p>
     <p>Vaisseaux trouvés : <b>${st.trouves == null ? '–' : fmt(st.trouves)}</b> en moyenne · pertes : <b>${st.pertes == null ? '–' : fmt(st.pertes)}</b> en moyenne <span class="note">(coût de construction M+C+D, sur ${st.nSus} expédition${st.nSus>1?'s':''} à l'envoi connu)</span></p>
+    ${st.nAntimatiere ? `<p>Antimatière ramenée : <b>${nf.format(st.antimatiere)}</b> en ${st.nAntimatiere} expédition${st.nAntimatiere>1?'s':''} <span class="note">(à part : ni dans le gain, ni dans le rendement)</span></p>` : ''}
     <p>Rendement : <b>${rend(st.rendement)}</b> en équivalent métal (ratio ${esc(r)}), ressources et vaisseaux trouvés moins carburant et pertes, par heure de mission.</p>
     <h3>Par planète de départ</h3><div class="tbl-wrap"><table>${tete}<tbody>${pl}</tbody></table></div>
     <h3>Selon les expéditions vers le même système dans les 24 h précédentes</h3><div class="tbl-wrap"><table>${tete}<tbody>${so}</tbody></table></div>

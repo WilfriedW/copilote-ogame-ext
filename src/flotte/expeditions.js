@@ -78,7 +78,7 @@ const EXPO_PERDUE_MS = 3600e3;
 export const EXPO_PREP_MAX = 20;
 export const EXPO_PREP_TTL = 24*3600e3;
 
-export const EXPO_EVTS = {ressources:'Ressources', vaisseaux:'Vaisseaux', pirates:'Pirates', aliens:'Aliens',
+export const EXPO_EVTS = {ressources:'Ressources', vaisseaux:'Vaisseaux', antimatiere:'Antimatière', pirates:'Pirates', aliens:'Aliens',
   trounoir:'Trou noir', rien:'Rien', retard:'Retard', avance:'Avance', marchand:'Marchand', objet:'Objet',
   pertes:'Pertes', perdue:'Flotte perdue', autre:'Autre'};
 /* Les mots d'un rapport d'expédition, dans l'ordre où ils tranchent : un trou
@@ -665,7 +665,7 @@ export function expoJournal(moves, now, listeVue){
   // Les flottes qui ne reviendront pas.
   for(const e of log){
     // une trouvaille au rapport prouve que la flotte a survécu
-    if(!e.aller || retourSu(e) || (e.gagne && (expoSomme(e.gagne.cargo) > 0 || Object.keys(e.gagne.ships).length))) continue;
+    if(!e.aller || retourSu(e) || (e.gagne && trouvaille(e.gagne))) continue;
     const prevu = expoPrevu(e);
     if(listeVue && listeVue > expoEvtAt(e) && listeVue < prevu && (e.retourVu || 0) < listeVue - 60e3) e.manque = listeVue;
     if(now > prevu + EXPO_PERDUE_MS && (!e.retour || e.manque)){ e.perdue = true; touche.add(e); }
@@ -708,8 +708,9 @@ export function expoMessages(msgs){
     const ev = r ? r.res : expoEvtDe(m.texte);
     if(ev !== 'autre'){ e.evSrc = 'msg'; e.evenement = ev; }
     if(r){
-      e.gagne = {cargo:r.cargo, ships:r.ships};
-      if(e.perdue && (expoSomme(r.cargo) > 0 || Object.keys(r.ships).length)) e.perdue = false;
+      const {res, ...gagne} = r;
+      e.gagne = gagne;
+      if(e.perdue && trouvaille(r)) e.perdue = false;
       expoFinalise(e);
     }
     n++;
@@ -720,12 +721,14 @@ export function expoMessages(msgs){
 function rapportSain(r){
   if(!r || typeof r !== 'object' || !EXPO_EVTS[r.res]) return null;
   const g = gagneSain(r);
-  return g && {res:r.res, cargo:g.cargo, ships:g.ships};
+  return g && {res:r.res, ...g};
 }
+/** Le rapport annonce-t-il un gain, donc une flotte qui a survécu ? */
+function trouvaille(g){ return expoSomme(g.cargo) > 0 || Object.keys(g.ships).length > 0 || g.am > 0; }
 function gagneSain(g){
   if(!g || typeof g !== 'object') return null;
   const ships = Object.fromEntries(Object.entries(g.ships && typeof g.ships === 'object' ? g.ships : {}).filter(([k,n])=>SHIPS[k] && +n > 0).map(([k,n])=>[k, +n]));
-  return {cargo:Array.isArray(g.cargo) && g.cargo.length === 3 ? g.cargo.map(x => Math.max(0, +x || 0)) : null, ships};
+  return {cargo:Array.isArray(g.cargo) && g.cargo.length === 3 ? g.cargo.map(x => Math.max(0, +x || 0)) : null, ships, ...(+g.am > 0 ? {am:Math.round(+g.am)} : {})};
 }
 
 /**
@@ -801,7 +804,10 @@ function expoAgrege(L){
      à 0 / 0 / 0 de ressources affichait un rendement de plusieurs M/h. */
   const navires = lues.length ? lues.reduce((a,e)=>a + metalEq(expoValeur(e.trouves)) - metalEq(expoValeur(e.pertes)), 0)/lues.length : 0;
   const gain = lues.reduce((a,e)=>a + expoGain(e), 0);
-  return {n:L.length, res, navires, soute, nSoute:soutes.length, evts, trouves, nSus:sus.length, pertes, nPerd:perd.length,
+  /* L'antimatière reste à part (choix de Wilfried, ENH-748) : elle ne s'échange
+     pas contre du métal à un taux fixe, l'ajouter au gain le fausserait. */
+  const am = L.map(e => e.gagne && e.gagne.am || 0).filter(x => x > 0);
+  return {n:L.length, antimatiere:am.reduce((a,x)=>a+x, 0), nAntimatiere:am.length, res, navires, soute, nSoute:soutes.length, evts, trouves, nSus:sus.length, pertes, nPerd:perd.length,
     rendement: heures > 0 ? gain/heures : null, heures};
 }
 /**
@@ -831,6 +837,7 @@ export function expoStats(log, n){
     const su = expoConnue(e);
     return {at:e.at, de:e.de, dest:expoDest(e), evenement:e.evenement || (su ? 'autre' : null),
       cargaison:su ? e.cargaison : null, navires:!su || expoSansNavires(e) ? null : metalEq(expoValeur(e.trouves)) - metalEq(expoValeur(e.pertes)),
+      antimatiere:e.gagne && e.gagne.am || 0,
       gain:!su || expoIncomplete(e) ? null : expoGain(e)};
   });
   return Object.assign(expoAgrege(L), {parPlanete: map(parPlanete), parSollicitation: map(parSollicitation), liste});
