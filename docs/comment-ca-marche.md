@@ -491,7 +491,7 @@ le stockage local sous la clé `ogame-copilot-v1`.
 
 Le panneau se charge en **modules ES**, sans outil de build : `boot.js` lit le
 stockage puis ajoute `src/main.js`, qui importe `app.js`, lui-même important
-`src/meteo.js`, `src/flotte/cible.js` et le noyau : `src/core/formules.js`
+`src/flotte/cible.js` et le noyau : `src/core/formules.js`
 (tables et calculs purs), `src/core/etat.js` (l'état `S`, son chargement ;
 le remplacer passe par `remplaceEtat`) et `src/core/temps.js` (heures serveur
 ou locale, durées), `src/core/format.js` (nombres, coûts, échappement,

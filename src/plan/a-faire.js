@@ -1,15 +1,15 @@
 /* ---------- ce qui se fait maintenant (ENH-279) ----------
-   Un chiffre sur un onglet, une pastille de météo ou une ligne d'Empire veut
+   Un chiffre sur un onglet ou une ligne d'Empire veut
    dire « il y a quelque chose à faire ». Ce qui n'a aucune action possible
    reste affiché pour information, mais ne compte nulle part : trois cartes
    « Rien à faire » comptées faisaient lire trois choses à faire.
 
-   Un seul calcul pour les onglets, la météo et Empire : s'ils comptaient
+   Un seul calcul pour les onglets et Empire : s'ils comptaient
    chacun à leur façon, le panneau se contredirait d'un endroit à l'autre. */
 import { S } from '../core/etat.js';
 import { planetById } from '../core/planetes.js';
 import { stockNow } from '../economie/production.js';
-import { NIVEAUX, SEV_NIVEAU, NIVEAU_SEV, rangNiveau, regle, ignKey, constatsVus } from '../regles/moteur.js';
+import { NIVEAUX, SEV_NIVEAU, NIVEAU_SEV, rangNiveau, regle, constatsVus } from '../regles/moteur.js';
 import { surplusListe, SURPLUS_REGLES } from './surplus.js';
 import { luneEnCarte } from './missions.js';
 import { poidsCat } from './profil.js';
@@ -110,7 +110,7 @@ export function conseilAFaire(l){ return niveauCompte(l && l.niveau) && conseilF
  * (En cours le dit), une file à l'arrêt (En attente dit ce qui la remplira),
  * les règles que le plan applique déjà sans qu'on ait à les lire (`dansPlan`
  * de rules.json), une simple attente, et un conseil qui retarderait une cible.
- * La météo et Empire gardent leur compte : seul l'affichage trie.
+ * Empire garde son compte : seul l'affichage trie.
  * @param {Object} l une ligne de conseilLignes
  */
 export function conseilUtile(l){
@@ -191,21 +191,8 @@ export function enAttenteDeVol(x, plein){
 /** Une ligne de Ressources en trop compte-t-elle ? */
 export function surplusAFaire(x){ return !!(x && x.solutions && x.solutions.length) && niveauCompte(x.c.niveau); }
 
-/* Les constats que le dernier calcul a trouvés sans geste possible : la météo
-   les lit, comme elle lit les niveaux baissés (ISS-219). Retenus d'un calcul
-   à l'autre, pour que la météo dise la même chose sur toutes les pages. */
-let _sansAction = null;
 /**
- * Un constat brut a-t-il été vu sans geste possible au dernier calcul ?
- * @param {Object} c un constat de constats()
- */
-export function sansAction(c){ return !!(_sansAction && _sansAction.has(ignKey(c))); }
-/** Vrai une fois qu'un calcul a été retenu : avant, la météo ne sait pas. */
-export function aFaireConnu(){ return _sansAction !== null; }
-
-/**
- * Ce qui se fait maintenant, carte par carte. Retient au passage les
- * constats sans geste possible, pour la météo.
+ * Ce qui se fait maintenant, carte par carte.
  * @param {Object} plan le plan du jour (simulateDay)
  * @returns {{alertes:Object[], surplus:Object[]}}
  *   chaque ligne d'alertes et de surplus porte `aFaire`
@@ -215,12 +202,6 @@ export function aFaire(plan){
   const s0 = plan && plan.sessions && plan.sessions[0], acts = s0 ? s0.acts : null;
   const plein = emplacementsPleins(plan && plan.now);
   const surplus = surplusListe(plan).map(x => sansDoublon(x, acts)).map(x => enAttenteDeVol(x, plein)).map(x => Object.assign(x, {aFaire:surplusAFaire(x)}));
-  /* Un constat que le plan sert a sa carte dans Maintenant : il se fait. Les
-     autres se font si leur ligne le dit. */
-  const sans = new Set();
-  for(const l of alertes) if(l.regle && !l.aFaire) sans.add(ignKey(l));
-  for(const x of surplus) if(!x.aFaire) sans.add(ignKey(x.c));
-  _sansAction = sans;
   return {alertes, surplus};
 }
 

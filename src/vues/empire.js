@@ -21,7 +21,6 @@ import { production, NOM_RES, stockNow } from '../economie/production.js';
 import { SHIPS, SHIP_ONE, SHIP_PLURAL } from '../flotte/vaisseaux.js';
 import { lfNom, poseLfCles, lfIds } from '../formes-de-vie/cases.js';
 import { LF_PALIER, lfPopNourriture } from '../formes-de-vie/formes-de-vie.js';
-import { meteoVoit, meteoFiltre } from '../meteo.js';
 import {
   lvLu, prioCount, prioLvl, prios, priosLf, poseK, poseVise, poseLignes, poseRien,
   poseNom
@@ -30,7 +29,7 @@ import { besoinEmpire } from '../plan/vocations.js';
 import { LUNE_B, luneCases, luneEnCours, luneNomDe } from '../lunes/lunes.js';
 import { REGLES_PAR_ID, regleParam } from '../regles/moteur.js';
 import { gauge, infoBulle } from './commun.js';
-import { fold, foldPlanete, foldVolet, plierTout, cardLayout, carteHtml, lignePlanete, unePlanete } from './navigation.js';
+import { fold, foldPlanete, foldVolet, cardLayout, carteHtml, lignePlanete, unePlanete } from './navigation.js';
 import { aSoi } from '../regles/fichier.js';
 import { VIEWS, REFRESH } from '../../app.js';
 import { prevuCompte, dessinePrevu } from './prevu.js';
@@ -184,7 +183,7 @@ function luneLigne(p, i){
   const k = 'pl:lune:' + p.id, c = luneCases(p), ec = luneEnCours(p);
   const note = [c ? `${c.pris}/${c.max} cases` : '', ec ? `${LUNE_B[ec.k].court} ${ec.lvl} jusqu'à ${formatTime(ec.end)}` : ''].filter(Boolean).join(' · ');
   const n = Object.values(L.ships || {}).reduce((a, x) => a + (x > 0 ? x : 0), 0);
-  return `<details data-suite class="card ligne" style="--pc:var(--p${i % PLANET_COLORS})"${foldVolet(k)}${meteoVoit(p.id) ? '' : ' hidden'}>
+  return `<details data-suite class="card ligne" style="--pc:var(--p${i % PLANET_COLORS})"${foldVolet(k)}>
       <summary data-fold="${k}" class="plsum"><b>☾ ${esc(L.nom || 'Lune')}</b> <span class="note">${esc(p.coords)}</span><span class="mono emp" id="plune-${i}"></span></summary>
       <details class="volet"${fold('niv:lune:' + p.id, false)}><summary data-fold="niv:lune:${p.id}">Bâtiments <span class="note">${esc(note)}</span></summary>
       ${L.bLu ? niveauxHtml(Object.keys(LUNE_B).map(b => [LUNE_B[b].court, L.b[b]])) : '<p class="note mt-2">Jamais ouverte : ouvre sa page Installations dans le jeu pour que le copilote lise ses niveaux.</p>'}
@@ -218,13 +217,11 @@ function ciblesParPlanete(){
       </div>
       ${lfBloc(p)}
       ${luneCibles(p)}`});
-    return [p, meteoVoit(p.id) ? ligne : ligne.replace('<details ', '<details hidden ')];
+    return [p, ligne];
   }));
-  /* ENH-485 : une planète à la fois, celle choisie pour tout le panneau ;
-     sous le filtre de la météo, la liste filtrée comme avant. */
+  /* ENH-485 : une planète à la fois, celle choisie pour tout le panneau. */
   const ps = planetesEnOrdre();
-  const corps = meteoFiltre() ? plierTout('cib', S.planets.filter(p => meteoVoit(p.id)).length) + ps.map(p => lignes.get(p)).join('')
-    : unePlanete('cib', ps, p => lignes.get(p), p => { const n = prioCount(p.id); return {n, txt:n ? `${n} priorité${n > 1 ? 's' : ''}` : 'aucune cible'}; }, {tous:`${prios().length + priosLf().length} cibles`});
+  const corps = unePlanete('cib', ps, p => lignes.get(p), p => { const n = prioCount(p.id); return {n, txt:n ? `${n} priorité${n > 1 ? 's' : ''}` : 'aucune cible'}; }, {tous:`${prios().length + priosLf().length} cibles`});
   return carteHtml('ciblesPl', `Cibles par planète ${infoBulle('Le niveau relevé à gauche, celui que tu vises à droite : le plan épargne pour l\'atteindre. Le clic droit dans le jeu pose les mêmes.')}`, corps, {pliable:true});
 }
 /* Une planète que le jeu n'a pas encore relevée (colonie ajoutée à la main,
@@ -261,7 +258,7 @@ planets(){
     ${S.sample ? `<div class="example">Données d'exemple : remplace-les par tes niveaux réels (planète mère, mine de métal 1). Les cases se sauvegardent dans ce navigateur.</div>` : ''}
     ${carteHtml('empireProd', 'Empire · production / heure', `<div class="row"><span id="empireFactor"></span>${infoBulle('<span class="note" id="empireMix"></span>', 'Pourquoi ce classement')}</div><div class="res mt-2" id="empireRes"></div>`, {ouvert:true})}
     ${(()=>{ const ligne = ([p,i])=>`
-    <details class="card ligne" data-pi="${i}" style="--pc:var(--p${i % PLANET_COLORS})"${foldPlanete('pl:' + p.id, p, false)}${meteoVoit(p.id) ? '' : ' hidden'}>
+    <details class="card ligne" data-pi="${i}" style="--pc:var(--p${i % PLANET_COLORS})"${foldPlanete('pl:' + p.id, p, false)}>
       <summary data-fold="pl:${p.id}" class="plsum"><b>${esc(p.name)}</b> <span class="note">${esc(p.coords)}</span><span class="mono emp" id="psum-${i}"></span></summary>
       <details class="volet"${fold('prod:' + p.id, false)}><summary data-fold="prod:${p.id}">Production <span class="mono note" id="pprod-${i}"></span></summary>
       <div class="res mt-2" id="pres-${i}"></div>
@@ -282,11 +279,9 @@ planets(){
       </details>
       ${propresHtml(p)}
     </details>${luneLigne(p, i)}`;
-      /* ENH-485 : une planète à la fois, celle choisie pour tout le panneau ;
-         sous le filtre de la météo, la liste filtrée comme avant (ISS-132). */
+      /* ENH-485 : une planète à la fois, celle choisie pour tout le panneau. */
       const ps = planetesEnOrdre(), html = p => ligne([p, S.planets.indexOf(p)]);
-      return meteoFiltre() ? plierTout('pl', S.planets.filter(p => meteoVoit(p.id)).length) + ps.map(html).join('')
-        : unePlanete('pl', ps, html, () => ({txt:''}), {tous:`${ps.length} planètes`}); })()}
+      return unePlanete('pl', ps, html, () => ({txt:''}), {tous:`${ps.length} planètes`}); })()}
     ${totalLigne()}
     <div class="row"><button class="btn" id="addPlanet">Ajouter une colonie</button>
     <span class="note" id="colonyNote"></span></div>
@@ -353,14 +348,12 @@ function luneResume(p){
   const st = [+s.m || 0, +s.c || 0, +s.d || 0];
   return colonnesRes([...st.map(fmtPlancher), ''], `Stock de ${luneNomDe(p)}, relevé à ${formatTime(s.at)} : ${montantsExacts(st)}`);
 }
-/* ENH-193 : le total ne parle que de l'empire entier ; sous le filtre d'une
-   planète il se cache comme les autres éléments d'empire. Une planète seule
-   sans lune n'a rien à additionner : la ligne répéterait la sienne. */
+/* ENH-193 : une planète seule sans lune n'a rien à additionner : la ligne répéterait la sienne. */
 function totalLigne(){
   const lunes = S.planets.filter(p => p.lune).length;
   if(S.planets.length < 2 && !lunes) return '';
   const quoi = `${S.planets.length} planète${S.planets.length > 1 ? 's' : ''}${lunes ? ` · ${lunes} lune${lunes > 1 ? 's' : ''}` : ''}`;
-  return `<details class="card ligne"${fold('pl:total', false)}${meteoVoit(null) ? '' : ' hidden'}>
+  return `<details class="card ligne"${fold('pl:total', false)}>
       <summary data-fold="pl:total" class="plsum"><b>Total</b> <span class="note">${quoi}</span><span class="mono emp" id="psum-total"></span></summary>
       <div class="res" id="ptot-res"></div>
       <p class="note" id="ptot-lunes"></p>

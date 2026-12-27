@@ -59,8 +59,8 @@
 body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:var(--fs-base);line-height:1.5}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
 .wrap{max-width:780px;margin:0 auto;padding-left:max(var(--sp-4),env(safe-area-inset-left,0));padding-right:max(var(--sp-4),env(safe-area-inset-right,0));padding-block:var(--sp-4) 48px}
-/* L'en-tête tient sur une ligne : le titre, puis quatre icônes au plus
-   (Actualiser quand il sort, météo, nuit, réglages). Version, classe,
+/* L'en-tête tient sur une ligne : le titre, puis trois icônes au plus
+   (Actualiser quand il sort, nuit, réglages). Version, classe,
    synchro et heures sont parties dans les Réglages (ENH-77) ; le titre est
    le seul à rapetisser, les icônes ne bougent jamais — elles se cliquent. */
 header.top{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);flex-wrap:nowrap;position:relative}
@@ -518,47 +518,8 @@ details.vitesses tr.choisie td{color:var(--fg);font-weight:600}
    point choisi, la prochaine étape d'un chemin. Un contour le redit. */
 :root[data-skin=leger] .infob:focus-visible,:root[data-skin=leger] .defnav-pts button.on{outline:2px solid var(--accent);outline-offset:1px}
 :root[data-skin=leger] ol.chemin li.prochaine .pt{outline:2px solid var(--pc,var(--accent));outline-offset:1px}
-:root[data-skin=leger] :is(.defopts,.mt-pop,.defnav-liste){border-color:var(--muted)}
+:root[data-skin=leger] :is(.defopts,.defnav-liste){border-color:var(--muted)}
 :root[data-skin=leger] .btn:hover{border-color:var(--muted)}
-:root[data-skin=leger] .mt-dot{outline:1px solid color-mix(in srgb,var(--fg) 25%,transparent)}
-
-/* ---------- la météo ----------
-   Les trois couleurs sont celles du thème (--good, --warn, --bad), redéfinies
-   en clair et en sombre plus haut : aucune couleur en dur ici. Les icônes sont
-   en currentColor, elles suivent. Une ligne de planète tient en 28 px. */
-/* L'icône vit dans l'en-tête ; la grille est un panneau accroché dessous, à
-   droite, par-dessus les cartes (ENH-77). */
-.meteo{flex:0 0 auto}
-.mt-band{display:flex;align-items:center;justify-content:center;padding:var(--sp-1) var(--sp-2);border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--fg);font:inherit;cursor:pointer}
-.mt-band[aria-expanded="true"]{background:var(--surface-2)}
-.mt-band:focus-visible,.mt-grid tr:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.mt-pop{position:absolute;right:0;top:calc(100% + var(--sp-1));z-index:20;width:min(360px,calc(100vw - 2 * var(--sp-3)));box-shadow:0 8px 24px rgb(0 0 0 / .28)}
-.mt-pop[hidden]{display:none}
-/* Un panneau qui flotte au-dessus des cartes : sur un thème à surfaces
-   translucides (Arcade), il laissait lire les onglets au travers. Le fond de
-   la page passe dessous. */
-.mt-grid.mt-pop{background:linear-gradient(var(--surface),var(--surface)),var(--bg)}
-.mt-ico{display:block;flex:0 0 auto}
-.mt-ico.mt-big{width:22px;height:22px}
-.mt-good{color:var(--good)} .mt-warn{color:var(--warn)} .mt-bad{color:var(--bad)}
-.mt-grid{margin-top:var(--sp-1);padding:var(--sp-1) var(--sp-2) var(--sp-2);border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface)}
-.mt-grid table{width:100%;border-collapse:collapse;font-size:var(--fs-md)}
-.mt-grid th{font-size:var(--fs-xs);font-weight:600;color:var(--muted);text-align:center;padding:var(--sp-05) var(--sp-1)}
-.mt-grid th:nth-child(2){text-align:left}
-.mt-grid th abbr{text-decoration:none;cursor:help}
-.mt-grid tbody tr{height:28px;max-height:28px;cursor:pointer}
-.mt-grid tbody tr:hover,.mt-grid tbody tr.mt-on{background:var(--surface-2)}
-.mt-grid td{padding:0 var(--sp-1);line-height:1;vertical-align:middle}
-.mt-grid td.mt-w{width:24px}
-.mt-grid td.mt-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:0;width:100%}
-.mt-grid td.mt-d{text-align:center;width:34px}
-.mt-dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:currentColor;box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 25%,transparent)}
-.mt-leg{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2);margin:var(--sp-2) 0 0;font-size:var(--fs-xs);color:var(--muted)}
-.mt-leg span{display:inline-flex;margin-right:calc(-1 * var(--sp-2))}
-.mt-leg .mt-ico{width:14px;height:14px}
-.mt-filtre{margin:calc(-1 * var(--sp-1)) 0 var(--sp-2)}
-.mt-puce{display:inline-flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-sm);font-weight:600;padding:var(--sp-05) var(--sp-1) var(--sp-05) var(--sp-2);border-radius:999px;border:1px solid var(--accent);color:var(--accent)}
-.mt-puce button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:0 var(--sp-2);line-height:1.4}
 
 /* Disposition des cartes. Empilées, l'enveloppe d'une carte ne compte pas
    dans la mise en page : la pile reste exactement celle d'avant. En onglets,

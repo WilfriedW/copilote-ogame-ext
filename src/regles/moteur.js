@@ -455,7 +455,6 @@ let _critPub = null;
    les compterait encore critiques et le badge remonterait à chaque relevé. */
 let _abaisses = new Map();
 export function publieCritiques(cs){
-  /* Retenus même hors extension : la météo les lit aussi (ISS-219). */
   if(cs) _abaisses = new Map(cs.filter(c => c.abaisse).map(c => [ignKey(c), c.niveau]));
   if(!IS_EXT) return;
   const n = constatsVus(cs).filter(c => niveauRetenu(c) === 'critique').length;
@@ -465,8 +464,8 @@ export function publieCritiques(cs){
 }
 /**
  * Le niveau d'un constat brut tel que le dernier plan l'a retenu : une file
- * vide sans chantier payable y est baissée d'un cran (ISS-166). Le badge et la
- * météo lisent ce niveau-là, pour dire la même chose que les cartes (ISS-219).
+ * vide sans chantier payable y est baissée d'un cran (ISS-166). Le badge lit
+ * ce niveau-là, pour dire la même chose que les cartes (ISS-219).
  * @param {Object} c un constat de constats()
  * @returns {string} critique, important ou conseil
  */

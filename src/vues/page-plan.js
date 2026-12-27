@@ -9,7 +9,6 @@
 import { S } from '../core/etat.js';
 import { esc } from '../core/format.js';
 import { formatTime } from '../core/temps.js';
-import { meteoVoit } from '../meteo.js';
 import { fsRappelActif, prochaineHeure } from '../securite/securite.js';
 import { isNight, wakeTime, nuitCoupee, hhmmDe } from '../plan/nuit.js';
 import { fold, choixPlanete, lignePlanete, ligneOuverte, listeCartes, plierTout, pleinResume } from './navigation.js';
@@ -55,7 +54,7 @@ function resumeLigne(l){
  * @param {(p:Object)=>string} vide ce que dit une planète sans rien à faire
  */
 export function planetesHtml(vues, vide){
-  const ps = planetesEnOrdre().filter(p => meteoVoit({pid:p.id}));
+  const ps = planetesEnOrdre();
   const par = new Map(ps.map(p => { const i = S.planets.indexOf(p);
     return [p, Object.fromEntries(SECTIONS.map(([k]) => [k, (vues[k] || []).filter(c => c.p === i && !c.luneDe)]))]; }));
   const n = p => par.get(p).afaire.length, crit = p => par.get(p).afaire.some(c => c.crit);

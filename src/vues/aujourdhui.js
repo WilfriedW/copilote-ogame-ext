@@ -28,7 +28,6 @@ import { routeHtml, vitessesHtml, vaisseauxTexte } from './itineraire.js';
 import { trieAuSol } from '../plan/confronte.js';
 import { gabCarte, gabDuo, gabMontants, gabRemede, gabPuces, gabNiv, gabLigne } from './carte.js';
 import { fleetUrl, missionGo, coordLink, goAttr, goUrl, commandeUrl, prioUrl, enCoursUrl } from '../jeu/liens.js';
-import { meteoVoit } from '../meteo.js';
 import { donneesPerimees } from './entete.js';
 import { simulateDay, statutFinancement, refused } from '../plan/journee.js';
 import { dailyMissions, missionKey, missionDone, missionPage } from '../plan/missions.js';
@@ -569,7 +568,7 @@ today(){
      non plus. */
   const plein = emplacementsPleins(plan.now);
   const attendVol = x => !!plein && !x.info && prendUnEmplacement(x);
-  const missions = lesMissions.filter(m => !attendVol(m)), missionsVol = lesMissions.filter(attendVol).filter(meteoVoit);
+  const missions = lesMissions.filter(m => !attendVol(m)), missionsVol = lesMissions.filter(attendVol);
   /* La page du jeu surligne ce que le plan recommande et pose la bande du bas.
      Elle n'en fait rien d'autre : aucun clic, aucun envoi, ce sont des repères.
      Publié ici, après les missions, parce que la bande les porte. */
@@ -589,12 +588,12 @@ today(){
     pfMuets.textContent = muets.length
       ? `Rien à déplacer pour l'instant, aucune carte n'en relève : ${muets.join(', ')}.` : '';
   }
-  const timed = missions.filter(meteoVoit).filter(m=>m.at && m.at > plan.now), slotMs = new Map();
+  const timed = missions.filter(m=>m.at && m.at > plan.now), slotMs = new Map();
   for(const m of timed){ let host = null; for(const x of plan.sessions) if(x.T <= m.at) host = x; if(host && host!==s0){ if(!slotMs.has(host)) slotMs.set(host, []); slotMs.get(host).push(m); } else m.at = 0; }
-  const nowMs = missions.filter(meteoVoit).filter(m=>!m.info && !(m.at && m.at > plan.now && [...slotMs.values()].some(l=>l.includes(m))));
+  const nowMs = missions.filter(m=>!m.info && !(m.at && m.at > plan.now && [...slotMs.values()].some(l=>l.includes(m))));
   /* Une information se lit là où elle sert : une limite d'expédition sur la
      page Expédition, le plafond de planètes sur Colonie (ENH-678). */
-  const infoMs = missions.filter(meteoVoit).filter(m=>m.info && missionPage(m) === 'plan');
+  const infoMs = missions.filter(m=>m.info && missionPage(m) === 'plan');
   /* Ce qui partira plus tard ce soir : l'heure et la destination, sans geste. */
   const soirMs = [].concat(...slotMs.values());
   const taskHtml = m=>{
@@ -619,10 +618,10 @@ today(){
      que le plan ne sert pas et les ressources au plafond qui ont un remède y
      rejoignent les cartes du plan. La nuit, rien ne se lance : elles
      descendent dans Conseils. Un seul calcul de ce qui se fait (ENH-279) :
-     cette page, la météo et Empire lisent le même. */
+     cette page et Empire lisent le même. */
   const af = aFaire(plan), iDe = pid => S.planets.findIndex(p => p.id === pid);
-  const alertesIci = night ? [] : af.alertes.filter(l => l.aFaire && meteoVoit(l));
-  const plafondsIci = night ? [] : af.surplus.filter(x => x.aFaire && meteoVoit({pid:x.p.id}));
+  const alertesIci = night ? [] : af.alertes.filter(l => l.aFaire);
+  const plafondsIci = night ? [] : af.surplus.filter(x => x.aFaire);
   const alerteCarte = l => { const p = iDe(l.pid); return {html: conseilHtml(l, !S.planets[p]), crit: l.sev === 'bad', p, court: sansPlanete(l.what, S.planets[p])}; };
   /* ENH-490 : une ressource qui se règle en dépensant n'est plus qu'une carte
      « Dépenser » ; deux ressources de la même planète servies par la même
@@ -646,7 +645,7 @@ today(){
   /* ENH-311 : le rappel d'une livraison en route. Rien ne s'y lance avant
      l'arrivée : il vit dans En cours, en tête de sa planète (demande de
      Wilfried, 2026-12-21), pas dans À faire. */
-  const livs = livraisonsEnRoute(plan, Date.now()).filter(l => meteoVoit({pid:S.planets[l.p].id}))
+  const livs = livraisonsEnRoute(plan, Date.now())
     .map(l => ({html: livraisonHtml(l), crit: false, p: l.p}));
   const RN = ['Métal','Cristal','Deutérium'];
   const missTxt = w => { return (w.miss||[]).map((x,j)=>x>0?`${RN[j]} ${fmt(x)}`:'').filter(Boolean).join(' · '); };
@@ -654,10 +653,10 @@ today(){
      déjà en tête, comme actions ; puis les attentes, de la plus courte à la
      plus longue. Un tri stable garde l'ordre du moteur à heure égale. Trié
      sur une copie : le plan est partagé avec les autres onglets. */
-  const waits0 = s0.waits.filter(meteoVoit).sort((x,y)=>(isFinite(x.eta)?x.eta:Infinity) - (isFinite(y.eta)?y.eta:Infinity) || 0), 
+  const waits0 = s0.waits.slice().sort((x,y)=>(isFinite(x.eta)?x.eta:Infinity) - (isFinite(y.eta)?y.eta:Infinity) || 0), 
     /* Une flotte lue dans le jeu a sa ligne dans Flottes en vol : la redire
        dans En cours remplissait la page de retours sans geste (ENH-678). */
-    volsLus = mouvements().some(v => v.arrivee > plan.now), busy0 = plan.busy.filter(b => meteoVoit(b) && !(volsLus && b.q === 'Flotte'));
+    volsLus = mouvements().some(v => v.arrivee > plan.now), busy0 = plan.busy.filter(b => !(volsLus && b.q === 'Flotte'));
   /* Une attente, une ligne d'état (gabarit C) : le nom, l'heure à droite, ce
      qui manque dessous, le reste derrière le ⓘ. C'est la seule voix d'une file
      à l'arrêt depuis qu'elle ne se redit plus dans Conseils (ENH-678). */
@@ -684,16 +683,16 @@ today(){
   };
   const vols = !plein ? [] : missionsVol.map(m => volAttente(m.p, m.what, 'm:' + m.id))
     .concat(a0.filter(attendVol).map(a => volAttente(a.p, a.what, 'a:' + a.p + ':' + a.dest)))
-    .concat(night ? [] : [].concat(...af.surplus.filter(x => x.volsEnAttente && niveauCompte(x.c.niveau) && meteoVoit({pid:x.p.id}))
+    .concat(night ? [] : [].concat(...af.surplus.filter(x => x.volsEnAttente && niveauCompte(x.c.niveau))
       .map(x => x.volsEnAttente.map(v => volAttente(S.planets.indexOf(x.p), v.what, 's:' + x.p.id + ':' + x.k)))));
   /* Une file à l'arrêt que le plan sait remplir a déjà sa ligne d'attente ;
      celle qu'il n'a pas mise dans ses attentes se dit ici, une fois. */
   const ditEnAttente = new Set(waits0.map(w => w.p + '|' + w.what.replace(/\s*\(prix et durée estimés\)$/, '')));
-  const files = night ? [] : af.alertes.filter(l => FILES_A_L_ARRET[l.regle] && !l.enCours && !l.aFaire && meteoVoit(l)).map(l => ({l, a:attenteDe(l)}))
+  const files = night ? [] : af.alertes.filter(l => FILES_A_L_ARRET[l.regle] && !l.enCours && !l.aFaire).map(l => ({l, a:attenteDe(l)}))
     .filter(({l, a}) => { const cle = a && iDe(l.pid) + '|' + a.quoi; if(!a || ditEnAttente.has(cle)) return false; ditEnAttente.add(cle); return true; })
     .map(({l, a}) => { const [wi, wb] = whyParts([l.why], 'file:' + l.regle + ':' + l.pid, {complet:true}), manque = a.manque.map((x, j) => x > 0 ? `${RN[j]} ${fmt(x)}` : '').filter(Boolean).join(' · ');
       return {crit:false, p:iDe(l.pid), court:a.quoi, quand:esc(a.quand), html:`<li class="wait">` + gabLigne({nom:`${S.planets[iDe(l.pid)] ? '' : `<span class="note">${esc(FILES_A_L_ARRET[l.regle])}</span> `}<b>${esc(a.quoi)}</b>`, echeance:esc(a.quand || 'à livrer'), wi, wb:(manque ? `<p class="note c-manque">manque ${manque}</p>` : '') + wb}) + `</li>`}; });
-  const lignesAttente = waits0.map(attente).concat(files, vols, refuseesSol.filter(r => meteoVoit(r.x)).map(attenteAuSol));
+  const lignesAttente = waits0.map(attente).concat(files, vols, refuseesSol.map(attenteAuSol));
   const ligneEnCours = b => `<li class="busy"${goAttr(enCoursUrl(b))}>` + gabLigne({nom:`<span class="note">${rubrique(b.q, !!S.planets[b.p])}</span> ${esc(S.planets[b.p] ? String(b.what || '').replace(` · ${S.planets[b.p].name}`, '') : b.what)}`, echeance:`fin ${formatTime(b.end)}`}) + `</li>`;
   /* Une info sans planète parle de l'empire : un constat (gabarit B). */
   const info = m => { const sur = !!S.planets[m.p], [wi, wb, lead] = whyParts([m.why], 'info:' + m.id, {complet:sur});
@@ -702,8 +701,8 @@ today(){
   /* ENH-678 : les seuls conseils qui servent, plus ce que le Marchand ou un
      retour vu à la phalange demandent au joueur. */
   const plafondsEcrits = new Set(plafondsIci), alertesEcrites = new Set(alertesIci);
-  const conseils = af.alertes.filter(l => !alertesEcrites.has(l) && conseilUtile(l) && meteoVoit(l)).map(alerteCarte)
-    .concat(af.surplus.filter(x => !plafondsEcrits.has(x) && surplusUtile(x) && meteoVoit({pid:x.p.id})).map(x => ({html:surplusCarte(x), crit:false, p:S.planets.indexOf(x.p)})))
+  const conseils = af.alertes.filter(l => !alertesEcrites.has(l) && conseilUtile(l)).map(alerteCarte)
+    .concat(af.surplus.filter(x => !plafondsEcrits.has(x) && surplusUtile(x)).map(x => ({html:surplusCarte(x), crit:false, p:S.planets.indexOf(x.p)})))
     .concat(infoMs.filter(m => m.id !== 'colo-fly').map(m => ({crit:false, p:m.p, html:info(m)})));
   const soir = soirMs.map(m => { const d = planeteEn(m.dest), quand = formatTime(m.at), [wi, wb] = whyParts([m.why], 'soir:' + m.id, {complet:true});
     return {crit:false, p:m.p, quand, html:`<li class="wait">` + gabLigne({nom:m.abri ? `Mise à l'abri vers <b>${esc(d ? d.name : m.dest || '')}</b>` : `<span title="${esc(m.what)}">${esc(courtDe(m))}</span>`, echeance:`à ${quand}`, wi, wb}) + `</li>`}; });
@@ -753,5 +752,4 @@ function masqueSiPerime(){
     <button class="btn" data-maj>Actualiser</button></div>`;
   for(const id of ['tdSoir', 'tdPrios', 'tdVols', 'tdCote']) garnis(id, '');
 }
-/* Sous le filtre de la météo, seules les cartes de la planète choisie restent. */
-export function actsVus(x){ return x.acts.filter(a=>a.kind !== 'expo' && meteoVoit(a)); }
+export function actsVus(x){ return x.acts.filter(a=>a.kind !== 'expo'); }
