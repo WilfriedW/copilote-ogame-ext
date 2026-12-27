@@ -211,4 +211,41 @@ module.exports = ({ t, ta, assert, runPage, chargeWorker }) => {
     assert.equal(h.expoStats(h.S.expoLog).liste[0].navires, null, 'avant le retour, les pertes restent inconnues');
     assert.ok(RET);
   });
+
+  /* ENH-748 : attributs repris du code public d'autres extensions, pas d'un
+     rapport de s284-fr : à remplacer par un vrai quand il y en aura un. */
+  t("ENH-748 : l'antimatière se lit dans le rapport, à part du gain", () => {
+    const m = REELS.find(x => x.id === '8026974');
+    const am = json => lit([{ ...m, brut: { ...m.brut, 'data-raw-expeditionresult': 'darkmatter', 'data-raw-resourcesgained': json } }]).expoMsgs[0].rapport;
+    const r = am('{"darkMatter":1310}');
+    assert.deepEqual(r, { res: 'antimatiere', cargo: [0, 0, 0], ships: {}, am: 1310 });
+    assert.equal(am('cassé').am, undefined, 'un montant illisible ne donne pas de nombre');
+    const autre = ligne({ cargaison: [10e6, 0, 0], aller: NOW - 203 * MIN }, -90000); autre.retour.cargo = [10e6, 0, 0];
+    const rien = () => [autre, ligne({ evenement: 'rien', evSrc: undefined, msg: undefined })];
+    const sans = app(s => { s.expoLog = rien(); }), avec = app(s => { s.expoLog = rien(); });
+    // le même rapport sans trouvaille : seule l'antimatière distingue les deux
+    sans.expoMessages([{ id: 'n0', at: NOW - 80 * MIN, coords: DEST, texte: '', rapport: { res: 'rien', cargo: [0, 0, 0], ships: {} } }]);
+    const avant = sans.expoStats(sans.S.expoLog);
+    assert.doesNotMatch(texte(sans.expoStatsHtml()), /Antimatière/);
+    avec.expoMessages([{ id: 'n0', at: NOW - 80 * MIN, coords: DEST, texte: '', rapport: r }]);
+    const st = avec.expoStats(avec.S.expoLog), l = st.liste[0];
+    assert.equal(l.evenement, 'antimatiere');
+    assert.equal(l.antimatiere, 1310);
+    assert.equal(l.gain, avant.liste[0].gain);
+    assert.equal(st.antimatiere, 1310);
+    assert.equal(st.rendement, avant.rendement);
+    assert.deepEqual(st.res, avant.res);
+    assert.match(texte(avec.expoStatsHtml()), /Antimatière\s+1\s?310/);
+    assert.match(texte(avec.expoStatsHtml()), /Antimatière ramenée :\s+1\s?310\s+en 1 expédition /);
+    // rechargée, la ligne garde son montant
+    const garde = JSON.parse(JSON.stringify(avec.S.expoLog)), h = app(s => { s.expoLog = garde; });
+    assert.equal(h.expoStats(h.S.expoLog).antimatiere, 1310);
+  });
+
+  t("ENH-748 : une flotte qui a trouvé de l'antimatière n'est pas perdue", () => {
+    const g = app(); parti(g);
+    g.expoMessages([rapport('am', (ALLER + 3600) * 1000, { res: 'antimatiere', am: 300 })]);
+    g.expoJournal([], NOW + 48 * 3600e3, 0);
+    assert.ok(!g.S.expoLog[0].perdue);
+  });
 };

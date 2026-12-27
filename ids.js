@@ -642,17 +642,22 @@ function ogRetourExpo(m) {
 /**
  * ISS-738 : ce que dit le bloc caché d'un rapport d'expédition (type 41).
  * @param {function(string):(string|null)} attr lit un attribut `data-raw-*`
- * @returns {{res:string, cargo:number[]|null, ships:object}|null} null pour un
- *   résultat jamais relevé : le texte du rapport décide alors, comme avant
+ * @returns {{res:string, cargo:number[]|null, ships:object, am:(number|undefined)}|null}
+ *   null pour un résultat inconnu : le texte du rapport décide alors, comme
+ *   avant. `am`, l'antimatière, n'est dite que là : la soute du retour ne la
+ *   porte pas (ENH-748 ; format repris d'autres extensions, pas relevé en jeu)
  */
 function ogRapportExpo(attr) {
-  const res = { ressources: 'ressources', shipwrecks: 'vaisseaux', combatPirates: 'pirates', nothing: 'rien' }[attr('expeditionresult')];
+  const res = { ressources: 'ressources', shipwrecks: 'vaisseaux', combatPirates: 'pirates', nothing: 'rien', darkmatter: 'antimatiere' }[attr('expeditionresult')];
   if (!res) return null;
   const ships = {};
   let o = null; try { o = JSON.parse(attr('technologiesgained') || 'null'); } catch (e) { o = null; }
   for (const [id, x] of Object.entries(o && typeof o === 'object' ? o : {})) if (OG_SHIPS[id] && x && +x.amount > 0) ships[OG_SHIPS[id]] = Math.round(+x.amount);
   const cargo = attr('resourcesgained') ? ogRessourcesJson(attr('resourcesgained')) : res === 'ressources' ? null : [0, 0, 0];
-  return { res, cargo, ships };
+  if (res !== 'antimatiere') return { res, cargo, ships };
+  let g = null; try { g = JSON.parse(attr('resourcesgained') || 'null'); } catch (e) { g = null; }
+  const am = Math.round(+(g && g.darkMatter));
+  return { res, cargo, ships, ...(am > 0 ? { am } : {}) };
 }
 
 /**
