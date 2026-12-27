@@ -345,6 +345,12 @@ export function transporteursReglages(){
   const lit = (v, d, min, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= min && +v <= max ? +v : d;
   return {heuresProd:lit(f.heuresProd, 6, 0, 168), lotMax:Math.floor(lit(f.lotMax, 10, 1, 1000))};
 }
+/** ISS-746 : la part d'un hangar plein que vaut au moins un lot de défense. Lue
+    dans `lotDefense.partHangar` de rules.json ; illisible, la moitié. */
+export function lotDefensePart(){
+  const f = REGLES.lotDefense && typeof REGLES.lotDefense === 'object' ? REGLES.lotDefense : {}, v = f.partHangar;
+  return v != null && v !== '' && Number.isFinite(+v) && +v >= 0 && +v <= 1 ? +v : 0.5;
+}
 export function lotDefenseHeures(){
   const f = REGLES.lotDefense && typeof REGLES.lotDefense === 'object' ? REGLES.lotDefense : {}, v = f.heures;
   return v != null && v !== '' && Number.isFinite(+v) && +v > 0 && +v <= 168 ? +v : 12;

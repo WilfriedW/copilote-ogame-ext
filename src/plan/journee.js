@@ -16,7 +16,7 @@ import { luneAbrite } from '../lunes/vider.js';
 import { planetIndexById } from '../core/planetes.js';
 import {
   DEF_ORDER, defRatio, computeDefenseGap, DEF, defPropositions, defPhrase,
-  defBloqueTexte, defsAuSol, lotDefReste, sansDefense
+  defBloqueTexte, defsAuSol, lotDefReste, sansDefense, lotDefMin
 } from '../defense/defense.js';
 import { MISSILES, SILO_PLACES, siloVise, interceptionsManquantes, missilesAuSol } from '../defense/missiles.js';
 import {
@@ -37,7 +37,7 @@ import { sousTenue, dessinEnCours, sansTenue } from '../core/tenue.js';
 import { rankUpgrades, mineSurBoost, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
   HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, enCoursPour, convoiSeuils, secoursEnergieMax,
-  regle, NIVEAUX, gardeSourceReglages, uneCibleReglages, epargneHorizonH, lotDefenseHeures, previsionnelReglages, ordreChantiers, CAT_FAMILLE, siloReglages, transporteursReglages
+  regle, NIVEAUX, gardeSourceReglages, uneCibleReglages, epargneHorizonH, lotDefenseHeures, lotDefensePart, previsionnelReglages, ordreChantiers, CAT_FAMILLE, siloReglages, transporteursReglages
 } from '../regles/moteur.js';
 import { KITS, colShipAt, colSentNow, colBuilt, maxPlanets, coloTarget, coloEnvoi } from '../colonisation/colonisation.js';
 import { COL_SHIP_COST, SHIP_COST, shipReqOk, shipTime } from '../flotte/coques.js';
@@ -2826,7 +2826,7 @@ function* etapesJournee(o = {}){
           const L = p.st.slice();
           for(const [k, n0] of Object.entries(rl.ships)){
             const c = DEF[k].c, n = Math.min(n0, ...c.map((x,j)=>x>0 ? Math.floor(L[j]/x) : Infinity));
-            if(n < 1) continue;
+            if(n < 1 || n < lotDefMin(c, n0, production(p).cap, lotDefensePart())) continue;
             ships[k] = n; c.forEach((x,j)=>{ L[j] -= x*n; });
           }
           if(Object.keys(ships).length){
@@ -2942,12 +2942,8 @@ function* etapesJournee(o = {}){
                connexion : personne ne revient toutes les vingt secondes pour un
                laser. Le reliquat reste au stock et sort en paquet la fois
                d'après. Un lot qui termine ce qui était visé passe quand même. */
-            /* La défense se mesure au hangar, pas à la tournée : un hangar
-               plein peut payer moins qu'une tournée de production, et la carte
-               ne sortirait jamais. Un lot vaut alors au moins la moitié de ce
-               qu'un hangar plein paierait. */
-            const plein = enDef ? Math.min(...c.map((x,j)=>x>0 ? Math.floor(production(p).cap[j]/x) : Infinity)) : 0;
-            if(enDef ? n < Math.min(w.n, Math.ceil(plein/2)) : (n < w.n && mse(...cost) < tournee(p))) continue;
+            /* La défense, elle, se mesure au hangar (`lotDefMin`). */
+            if(enDef ? n < lotDefMin(c, w.n, production(p).cap, lotDefensePart()) : (n < w.n && mse(...cost) < tournee(p))) continue;
             // La foreuse se compte à part, comme le fait la lecture du jeu :
             // production() et rankUpgrades() lisent p.crawlers, jamais la flotte.
             const estDef = enDef;
@@ -3354,8 +3350,8 @@ export function defSurplus(p, o = {}){
     const pieces = recette.filter(k=>DEF[k].c[j] > 0 && shipReqOk(k, p) && !refused(cardKey('def', p.id, k)))
       .sort((a, b)=>(r[b] * DEF[b].c[j] - r[a] * DEF[a].c[j]) || (part(b) - part(a)));
     for(const k of pieces){
-      const n = Math.min(Math.ceil(c.exces / DEF[k].c[j]), paie(DEF[k].c, L));
-      if(n < 1) continue;
+      const utile = Math.ceil(c.exces / DEF[k].c[j]), n = Math.min(utile, paie(DEF[k].c, L));
+      if(n < 1 || n < lotDefMin(DEF[k].c, utile, pr.cap, lotDefensePart())) continue;
       return {k, ships:{[k]:n}, n, pack:false, j, plein:c.plein,
         why:`${Res(j)} ${etat} sur ${nom} : pas de quoi payer un pack du modèle, ${shipList({[k]:n})} pour ne pas perdre la production (${cadre}).`};
     }

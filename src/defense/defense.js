@@ -333,6 +333,23 @@ export function defPropositions(p, o = {}){
   const ordre = utile(gap).sort((a, b)=>taux(a) - taux(b) || mse(...DEF[a.k].c) - mse(...DEF[b.k].c));
   return {phase, gap, vise, plancher, ordre, bloques: vise.lignes.filter(l=>l.req)};
 }
+/**
+ * ISS-746 — le plus petit lot d'une pièce qui vaille la connexion : la part
+ * `part` de ce qu'un hangar plein paierait, ou tout ce qui manque s'il en
+ * manque moins. La défense se mesure au hangar, pas à la tournée : un hangar
+ * plein peut payer moins qu'une tournée de production, et la carte ne
+ * sortirait jamais. Chaque carte de défense passe par ici : une planète neuve
+ * demandait ses lasers un par un depuis la carte du cristal au plafond.
+ * @param {number[]} cout prix d'une pièce
+ * @param {number} manque pièces encore utiles
+ * @param {number[]} cap capacité des hangars
+ * @param {number} part rules.json `lotDefense.partHangar`
+ * @returns {number}
+ */
+export function lotDefMin(cout, manque, cap, part){
+  const plein = Math.min(...cout.map((x, j)=>x > 0 ? Math.floor(cap[j] / x) : Infinity));
+  return Math.min(manque, Math.ceil(plein * part));
+}
 /** « 12 lanceurs de missiles sur 800 visés pour le modèle Framework mineur (palier 20) ». */
 export function defPhrase(l, gap, phase, vise){
   const d = DEF[l.k], x = l.n + l.file;
