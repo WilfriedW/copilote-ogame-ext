@@ -1,8 +1,8 @@
 /* ---------- l'onglet Outils ----------
-   Les pages Pillage, Colonie, Flotte, Lune, Minuteurs et Serveur
-   (`VIEWS_OUTILS`, `REFRESH_OUTILS` ; ouvertes depuis la barre ou le menu
-   « Plus », ENH-397), avec ce qu'elles affichent
-   seuls : les faits du serveur mis en forme, le calculateur de lune. La
+   Les pages Flotte et Colonie, ouvertes depuis la barre, Pillage, Lune et
+   Minuteurs, ouvertes depuis Réglages › Données (ENH-740), et la carte
+   Serveur des Réglages (`VIEWS_OUTILS`, `REFRESH_OUTILS`), avec ce qu'elles
+   affichent seules : les faits du serveur mis en forme, le calculateur de lune. La
    Défense et les expéditions ont leur module.
 
    Module des vues (issue #49). app.js réassemble `VIEWS` et `REFRESH` à
@@ -36,7 +36,7 @@ import { myScore } from '../univers/univers.js';
 import { actHtml } from './carte-action.js';
 import { renderTimers } from '../minuteurs/minuteurs.js';
 import { gauge, infoBulle } from './commun.js';
-import { fold, outilOuvert } from './navigation.js';
+import { fold, outilOuvert, carteHtml } from './navigation.js';
 import { VIEWS, REFRESH } from '../../app.js';
 import { planetesEnOrdre } from './ordre-planetes.js';
 /* Le tableau des positions libres sert deux onglets : Cibles le montre parmi
@@ -173,15 +173,17 @@ explore(){
     <details class="card"${fold('px:explore', false)}><summary data-fold="px:explore">Où explorer</summary><div id="exExplore"></div></details>
   </section>`;
 },
+/* Une carte des Réglages depuis ENH-740 : personne ne l'ouvrait comme page. */
 server(){
   const sv = API && API.server, at = API && API.at && API.at.server;
-  if(!sv) return `<section class="panel"><details class="card"${fold('srv:tete', true)}><summary data-fold="srv:tete">Ton serveur</summary>
+  const carte = corps => carteHtml('reg:serveur', 'Serveur', corps, {pliable:true});
+  const relire = '<div class="row"><button class="btn sm ghost" data-apirefresh="1">Actualiser</button></div>';
+  if(!sv) return carte(`
     <p class="note">${!IS_EXT ? 'Cette carte lit les paramètres publics officiels du serveur. Elle ne fonctionne que dans l\'extension Copilote.'
       : API && API.error ? `Erreur de téléchargement : ${esc(API.error)}.`
       : 'Rien encore : ouvre une page du jeu, le copilote lira les paramètres publics du serveur.'}</p>
-    ${IS_EXT ? '<div class="row"><button class="btn sm ghost" data-apirefresh="1">Actualiser</button></div>' : ''}
-  </details></section>`;
-  const cards = SRV_ROWS.map(([titre, lignes])=>{
+    ${IS_EXT ? relire : ''}`);
+  const groupes = SRV_ROWS.map(([titre, lignes])=>{
     const li = lignes.map(([k, lib, f, note, mien])=>{
       const v = sv[k]; if(v == null) return '';
       const dit = x => typeof x === 'boolean' ? (x ? 'Oui' : 'Non') : f ? f(x, sv) : fmt(x);
@@ -193,17 +195,15 @@ server(){
     /* Quatre lignes montrées, le reste replié : la carte disait vingt faits
        d'affilée, et les quatre qui changent le plan s'y perdaient. */
     const vues = li.slice(0, 4), reste = li.slice(4);
-    return vues.length ? `<details class="card"${fold('srv:' + titre, false)}><summary data-fold="${esc('srv:' + titre)}">${titre}</summary><ul class="list">${vues.join('')}</ul>${reste.length ? `<details class="volet"${fold('srv:'+titre, false)}><summary class="note" data-fold="${esc('srv:'+titre)}">Le reste (${reste.length})</summary><ul class="list mt-2">${reste.join('')}</ul></details>` : ''}</details>` : '';
+    return vues.length ? `<h3 class="mt-2">${titre}</h3><ul class="list">${vues.join('')}</ul>${reste.length ? `<details class="volet"${fold('srv:'+titre, false)}><summary class="note" data-fold="${esc('srv:'+titre)}">Le reste (${reste.length})</summary><ul class="list mt-2">${reste.join('')}</ul></details>` : ''}` : '';
   }).join('');
-  return `<section class="panel">
-    <details class="card"${fold('srv:tete', true)}><summary data-fold="srv:tete">Ton serveur</summary><div class="row"><button class="btn sm ghost" data-apirefresh="1">Actualiser</button></div>
-      <p class="note">Les paramètres publics de <b>${esc(sv.name||'ton univers')}</b>${sv.number?` (n°${esc(String(sv.number))})`:''}, lus dans <span class="mono">serverData.xml</span>${at?` à ${formatTime(at)}`:''}. Ce sont des faits du serveur, pas des réglages : ce que le copilote calcule en part — vitesses, carburant, débris, soute — sans que tu aies à le recopier nulle part.</p>
-    </details>
-    ${cards}
-  </section>`;
+  return carte(`
+    <p class="note">Les paramètres publics de <b>${esc(sv.name||'ton univers')}</b>${sv.number?` (n°${esc(String(sv.number))})`:''}, lus dans <span class="mono">serverData.xml</span>${at?` à ${formatTime(at)}`:''}. Rien à régler ici : le copilote calcule déjà avec.</p>
+    ${relire}
+    ${groupes}`);
 },
 /* Plus de barre de sous-onglets (ENH-397) : chaque page d'Outils s'ouvre
-   depuis la barre principale ou le menu « Plus ». */
+   depuis la barre principale ou les Réglages. */
 tools(){ return VIEWS[outilOuvert()](); },
 timers(){
   return `<section class="panel"><details class="card"${fold('tm', true)}><summary data-fold="tm">Minuteurs <span class="note" id="tmSum"></span></summary>

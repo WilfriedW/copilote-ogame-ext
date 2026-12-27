@@ -491,7 +491,7 @@ le stockage local sous la clé `ogame-copilot-v1`.
 
 Le panneau se charge en **modules ES**, sans outil de build : `boot.js` lit le
 stockage puis ajoute `src/main.js`, qui importe `app.js`, lui-même important
-`src/meteo.js`, `src/flotte/cible.js` et le noyau : `src/core/formules.js`
+`src/flotte/cible.js` et le noyau : `src/core/formules.js`
 (tables et calculs purs), `src/core/etat.js` (l'état `S`, son chargement ;
 le remplacer passe par `remplaceEtat`) et `src/core/temps.js` (heures serveur
 ou locale, durées), `src/core/format.js` (nombres, coûts, échappement,
@@ -910,7 +910,7 @@ Aucun champ ne les saisit : chaque page du jeu les déclare dans son en-tête
 (`ogame-universe-speed`, `ogame-universe-speed-fleet-peaceful`,
 `ogame-player-characterclass-id`) et le copilote les reprend telles quelles ;
 les deux vitesses sont de toute façon écrasées par `serverData.xml` dès que
-l'API répond (voir Outils › Serveur). Le badge en haut du panneau les affiche
+l'API répond (voir Réglages › Données › Serveur). Le badge en haut du panneau les affiche
 (`éco x1 · flotte x1 · Collecteur`) : c'est là qu'on vérifie. Un badge vide
 veut dire que le jeu n'a pas encore été ouvert — et alors **tout l'onglet
 Empire est faux**.

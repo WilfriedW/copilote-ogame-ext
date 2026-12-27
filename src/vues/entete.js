@@ -23,7 +23,7 @@ import { chantierARelire } from '../plan/journee.js';
 import { arriveesInconnues } from '../flotte/vaisseaux.js';
 import { REGLES, REGLES_ERR } from '../regles/fichier.js';
 import { syncFailed, save } from '../synchro/synchro.js';
-import { tab, view, habillage, cibleActive, PLUS, RESUMES } from './navigation.js';
+import { tab, view, habillage, cibleActive, RESUMES } from './navigation.js';
 import { maxPlanets } from '../colonisation/colonisation.js';
 import { toast, render, on } from '../../app.js';
 
@@ -568,7 +568,7 @@ export function header(){
   /* L'engrenage est un onglet comme les autres, hors de la barre : il porte le
      même `data-tab`, donc le même état sélectionné. */
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected', String(cibleActive(b.dataset.tab))));
-  menuPlus();
+  ongletColonie();
   compteExpedition();
   /* L'habillage et l'onglet courant vivent sur <html> : « une couleur par
      page » lit le second, les trois autres peaux l'ignorent. */
@@ -577,18 +577,15 @@ export function header(){
   r.dataset.page = tab;
 }
 /**
- * Le menu « Plus » (ENH-397) : il prend le nom de la page qu'il a ouverte, et
- * signale un emplacement de planète libre, le seul moment où Colonie sert.
+ * Colonie n'est dans la barre que lorsqu'elle sert (ENH-740) : une place de
+ * planète libre, ou sa page ouverte par le renvoi d'une carte.
  */
-function menuPlus(){
-  const btn = document.getElementById('plusBtn'); if(!btn) return;
-  const dedans = PLUS.find(([k])=>cibleActive(k));
-  btn.setAttribute('aria-selected', String(!!dedans));
-  document.getElementById('plusNom').textContent = dedans ? dedans[2] : 'Plus';
+function ongletColonie(){
+  const b = document.getElementById('coloTab'), n = document.getElementById('coloN'); if(!b || !n) return;
   const libres = Math.max(0, maxPlanets() - S.planets.length);
-  document.getElementById('plusPt').hidden = !libres;
-  const note = document.querySelector('[data-plusnote="tools:colony"]');
-  if(note) note.textContent = libres ? `${libres} emplacement${libres > 1 ? 's' : ''} libre${libres > 1 ? 's' : ''}` : '';
+  b.hidden = !libres && !cibleActive('tools:colony');
+  n.hidden = !libres; n.textContent = libres ? String(libres) : '';
+  n.title = libres ? `${libres} emplacement${libres > 1 ? 's' : ''} de planète libre${libres > 1 ? 's' : ''}` : '';
 }
 /** Le compteur d'Expédition (ENH-676) : combien d'envois attendent un clic. */
 function compteExpedition(){
