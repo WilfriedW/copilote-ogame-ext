@@ -114,7 +114,7 @@ function prioHtml(plan){
   const lignes = l.map(x => {
     const p = planetById(x.pid), d = dits.get(`${x.kind}:${x.pid}:${x.k}`) || {};
     const nom = x.kind === 'b' ? B_SHORT[x.k] : T[x.k].n;
-    const etat = nuit ? '' : [d.etat, d.recoit ? 'Les rapatriements de l\'empire vont vers elle.' : ''].filter(Boolean).join(' ');
+    const etat = nuit ? '' : [d.etat, x.kind === 't' && d.convoi ? d.convoi : d.recoit ? 'Les rapatriements de l\'empire vont vers elle.' : ''].filter(Boolean).join(' ');
     return li(x.kind === 'b' ? planetTag(planetRef(p)) : neutre('Recherche'), `${esc(nom)} ${x.lvl}${prioSuite(x.kind, x.pid, x.k, x.lvl)}${prioRangHtml(x.kind, x.pid, x.k)}`, etat, x.kind === 'b' ? prioRef('b', x.pid, x.k) : prioRef('t', x.k), attendSonTour(x.kind, x.pid, x.k), prioUrl(x.kind, x.pid, x.k, x.lvl));
   }).concat(lf.map(x => {
     const p = planetById(x.pid), v = (p.lf || {})[x.k] || {};

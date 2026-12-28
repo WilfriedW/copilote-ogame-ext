@@ -17,7 +17,10 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR }) => {
     s.settings.convoiMin = 0; s.syncAt = JOUR; s.slots = { fleet: [0, 10], at: JOUR };
     s.daily = Object.assign({}, s.daily, { no: Object.fromEntries((opts.non || []).map(k => [k, JOUR])) });
     if (opts.mod) opts.mod(s);
-    return loadApp(s, JOUR, W);
+    /* La vague (une recherche longue part d'un coup) est coupée dans ce décor :
+       ces vérifications portent sur les convois au fil de l'eau. */
+    const r = Object.assign(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'rules.json'), 'utf8')), { vague: { heures: 0 } });
+    return loadApp(s, JOUR, W, undefined, undefined, undefined, r);
   };
   const HANGAR = 'b:mere:scrystal';
   const tout = (g, k) => g.simulateDay().sessions.flatMap(x => x.acts.concat(x.waits)).filter(a => a.kind === 'b' && a.k === k && g.S.planets[a.p].id === 'mere');

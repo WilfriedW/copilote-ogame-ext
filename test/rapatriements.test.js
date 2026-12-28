@@ -24,7 +24,10 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR }) => {
     const capD = 255000;
     c.stock = { m: opts.m == null ? 2500000 : opts.m, c: opts.c == null ? 1500000 : opts.c, d: Math.round(capD * (opts.plein == null ? .99 : opts.plein)), at: JOUR };
     if (opts.settings) Object.assign(s.settings, opts.settings);
-    return loadApp(s, JOUR, W, undefined, undefined, undefined, opts.rules);
+    /* La vague (une recherche longue part d'un coup) est coupée dans ce décor :
+       ces vérifications portent sur les convois au fil de l'eau. */
+    const r = Object.assign(opts.rules || JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'rules.json'), 'utf8')), { vague: { heures: 0 } });
+    return loadApp(s, JOUR, W, undefined, undefined, undefined, r);
   };
   const vols = g => g.simulateDay().sessions[0].acts.filter(a => a.kind === 'transfer' && a.p === 1);
 
