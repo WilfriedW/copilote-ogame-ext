@@ -318,6 +318,17 @@ export function epargneHorizonH(){
   return v != null && v !== '' && Number.isFinite(+v) && +v > 0 && +v <= 720 ? +v : 24;
 }
 /**
+ * ENH-750 — au-delà de combien d'heures de production de l'empire une recherche
+ * se livre en une seule vague : chaque planète garde sa part jusqu'à ce que
+ * le compte y soit. En dessous, les rapatriements partent au fil de l'eau.
+ * Lu dans `vague` de rules.json ; 0 : jamais de vague ; illisible ou hors
+ * bornes : 24 h.
+ */
+export function vagueHeures(){
+  const f = REGLES.vague && typeof REGLES.vague === 'object' ? REGLES.vague : {}, v = f.heures;
+  return v != null && v !== '' && Number.isFinite(+v) && +v >= 0 && +v <= 720 ? +v || Infinity : 24;
+}
+/**
  * ISS-411 — combien d'heures un lot de défense commencé garde son reste :
  * au-delà, le joueur l'a laissé, et le plan repart de ce qui manque.
  * Lu dans `lotDefense` de rules.json ; illisible ou hors bornes : 12 h.

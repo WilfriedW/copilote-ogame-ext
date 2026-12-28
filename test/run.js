@@ -6829,6 +6829,7 @@ require('./conseils-attente.test')({ t, assert, loadApp, fixtureState, SOIR, lu 
 require('./rapatriement-production.test')({ t, assert, loadApp, fixtureState, JOUR });
 require('./une-cible.test')({ t, assert, loadApp, fixtureState, JOUR });
 require('./non-hangar-priorite.test')({ t, assert, loadApp, fixtureState, JOUR });
+require('./vague.test')({ t, assert, loadApp, fixtureState, JOUR });
 require('./chemin.test')({ t, assert, loadApp, fixtureState, JOUR });
 require('./cible-en-chantier.test')({ t, assert, loadApp, fixtureState, JOUR });
 require('./cible-file-occupee.test')({ t, assert, loadApp, fixtureState, JOUR });

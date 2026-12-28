@@ -9,6 +9,9 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR }) => {
     /* ENH-453 : les mines passent devant les installations par défaut. La
        chaîne de la colonie (Robots 7, 8, 9) est le décor de ces vérifications :
        on la garde en rangeant les installations avant les mines. */
+    /* La vague (une recherche longue part d'un coup) est coupée dans ce décor :
+       ces vérifications portent sur les convois au fil de l'eau. */
+    r.vague = { heures: 0 };
     r.ordreChantiers = ['cible', 'besoin', 'installation', 'mine', 'energie', 'plafond', 'hangar'];
     return r;
   };

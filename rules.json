@@ -16,6 +16,7 @@
   "reequilibre": {"avantAbriH": 3},
   "gardeSource": {"chantiers": 3, "heures": 12},
   "epargne": {"horizonH": 24},
+  "vague": {"aide": "ENH-750 : une recherche en priorité qui demande plus de heures de production à l'empire entier se livre en une seule vague : chaque planète garde sa part, hangars presque pleins exceptés. 0 : jamais.", "heures": 24},
   "uneCible": {"sources": 4},
   "previsionnel": {"heures": 72, "tenuMinutes": 5},
   "derive": {"retardH": 2, "retourH": 1, "part": 0.1, "releves": 2},

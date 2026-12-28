@@ -114,6 +114,8 @@ function reservePlan(plan, p){
     const h = Math.max(0, (g.deadline - s0.T) / 3600e3);
     g.cost.forEach((x, j) => { out[j] += Math.max(0, x - r[j] * h); });
   }
+  // La part mise de côté pour une recherche livrée en une seule vague.
+  for(const v of s0.vague || []) if(v.p === pi) v.res.forEach((x, j) => { out[j] += x; });
   return out;
 }
 /**

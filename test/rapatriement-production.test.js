@@ -20,7 +20,10 @@ module.exports = ({ t, assert, loadApp, fixtureState, JOUR }) => {
     c.ships = { lc: 2000 };
     c.stock = { m: 3000000, c: 1500000, d: 10000, at: JOUR };
     s.settings.convoiMin = 10000;
-    return loadApp(s, JOUR, ['simulateDay', 'S'], undefined, undefined, undefined);
+    /* La vague (une recherche longue part d'un coup) est coupée dans ce décor :
+       ces vérifications portent sur les convois au fil de l'eau. */
+    const r = Object.assign(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'rules.json'), 'utf8')), { vague: { heures: 0 } });
+    return loadApp(s, JOUR, ['simulateDay', 'S'], undefined, undefined, undefined, r);
   };
   const rapatrie = g => g.simulateDay().sessions[0].acts.find(a => a.kind === 'transfer' && a.p === 1 && a.res);
 

@@ -37,7 +37,7 @@ import { sousTenue, dessinEnCours, sansTenue } from '../core/tenue.js';
 import { rankUpgrades, mineSurBoost, besoinEmpire, VOC_KEYS, VOC_NOM, vocations } from './vocations.js';
 import {
   HANGARS, regleActive, regleParam, regleTexte, rangNiveau, constats, repondA, chantierConseille, enCoursPour, convoiSeuils, secoursEnergieMax,
-  regle, NIVEAUX, gardeSourceReglages, uneCibleReglages, epargneHorizonH, lotDefenseHeures, lotDefensePart, previsionnelReglages, ordreChantiers, CAT_FAMILLE, siloReglages, transporteursReglages
+  regle, NIVEAUX, gardeSourceReglages, uneCibleReglages, epargneHorizonH, vagueHeures, lotDefenseHeures, lotDefensePart, previsionnelReglages, ordreChantiers, CAT_FAMILLE, siloReglages, transporteursReglages
 } from '../regles/moteur.js';
 import { KITS, colShipAt, colSentNow, colBuilt, maxPlanets, coloTarget, coloEnvoi } from '../colonisation/colonisation.js';
 import { COL_SHIP_COST, SHIP_COST, shipReqOk, shipTime } from '../flotte/coques.js';
@@ -1462,7 +1462,7 @@ function* etapesJournee(o = {}){
   const restesLot = S.planets.map(p => lotDefReste(p, now, lotDefenseHeures()));
   const expoBusy = [], expoDeja = {};
   const fleetReturns = (S.timers||[]).filter(t=>t.kind==='x' && (t.k==='fleet'||t.k==='expo') && !t.done && t.end>now).map(t=>t.end).sort((a,b)=>a-b);
-  const sim = {tech:Object.assign({},S.tech), rq:now, ev:[], colShip:colBuilt(), colReady:colBuilt()?now:Infinity, colSent:colSentNow(), rSince:{}, away:{}, paliers:new Set()};
+  const sim = {tech:Object.assign({},S.tech), rq:now, ev:[], colShip:colBuilt(), colReady:colBuilt()?now:Infinity, colSent:colSentNow(), rSince:{}, away:{}, paliers:new Set(), vagues:new Set()};
   /* La file lue dans l'encadré du chantier (ISS-246) : le minuteur du jeu ne
      dit que la fin du lot en cours, la file va jusqu'au dernier. Chaque lot
      arrive au sol à sa fin ; le chantier reste occupé jusque-là. */
@@ -1636,7 +1636,10 @@ function* etapesJournee(o = {}){
       g.empT = Tm; g.empH = h;
       return h;
     };
-    const reserveOf = (p, Tm, skip, only)=>{ const pr=production(p), r=[pr.m,pr.c,pr.d], out=[0,0,0]; for(const g of goals){ if(g.p!==p || g===skip || (only && g!==only)) continue; let h=Math.max(0,(g.deadline-Tm)/3600e3); const livre = g.palier && sim.paliers.has(g.palier.id); if(g.lf && !livre) continue; if(h > horizonEpargne && !livre){ const he = isFinite(g.rang) ? heuresEmpire(g, Tm) : Infinity; if(!(he <= horizonEpargne)) continue; h = he; } g.cost.forEach((x,j)=>{ const pas = Math.max(0, x - r[j]*h); out[j] += livre ? Math.max(pas, Math.min(g.palier.cost[j], p.st[j])) : pas; }); } return out; };
+    /* La part que chaque planète met de côté pour la vague d'une recherche
+       longue (`poseVague`) : elle reste chez elle, mais rien ne la dépense. */
+    const miseVague = new Map();
+    const reserveOf = (p, Tm, skip, only)=>{ const pr=production(p), r=[pr.m,pr.c,pr.d], out=[0,0,0]; for(const g of goals){ if(g.p!==p || g===skip || (only && g!==only)) continue; let h=Math.max(0,(g.deadline-Tm)/3600e3); const livre = g.palier && sim.paliers.has(g.palier.id); if(g.lf && !livre) continue; if(h > horizonEpargne && !livre){ const he = isFinite(g.rang) ? heuresEmpire(g, Tm) : Infinity; if(!(he <= horizonEpargne)) continue; h = he; } g.cost.forEach((x,j)=>{ const pas = Math.max(0, x - r[j]*h); out[j] += livre ? Math.max(pas, Math.min(g.palier.cost[j], p.st[j])) : pas; }); } const mv = only ? null : miseVague.get(p); if(mv) mv.res.forEach((x,j)=>{ out[j] += x; }); return out; };
     /* Une priorité de forme de vie ne retient rien tant qu'aucun convoi ne
        l'a servie : les mines ne ralentissent pas pour une case en attente
        (choix d'ENH-143). Ce qu'un convoi lui a livré, en revanche, lui reste. */
@@ -1646,7 +1649,13 @@ function* etapesJournee(o = {}){
        la retient pas. */
     /* Le stock qu'une cible a reçu par convoi, et qu'elle garde jusqu'à son lancement. */
     const livreDe = p=>{ const out=[0,0,0]; for(const g of goals){ if(g.p!==p || !g.palier || !sim.paliers.has(g.palier.id)) continue; g.palier.cost.forEach((x,j)=>{ out[j] += Math.min(x, Math.max(0, p.st[j])); }); } return out; };
-    const heldByOf = (p, Tm, skip)=>goals.filter(g=>g.p===p && g!==skip && reserveOf(p,Tm,null,g).some(x=>x>0)).map(g=>g.label).join(' et ');
+    const heldByOf = (p, Tm, skip)=>goals.filter(g=>g.p===p && g!==skip && reserveOf(p,Tm,null,g).some(x=>x>0)).map(g=>g.label).concat(miseVague.has(p) ? [miseVague.get(p).label] : []).join(' et ');
+    /* Le hangar de `q` est au seuil de « Stockage plein », ou y sera avant
+       l'horizon de « bientôt plein ». */
+    const debordeBientot = (q, j)=>{
+      const pr = production(q), cap = pr.cap[j], r = Math.max(0, [pr.m, pr.c, pr.d][j]||0);
+      return cap > 0 && (q.st[j] >= cap*regleParam('RES_STORAGE_FULL', 'seuil', .98) || (r > 0 && (cap-q.st[j])/r <= horizonPlein(q, j)/3600));
+    };
     const setGoal = (key, label, cost, p, Tm, livre)=>{
       let g = goals.find(x=>x.key===key);
       if(g) return g;
@@ -1673,8 +1682,13 @@ function* etapesJournee(o = {}){
        objectifs et se relit à chaque appel. */
     const chaines = new Map();
     const dispo = {};
-    const chaineDe = (q, Tm)=>{
-      const c0 = chaines.get(q), cle = `${Tm}|${q.st.join(',')}|${q.bq}`;
+    /* `vague` : les ressources que la planète garde pour une recherche livrée
+       en une seule vague. Le stock qui s'y entasse n'est pas à elle : sans ce
+       masque, il rendait payables des chantiers qu'elle ne se serait jamais
+       offerts sur sa production, et la recherche ne se réunissait plus
+       (Indigo y mettait 17 M de cristal, save du 2026-12-26). */
+    const chaineDe = (q, Tm, vague)=>{
+      const c0 = chaines.get(q), cle = `${Tm}|${q.st.join(',')}|${q.bq}|${vague ? vague.map(x=>x>0 ? 1 : 0).join('') : ''}`;
       if(c0 && c0.cle === cle) return c0.pas;
       const {chantiers, heures} = gardeSourceReglages(), pas = [];
       /* Le chantier en cours monte déjà : la copie le compte acquis, sans quoi
@@ -1696,7 +1710,7 @@ function* etapesJournee(o = {}){
            La chaîne garde ensuite ses heures d'avant : seul ce seuil change. */
         if(n === 0){
           const cout = levelCost(B[c.k], c.lvl);
-          const h = Math.max(0, ...cout.map((x,j)=>x > q.st[j] ? (x - q.st[j]) / Math.max(r[j], 1e-9) : 0));
+          const h = Math.max(0, ...cout.map((x,j)=>{ const a = vague && vague[j] > 0 ? 0 : q.st[j]; return x > a ? (x - a) / Math.max(r[j], 1e-9) : 0; }));
           if(Math.max(t, Tm + h*3600e3) - Tm > heures*3600e3) break;
         }
         pas.push({cost:levelCost(B[c.k], c.lvl), h:(t-Tm)/3600e3, premier:n === 0});
@@ -1709,10 +1723,10 @@ function* etapesJournee(o = {}){
     /* `seul` : le secours d'une planète bridée ne laisse à la source que son
        prochain chantier. La bridée perd de la production à chaque heure, un
        chantier suivant de la source ne perd que du temps. */
-    const gardeSource = (q, Tm, seul)=>{
+    const gardeSource = (q, Tm, seul, vague)=>{
       const pr = production(q), r = [pr.m,pr.c,pr.d].map(x=>Math.max(0, x||0)), mise = reserveOf(q, Tm);
       const keep = [0,0,0], cumul = [0,0,0];
-      for(const x of chaineDe(q, Tm).slice(0, seul ? 1 : Infinity)) x.cost.forEach((c,j)=>{ cumul[j] += c; keep[j] = Math.max(keep[j], x.premier ? cumul[j] : cumul[j] - r[j]*x.h); });
+      for(const x of chaineDe(q, Tm, vague).slice(0, seul ? 1 : Infinity)) x.cost.forEach((c,j)=>{ cumul[j] += c; keep[j] = Math.max(keep[j], x.premier ? cumul[j] : cumul[j] - r[j]*x.h); });
       return keep.map((x,j)=>x+mise[j]);
     };
     /* `reserveOf` somme les objectifs d'une même planète : deux réserves la
@@ -2078,6 +2092,54 @@ function* etapesJournee(o = {}){
       // rien retenir : sans ce ménage la réserve survivrait à sa cible.
       for(const g of goals.slice()) if(g.key.startsWith('prio:') && !prioClefs.has(g.key)) dropGoal(g.key);
       tryResearch('pre');
+      /* ENH-750 : une recherche que l'empire met longtemps à réunir part en une seule
+         vague (choix de Wilfried, 2026-12-28) : Astrophysique 18 demande des
+         jours, et chaque connexion envoyait un petit convoi vers Echo, dont le
+         réservoir se remplissait pour rien et arrêtait son synthétiseur. Chaque
+         planète garde sa part chez elle, hors de portée de ses propres
+         chantiers, et tout part quand le compte y est. */
+      miseVague.clear();
+      let vague = null;
+      const poseVague = () => {
+        const g = goals.filter(x=>x.key.startsWith('t:') && isFinite(x.rang) && x.p.coords).sort((a,b)=>a.rang-b.rang)[0];
+        if(!g || P.length < 2) return;
+        const dst = g.p, r = [0,0,0];
+        for(const x of P){ const px = production(x); [px.m,px.c,px.d].forEach((v,j)=>{ r[j] += Math.max(0, v||0); }); }
+        const effort = Math.max(...g.cost.map((c,j)=>c > 0 ? (r[j] > 0 ? c/r[j] : Infinity) : 0));
+        if(!(effort > vagueHeures()) || !isFinite(effort)) return;
+        const pr = production(dst), h = heuresEmpire(g, Tm), local = [pr.m,pr.c,pr.d].map(x=>Math.max(0, x||0));
+        const enRoute = [0,1,2].map(j=>(dst.liv||[]).reduce((t,l)=>t+((l.cargo||[])[j]||0), 0));
+        // Même décompte qu'un rapatriement (ISS-596) : ce que la planète du labo produira d'ici là ne voyage pas.
+        const reste = g.cost.map((c,j)=>Math.max(0, c - dst.st[j] - enRoute[j] - Math.min(local[j]*Math.max(0, h-iv), Math.max(0, pr.cap[j]-dst.st[j]))));
+        const rangDst = Math.min(...goals.filter(x=>x.p===dst).map(x=>x.rang));
+        const sources = P.filter(q=>q!==dst && q.coords && !(Math.min(Infinity, ...goals.filter(x=>x.p===q).map(x=>x.rang)) < rangDst)
+          && !refused(cardKey('transfer', (real.planets[q.i]||{}).id, dst.coords)));
+        vague = {g, dst, reste, manque:reste.slice(), h, ouverte:sim.vagues.has(g.key)};
+        const libre = new Map();
+        const donne = q => { if(!libre.has(q)){ const k = gardeSource(q, Tm, false, reste); libre.set(q, q.st.map((x,j)=>Math.max(0, x-k[j]))); } return libre.get(q); };
+        /* Le compte se fait sur ce que les planètes donnent vraiment, une fois
+           gardés leurs chantiers prévus, et pas sur le stock brut. */
+        if(!vague.ouverte) vague.ouverte = g.cost.every((c,j)=>dst.st[j] + enRoute[j] + sources.reduce((t,q)=>t+donne(q)[j], 0) >= c);
+        if(vague.ouverte) sim.vagues.add(g.key);
+        if(vague.ouverte){
+          /* Le dernier reste se complète jusqu'au minimum d'un convoi : au-dessus
+             de son hangar, la planète du labo ne produit plus, et un manque trop
+             petit pour valoir un vol retenait la recherche pour toujours. */
+          const min = convoiSeuils().min;
+          vague.reste = reste.map((x,j)=>x > 0 ? Math.max(x, Math.ceil(min/mse(...[0,1,2].map(i=>i===j ? 1 : 0)))) : 0);
+        }
+        // Vague partie, ce qui attend encore un transporteur reste gardé.
+        const aMettre = vague.reste.slice();
+        for(const q of sources){
+          const res = donne(q).map((x,j)=>Math.min(x, aMettre[j]));
+          res.forEach((x,j)=>{ aMettre[j] -= x; });
+          if(res.some(x=>x>0)) miseVague.set(q, {res, label:g.label, key:g.key, h});
+        }
+        const e = prioEtat.find(x=>x.key === g.key);
+        if(e) e.convoi = vague.ouverte ? `L'empire a tout réuni : la vague part vers ${planetRef(dst)}.`
+          : `Chaque planète garde sa part, puis tout part en une seule vague${h > 0 && isFinite(h) ? `, au plus tôt vers ${formatTime(Tm + h*3600e3)}` : ''}. Un hangar presque plein envoie la sienne avant.`;
+      };
+      poseVague();
       if(wantColony && !sim.colShip && sim.tech.impulse>=3 && dep.b.shipyard>=4 && dep.sq<=Tm && !chantierBloque(dep, Tm)){
         const c = COL_SHIP_COST, key='ship:col', mine = goals.find(g=>g.key===key);
         if(can(dep,c,reserveOf(dep,Tm,mine))){ pay(dep,c); dropGoal(key); const d=(c[0]+c[1])/(2500*(1+dep.b.shipyard)*Math.pow(2,dep.b.nanite)*ecoSpeed())*3600, fin=Tm+d*1000; dep.sq=fin; sim.colShip=true; sim.colReady=fin; acts.push({q:'Chantier spatial · '+planetRef(dep), what:'1 Vaisseau de colonisation', why:'Sans lui, pas de planète de plus : il porte la colonie choisie dans Outils › Colonie.', cost:c, dur:d, end:fin, kind:'ship', p:dep.i}); }
@@ -2251,7 +2313,7 @@ function* etapesJournee(o = {}){
           const devant = q => { const out = [0,0,0], route = [0,1,2].map(j=>(q.liv||[]).reduce((t,l)=>t+((l.cargo||[])[j]||0), 0));
             for(const x of goals) if(x.p===q && x!==g && x.key.startsWith('prio:') && x.rang < g.rang) x.cost.forEach((v,j)=>{ out[j] += v; });
             return out.map((v,j)=>Math.max(0, Math.min(v - route[j], q.st[j]))); };
-          const donne = liste => { for(const c of liste) if(!c.libre){ const keep = c.q.lune ? [0, 0, c.q.st[2]] : focus ? devant(c.q) : gardeSource(c.q, Tm); c.libre = c.q.st.map((x,j)=>Math.max(0, x-keep[j] - (j===2 ? c.fuel : 0))); } return liste; };
+          const donne = liste => { for(const c of liste) if(!c.libre){ const keep = c.q.lune ? [0, 0, c.q.st[2]] : focus ? devant(c.q).map((x,j)=>x+((miseVague.get(c.q)||{res:[0,0,0]}).res[j])) : gardeSource(c.q, Tm); if(vague && g.rang < vague.g.rang && miseVague.has(c.q)) miseVague.get(c.q).res.forEach((x,j)=>{ keep[j] -= x; }); c.libre = c.q.st.map((x,j)=>Math.max(0, x-keep[j] - (j===2 ? c.fuel : 0))); } return liste; };
           const prD = production(dst), capD = prD.cap.slice();
           if(pal.hangar) capD[pal.hangar.j] = Math.max(capD[pal.hangar.j], pal.hangar.cap);
           // Au-dessus du hangar, voulu : le convoi n'est pas plafonné (choix de Wilfried).
@@ -2364,7 +2426,7 @@ function* etapesJournee(o = {}){
           const w = waits.filter(x=>x.kind==='b' && x.p===p.i && x.cost && isFinite(x.eta)).sort((a,b)=>a.eta-b.eta)[0];
           /* Un chantier retenu par l'épargne de la planète ne part pas avant
              que l'objectif qui la tient soit payé : c'est de là qu'il repart. */
-          const tient = w && w.held ? Math.max(Tm, ...goals.filter(g=>g.p===p).map(g=>g.deadline)) : Tm;
+          const mv = miseVague.get(p), tient = w && w.held ? Math.max(Tm, ...goals.filter(g=>g.p===p).map(g=>g.deadline), mv && isFinite(mv.h) ? Tm + mv.h*3600e3 : Tm) : Tm;
           const t0 = w ? Math.max(Tm + w.eta*1000, tient) : Infinity, res = reserveOf(p, Tm);
           const cands = [];
           for(const f of familles){
@@ -2509,6 +2571,12 @@ function* etapesJournee(o = {}){
            plus tard. */
         const prD = production(dst), rD = [prD.m, prD.c, prD.d].map(x=>Math.max(0, x||0));
         for(const g of goals) if(g.p===dst && !dort(g)){
+          /* Une recherche en vague n'appelle rien avant l'heure, sauf d'un
+             hangar qui va déborder : garder y arrêterait la mine. */
+          if(vague && vague.g === g){
+            vague.reste.forEach((d,j)=>{ if(d>0 && (vague.ouverte || debordeBientot(q, j))){ besoin[j]=Math.max(besoin[j], d); pourRes[j].push(g.label); pourCle[j].push(g.key); } });
+            continue;
+          }
           const h = Math.max(0, attenteEmpire(g.cost) - iv), rh = isFinite(h) ? rD.map((x,j)=>Math.min(x*h, Math.max(0, prD.cap[j]-dst.st[j]))) : [0,0,0];
           g.cost.forEach((x,j)=>{ const d = x-dst.st[j]-rh[j]; if(d>0){ besoin[j]=Math.max(besoin[j], d); pourRes[j].push(g.label); pourCle[j].push(g.key); } });
         }
@@ -2529,7 +2597,7 @@ function* etapesJournee(o = {}){
         const rate = [pr.m, pr.c, pr.d], vidage = [0,0,0], pleinA = ['','',''];
         pr.cap.forEach((cap,j)=>{
           const h = horizonPlein(q, j)/3600, r = Math.max(0, rate[j]||0);
-          if(!(cap > 0) || !(q.st[j] >= cap*seuilP || (r > 0 && (cap-q.st[j])/r <= h))) return;
+          if(!debordeBientot(q, j)) return;
           const v = Math.max(0, q.st[j] - Math.max(0, Math.min(cap*viseP, cap - r*h)));
           if(besoin[j] > 0) vidage[j] = v;
           else if(memeGal) vidage[j] = Math.max(0, Math.min(v, Math.floor(capD0[j]*seuils.place - dst.st[j])));
@@ -2545,10 +2613,22 @@ function* etapesJournee(o = {}){
         /* Rien à porter : pas la peine de classer les chantiers de la source
            pour savoir ce qu'elle garde (la moitié du plan, avec dix cibles). */
         if(want[0]+want[1]+want[2] < surplusMin()) continue;
-        const keep = gardeSource(q, Tm, secours);
+        const keep = gardeSource(q, Tm, secours, vague && vague.dst === dst && !secours ? vague.manque : null);
+        /* La part mise de côté part avec la vague ; et une planète à l'arrêt
+           passe devant elle : elle perd de la production à chaque heure. */
+        if((secours || (vague && vague.dst === dst)) && miseVague.has(q)) miseVague.get(q).res.forEach((x,j)=>{ keep[j] -= x; });
         const amt = want.map((w,j)=>Math.max(0, Math.min(w, q.st[j]-keep[j])));
         const sum = amt[0]+amt[1]+amt[2]; if(sum < surplusMin()) continue;
-        const own = (q.ships.lc||0)+(q.ships.sc||0) > 0, src = own ? q : hubP, lcC = shipStats('lc').cargoEff, scC = shipStats('sc').cargoEff;
+        const lcC = shipStats('lc').cargoEff, scC = shipStats('sc').cargoEff, soute = x => (x.ships.lc||0)*lcC + (x.ships.sc||0)*scC;
+        /* Pour une vague, 25 transporteurs devant 8 M en feraient huit tours :
+           la planète à qui il reste le plus de soute, sa propre part servie,
+           vient alors charger. Pas toujours le centre : ses transporteurs
+           restent là où ils ont chargé, et une planète sans flotte gardait sa
+           part jusqu'au bout. */
+        const deTrop = x => soute(x) - ((miseVague.get(x)||{res:[]}).res.reduce((a,b)=>a+b, 0));
+        const porte = vague && vague.dst === dst && !secours ? P.filter(x=>x!==q && x.coords).sort((a,b)=>deTrop(b)-deTrop(a))[0] : null;
+        const petite = porte && soute(q) < sum && deTrop(porte) > soute(q);
+        const own = soute(q) > 0 && !petite, src = own ? q : porte || hubP;
         if(refused(cardKey('transfer', (real.planets[src.i]||{}).id, (own?dst:q).coords))) continue;
         // ISS-174 : des transporteurs sont déjà en route vers elle.
         if(!own && (q.aVideAt||0) > Tm) continue;
@@ -2575,7 +2655,11 @@ function* etapesJournee(o = {}){
         const arrive = aller + fl.secs*1000, back = arrive + fl.secs*1000;
         sent.forEach((x,j)=>q.st[j]-=x); q.st[2] = Math.max(0, q.st[2]-fl.fuel); q.transferAt = back;
         for(const [kk,n] of Object.entries(ships)) src.ships[kk]-=n;
-        sim.ev.push({at:arrive, fn:()=>{ sent.forEach((x,j)=>dst.st[j]+=x); }});
+        /* Une vague se compte : ce qui vole déjà vers elle n'est pas renvoyé
+           par la planète suivante, ni à la connexion d'après. */
+        const l = vague && vague.dst === dst ? {at:arrive, cargo:sent} : null;
+        if(l){ (dst.liv = dst.liv || []).push(l); sent.forEach((x,j)=>{ vague.reste[j] = Math.max(0, vague.reste[j]-x); }); if(miseVague.has(q)){ const m = miseVague.get(q).res; sent.forEach((x,j)=>{ m[j] = Math.max(0, m[j]-x); }); if(!m.some(x=>x>0)) miseVague.delete(q); } }
+        sim.ev.push({at:arrive, fn:()=>{ sent.forEach((x,j)=>dst.st[j]+=x); if(l) dst.liv = dst.liv.filter(e=>e!==l); }});
         sim.ev.push({at:back, fn:()=>{ for(const [kk,n] of Object.entries(ships)) q.ships[kk]=(q.ships[kk]||0)+n; }});
         // Une mission part toujours de la planète où est la flotte. Sans
         // transporteur sur la colonie, il faut d'abord l'y amener À VIDE — en
@@ -3026,7 +3110,8 @@ function* etapesJournee(o = {}){
       if(!sessions.length) for(const q of P){ const g = gardeSource(q, Tm); dispo[q.id] = q.st.map((x,j)=>Math.max(0, Math.floor(x - g[j]))); }
       sessions.push({T:Tm, acts, waits,
         prio:prioEtat.map(e=>({id:e.id, etat:e.etat, recoit:e === recoit, convoi:e.convoi})),
-        goals:goals.map(g=>({key:g.key, label:g.label, deadline:g.deadline, res:g.res, rang:g.rang, p:g.p.i, cost:g.cost.slice()}))});
+        goals:goals.map(g=>({key:g.key, label:g.label, deadline:g.deadline, res:g.res, rang:g.rang, p:g.p.i, cost:g.cost.slice()})),
+        vague:[...miseVague].map(([q,v])=>({p:q.i, key:v.key, label:v.label, res:v.res.slice()}))});
     }
     const end = now + (o.heures || +S.day.horizon||24)*3600e3;
     advance(end);
