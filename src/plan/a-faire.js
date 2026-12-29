@@ -15,7 +15,7 @@ import { luneEnCarte } from './missions.js';
 import { poidsCat } from './profil.js';
 import { declasse } from './declasse.js';
 import { emplacementsPleins } from '../flotte/vaisseaux.js';
-import { fileBatimentsTourne, caseDeVieMonteLu, nanitesMontentLu, rechercheDeVieTourneLu } from './journee.js';
+import { fileBatimentsTourne, caseDeVieMonteLu, nanitesMontentLu, rechercheDeVieTourneLu, caseBloqueeParRechercheDeVie } from './journee.js';
 
 /* Les lignes du bloc des conseils vivent ici depuis ENH-279 : la vue les
    dessine, mais le compte de ce qui se fait les lit aussi, et la vue lit ce
@@ -77,6 +77,9 @@ export function conseilFileOccupee(l){
   const lfq = r.lfq || (r.kinds[0] === 'lf' && Array.isArray(r.ids) && r.ids.length ? lfQueue(r.ids[0]) : null);
   if(lfq === 'lfbuilding' && (caseDeVieMonteLu(p, now) || nanitesMontentLu(p, now)))
     return fin(t => t.queue === 'lfbuilding' || (t.kind === 'b' && t.k === 'nanite'));
+  /* ISS-752 : la case Technologies attend aussi la recherche de sa planète. */
+  if(lfq === 'lfbuilding' && Array.isArray(r.ids) && r.ids.some(id => caseBloqueeParRechercheDeVie(id, p, now)))
+    return fin(t => t.queue === 'lfresearch');
   if(lfq === 'lfresearch' && rechercheDeVieTourneLu(p, now)) return fin(t => t.queue === 'lfresearch');
   return 0;
 }

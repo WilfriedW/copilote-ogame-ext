@@ -12351,6 +12351,7 @@ t('ISS-564 : pas de recherche de forme de vie pendant qu\'une autre tourne sur l
 });
 t('ISS-564 : une case de bâtiment de forme de vie reste proposable pendant une recherche', () => {
   const g = appSurplus(s => { s.planets[0].stock.m = 3e5; s.planets[0].stock.c = 3e5; s.timers = [RECHERCHE_FDV_LUE]; });
+require('./fdv-techno-recherche.test')({ t, assert, app, appSurplus, loadApp, fixtureState, SOIR });
   const d = g.depenseSurPlace(g.S.planets[0], 0, PLAN_ENCLAVE());
   assert.ok(d && d.kind === 'lf' && d.id === 11103, JSON.stringify(d));
 });

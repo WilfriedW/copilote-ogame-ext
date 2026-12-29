@@ -88,6 +88,16 @@ export function lfIds(p){
    donc le rang 1. */
 export const LF_ROLE = {1:'Hébergement', 2:'Nourriture', 3:'Technologies',
                  4:'Population T1 → T2', 5:'Population T2 → T3'};
+/**
+ * La case « Technologies » d'une espèce (Centre de recherche, Centre
+ * technologique runique, Centre de recherche en robotique, Salle à vortex) :
+ * le jeu refuse de la monter pendant une recherche de forme de vie de sa
+ * planète, comme le Laboratoire pendant une recherche (ISS-752). Le rang se lit
+ * de l'identifiant, pour que les quatre espèces soient servies.
+ * @param {number|string} id identifiant de la case
+ * @returns {boolean}
+ */
+export const lfTechno = id => lfQueue(id) === 'lfbuilding' && +id % 100 === 3;
 export const LF_RACES = REGLES.lifeforms && typeof REGLES.lifeforms === 'object' ? REGLES.lifeforms : {};
 /* La race d'une case, d'après sa série : le chiffre des milliers est la race,
    la centaine impaire construit, la paire cherche (121xx et 122xx, Rock'tal). */

@@ -56,6 +56,7 @@ import {
 } from '../flotte/expeditions.js';
 import { shipStats, flight, shipList, shipCourt, mouvements, fleetSlots, parseC, flotteAuSol } from '../flotte/vaisseaux.js';
 import { lfCandidates, lfSuspendu, lfCost, lfCaseQuiMonte, lfPousseePop, lfTropLent } from '../formes-de-vie/formes-de-vie.js';
+import { lfTechno } from '../formes-de-vie/cases.js';
 import { timerLabel } from '../minuteurs/minuteurs.js';
 import { poseHeure, isNight } from './nuit.js';
 import { prios, priosLf, prioOf, prioDevant, prioOrdonne, FOCUS, FOCUS_FLOTTE } from './priorites.js';
@@ -149,13 +150,26 @@ export function caseDeVieMonteLu(p, now = Date.now()){
 /**
  * Une recherche de forme de vie tourne sur `p`, lue dans le jeu : sa file n'en
  * prend qu'une à la fois, et Ressources en trop reproposait celle qui montait
- * déjà (ISS-564). Les cases de bâtiment ont leur propre file.
+ * déjà (ISS-564). Les cases de bâtiment ont leur propre file, sauf la case
+ * Technologies, que le jeu refuse pendant la recherche (ISS-752).
  * @param {object} p planète de l'état (`id`)
  * @param {number} [now] instant de lecture
  * @returns {boolean}
  */
 export function rechercheDeVieTourneLu(p, now = Date.now()){
   return (S.timers || []).some(t => t && !t.done && t.end > now && t.pid === p.id && t.queue === 'lfresearch');
+}
+/**
+ * La case de forme de vie `id` attend-elle la fin de la recherche qui tourne
+ * sur `p`, lue dans le jeu ? Seule la case Technologies est concernée
+ * (ISS-752).
+ * @param {number|string} id identifiant de la case
+ * @param {object} p planète de l'état (`id`)
+ * @param {number} [now] instant de lecture
+ * @returns {boolean}
+ */
+export function caseBloqueeParRechercheDeVie(id, p, now = Date.now()){
+  return lfTechno(id) && rechercheDeVieTourneLu(p, now);
 }
 /**
  * Les Nanites qui montent sur `p`, lues : le jeu refuse alors toute case de
@@ -2065,6 +2079,11 @@ function* etapesJournee(o = {}){
           prioEtat.push({id, etat:`Elle attend que la file de forme de vie se libère, à ${formatTime(pp.lfq[q])}.`});
           continue;
         }
+        // ISS-752 : la case Technologies attend la fin de la recherche de la planète
+        if(lfTechno(pr.k) && pp.lfq.lfresearch > Tm){
+          prioEtat.push({id, etat:`Elle attend la fin de la recherche de forme de vie, à ${formatTime(pp.lfq.lfresearch)}.`});
+          continue;
+        }
         const v = (pp.lf||{})[pr.k] || {}, de = (+v.lvl||0) + (monte ? 1 : 0);
         if(!(pr.lvl > de)) continue;
         const pas = monte ? lfCost(v, de+1) : {cost:ch.cost};
@@ -2811,6 +2830,20 @@ function* etapesJournee(o = {}){
               why:`${ch.why ? ch.why + ' — ' : ''}disponible à ${t} (nanites en chantier)`,
               eta: Math.max((p.bq - Tm)/1000, wait(p, ch.cost)), cost:ch.cost, miss:missOf(p, ch.cost), kind:'lf', id:ch.id, lvl:ch.next, p:p.i});
             continue;
+          }
+          /* ISS-752 : pendant une recherche de forme de vie, le jeu refuse la
+             case Technologies de la planète (« Une recherche est en cours ! »).
+             Elle attend la fin de la recherche ; une autre case prend sa place. */
+          if(q === 'lfbuilding' && p.lfq.lfresearch > Tm){
+            const iT = liste.findIndex(c => lfTechno(c.id));
+            if(iT === 0){
+              const ch = liste[0], t = formatTime(p.lfq.lfresearch);
+              waits.push({q:'Forme de vie · '+planetRef(p), what:`${ch.nom} ${ch.next} : recherche de forme de vie en cours jusqu'à ${t}`, src:ch.src,
+                why:`${ch.why ? ch.why + ' — ' : ''}disponible à ${t} (recherche de forme de vie en cours)`,
+                eta: Math.max((p.lfq.lfresearch - Tm)/1000, wait(p, ch.cost)), cost:ch.cost, miss:missOf(p, ch.cost), kind:'lf', id:ch.id, lvl:ch.next, p:p.i});
+            }
+            if(iT >= 0) liste.splice(iT, 1);
+            if(!liste.length) continue;
           }
           /* Au plafond, cette file sert à vider le stock : la case la plus
              chère qu'on peut payer tout de suite y fait plus que la moins
