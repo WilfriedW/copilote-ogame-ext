@@ -12349,12 +12349,17 @@ t('ISS-564 : pas de recherche de forme de vie pendant qu\'une autre tourne sur l
     assert.ok(!d || d.kind !== 'lf', k + ' : ' + JSON.stringify(d));
   }
 });
+/* La case visée est le Secteur résidentiel (rang 1) : 11103 est le Centre de
+   recherche, que le jeu refuse pendant une recherche (ISS-752). */
+const PLAN_SECTEUR = () => ({ sessions: [
+  { T: SOIR, acts: [], goals: [], waits: [{ kind: 'lf', id: 11101, lvl: 18, p: 0, what: 'Secteur résidentiel 18', cost: [3594, 1198, 0] }] }
+], constats: [] });
 t('ISS-564 : une case de bâtiment de forme de vie reste proposable pendant une recherche', () => {
   const g = appSurplus(s => { s.planets[0].stock.m = 3e5; s.planets[0].stock.c = 3e5; s.timers = [RECHERCHE_FDV_LUE]; });
-require('./fdv-techno-recherche.test')({ t, assert, app, appSurplus, loadApp, fixtureState, SOIR });
-  const d = g.depenseSurPlace(g.S.planets[0], 0, PLAN_ENCLAVE());
-  assert.ok(d && d.kind === 'lf' && d.id === 11103, JSON.stringify(d));
+  const d = g.depenseSurPlace(g.S.planets[0], 0, PLAN_SECTEUR());
+  assert.ok(d && d.kind === 'lf' && d.id === 11101, JSON.stringify(d));
 });
+require('./fdv-techno-recherche.test')({ t, assert, app, appSurplus, loadApp, fixtureState, SOIR });
 
 /* ENH-228 : une dépense en défense ou en vaisseaux mène à sa case, et dit au
    jeu combien en construire. Le lien porte la case (`openTech`, que le jeu
