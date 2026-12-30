@@ -16,7 +16,7 @@ import { planetById } from '../core/planetes.js';
 import { IS_EXT } from '../core/serveur.js';
 import { formatTime } from '../core/temps.js';
 import { debordeTexte } from '../economie/debordements.js';
-import { stockNow, production } from '../economie/production.js';
+import { stockNow, production, waitFor } from '../economie/production.js';
 import {
   SHIPS, parseC, distance, souteUtile, shipStats, flight, planeteEn, mouvements,
   aQuai, flotteAuSol, flotteLune
@@ -26,7 +26,8 @@ import { depensesPayables, projectResources } from '../plan/journee.js';
 import { hhmmDe, wakeTime } from '../plan/nuit.js';
 import { debordeA, autreCibleAvecPlace } from '../plan/surplus.js';
 import { abriReglages } from '../regles/moteur.js';
-import { SHIP_COST } from '../flotte/coques.js';
+import { SHIP_COST, shipReqOk, shipTime } from '../flotte/coques.js';
+import { calendrier } from '../flotte/file-chantier.js';
 import { luneAbrite } from '../lunes/vider.js';
 
 /* ---------- mise à l'abri ---------- */
@@ -283,6 +284,16 @@ export function fleetsavePlan(now, promis){
   return Object.assign({}, lots[0], {rest:lots.slice(1)});
 }
 
+/* Quand le chantier spatial de `p` prend une commande (`des`, Chantier spatial
+   ou Nanites en travaux : le jeu refuse d'ici là) et quand sa file est vide
+   (`fin`) : une commande de plus sort après elle. */
+function chantierLibre(p, now){
+  const fc = p.fileChantier, t = (S.timers || []).filter(x => x && !x.done && x.end > now && x.pid === p.id);
+  const max = l => Math.max(now, ...l.filter(Number.isFinite));
+  const des = max(t.filter(x => x.kind === 'b' && (x.k === 'nanite' || x.k === 'shipyard')).map(x => x.end));
+  return {des, fin:max([des, fc && fc.fileFin || 0].concat(calendrier(p, fc).lots.map(l => l.fin),
+    t.filter(x => x.kind === 'x' && (x.k === 'shipyard' || x.queue === 'shipyard')).map(x => x.end)))};
+}
 /**
  * ENH-617 — les planètes dont la mise à l'abri se pose avant le réveil, et le
  * vaisseau lent qui, ajouté à leur flotte, étirerait l'aller jusqu'au matin.
@@ -290,10 +301,13 @@ export function fleetsavePlan(now, promis){
  * Une flotte vole à la vitesse de son vaisseau le plus lent : entre planètes
  * voisines, des grands transporteurs à 10 % se posent vers 2 h, un recycleur
  * de plus les fait arriver après le réveil. On essaie les vaisseaux du moins
- * cher au plus cher, et on prend le premier qui suffit et qu'une autre
- * planète peut prêter sans perdre le sien, la plus proche d'abord : il doit
- * être là avant le coucher. Sans prêteur, `don` est null : la carte de nuit
- * dit d'en construire un.
+ * cher au plus cher.
+ *
+ * ENH-754 : il se construit sur place d'abord. Le faire venir coûte un vol, du
+ * deutérium et un emplacement de flotte pour un vaisseau qui repart le soir
+ * même, donc à refaire. Le prêt d'une autre planète, la plus proche d'abord et
+ * sans perdre le sien, reste le repli quand le chantier ne peut pas le sortir
+ * à temps. Ni l'un ni l'autre : la carte de nuit dit d'en construire un.
  *
  * On juge le vol à l'heure où il partira (`depart`), pas à l'heure où la
  * question est posée : en fin d'après-midi aucun vol n'atteint le lendemain
@@ -303,9 +317,10 @@ export function fleetsavePlan(now, promis){
  * @param {number} depart quand la mise à l'abri décollera
  * @param {number} [now] horodatage courant, `depart` par défaut
  * @param {number} [couche] heure du coucher ; 0 quand il n'y a rien à attendre
- * @returns {Array<{p:object, k:string, don:object|null, route:boolean, la:number|null, avec:object|null}>}
- *   `la`, quand le ralentisseur se pose ; `route`, il vole déjà ; `avec`, la
- *   mise à l'abri qu'il permet : {partir, arrive}
+ * @returns {Array<{p:object, k:string, don:object|null, route:boolean, la:number|null, avec:object|null, chantier:object|null}>}
+ *   `la`, quand le ralentisseur est là ; `route`, il vole déjà ; `avec`, la
+ *   mise à l'abri qu'il permet : {partir, arrive} ; `chantier`, il sort du
+ *   chantier de la planète : {lance, des}, déjà dans la file ou à lancer à `des`
  */
 export function ralentisseursManquants(depart, now = depart, couche = 0){
   const wake = wakeTime(depart);
@@ -332,7 +347,13 @@ export function ralentisseursManquants(depart, now = depart, couche = 0){
       .sort((a, b) => a.arrival - b.arrival)[0];
     if(vol){
       const k = suffit.find(x => vol.ships[x] > 0), la = vol.arrival*1000;
-      out.push({p, k, don:null, route:true, la, avec:avecLui(p, k, la)}); continue;
+      out.push({p, k, don:null, route:true, la, avec:avecLui(p, k, la), chantier:null}); continue;
+    }
+    /* Déjà dans la file du chantier : rien à demander, seulement à attendre. */
+    const lot = calendrier(p, p.fileChantier).lots.find(l => l.piece && l.piece.cat === 'ships' && suffit.includes(l.piece.k) && l.fin > now && l.premiere < wake);
+    if(lot){
+      const k = lot.piece.k, la = Math.max(now, lot.premiere);
+      out.push({p, k, don:null, route:false, la, avec:avecLui(p, k, la), chantier:{lance:true, des:null}}); continue;
     }
     let pris = null;
     for(const k of suffit){
@@ -340,11 +361,21 @@ export function ralentisseursManquants(depart, now = depart, couche = 0){
       const [d] = S.planets.filter(q => q !== p && (flotteAuSol(q)[k] || 0) - (prete.get(q.id + k) || 0) >= 2)
         .map(q => ({q, fl:flight(q.coords, p.coords, {[k]:1}, 100)})).filter(x => x.fl).sort((a, b) => a.fl.secs - b.fl.secs);
       if(!d) continue;
-      prete.set(d.q.id + k, (prete.get(d.q.id + k) || 0) + 1);
       const la = now + d.fl.secs*1000;
-      pris = {p, k, don:d.q, route:false, la, avec:avecLui(p, k, la)}; break;
+      pris = {p, k, don:d.q, route:false, la, avec:avecLui(p, k, la), chantier:null}; break;
     }
-    out.push(pris || {p, k:suffit[0], don:null, route:false, la:null, avec:null});
+    /* Sur place, tant qu'il sort avant l'heure du départ, ou pas plus tard que
+       le prêt : le mode nuit lancé, tout le monde est en retard. */
+    const libre = chantierLibre(p, now), limite = Math.max(depart, couche, pris ? pris.la : wake);
+    for(const k of suffit){
+      if(!shipReqOk(k, p)) continue;
+      /* Quelques minutes de production qui manquent ne valent pas un vol. */
+      const paye = now + waitFor(p, SHIP_COST[k]).sec*1000, des = Math.max(libre.des, paye);
+      const la = Math.max(libre.fin, des) + shipTime(k, 1, p)*1000, avec = la <= limite ? avecLui(p, k, la) : null;
+      if(avec){ pris = {p, k, don:null, route:false, la, avec, chantier:{lance:false, des}}; break; }
+    }
+    if(pris && pris.don) prete.set(pris.don.id + pris.k, (prete.get(pris.don.id + pris.k) || 0) + 1);
+    out.push(pris || {p, k:suffit[0], don:null, route:false, la:null, avec:null, chantier:null});
   }
   return out;
 }
