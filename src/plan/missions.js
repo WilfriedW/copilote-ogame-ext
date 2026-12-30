@@ -39,7 +39,7 @@ import { REGLES } from '../regles/fichier.js';
 import { debordeTexte, horizonPlein } from '../economie/debordements.js';
 import { constatsDe, regleParam, convoiSeuils } from '../regles/moteur.js';
 import { raidPlan } from '../pillage/pillage.js';
-import { astroForPlanet, nextResearch, satsOk, cardKey, simulateDay, fileBatimentsTourne, refused, chantierBloqueLu } from './journee.js';
+import { astroForPlanet, nextResearch, satsOk, cardKey, simulateDay, fileBatimentsTourne, refused, chantierBloqueLu, seuilPonctuel } from './journee.js';
 import { remplacementSats, satsReglages, satsTiennent } from './satellites.js';
 import { echangeMarchand, echangePourCible, marchandReglages } from './goulot.js';
 import { mineurReglages } from '../flotte/surplus.js';
@@ -132,24 +132,45 @@ export function energyLine(o){
 }
 
 /**
- * ENH-245, 3e étape : des satellites refusés que les centrales ont rendus
- * superflus. Ils se vendent au ferrailleur quand ce qu'il rend avance un
- * besoin en attente sur la planète d'au moins `gainMinH` heures ; sinon ils
- * restent en marge, jamais comptés pour justifier une mine. La vente reste un
- * clic du joueur dans le jeu.
- * @param {object} [plan] le plan du jour déjà calculé ; recalculé au besoin
+ * Les satellites refusés dont la planète se passe : ses centrales couvrent la
+ * consommation sans eux, marge comprise. ENH-755, choix de Wilfried : une carte
+ * demande un seul geste, et celui-ci ne vient qu'une fois la centrale
+ * construite. Trois cas le retiennent, où vendre se retournerait contre le
+ * joueur : une mine en chantier aura besoin de leur énergie, le plan vise un
+ * seuil ponctuel qui en demande (il les ferait reconstruire), ou d'autres
+ * sortent du chantier.
  */
-export function satsMargeCartes(plan){
-  const cand = S.planets.filter(p => p.sats > 0 && !satsOk(p) && !remplacementSats(p));
+function satsSuperflus(p, now){
+  if(!(p.sats > 0) || satsOk(p)) return false;
+  const files = (S.timers || []).filter(t => t && !t.done && t.end > now && t.pid === p.id);
+  if(files.some(t => t.kind === 'x' && t.k === 'sats') || seuilPonctuel(p)) return false;
+  /* Les centrales en chantier ne comptent pas d'avance : elles seules
+     pourraient faire dire « superflus » trop tôt. */
+  const b = Object.assign({}, p.b);
+  for(const t of files) if(t.kind === 'b' && t.k !== 'solar' && t.k !== 'fusion' && t.lvl > (b[t.k] || 0)) b[t.k] = t.lvl;
+  return !remplacementSats(Object.assign({}, p, {b}));
+}
+/**
+ * ENH-245, 3e étape : des satellites refusés que les centrales ont rendus
+ * superflus se vendent au ferrailleur. ENH-755 : sans attendre qu'un chantier
+ * en ait besoin, puisqu'un raid les emporterait pour rien ; quand la vente en
+ * avance un, la carte le dit. La vente reste un clic du joueur dans le jeu.
+ * @param {object} [plan] le plan du jour déjà calculé ; recalculé au besoin
+ * @param {number} [now]
+ */
+export function satsMargeCartes(plan, now = Date.now()){
+  const taux = mineurReglages().tauxFerrailleur;
+  const cand = S.planets.filter(p => satsSuperflus(p, now));
   if(!cand.length) return [];
   const waits = (((plan || simulateDay()).sessions || [])[0] || {}).waits || [];
-  const taux = mineurReglages().tauxFerrailleur, minH = satsReglages().gainMinH;
   /* L'attente d'un manque se compte à la production de la planète, la plus
      longue des trois ressources : c'est elle qui fixe le départ. */
   const heures = (miss, r) => Math.max(0, ...miss.map((x, j) => x > 0 ? (r[j] > 0 ? x / r[j] : Infinity) : 0));
   return cand.map(p => {
     const n = p.sats, i = S.planets.indexOf(p), pr = production(p), r = [pr.m, pr.c, pr.d];
-    const rendu = SAT_COST.map(x => Math.floor(x * taux * n));
+    const rendu = SAT_COST.map(x => Math.floor(x * taux * n)), st = p.stock ? stockNow(p) : [0, 0, 0];
+    // Le jeu refuse un lot qui déborde des hangars, sans dire de combien.
+    const plein = rendu.some((x, j) => x > 0 && st[j] + x > pr.cap[j]);
     const energie = Math.round(pr.eProd - production(Object.assign({}, p, {sats:0})).eProd);
     const debris = Math.floor(SAT_COST[1] * n * moonDf() / 100);
     let best = null;
@@ -159,19 +180,16 @@ export function satsMargeCartes(plan){
       const gain = avant === Infinity ? (apres === Infinity ? 0 : Infinity) : avant - apres;
       if(gain > 0 && (!best || gain > best.gain)) best = {w, gain};
     }
-    const risque = `Au premier raid, ils partent en débris : ${fmt(debris)} de cristal pour qui te pille.`;
-    if(best && best.gain >= minH){
-      const tot = best.gain === Infinity ? 'le rend possible' : `le fait partir ${dur(best.gain * 3600)} plus tôt`;
-      return {id:'sats-ferraille:' + p.id, q:'Énergie · ' + planetRef(p), every:24, sev:'info', vend:{sat:n},
-        what:`Vendre ${fmt(n)} satellites solaires au ferrailleur`,
-        why:`Tes centrales couvrent la consommation sans eux. Le ferrailleur rend environ ${coutTexte(rendu)} (${Math.round(taux * 100)} %), et ${best.w.what} ${tot}. ${risque}`,
-        how:[`Marchand › Ferrailleur, depuis ${p.name} : vends les ${fmt(n)} satellites solaires.`, `Ils apportaient ${fmt(energie)} d'énergie que le plan ne comptait plus.`]};
-    }
-    const peu = best ? `Les vendre ne ferait partir ${best.w.what} que ${dur(best.gain * 3600)} plus tôt, sous le seuil de ${fmt(minH)} h.` : 'Aucun besoin en attente ici ne gagnerait à les vendre.';
-    return {id:'sats-marge:' + p.id, info:true, q:'Énergie · ' + planetRef(p), every:24*7, sev:'info',
-      what:`Marge satellites : +${fmt(energie)} d'énergie, non comptée`,
-      why:`Tes centrales couvrent la consommation sans les ${fmt(n)} satellites : ils restent en marge, jamais comptés pour justifier une mine. ${peu} ${risque}`,
-      how:['Rien à faire : garde-les tant qu\'un raid ne les emporte pas.']};
+    // Sous la minute, `dur` n'a rien à montrer.
+    const avance = !best || best.gain * 60 < 1 ? '' : best.gain === Infinity ? `, et ${best.w.what} devient possible`
+      : `, et ${best.w.what} part ${dur(best.gain * 3600)} plus tôt`;
+    const s = n > 1 ? 's' : '', g = goUrl('trader', i);
+    return Object.assign({id:'sats-ferraille:' + p.id, q:'Énergie · ' + planetRef(p), every:24, sev:'info', p:i, vend:{sat:n},
+      what:`Vendre ${fmt(n)} satellite${s} solaire${s} au ferrailleur`,
+      why:`Tes centrales couvrent la consommation sans eux. Le ferrailleur rend environ ${coutTexte(rendu)} (${Math.round(taux * 100)} %)${avance}. Au premier raid, ils partent en débris : ${fmt(debris)} de cristal pour qui te pille.`,
+      how:[`Marchand › Ferrailleur, depuis ${p.name} : vends ${n > 1 ? `les ${fmt(n)} satellites solaires` : 'le satellite solaire'}. La vente reste ton clic.`,
+        `Ils apportaient ${fmt(energie)} d'énergie que le plan ne comptait plus.`,
+        plein ? 'Tes hangars n\'ont pas la place de tout reprendre : vends en plusieurs fois, ou dépense d\'abord.' : null].filter(Boolean)}, g ? {url:g + '&action=scrap'} : {});
   });
 }
 
@@ -208,6 +226,9 @@ export function finBoosteurCartes(now){
  * ressource au plafond ou bientôt pleine que le niveau suivant dépense, et
  * qu'elle le paie sur place : c'est alors une dépense, pas une épargne prise
  * à un chantier plus utile.
+ * ENH-755 : la carte demande de construire, rien d'autre. Se défaire des
+ * satellites est une autre carte (`satsMargeCartes`), une fois qu'ils ne
+ * servent plus.
  * @param {number} now
  */
 export function satsRemplaceCartes(now){
@@ -241,7 +262,7 @@ export function satsRemplaceCartes(now){
       : `La nuit approche : un raid emporterait les ${fmt(p.sats)} satellites, soit ${fmt(debris)} de cristal en débris.`;
     out.push({id:'sats-remplace:' + p.id, q:'Énergie · ' + planetRef(p), every:12, sev:'info', p:i,
       url:commandeUrl({kind:'b', k:rs.k, lvl:rs.lvl, p:i}),
-      what:`Remplacer les ${fmt(p.sats)} satellites solaires : ${nom} ${rs.lvl}`,
+      what:`Construire ${nom} ${rs.lvl}`,
       why:`${raison} Ton énergie tient avec eux (+${fmt(e)}) ; sans eux, il manquerait ${fmt(rs.manque)}. ${nom} ${rs.vise} ${rs.couvre ? 'les couvre' : 'en comble ' + fmt(rs.gain)}.${brule} Le niveau suivant se paie ici.`,
       how:[`${nom} ${rs.lvl}${rs.n > 1 ? `, puis jusqu'au niveau ${rs.vise}` : ''}.`,
         'Le plan ne la pose pas tant que ton énergie tient avec les satellites : rien ne presse.']});
@@ -302,9 +323,8 @@ function gardePourCibles(p){
 }
 
 /* ENH-678 : une information se lit là où elle sert. Les emplacements pleins se
-   disent sur l'envoi bloqué et sur la page Expédition ; la marge des
-   satellites ne demande rien : ni l'une ni l'autre n'ont de carte. */
-const MISSION_PAGE = {expomax:'expedition', expocargo:'expedition', 'expo-trouves':'expedition', colomax:'colonie', fleetslots:'', 'sats-marge':''};
+   disent sur l'envoi bloqué et sur la page Expédition : ils n'ont pas de carte. */
+const MISSION_PAGE = {expomax:'expedition', expocargo:'expedition', 'expo-trouves':'expedition', colomax:'colonie', fleetslots:''};
 /**
  * La page où se lit une mission d'information.
  * @param {{id:string}} m
@@ -623,7 +643,7 @@ export function dailyMissions(plan){
      d'une expédition reste à part : elle dit ce que ce retour a rapporté. */
   out.push(...ferrailleCartes(now, fcR));
   out.push(...retourTrouvesCartes(now, fcR));
-  out.push(...satsMargeCartes(plan));
+  out.push(...satsMargeCartes(plan, now));
   out.push(...satsRemplaceCartes(now));
   out.push(...finBoosteurCartes(now));
   const reeqVers = new Set(reeq.map(m => m.dstId));

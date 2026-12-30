@@ -12,15 +12,14 @@ import { mineurReglages } from '../flotte/surplus.js';
 
 /**
  * Les réglages, lus dans `satellites` de rules.json. Une valeur illisible ou
- * hors bornes reprend celle de l'issue : 5 % de marge sur la consommation, et
- * une vente au ferrailleur qui doit faire gagner au moins 2 h à un besoin.
+ * hors bornes reprend celle de l'issue : 5 % de marge sur la consommation.
  * `soirH` (ENH-352) : les heures avant le coucher où le remplacement se
  * propose, parce que c'est la nuit qu'un raid les emporte.
  */
 export function satsReglages(){
   const r = REGLES.satellites && typeof REGLES.satellites === 'object' ? REGLES.satellites : {};
   const lit = (v, d, min, max) => v != null && v !== '' && Number.isFinite(+v) && +v >= min && +v <= max ? +v : d;
-  return {margeEnergie: lit(r.margeEnergie, 0.05, 0, 1), gainMinH: lit(r.gainMinH, 2, 0, 168), soirH: lit(r.soirH, 3, 0, 24)};
+  return {margeEnergie: lit(r.margeEnergie, 0.05, 0, 1), soirH: lit(r.soirH, 3, 0, 24)};
 }
 
 /**

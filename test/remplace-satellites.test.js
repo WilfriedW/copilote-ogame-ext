@@ -55,7 +55,7 @@ module.exports = ({ t, assert }) => {
     assert.equal(c.length, 1, JSON.stringify(c));
     assert.equal(c[0].id, 'sats-remplace:' + charge().S.planets[1].id);
     assert.equal(c[0].sev, 'info');
-    assert.match(c[0].what, /^Remplacer les 88 satellites solaires : Centrale électrique de fusion 14/);
+    assert.match(c[0].what, /^Construire Centrale électrique de fusion 14$/);
     assert.match(c[0].why, /^La nuit approche : un raid emporterait les 88 satellites/);
     assert.match(c[0].why, /Ton énergie tient avec eux/);
     assert.ok(charge().dailyMissions().some(m => m.id === c[0].id), 'la carte entre dans les missions du jour');
