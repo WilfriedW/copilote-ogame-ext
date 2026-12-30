@@ -753,6 +753,19 @@ export function dailyMissions(plan){
     const couche = (isNight(now) || abs) ? 0 : nightAt + 3600e3;
     const lents = ralentisseursManquants(S.day.night || isNight(now) ? now : Math.max(now, nightAt), now, couche);
     for(const r of lents){
+      /* ENH-754 : le chantier de la planète le sort à temps. Chantier en
+         travaux ou stock trop court, le jeu refuserait la commande : la carte
+         attend, et la mise à l'abri dit quand la passer. */
+      if(r.chantier && !r.chantier.lance && r.chantier.des <= now){
+        const ships = {[r.k]:1}, i = S.planets.indexOf(r.p);
+        out.push({id:'ralentisseur-chantier:'+r.p.id, q:'Sécurité', rubrique:'Chantier spatial', every:24, sev:'warn', tags:[planetRef(r.p)],
+          at:S.day.night ? now : nightAt - reeqAvantAbriH()*3600e3, p:i, url:commandeUrl({kind:'shipbuild', ships, p:i}),
+          what:`Construire ${shipList(ships)} sur ${planetRef(r.p)}`,
+          sol:`${coutTexte(SHIP_COST[r.k])} · sorti vers ${formatTime(r.la)}`,
+          why:`Une flotte vole à la vitesse de son vaisseau le plus lent. Sans lui, la mise à l'abri de ${planetRef(r.p)} se pose avant ton réveil et la cargaison dort au sol ; avec ${shipList(ships)} dans le lot, l'aller tient toute la nuit.`,
+          how:[`Chantier spatial de ${esc(r.p.name)} : ${coutTexte(SHIP_COST[r.k])}, sorti vers ${formatTime(r.la)}, avant de lancer sa mise à l'abri.`,
+            'Le construire ici évite de le faire venir : ni vol, ni deutérium de trajet, ni emplacement de flotte.']});
+      }
       if(!r.don) continue;
       const ships = {[r.k]:1}, fl = flight(r.don.coords, r.p.coords, ships, 100); if(!fl) continue;
       const arrive = now + fl.secs*1000;
@@ -767,7 +780,7 @@ export function dailyMissions(plan){
       promet(out[out.length - 1]);
     }
     const fs = fleetsavePlan(now, promis);
-    const aConstruire = new Map(lents.filter(r => !r.don && !r.route).map(r => [r.p, r.k]));
+    const aConstruire = new Map(lents.filter(r => !r.don && !r.route && !r.chantier).map(r => [r.p, r.k]));
     const attendus = new Map(lents.filter(r => r.avec).map(r => [r.p, r]));
     /* Ce qui sépare ce vol du réveil, et le geste qui le règle : attendre
        l'heure, attendre le ralentisseur, ou rien de possible ce soir. */
@@ -778,6 +791,12 @@ export function dailyMissions(plan){
       const l = attendus.get(r.from);
       if(!l) return {court:`se pose à ${formatTime(r.arrive)}, avant ton réveil`, long:null};
       const nom = shipList({[l.k]:1}), tard = couche && l.avec.partir > couche;
+      if(l.chantier){
+        const {lance, des} = l.chantier, quoi = lance ? `attends ${nom}, sorti du chantier vers ${formatTime(l.la)}`
+          : `construis ${nom} ici${des > now ? ` à partir de ${formatTime(des)}` : ''}, sorti vers ${formatTime(l.la)}`;
+        return {court:`${quoi} : la flotte se posera vers ${formatTime(l.avec.arrive)}`,
+          long:`${lance ? `Attends ${esc(nom)}, déjà en construction ici` : `Construis d'abord ${esc(nom)} sur ${esc(r.from.name)}${des > now ? `, à partir de <b>${formatTime(des)}</b> : son Chantier spatial est en travaux, ou le stock n'y suffit pas encore` : ''}`}, sorti vers <b>${formatTime(l.la)}</b>, puis envoie la mise à l'abri avec lui : elle se posera vers ${formatTime(l.avec.arrive)}, après ton réveil. Sans lui, elle se pose vers ${formatTime(r.arrive)} et le stock dort sur ${esc(r.dest)}.`};
+      }
       return {court:`attends ${nom}, là vers ${formatTime(l.la)}${tard ? ', après ton coucher' : ''} : la flotte se posera vers ${formatTime(l.avec.arrive)}`,
         long:`Attends ${esc(nom)} (${l.route ? 'déjà en vol' : `carte « Ramène » depuis ${esc(planetRef(l.don))}`}), posé vers <b>${formatTime(l.la)}</b>, puis envoie la mise à l'abri avec lui : elle se posera vers ${formatTime(l.avec.arrive)}, après ton réveil. Sans lui, elle se pose vers ${formatTime(r.arrive)} et le stock dort sur ${esc(r.dest)}.`};
     };
@@ -995,7 +1014,7 @@ const NO_NOM = {b:'Bâtiment', t:'Recherche', lf:'Forme de vie', sats:'Satellite
   expo:'Expédition', m:'À faire'};
 /* Le nom d'une mission absente du jour, d'après son identifiant : sans lui la
    liste affichait `night:02vp65s` ou `reequilibre:3i6muor>vevch8w`. */
-const MISSION_NOM = {'creer-gt':'Construire des transporteurs', night:'Mettre à l\'abri', reequilibre:'Rééquilibrer',
+const MISSION_NOM = {ralentisseur:'Ramener un vaisseau lent', 'ralentisseur-chantier':'Construire un vaisseau lent', 'creer-gt':'Construire des transporteurs', night:'Mettre à l\'abri', reequilibre:'Rééquilibrer',
   raid:'Espionner des inactifs', inactive:'Repérer des inactifs à piller', 'raid-go':'Pillage prêt',
   'boosteur-fin':'Fin du boosteur d\'énergie', 'sats-ferraille':'Satellites en trop', 'sats-marge':'Satellites', 'cargo-split':'Soute à répartir',
   'expo-trouves':'Vaisseaux trouvés en expédition', 'colo-fly':'Colonisation en route',
