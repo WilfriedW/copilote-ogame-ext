@@ -48,7 +48,9 @@ function lfPriced(v){
    qu'un état de plus devait les corriger tous les trois d'un coup.
    Le manque de ressources, lui, n'est pas un mur : le plan sait quand le stock
    sera là, c'est tout son intérêt. La population, il ne la modélise pas. */
-export const lfBloquee = v => !v || v.state === 'locked' || v.state === 'pop';
+/* ISS-758 : une case hors de la grille (réinitialisée, ou remplacée par une
+   recherche d'une autre race) ne se lance pas : le jeu grise « Rechercher ». */
+export const lfBloquee = v => !v || v.horsCase === true || v.state === 'locked' || v.state === 'pop';
 
 /**
  * Cette case a-t-elle encore quelque chose à apprendre au copilote, qu'il
