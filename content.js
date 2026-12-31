@@ -248,6 +248,7 @@
        page ne montre plus a été réinitialisée, ou vient de l'ancienne forme
        de vie. Sans tuile de la file (panneau de détail seul), rien n'est complet. */
     const lfComplet = lfPage && Object.keys(lf).some(id => lfQueue(id) === lfPage) ? { [lfPage]: true } : null;
+    const grilleLf = new Set(Object.keys(lf));
 
     const det = document.getElementById('technologydetails');
     const detId = det ? +det.dataset.technologyId : 0;
@@ -264,6 +265,10 @@
         cost,
         secs: lfSecs(det.querySelector('.build_duration time[datetime]')?.getAttribute('datetime'))
       });
+      /* ISS-758 : le jeu montre le détail d'une recherche qu'aucune case ne
+         tient (niveau 0, « Rechercher » grisé). Ses prix servent, mais seule la
+         grille dit ce qui est dans les cases. */
+      if (!grilleLf.has(String(detId))) lf[detId].horsGrille = true;
     }
 
     const ships = {};

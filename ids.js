@@ -56,6 +56,9 @@ function lfQueue(id){ return Math.floor(+id / 100) % 2 ? 'lfbuilding' : 'lfresea
  * qu'elle ne montre plus a été réinitialisée, ou appartient à l'ancienne forme
  * de vie, et passe à 0. Ses prix vus restent : ils valent pour les autres
  * planètes. Une lecture partielle (panneau de détail seul) n'efface rien.
+ * Elle est aussi marquée `horsCase` (ISS-758) : le jeu ne la laisse pas
+ * monter tant qu'aucune case ne la tient. Une case lue hors de la grille
+ * (`horsGrille`, panneau de détail seul) ne compte pas comme vue dans la grille.
  * @param {object} prev cases connues, par identifiant
  * @param {object} lu cases lues sur la page, par identifiant
  * @param {object|null} complet files lues en entier (`{ lfresearch: true }`)
@@ -64,12 +67,21 @@ function lfQueue(id){ return Math.floor(+id / 100) % 2 ? 'lfbuilding' : 'lfresea
  */
 function lfFondPage(prev, lu, complet, at){
   const out = { ...(prev || {}) };
-  for (const [id, v] of Object.entries(lu || {})) out[id] = { ...(out[id] || {}), ...v, at };
+  const dansGrille = id => !!(lu && lu[id] && !lu[id].horsGrille);
+  for (const [id, v] of Object.entries(lu || {})) {
+    const { horsGrille, ...w } = v;
+    out[id] = { ...(out[id] || {}), ...w, at };
+    // ISS-758 : revue dans une tuile, la case est de nouveau dans la grille
+    if (!horsGrille) delete out[id].horsCase;
+  }
   for (const file of Object.keys(complet || {})) {
     if (!complet[file]) continue;
     for (const id of Object.keys(out)) {
-      if (lfQueue(id) !== file || (lu && lu[id])) continue;
-      const v = { ...out[id], lvl: 0, at };
+      if (lfQueue(id) !== file || dansGrille(id)) continue;
+      /* ISS-758 : niveau 0 ne suffit pas, le plan proposait alors le niveau 1.
+         Hors de la grille, le jeu ne la laisse pas monter : elle est marquée,
+         et ses prix vus restent pour le jour où une case la reprend. */
+      const v = { ...out[id], lvl: 0, horsCase: true, at };
       delete v.monte;
       out[id] = v;
     }

@@ -6872,6 +6872,7 @@ require('./flottes-liste.test')({ t, assert, loadApp, fixtureState, runPage, SOI
 require('./combats-page.test')({ t, assert, runPage });
 require('./empire-page.test')({ t, assert, runPage });
 require('./fdv-reinitialisees.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });
+require('./fdv-hors-case.test')({ t, assert, loadApp, fixtureState, runPage, SOIR });
 require('./conseils-faux.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./releve-verifie.test')({ t, ta, assert, loadApp, fixtureState, SOIR });
 require('./releve-grille.test')({ t, assert, loadApp, fixtureState, SOIR });
