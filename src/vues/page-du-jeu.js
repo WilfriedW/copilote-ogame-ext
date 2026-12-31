@@ -16,7 +16,7 @@ import { production, stockNow } from '../economie/production.js';
 import { shipStats, flight, SHIPS, shipList } from '../flotte/vaisseaux.js';
 import { SHIP_COST } from '../flotte/coques.js';
 import { SAT_COST, CRAWLER_COST } from '../core/formules.js';
-import { flotteCible } from '../flotte/cible.js';
+import { flotteCible, venteQuiTient } from '../flotte/cible.js';
 import { modeMineur, mineurReglages } from '../flotte/surplus.js';
 import { lfCost } from '../formes-de-vie/formes-de-vie.js';
 import { choixTechnoData } from '../formes-de-vie/choix-techno.js';
@@ -297,7 +297,8 @@ export function ferrailleData(missions, now){
   };
   if(modeMineur()){
     const r = flotteCible(now);
-    for(const p of S.planets) for(const [k, n] of Object.entries((r.par[p.id] || {}).ferrailleur || {})) vend(p, k, n);
+    // ISS-759 : le conseil tient dans les entrepôts, sinon le jeu refuse la vente
+    for(const p of S.planets) for(const [k, n] of Object.entries(venteQuiTient(p, r).ships)) vend(p, k, n);
   }
   for(const m of missions || []){
     if(!m || !m.vend || !/^sats-ferraille:/.test(m.id || '')) continue;

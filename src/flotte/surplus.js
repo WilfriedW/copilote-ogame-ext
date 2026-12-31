@@ -98,6 +98,43 @@ export function partageSurplus(surplus, places, nExpos){
 }
 
 /**
+ * La part d'une vente au ferrailleur que les entrepôts peuvent recevoir
+ * (ISS-759). Le jeu ne rend jamais plus que la place libre, et refuse le lot
+ * qui la dépasse. Les vaisseaux qui ne touchent pas une ressource trop pleine
+ * passent d'abord (les GT ne rendent pas de deutérium), puis les autres
+ * jusqu'à la place qui reste. Même borne que l'encart de la page (ENH-358) :
+ * par type, au plus `place / rendu d'un vaisseau`, arrondi vers le bas.
+ * @param {object} ships vaisseaux à vendre, par clé
+ * @param {number[]|null} libre place libre en métal, cristal, deutérium ; null = inconnue
+ * @param {number} [taux] taux du ferrailleur, celui des réglages sinon
+ * @returns {{ships:object, reste:object, bloque:number}} le lot qui tient,
+ *   ce qui attend de la place, et la ressource qui bloque (-1 si aucune)
+ */
+export function tientAuFerrailleur(ships, libre, taux = mineurReglages().tauxFerrailleur){
+  const lot = {}, reste = {};
+  if(!libre) return {ships: Object.assign({}, ships), reste, bloque: -1};
+  const place = libre.map(x => Math.max(0, +x || 0)), un = k => (SHIP_COST[k] || [0, 0, 0]).slice(0, 3).map(x => x * taux);
+  const deborde = ([k, n]) => un(k).filter((x, j) => x > 0 && x * n > place[j]).length;
+  // tri stable : l'ordre du surplus se garde à égalité
+  const types = Object.entries(ships || {}).filter(([k, n]) => n > 0 && SHIP_COST[k]).map((e, i) => [e, deborde(e), i])
+    .sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]);
+  let bloque = -1;
+  for(const [k, n] of types){
+    const u = un(k);
+    let max = n, par = -1;
+    for(let j = 0; j < 3; j++){
+      if(!(u[j] > 0)) continue;
+      const q = Math.floor(place[j] / u[j]);
+      if(q < max){ max = q; par = j; }
+    }
+    max = Math.max(0, max);
+    if(max > 0){ lot[k] = max; for(let j = 0; j < 3; j++) place[j] -= u[j] * max; }
+    if(max < n){ reste[k] = n - max; if(bloque < 0) bloque = par; }
+  }
+  return {ships: lot, reste, bloque};
+}
+
+/**
  * Ce que le ferrailleur rendrait au taux réglé, sans négociation.
  * @returns {{m:number, c:number, d:number, mse:number}}
  */
