@@ -30,6 +30,8 @@ module.exports = ({ t, assert }) => {
     const g = charge(s => {
       s.tech.astro = 9; s.tech.hyperdrive = 6; s.tech.impulse = 6; s.settings.top1 = 5e9; s.settings.cls = 'explorer';
       s.planets[0].ships = { lc: 1000, pr: 3, ds: 1, pf: 3, cr: 20000 }; s.planets[1].ships = {};
+      // ISS-759 : la vente doit tenir dans les entrepôts ; la planète mère en reçoit de grands et vides.
+      const m = s.planets[0]; m.b.smetal = 20; m.b.scrystal = 20; m.b.sdeut = 20; Object.assign(m.stock, { m: 0, c: 0, d: 0 });
       s.profil = Object.assign({}, s.profil, { style: 'mineur', set: true, flotteExpo: true });
     });
     const d = g.ferrailleData([], MIDI);
