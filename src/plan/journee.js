@@ -2193,7 +2193,10 @@ function* etapesJournee(o = {}){
          destination. */
       /* Seule une planète bridée s'en sert : choisir le prochain chantier de
          toutes, à chaque session, coûtait une part sensible du plan. */
-      const manqueDe = new Map(P.filter(d=>production(d).factor<secoursEnergieMax()).map(d=>{ const c = pickBuildings(d, {T:Tm, iv, goals:[]})[0]; return [d, c ? levelCost(B[c.k],c.lvl).map((x,j)=>Math.max(0, x-d.st[j])) : [0,0,0]]; }));
+      /* ENH-761 : la centrale que le secours vient payer, pour que la carte la
+         pose en priorité. Un autre chantier n'est pas ce que la carte annonce. */
+      const centraleDe = new Map();
+      const manqueDe = new Map(P.filter(d=>production(d).factor<secoursEnergieMax()).map(d=>{ const c = pickBuildings(d, {T:Tm, iv, goals:[]})[0]; if(c && (c.k === 'solar' || c.k === 'fusion')) centraleDe.set(d, c); return [d, c ? levelCost(B[c.k],c.lvl).map((x,j)=>Math.max(0, x-d.st[j])) : [0,0,0]]; }));
       /* Une planète bridée faute d'énergie et sans de quoi payer sa centrale
          perd de la production à chaque heure, et rien ne l'en sortait : les
          objectifs ne naissent que de la recherche et du vaisseau de
@@ -2550,7 +2553,8 @@ function* etapesJournee(o = {}){
               ...(q.lune ? {gid:q.gid, depuisLune:true, actId:q.id} : {}),
               why:`De quoi lancer ${w.what} sur ${planetRef(dst)}, ${kind === 't' ? 'dont le labo' : kind === 'lfresearch' ? 'dont la recherche de forme de vie' : kind === 'lfbuilding' ? 'dont la file de forme de vie' : 'dont la file'} est vide : seule, la planète le paierait vers ${formatTime(Tm + w.eta*1000)}. ${shipList(ships)} · mission Transporter · arrivée vers ${formatTime(arrive)}.`,
               dur:fl.secs, end:arrive, kind:'transfer', ships, p:q.i, dest:dst.coords, res:sent, mission:3, titre:q.lune ? 'Remplir la file depuis la lune · Transporter' : 'Remplir la file · Transporter',
-              but:`Pour ${w.what.replace(/\s*\(prix et durée estimés\)$/, '')}${q.lune ? ', depuis la lune' : ''}`, detail:isFinite(w.eta) ? [['Payable sans envoi', jourEnClair(Tm + w.eta*1000)]] : [], remplit:dst.i, remplitKind:kind});
+              but:`Pour ${w.what.replace(/\s*\(prix et durée estimés\)$/, '')}${q.lune ? ', depuis la lune' : ''}`, detail:isFinite(w.eta) ? [['Payable sans envoi', jourEnClair(Tm + w.eta*1000)]] : [], remplit:dst.i, remplitKind:kind,
+              paie:{kind:w.kind, k:w.k, id:w.id, lvl:w.lvl, p:dst.i}});
             libres--;
           }
         }
@@ -2708,14 +2712,15 @@ function* etapesJournee(o = {}){
         const motif = groupes.map(g=>`${majus(liste(g.js))} : ${g.r}.`).join(' ') + ' ';
         /* La carte ne dit qu'un but, en deux mots : le premier motif. Plusieurs
            ressources parties pour des raisons différentes se détaillent. */
-        const j0 = [0,1,2].find(j=>sent[j]>0), but = besoin[j0] > 0 && secours && manqueDe.get(dst)[j0] > 0 ? 'Pour sa centrale, énergie en déficit'
+        const j0 = [0,1,2].find(j=>sent[j]>0), pourCentrale = besoin[j0] > 0 && secours && manqueDe.get(dst)[j0] > 0, centrale = pourCentrale && centraleDe.get(dst),
+          but = pourCentrale ? 'Pour sa centrale, énergie en déficit'
           : besoin[j0] > 0 && pourRes[j0].length ? `Pour ${[...new Set(pourRes[j0])].join(' et ')}` : `${j0 === 2 ? 'Réservoir' : 'Hangar'} ${pleinA[j0]}`.trim();
         const note = [groupes.length > 1 ? motif.trim() : '', avert.trim()].filter(Boolean).join(' ');
         acts.push(own
           ? {q:'Flotte · '+planetRef(q), what:`Rapatrier vers ${planetRef(dst)} : ${charge}`,
              why:`${motif}${shipList(ships)} déjà sur place · mission Transporter · arrivée vers ${formatTime(arrive)}${avert}`,
              dur:(arrive-Tm)/1000, end:arrive, kind:'transfer', ships, p:src.i, dest:dst.coords, res:sent, mission:3, titre:'Rapatrier · Transporter', but, note,
-             pour:pourDe(sent, besoin, pourCle)}
+             pour:pourDe(sent, besoin, pourCle), ...(centrale ? {paie:{kind:'b', k:centrale.k, lvl:centrale.lvl, p:dst.i}} : {})}
           : {q:'Flotte · '+planetRef(src), what:`Envoie ${shipList(ships)} vers ${planetRef(q)}`,
              why:`${motif}À vide : il n'y a aucun transporteur sur ${planetRef(q)}. Mission Stationner, arrivée vers ${formatTime(aller)}. Tu lances ensuite depuis ${planetRef(q)} un Transporter chargé de ${charge} vers ${planetRef(dst)}, arrivée vers ${formatTime(arrive)} — il repart à vide, ces vaisseaux restent basés sur ${planetRef(q)}.${avert}`,
              dur:(aller-Tm)/1000, end:aller, kind:'transfer', ships, p:src.i, dest:q.coords, mission:4, titre:'Envoyer à vide · Stationner', but:'À vide, pour charger là-bas', note:[motif.trim(), avert.trim()].filter(Boolean).join(' '),

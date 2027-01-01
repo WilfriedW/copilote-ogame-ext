@@ -6809,6 +6809,7 @@ require('./plancher-convoi.test')({ t, assert, loadApp, fixtureState, JOUR, SOIR
 require('./palier.test')({ t, assert, loadApp, fixtureState, JOUR, SOIR });
 require('./livraison-niveau.test')({ t, assert, loadApp, fixtureState, JOUR });
 require('./file-vide.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
+require('./carte-livre-priorite.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./laisser-produire.test')({ t, assert, loadApp, fixtureState, SOIR });
 require('./file-fdv-vide.test')({ t, assert, loadApp, fixtureState, SOIR, lu });
 require('./prio-fdv-convoi.test')({ t, assert, loadApp, fixtureState, SOIR });
