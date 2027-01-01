@@ -62,6 +62,19 @@ export function chargeParam(res){
   const v = (res || []).slice(0, 3).map(x => Math.max(0, Math.floor(+x || 0)));
   return v.some(x => x > 0) ? 'cpcharge=' + [0, 1, 2].map(j => v[j] || 0).join('-') : '';
 }
+/**
+ * ENH-761 : le chantier qu'une livraison vient payer, sous le même nom que le bouton
+ * « Livrer » de la page du jeu (ENH-207) : la page Flotte, une fois ouverte, le
+ * pose dans les priorités. Le convoi d'une file vide partait sans, et pendant
+ * le vol plus rien ne disait pourquoi les ressources étaient parties.
+ * @param {{kind:string, k?:string, id?:number, lvl:number, p:number}} [x] `p` : la planète qui reçoit
+ * @returns {string} `cpprio=gid-case-niveau`, ou '' quand le jeu ne saurait pas le nommer
+ */
+function prioParam(x){
+  if(!x) return '';
+  const gid = (S.planets[x.p] || {}).gid, tuile = x.kind === 'b' ? BUILD_ID[x.k] : x.kind === 't' ? TECH_ID[x.k] : x.kind === 'lf' ? x.id : null;
+  return /^\d+$/.test(String(gid)) && /^\d+$/.test(String(tuile)) && Number.isInteger(x.lvl) && x.lvl >= 1 ? `cpprio=${gid}-${tuile}-${x.lvl}` : '';
+}
 export function fleetUrl(a){
   const c = a && a.dest ? parseC(a.dest) : null;
   if(!S.host || !c || !a.mission) return null;
@@ -74,6 +87,8 @@ export function fleetUrl(a){
   for(const [k,n] of Object.entries(a.ships||{})) if(n>0 && SHIP_ID[k]) q.push('am'+SHIP_ID[k]+'='+n);
   const charge = chargeParam(a.res);
   if(charge) q.push(charge);
+  const prio = charge && prioParam(a.paie);
+  if(prio) q.push(prio);
   /* ISS-164 : arrivé par un lien qui porte déjà la mission Expédition, le jeu
      affiche une durée dans son menu mais en garde 0 en mémoire, et refuse
      l'envoi. `cpexpo` demande à la page de lui faire relire ce menu, réglé
