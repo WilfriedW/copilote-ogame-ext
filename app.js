@@ -2,7 +2,6 @@
    domaine : il importe ce que les modules sortis de lui fournissent, et
    n'exporte que ce que ces modules lui empruntent (liste en fin de
    fichier). */
-import { colorie } from './src/vues/couleurs.js';
 import {
   tagTimes, releveLu, header, enScan, setTimeMode, finDeNuit, VIEWS_RELEVE,
   setMasque
@@ -38,7 +37,7 @@ import { whyParts, majRebours } from './src/vues/carte-action.js';
 import { VIEWS_DEFENSE } from './src/vues/defense.js';
 import { VIEWS_EMPIRE, REFRESH_EMPIRE } from './src/vues/empire.js';
 import { bind, brancheEcoutes } from './src/vues/evenements.js';
-import { view, tab, UI, uiPurge, uiEcrit, cartesSync, lierRenvois, garderVue, barreHtml } from './src/vues/navigation.js';
+import { view, tab, UI, uiPurge, uiEcrit, cartesSync, garderVue, barreHtml } from './src/vues/navigation.js';
 import { VIEWS_OUTILS, REFRESH_OUTILS } from './src/vues/outils.js';
 import { pushLook } from './src/vues/page-du-jeu.js';
 import { VIEWS_REGLAGES, REFRESH_REGLAGES } from './src/vues/reglages.js';
@@ -48,7 +47,7 @@ import { litVersions } from './src/vues/version.js';
 import './src/plan/constats.js';
 import { fondReleve } from './src/jeu/releve.js';
 
-const APP_VERSION = '2.226.0';
+const APP_VERSION = '2.226.1';
 
 
 
@@ -105,7 +104,7 @@ function render(){ prioClean(); ignClean(); sousDessin(()=>garderVue(()=>{
 function renderReleve(){ dessinDeReleve = true; try{ render(); } finally { dessinDeReleve = false; } }
 /* Pendant le relevé, les REFRESH écriraient dans des éléments que l'écran du
    relevé n'a pas : ils ne rafraîchissent que ce qui est à l'écran. */
-function refresh(){ sousDessin(()=>garderVue(()=>{ if(!enScan()){ (REFRESH[tab]||(()=>{}))(); cartesSync(); lierRenvois(view); colorie(view); } header(); })); }
+function refresh(){ sousDessin(()=>garderVue(()=>{ if(!enScan()){ (REFRESH[tab]||(()=>{}))(); cartesSync(); } header(); })); }
 
 /* ---------- les alertes d'une planète ---------- */
 

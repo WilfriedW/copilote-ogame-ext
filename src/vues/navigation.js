@@ -16,6 +16,7 @@ import { KEY, S } from '../core/etat.js';
 import { esc, planetRef, planetHue } from '../core/format.js';
 import { production, stockNow } from '../economie/production.js';
 import { regleParam } from '../regles/moteur.js';
+import { colorie } from './couleurs.js';
 import { on } from '../../app.js';
 
 /* ---------- views ---------- */
@@ -459,8 +460,15 @@ export function cardLayout(vue, html){
   return `<section class="panel${tabs ? ' en-onglets' : ''}" data-disposition="${vue}">${tabs ? '<div class="seg" role="tablist" id="carteTabs" aria-label="Sections"></div>' : ''}${corps}</section>`;
 }
 export function cartesSection(){ const s = view.querySelector('[data-disposition]'); return s && s.dataset && s.dataset.disposition && CARTES[s.dataset.disposition] ? s : null; }
-/** Pose l'onglet affiché et la barre, après chaque rafraîchissement. */
-export function cartesSync(){
+/**
+ * Ce qui suit chaque dessin : l'onglet affiché et la barre, puis les renvois
+ * et les couleurs. ISS-769 : ces deux passes ne vivaient que dans refresh() ;
+ * le battement de 30 s et la fin d'un minuteur, qui dessinent sans lui,
+ * effaçaient les couleurs de la page.
+ */
+export function cartesSync(){ poseOnglets(); lierRenvois(view); colorie(view); }
+/** L'onglet affiché et la barre. */
+function poseOnglets(){
   const sec = cartesSection(); if(!sec) return;
   const vue = sec.dataset.disposition;
   if(!enOnglets(vue)) return;
@@ -503,7 +511,7 @@ export function carteChoisie(id){
   const sec = cartesSection(); if(!sec) return;
   cardTabs[sec.dataset.disposition] = id;
   carteRetiens();
-  cartesSync();
+  poseOnglets();
 }
 export function carteRetiens(){
   try{
