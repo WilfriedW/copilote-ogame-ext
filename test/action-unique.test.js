@@ -3,12 +3,13 @@
    Le harnais ne fait pas remonter les clics : on rejoue ici ce que la poignée
    déléguée voit, sur le HTML que la page dessine vraiment. Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
-  const W = ['S', 'VIEWS', 'REFRESH', 'carteUnique', 'planetesHtml', 'poseChoixPlanete'];
+  const W = ['S', 'VIEWS', 'REFRESH', 'carteUnique', 'carteDuChoix', 'planetesHtml', 'poseChoixPlanete'];
   const VIDES = new Set(['input', 'br', 'img', 'hr']);
   /* Un arbre minimal lu depuis le HTML, avec les seuls sélecteurs dont le code a besoin. */
   const arbre = html => {
     const noeud = (tag, attrs, parent) => {
-      const e = { tag, attrs, parent, parentElement: parent, enfants: [], open: 'open' in attrs };
+      const e = { tag, attrs, parent, parentElement: parent, enfants: [], open: 'open' in attrs,
+        dataset: Object.fromEntries(Object.entries(attrs).filter(([k]) => k.startsWith('data-')).map(([k, v]) => [k.slice(5), v])) };
       const cls = (attrs.class || '').split(/\s+/);
       const un = s => { const m = /^([a-z]*)((?:\.[\w-]+)*)(?:\[([\w-]+)(?:="([^"]*)")?\])?$/.exec(s);
         if (!m) throw new Error('sélecteur non prévu par le test : ' + s);
@@ -75,5 +76,36 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
   t('ENH-713 : un clic dans le corps de la ligne n\'est pas celui de son en-tête', () => {
     const { g, li } = ligne([LIEN]);
     assert.equal(g.carteUnique(li), null);
+  });
+
+  /* ENH-764, demande de Wilfried (2027-01-01) : la même chose depuis le sélecteur de planète. */
+  const selecteur = (cartes, choix, page = 'plan-pl') => {
+    const g = loadApp(fixtureState(), SOIR, W), [mere, colo] = g.S.planets;
+    g.poseChoixPlanete(choix === undefined ? colo.id : choix);
+    const h = g.planetesHtml({ afaire: cartes.map(html => ({ html, p: 0, court: 'Geste' })).concat({ html: BOUTON, p: 1 }), attente: [], encours: [], soir: [], conseils: [] }, () => 'Rien');
+    const r = arbre(`<div class="${page}">${h}</div>`);
+    const bouton = (cls, id) => r.querySelectorAll(cls).find(b => b.dataset.defpl === id);
+    const li = k => r.querySelectorAll('.pl-onglet')[k].querySelector('li');
+    return { g, mere, colo, li: li(0), liColo: li(1), bouton };
+  };
+
+  t('ENH-764 : une pastille ou la liste ouvre la seule action de la planète choisie', () => {
+    for (const choix of [undefined, '', 'mere']) {
+      const { g, mere, colo, li, liColo, bouton } = selecteur([LIEN], choix);
+      assert.equal(g.carteDuChoix(bouton('.defnav-pts > button', mere.id)), li, 'la pastille');
+      assert.equal(g.carteDuChoix(bouton('.defnav-opt', mere.id)), li, 'la liste');
+      assert.equal(g.carteDuChoix(bouton('.defnav-pts > button', colo.id)), liColo, 'chaque pastille, la carte de sa planète');
+    }
+  });
+
+  t('ENH-764 : les flèches, « Toutes », un choix à faire et les autres pages n\'ouvrent rien', () => {
+    const { g, mere, bouton } = selecteur([LIEN]);
+    assert.ok(bouton('.defnav-ar', mere.id), 'préalable : une flèche mène à cette planète');
+    assert.equal(g.carteDuChoix(bouton('.defnav-ar', mere.id)), null, 'une flèche');
+    assert.equal(g.carteDuChoix(bouton('.defnav-opt', '')), null, 'Toutes les planètes');
+    for (const [cartes, page] of [[[], 'plan-pl'], [[LIEN, LIEN], 'plan-pl'], [[DEUX], 'plan-pl'], [[LIEN], 'autre']]) {
+      const x = selecteur(cartes, undefined, page);
+      assert.equal(x.g.carteDuChoix(x.bouton('.defnav-pts > button', x.mere.id)), null, `${cartes.length} carte(s), ${page}`);
+    }
   });
 };

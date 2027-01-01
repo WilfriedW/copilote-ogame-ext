@@ -149,7 +149,23 @@ export function carteUnique(cible, clavier){
   const sm = !clavier && cible && cible.closest && cible.closest('summary');
   if(!sm || cible.closest('.pl-plus')) return null;
   const ligne = sm.closest('.pl-onglet');
-  if(!ligne || ligne.open) return null;
+  return !ligne || ligne.open ? null : seuleCarteDe(ligne);
+}
+/**
+ * La carte à jouer quand le joueur choisit une planète sur la page Plan, par
+ * sa pastille ou dans la liste ▾ (ENH-764). Les flèches ‹ › n'ouvrent rien :
+ * elles traversent des planètes que le joueur n'a pas choisies.
+ * @param {Element} bouton le bouton `data-defpl` cliqué
+ * @returns {Element|null} null : la planète s'affiche, rien ne s'ouvre
+ */
+export function carteDuChoix(bouton){
+  const id = bouton.dataset.defpl, page = bouton.closest('.plan-pl');
+  if(!page || bouton.closest('.defnav-ar')) return null;
+  const sm = [...page.querySelectorAll('.pl-onglet > summary')].find(x => x.dataset.fold === 'maintenant:' + id);
+  return sm ? seuleCarteDe(sm.parentElement) : null;
+}
+/** La seule carte d'À faire d'une ligne de planète, si elle n'offre qu'une action. */
+function seuleCarteDe(ligne){
   const sec = ligne.querySelector('[data-sec="afaire"]'), cartes = sec ? sec.querySelectorAll('.advice > li') : [];
   if(cartes.length !== 1) return null;
   return cartes[0].closest('[data-go]') || boutonsDe(cartes[0]).length === 1 ? cartes[0] : null;

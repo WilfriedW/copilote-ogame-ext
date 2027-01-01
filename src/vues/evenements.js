@@ -41,7 +41,7 @@ import { aSoi } from '../regles/fichier.js';
 import { secu, fsRappelVu, armeRappel } from '../securite/securite.js';
 import { save } from '../synchro/synchro.js';
 import { defPersoLive } from './defense.js';
-import { boutonDeCarte, carteUnique } from './carte.js';
+import { boutonDeCarte, carteUnique, carteDuChoix } from './carte.js';
 import { noDecouvertesSain } from '../plan/missions.js';
 import {
   RELEVE_NUIT, poseScanEcran, faitLeReleve, boutonMaj, header, setTimeMode,
@@ -512,7 +512,12 @@ export function brancheEcoutes(){
     const nc = e.target.closest('[data-noclear]'); if(nc){ S.daily.no = {}; S.daily.ign = {}; save(); render(); toast('Cartes refusées remises'); return; }
     /* ENH-475, ENH-483 : ‹ ›, la liste ▾ et les points choisissent la planète, pour tout le panneau. */
     const dpl = e.target.closest('[data-defpl]');
-    if(dpl){ poseChoixPlanete(dpl.dataset.defpl); render(); return; }
+    if(dpl){
+      /* ENH-764 : la page du jeu d'abord (ISS-566), et avant que le rendu ne remplace la carte. */
+      const c = carteDuChoix(dpl);
+      if(c) c.click();
+      poseChoixPlanete(dpl.dataset.defpl); render(); return;
+    }
     const ctb = e.target.closest('[data-carte-tab]'); if(ctb){ carteChoisie(ctb.dataset.carteTab); return; }
     /* Tout ouvrir / Tout fermer : sur place, sans redessiner ; chaque ligne
        note le choix comme un clic sur son titre. */
