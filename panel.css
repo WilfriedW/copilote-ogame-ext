@@ -217,6 +217,9 @@ table.tech td:first-child,table.tech th:first-child{white-space:normal;max-width
 .envoi{margin-top:var(--sp-1)}
 .envoi .cp{display:flex;gap:var(--sp-2);flex-wrap:wrap;align-items:center}
 .advice.prios li{grid-template-columns:auto 1fr auto;align-items:center}
+.advice.prios li .why{grid-column:1/-1;grid-row:2}
+.advice.prios li .why p{margin:0}
+.advice.prios li .prio-nom .i{margin-left:0}
 /* Les boutons d'une ligne vivent dans une boîte à eux. Posés chacun dans la
    troisième colonne, ils se superposaient : « Passer devant » s'imprimait
    par-dessus « Retirer », illisibles tous les deux — et aucune vérification ne

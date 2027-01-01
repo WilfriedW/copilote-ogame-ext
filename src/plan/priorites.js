@@ -141,9 +141,10 @@ function prioDrain(liste){
     const id = +tech;
     /* ENH-207 : une demande `monte` vient du bouton Livrer, pas d'un niveau
        tapé par le joueur. Elle pose le chantier que la livraison paie, mais ne
-       baisse jamais une cible déjà plus haute : le joueur n'a rien corrigé. */
+       baisse jamais une cible déjà plus haute, second palier compris : le
+       joueur n'a rien corrigé. */
     const pose = (kind, pid, k) => {
-      if(d.monte === true){ const i = prioIdx(kind, pid, k); if(i >= 0 && S.prio[i].lvl >= lvl) return; }
+      if(d.monte === true){ const i = prioIdx(kind, pid, k); if(i >= 0 && Math.max(S.prio[i].lvl, S.prio[i].puis || 0) >= lvl) return; }
       if(lvl === 0 || lvl > prioActuel(kind, pid, k)) prioPose(kind, pid, k, lvl);
     };
     if(Object.prototype.hasOwnProperty.call(OG_TECH, id)){ pose('t', null, OG_TECH[id]); continue; }

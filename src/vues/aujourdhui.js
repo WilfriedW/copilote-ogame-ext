@@ -85,7 +85,7 @@ export function prioLfEtat(p, x, nuit){
   return lfMode() === 'first' ? `En tête de sa file : le plan la sert avant les bâtiments. ${reglage}.`
     : `En tête de sa file, mais le réglage la fait passer après les bâtiments. ${reglage}.`;
 }
-const prioRangHtml = (kind, pid, k) => { const r = prioOrdre(kind, pid, k); return r ? ` <span class="note">rang ${r.i + 1} sur ${r.n}</span>` : ''; };
+const prioRangHtml = (kind, pid, k) => { const r = prioOrdre(kind, pid, k); return r ? ` <span class="note" title="rang ${r.i + 1} sur ${r.n}">${r.i + 1}/${r.n}</span>` : ''; };
 /* L'état d'une ligne est celui que le plan lui a donné à la première session,
    jamais son rang dans la liste : une priorité que rien ne sert — labo
    manquant, prérequis absent, tour pas venu — l'annonçait quand même en
@@ -108,7 +108,10 @@ function prioHtml(plan){
      un bouton qu'on essaie une fois puis qu'on cesse de croire. */
   /* Comme les cartes d'Alertes (2026-12-01) : la ligne ouvre la page de sa
      case, et sa planète porte sa couleur. */
-  const li = (pill, what, why, ref, attend, url) => `<li${goAttr(url)}>${pill}<span class="what">${what}</span>${why ? `<span class="why">${esc(why)}</span>` : ''}<span class="actes">${attend ? `<button class="btn sm ghost" data-prio-up="${esc(ref)}" title="Met cette priorité en tête de la file de sa planète. Celle qui épargnait aujourd'hui lui cède la place et passe derrière.">En tête</button>` : ''}${S.day.uneCible && !prioEnTete(ref) ? `<button class="btn sm ghost" data-prio-focus="${esc(ref)}" title="La place en tête de toutes tes cibles : avec « Une cible à la fois », c'est elle que l'empire sert d'abord.">Focus</button>` : ''}<button class="btn sm ghost" data-prio-del="${esc(ref)}">Retirer</button></span></li>`;
+  /* ENH-766 : l'état se lit derrière le ⓘ. Écrit en clair, il prenait jusqu'à
+     six lignes par priorité dans un panneau étroit, et la liste n'y tenait plus. */
+  const li = (pill, what, why, ref, attend, url) => { const [wi, wb] = whyParts([why], 'prio:' + ref, {complet:true});
+    return `<li${goAttr(url)}>${pill}<span class="prio-nom"><span class="what">${what}</span>${wi ? ' ' + wi : ''}</span>${wb}<span class="actes">${attend ? `<button class="btn sm ghost" data-prio-up="${esc(ref)}" title="Met cette priorité en tête de la file de sa planète. Celle qui épargnait aujourd'hui lui cède la place et passe derrière.">En tête</button>` : ''}${S.day.uneCible && !prioEnTete(ref) ? `<button class="btn sm ghost" data-prio-focus="${esc(ref)}" title="La place en tête de toutes tes cibles : avec « Une cible à la fois », c'est elle que l'empire sert d'abord.">Focus</button>` : ''}<button class="btn sm ghost" data-prio-del="${esc(ref)}">Retirer</button></span></li>`; };
   const neutre = t => `<span class="pill">${esc(t)}</span>`;
   const attendSonTour = (kind, pid, k) => ((prioOrdre(kind, pid, k) || {}).i || 0) > 0;
   const lignes = l.map(x => {

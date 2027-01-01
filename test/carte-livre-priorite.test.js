@@ -3,7 +3,7 @@
    du jeu (ENH-207) : pendant le vol, il dit pourquoi les ressources sont
    parties. Lancé par test/run.js. */
 module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
-  const W = ['S', 'simulateDay', 'commandeUrl', 'prioRecoit', 'livraisonsEnRoute', 'envoiPrepare', 'envoisSuivis', 'prios', 'priosLf'];
+  const W = ['S', 'simulateDay', 'commandeUrl', 'prioRecoit', 'livraisonsEnRoute', 'envoiPrepare', 'envoisSuivis', 'prios', 'priosLf', 'render', 'prioHtml'];
   const empire = modifier => {
     const s = fixtureState();
     s.host = 's1-fr.ogame.gameforge.com';
@@ -96,5 +96,31 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR }) => {
     assert.equal(lien(g, Object.assign({}, a, { res: [0, 0, 0] })), null);
     g.S.planets[1].gid = null;
     assert.equal(lien(g, a), null);
+  });
+
+  /* ENH-766 : Wilfried a vu une priorité partir au clic sur une carte d'envoi. */
+  t('ouvrir une carte d\'envoi ne retire ni n\'abaisse aucune priorité déjà posée', () => {
+    const solaire = (lvl, puis) => Object.assign({ kind: 'b', pid: 'colo', k: 'solar', lvl }, puis ? { puis } : {});
+    for (const prio of [[solaire(23)], [solaire(25)], [solaire(22, 26)], [{ kind: 'b', pid: 'colo', k: 'robot', lvl: 9 }, solaire(24)], [{ kind: 't', k: 'astro', lvl: 9 }, solaire(24)]]) {
+      const g = empire(s => { s.prio = JSON.parse(JSON.stringify(prio)); Object.assign(s.planets[0].stock, { m: 4e6, c: 3e6, d: 5e5 }); s.planets[0].ships.lc = 500; });
+      const a = transfert(g);
+      assert.ok(a, 'préalable : un envoi pour ' + JSON.stringify(prio));
+      if (lien(g, a)) ouvre(g, a);
+      g.envoiPrepare({ de: '1:142:8', dest: a.dest, mission: 3, ships: a.ships, charge: a.res }, SOIR);
+      g.render();
+      assert.deepEqual(g.S.prio, prio);
+      // l'encart « Livrer » du jeu demande le niveau suivant : il n'efface pas le second palier
+      g.prioRecoit([{ gid: '102', tech: 4, lvl: 23, at: SOIR, monte: true }]);
+      assert.deepEqual(g.S.prio, prio);
+    }
+  });
+
+  t('Tes priorités : l\'explication se lit derrière le ⓘ, la ligne ne garde que le nom et les boutons', () => {
+    const g = empire(s => { s.prio = [{ kind: 'b', pid: 'colo', k: 'robot', lvl: 9 }, { kind: 'b', pid: 'colo', k: 'solar', lvl: 24 }]; });
+    const h = g.prioHtml(g.simulateDay()), lignes = h.split('<li').slice(1);
+    assert.equal(lignes.length, 2);
+    assert.match(lignes[1], /<span class="what">Solaire 24.*<\/span> <button class="i"[^>]*aria-controls="(\w+)".*<div class="why" id="\1" hidden><p>Elle attend son tour/);
+    const id = x => /data-ui="([^"]+)"/.exec(x)[1];
+    assert.notEqual(id(lignes[0]), id(lignes[1]), 'chaque ⓘ garde son propre état');
   });
 };
