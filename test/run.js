@@ -11650,6 +11650,7 @@ require('./mode-mineur.test')({ t, assert });
 require('./mode-mineur-vue.test')({ t, assert });
 require('./mode-mineur-retour.test')({ t, assert });
 require('./ferrailleur-carte.test')({ t, assert });
+require('./ferrailleur-place.test')({ t, assert });
 require('./ferrailleur-detail.test')({ t, assert, lu });
 require('./ferrailleur-page.test')({ t, assert });
 require('./lf-choix-techno.test')({ t, assert, runPage });
