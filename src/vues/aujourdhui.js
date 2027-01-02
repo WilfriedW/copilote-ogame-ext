@@ -175,9 +175,11 @@ function livraisonHtml(l){
   const quand = l.at && l.at > l.arrivee + 60e3 ? ` Prévu à ${formatTime(l.at)}.` : '';
   const suite = a ? `À l'arrivée : ${a.titre || a.what}${a.q ? ` (${a.q})` : ''}.${quand}`
     : 'Aucun chantier prévu ici pour l\'instant : la charge rejoint le stock.';
-  const [wi, wb] = whyParts([suite], 'livraison:' + l.arrivee, {complet:true});
-  const charge = l.cargo.map((x, j) => x > 0 ? `${fmtLigne(x)} ${NOM_RES[j]}` : '').filter(Boolean).join(' · ');
-  return `<li class="livraison"${gabNiv('info')}${goAttr(url)}>` + gabLigne({nom:`<span class="note">Livraison en route</span> de ${esc(l.de.name)} : ${esc(charge)}`, wi, wb,
+  /* ISS-769 : en entier, trois ressources prenaient trois lignes. La ligne
+     abrège, sous l'heure pour avoir toute la largeur ; le ⓘ garde l'exact. */
+  const exact = l.cargo.map((x, j) => x > 0 ? `${fmtLigne(x)} ${NOM_RES[j]}` : '').filter(Boolean).join(' · ');
+  const [wi, wb] = whyParts([`${suite} Charge exacte : ${exact}.`], 'livraison:' + l.arrivee, {complet:true});
+  return `<li class="livraison"${gabNiv('info')}${goAttr(url)}>` + gabLigne({nom:`<span class="note">Livraison en route</span> de ${esc(l.de.name)}`, wb:`<div class="c-charge">${gabMontants(l.cargo)}${wi}</div>${wb}`,
     echeance:`${formatTime(l.arrivee)} · <span data-impact="${l.arrivee}">${rebours(l.arrivee)}</span>`}) + `</li>`;
 }
 /* ---------- les ressources au plafond ----------

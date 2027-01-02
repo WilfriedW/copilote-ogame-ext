@@ -10,14 +10,14 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
   /* Un convoi de Colonie vers la planète mère, `dans` ms après le relevé. */
   const convoi = (at, dans, o) => Object.assign({ id: '77', mission: 3, ret: false, arrival: Math.round((at + dans) / 1000), camp: 'own', hostile: false,
     origin: '1:142:6', dest: '1:142:8', originName: 'Colonie', destName: 'Planète mère', ships: { lc: 30 }, cargo: [300000, 200000, 50000] }, o);
-  const charge = (modifier, now) => {
+  const charge = (modifier, now, plus) => {
     const s = fixtureState(), at = now == null ? SOIR : now;
     s.host = HOST;
     s.planets.forEach((p, i) => { p.stock.at = at; p.gid = String(101 + i); });
     // la planète mère à sec : le convoi est ce qui finance son prochain chantier
     s.planets[0].stock = { m: 20000, c: 5000, d: 1000, at };
     if (modifier) modifier(s, at);
-    return loadApp(s, at, W);
+    return loadApp(s, at, W.concat(plus || []));
   };
   const maintenant = g => { g.VIEWS.today(); g.REFRESH.today(); return lu(g.html().tdNow || ''); };
   const cartes = h => [...h.matchAll(/<li class="livraison"[^>]*>[\s\S]*?<\/li>/g)].map(x => x[0]);
@@ -131,5 +131,27 @@ module.exports = ({ t, assert, loadApp, fixtureState, SOIR, lu }) => {
     assert.equal(l.chantier.kind, 'b');
     const c = cartes(maintenant(g))[0];
     assert.match(c, /data-go="[^"]*openTech=15&cpvise=\d+/, 'le lien ouvre l\'Usine de nanites : ' + c);
+  });
+
+  /* ISS-769 : capture de Wilfried (2027-01-01), « on voit pas les couleurs et en
+     plus on a les chiffres version longue ». */
+  t('ISS-769 : la livraison en route écrit des montants courts et colorés, l\'exact au survol', () => {
+    const g = charge((s, at) => { s.moves = [convoi(at, 2 * H, { cargo: [3247915, 1512229, 257899] })]; });
+    const c = cartes(maintenant(g))[0], vu = c.replace(/<[^>]*>/g, '');
+    assert.match(vu, /3,2 M métal · 1,5 M cristal · 257 k deut/, vu);
+    assert.match(c, /class="c-m" title="3.247.915"/, 'l\'exact au survol : ' + c);
+    assert.match(c, /Charge exacte : 3.247.915 métal/, 'et derrière le ⓘ : ' + c);
+  });
+  t('ISS-769 : un redessin automatique rejoue la passe de couleurs', () => {
+    const g = charge((s, at) => { s.moves = [convoi(at, 2 * H)]; s.timers = [{ id: 'x', kind: 'f', k: 'f', end: at + 60e3, done: false }]; }, undefined,
+      ['cartesSync', 'tickTimers', 'document']);
+    let passes = 0;
+    g.document.createTreeWalker = () => { passes++; return { nextNode: () => null }; };
+    g.cartesSync();
+    assert.ok(passes > 0, 'le battement de 30 s dessine puis appelle cartesSync');
+    passes = 0;
+    g.S.timers[0].end = SOIR - 1;
+    g.tickTimers();
+    assert.ok(passes > 0, 'la fin d\'un minuteur');
   });
 };

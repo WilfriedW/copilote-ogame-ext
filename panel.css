@@ -719,7 +719,7 @@ details.card.ligne[style*="--pc"][open]{border-left:3px solid var(--pc)}
 .c-sous>.pill:first-child{border:0;padding:0;margin-right:var(--sp-1);letter-spacing:0;font-size:var(--fs-xs)}
 .c-sous>.i{margin-left:0}
 /* Un montant ou une destination passe à la ligne entier : « 10 » puis « k deut » se lisait mal. */
-.c-vers,.c-duo :is(.c-m,.c-c,.c-d){white-space:nowrap}
+.c-vers,:is(.c-duo,.c-charge) :is(.c-m,.c-c,.c-d){white-space:nowrap}
 /* Le détail en colonnes ; le trait de gauche déborde du cadre, qui le cache en début de rangée quand un panneau étroit replie. */
 .c-cols{display:flex;flex-wrap:wrap;gap:var(--sp-2) 0;margin:0;padding-top:var(--sp-2);border-top:1px solid var(--line);overflow:hidden}
 .c-cols>div{flex:1 1 auto;padding:0 var(--sp-3);transform:translateX(-1px);border-left:1px solid var(--line)}

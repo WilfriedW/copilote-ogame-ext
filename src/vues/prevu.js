@@ -17,6 +17,7 @@ import { ETAPES } from '../plan/chemin.js';
 import { cleCible } from '../plan/derive.js';
 import { save } from '../synchro/synchro.js';
 import { previsionnelReglages } from '../regles/moteur.js';
+import { colorie } from './couleurs.js';
 import { chargeTexte } from './itineraire.js';
 import { lignePlanete, fold, choixPlanete } from './navigation.js';
 import { donneesPerimees } from './entete.js';
@@ -159,5 +160,6 @@ export function dessinePrevu(dUnTrait){
     previsionPlusTard(() => dessinePrevu(true));
     return;
   }
-  try{ el.innerHTML = prevuHtml(); }catch(e){ console.error('Copilote : prévisionnel', e); }
+  /* ISS-769 : rempli après coup, il arrive après la passe de couleurs de refresh(). */
+  try{ el.innerHTML = prevuHtml(); colorie(el); }catch(e){ console.error('Copilote : prévisionnel', e); }
 }
